@@ -7,12 +7,10 @@
 | 4202 | `npm start`, Angular's dev server |
 | 5081 | `npm run api`, the API in development (`api/Kura/Properties/launchSettings.json`) |
 | 5080 | The published app (`api/Kura/appsettings.Production.json`), and the installed one |
-| 4800 | The end-to-end tests' app, locally (`E2E_PORT` changes it) |
-| 4810 | The end-to-end tests' app in CI |
 | 4820, 4821 | The deploy script test's stand-in app, locally, and the port it moves to when the test changes `KURA_PORT` (`KURA_TEST_PORT` changes the first) |
 | 4830, 4831 | The same in CI |
 
-They're chosen not to clash with the owner's other apps, which use 4200, 4201, 4400, 4410, 4600, 4610, 5071 and 5072.
+They're chosen not to clash with the owner's other apps, which use 4200, 4201, 4400, 4410, 4600, 4610, 5071 and 5072. The end-to-end tests start an app for each test on a port the system picks.
 
 ## Settings
 
@@ -22,10 +20,16 @@ Settings are in `api/Kura/appsettings.json` (the published app's address in `app
 |---|---|---|
 | `Urls` | Where the app listens. Keep it on `127.0.0.1`: kura has no sign-in (ADR 0002). | `http://127.0.0.1:5080`, or `5081` under `npm run api` |
 | `AllowedHosts` | The host names a request may be addressed to. Keep it to the machine's own: it's what stops a web page reaching kura by DNS rebinding (ADR 0002). | `localhost;127.0.0.1` |
+| `Kura:ConfigFolder` | The folder kura keeps its list of libraries in (`libraries.json`); it can start with `~/`. The tests point it at a temporary folder. | `$XDG_CONFIG_HOME/kura`, or `~/.config/kura`; `~/.config/kura-development` under `npm run api` (`appsettings.Development.json`) |
+| `Kura:PauseCommand` | A command run (with `sh -c`) before indexing each file, at most every 2 seconds: while it exits 0, indexing waits. The installed service gets it from `KURA_PAUSE_COMMAND` ([Deploy settings](#deploy-settings)). | None: indexing never waits |
+
+## What kura needs on the machine
+
+ffmpeg (`ffmpeg` and `ffprobe` on the PATH), to read videos, BMPs and AVIFs that move: without it, they're listed as files kura couldn't read, saying why. Everything else, libvips included, comes inside the published app.
 
 ## Installing it
 
-kura is installed on the machine that holds the images, for the account that owns them, as a systemd user service that deploys each new commit on `main` by itself (ADR 0008). The machine needs `git`, Node 24 or later, the .NET 10 SDK or later, `curl`, `flock`, `chrt` and `ionice`, on the PATH systemd gives user services (`systemctl --user show-environment`), since that's where the deploys look for them.
+kura is installed on the machine that holds the images, for the account that owns them, as a systemd user service that deploys each new commit on `main` by itself (ADR 0008). The machine needs `git`, Node 24 or later, the .NET 10 SDK or later, `curl`, `flock`, `chrt` and `ionice`, on the PATH systemd gives user services (`systemctl --user show-environment`), since that's where the deploys look for them, and kura itself needs ffmpeg ([above](#what-kura-needs-on-the-machine)).
 
 ```sh
 deploy/deploy.sh install
@@ -50,7 +54,7 @@ The units are in `~/.local/share/systemd/user/`, written from the release by eve
 
 | Setting | What it does | Default |
 |---|---|---|
-| `KURA_PAUSE_COMMAND` | A command run before each deploy, and again before switching to what it built: while it exits 0, deploys wait, so a build never competes with something that needs the CPU (a game) | None |
+| `KURA_PAUSE_COMMAND` | A command run before each deploy, and again before switching to what it built: while it exits 0, deploys wait, so a build never competes with something that needs the CPU (a game). kura gets it too, as `Kura:PauseCommand`, so its indexing waits as well | None |
 | `KURA_BRANCH` | The branch to deploy | `main` |
 | `KURA_PORT` | The port kura listens on, on `127.0.0.1` | `5080` |
 | `KURA_DATA` | Where `install` puts the clone, releases and logs. It can't change once installed: to move kura, uninstall it and install it again | `~/.local/share/kura` |
@@ -81,4 +85,4 @@ It switches `current` to the newest earlier release that has run, skipping any i
 rm -rf ~/.local/share/kura ~/.config/kura
 ```
 
-The first stops any deploy that's running and removes the units; the second removes the releases, logs and clone. Libraries keep their own `.kura/` folders either way.
+The first stops any deploy that's running and removes the units; the second removes the releases, logs and clone, and the list of libraries. Libraries keep their own `.kura/` folders either way: adding one again picks up its tags as they were.

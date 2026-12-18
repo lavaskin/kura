@@ -1,0 +1,50 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { LibrariesService } from '@app/services/libraries.service';
+import { apiErrorMessage } from '@app/shared/api';
+import { BrnDialogRef } from '@spartan-ng/brain/dialog';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
+
+@Component({
+	selector: 'kura-add-library-dialog',
+	imports: [HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	host: { class: 'flex flex-col gap-6' },
+	templateUrl: './add-library-dialog.html',
+})
+export class AddLibraryDialog {
+	protected readonly dialog = inject(BrnDialogRef);
+	private readonly libraries = inject(LibrariesService);
+	private readonly router = inject(Router);
+
+	protected readonly path = signal('');
+	protected readonly error = signal<string | null>(null);
+	protected readonly adding = signal(false);
+
+	protected edit(event: Event): void {
+		this.path.set((event.target as HTMLInputElement).value);
+		this.error.set(null);
+	}
+
+	protected async add(event: Event): Promise<void> {
+		event.preventDefault();
+		this.adding.set(true);
+		try {
+			const library = await this.libraries.add(this.path());
+			this.dialog.close(library);
+			await this.router.navigate(['/libraries', library.id]);
+		} catch (error) {
+			this.error.set(apiErrorMessage(error));
+		} finally {
+			this.adding.set(false);
+		}
+	}
+}
+
+export function injectAddLibrary(): () => void {
+	const dialogs = inject(HlmDialogService);
+	return () => dialogs.open(AddLibraryDialog);
+}

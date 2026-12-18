@@ -12,7 +12,11 @@ An unhandled exception is a 500 with one message, "Couldn't do that: something w
 
 ## Empty `/api` errors get a body from status code pages
 
-Routing's 404 for an address no controller answers, its 405 for a wrong method, the 415, and a controller's bare `NotFound()` all arrive empty, and `UseStatusCodePages` writes one message for each status. It only writes under `/api`: a page address that isn't one (a missing script) keeps its empty 404. A refusal a service knows the reason for is written by its controller instead (`NotFound(new ErrorResponse("Couldn't find that library."))`), and status code pages leaves a response with a body alone. `api/Kura/Http/ApiErrors.cs` (`MessageFor`)
+Routing's 404 for an address no controller answers, its 405 for a wrong method, the 415, and a controller's bare `NotFound()` all arrive empty, and `UseStatusCodePages` writes one message for each status. It only writes under `/api`: a page address that isn't one (a missing script) keeps its empty 404. A refusal a service knows the reason for has its own message instead, and status code pages leaves a response with a body alone. `api/Kura/Http/ApiErrors.cs` (`MessageFor`)
+
+## Services refuse by throwing, and one filter writes the refusal
+
+A service that refuses a request (a folder that doesn't exist, a library that isn't there) throws a `RefusedException` with the status and the message, often from deep inside the work, and an MVC exception filter turns it into that status with an `ErrorResponse`. So a controller stays a line that binds the request and calls the service, rather than checking a result for every way it can be refused. It's a filter rather than the exception handler, so an unexpected exception still gets the 500 above and goes to the log, while a refusal doesn't. `api/Kura/Http/RefusedException.cs`, `api/Kura/Http/ApiErrors.cs` (`Refusals`)
 
 ## Model binding only refuses a request it can't read
 

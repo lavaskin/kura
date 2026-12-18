@@ -222,7 +222,15 @@ units_match() {
 }
 
 render_unit() {
-	sed -e "s#@DATA@#$DATA#g" -e "s#@PORT@#$PORT#g" "$1"
+	local line pause=${PAUSE_COMMAND//\\/\\\\}
+	pause=${pause//\"/\\\"}
+	pause=${pause//%/%%}
+	while IFS= read -r line || [[ -n "$line" ]]; do
+		line=${line//@DATA@/"$DATA"}
+		line=${line//@PORT@/"$PORT"}
+		line=${line//@PAUSE_COMMAND@/"$pause"}
+		printf '%s\n' "$line"
+	done < "$1"
 }
 
 wait_until_up() {

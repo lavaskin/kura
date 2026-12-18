@@ -1,0 +1,32 @@
+@if (library(); as library) {
+	<div class="flex flex-1 flex-col gap-6 p-6">
+		<div class="flex items-end justify-between gap-4">
+			<div class="flex min-w-0 flex-col gap-1">
+				<h1 class="truncate text-title font-semibold">{{ library.name }}</h1>
+				<p class="truncate text-sm text-muted-foreground">{{ library.path }}</p>
+			</div>
+			<p class="shrink-0 text-sm text-muted-foreground">{{ library.imageCount | count: 'image' }}</p>
+		</div>
+		@if (library.unreadableCount > 0) {
+			<kura-unreadable-files [library]="library" />
+		}
+		<kura-image-grid [library]="library" />
+	</div>
+} @else if (libraries.hasValue()) {
+	<kura-empty-state
+		icon="lucideFolderX"
+		title="Library not found"
+		description="There's no library at this address. It may have been removed from kura."
+	>
+		<a hlmBtn variant="outline" routerLink="/">Go to libraries</a>
+	</kura-empty-state>
+} @else if (libraries.error()) {
+	<kura-load-error title="Couldn't load the library" [error]="libraries.error()" (retry)="libraries.reload()" />
+} @else {
+	<div class="flex flex-1 flex-col gap-6 p-6">
+		<div class="flex flex-col gap-1">
+			<hlm-skeleton class="h-8 w-48" />
+			<hlm-skeleton class="h-5 w-80" />
+		</div>
+	</div>
+}

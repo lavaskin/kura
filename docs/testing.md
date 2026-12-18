@@ -21,6 +21,10 @@ Keep them few and broad: one test follows what someone does from start to end (a
 
 What the API does, through its HTTP endpoints, in `api/Kura.Tests/Integration/`: the whole app runs in memory (`WebApplicationFactory`), against real SQLite files and real folders in a temporary directory, never an in-memory fake of either. Test what each endpoint does with the files and the database, its refusals (`{ "error": "..." }` and the status code), and the rules it enforces.
 
+- **`KuraApp`** runs one app with its own config folder (or a given one, to start kura again on the same libraries), and has the calls tests make: adding a library, its images across pages, and `Eventually` for what happens in the background, like a file the watcher picks up. Wait for what you expect, never for a fixed time.
+- **`TestMedia`** makes images, animations, BMPs, videos and broken files at test time, so each test's folder holds exactly what it's about. It needs ffmpeg, built with libaom for the AVIF that moves.
+- **`LibraryFolderTest`** is the base for a class whose tests each get a library folder and config folder of their own (`Start()` runs kura on them, `StopAsync` stops it to start again). xUnit runs test classes side by side but a class's tests one after another, and tests that wait on the watcher take a second or more each, so keep a class to a few of them, grouped by topic.
+
 What the deploy script does, in `deploy/test-deploy.sh`: it runs `deploy/deploy.sh` and the real units against a git repo it makes, with a stand-in app and `systemctl` ([ADR 0008](adr/0008-deploying.md)). A change to what the script does gets a check there, and a check guarding a bug that really happened ends its name with `(regression: <what went wrong>)`.
 
 ## Write a unit test for
@@ -55,11 +59,12 @@ npx tsc -p e2e                                                   # type-check th
 bash deploy/test-deploy.sh                                       # the deploy script, against a throwaway repo
 ```
 
-`playwright.config.ts` starts `artifacts/kura/Kura` on port 4800, or `E2E_PORT` if it's set (CI uses 4810), and reuses an app already there except in CI. Every test runs at desktop width (1,440×900): kura is a desktop tool.
+Each end-to-end test starts `artifacts/kura/Kura` for itself, on a free port with its own config folder (the `kura` fixture in `e2e/fixtures.ts`), so tests never see each other's libraries: publish again after changing the app. Every test runs at desktop width (1,440×900): kura is a desktop tool. The API's tests and the end-to-end tests need ffmpeg, to make their videos and images.
 
 ## Writing an end-to-end test
 
-- **Import `test` and `expect` from `./fixtures`,** not from `@playwright/test`. Each test then fails if the page throws an error nothing catches.
+- **Import `test` and `expect` from `./fixtures`,** not from `@playwright/test`. Each test then gets its own kura, and fails if the page throws an error nothing catches.
+- **Make a test's library with the `kura` fixture:** `kura.folder(name)` for a folder in its temporary directory and `kura.image(folder, path, colour)` for an image in it. Add it through the page when adding is what the test is about, and with `page.request.post('/api/libraries', …)` when it isn't. `kura.stop()` and `kura.start()` restart the app on the same port and libraries.
 - **Find things by role and visible text,** the way a person would: `getByRole('button', { name: 'Add library' })`, `getByLabel('Folder')`. A `data-testid` only where there's no other way. Don't find things by CSS classes, spartan's included.
 - **Assert what the person sees change,** and, where it matters, what changed on disk.
 - **Test shared behaviour once,** on one page, not on every page that uses it.

@@ -1,0 +1,23 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { injectAddLibrary } from '@app/components/add-library-dialog/add-library-dialog';
+import { LibrariesService } from '@app/services/libraries.service';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideCheck, lucideChevronsUpDown, lucideFolderPlus, lucideLibrary } from '@ng-icons/lucide';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+
+@Component({
+	selector: 'kura-library-switcher',
+	imports: [RouterLink, NgIcon, HlmButtonImports, HlmDropdownMenuImports],
+	providers: [provideIcons({ lucideCheck, lucideChevronsUpDown, lucideFolderPlus, lucideLibrary })],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	templateUrl: './library-switcher.html',
+})
+export class LibrarySwitcher {
+	private readonly service = inject(LibrariesService);
+
+	protected readonly open = this.service.open;
+	protected readonly libraries = computed(() => (this.service.libraries.hasValue() ? this.service.libraries.value() : []));
+	protected readonly add = injectAddLibrary();
+}
