@@ -246,6 +246,9 @@ export class TagPage {
 			void this.router.navigate(['/libraries', this.id(), 'tags', details.tag.id], { replaceUrl: true });
 		} else {
 			this.details.set(details);
+			this.name.set(details.tag.name);
+			this.category.set(details.tag.category);
+			this.description.set(details.description);
 		}
 	}
 

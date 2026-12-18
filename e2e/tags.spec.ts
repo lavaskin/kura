@@ -29,10 +29,11 @@ test('tagging an image in the viewer: a new tag in a category, one completed as 
 	await expect(field).toHaveValue('');
 	await page.keyboard.press('Escape');
 	await expect(field).not.toBeFocused();
+	await page.keyboard.press('1');
 	await page.keyboard.press('4');
 	await expect(viewer.getByRole('button', { name: 'Explicit', pressed: true })).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+z');
-	await expect(viewer.getByRole('button', { name: 'Explicit', pressed: false })).toBeVisible();
+	await expect(viewer.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
 	await viewer.getByRole('button', { name: 'Remove long_hair' }).click();
 	await expect(viewer.getByRole('link', { name: 'long_hair' })).toHaveCount(0);
 	await page.keyboard.press('ControlOrMeta+z');
@@ -126,7 +127,7 @@ test('on the tags page, an implication gives images the tag it implies, renaming
 	await expect(page.getByRole('main')).toContainText('Character · 0 images');
 });
 
-test("a tag's unsaved changes stay while its aliases and implications change (regression: adding a parent before saving put the category back to general)", async ({ page, kura }) => {
+test("a tag's unsaved changes stay while its aliases and implications change, and Save shows the name as saved (regression: adding a parent before saving put the category back to general, and a name saved in other capitals stayed as typed)", async ({ page, kura }) => {
 	const folder = await kura.folder('archive');
 	await kura.image(folder, 'asuna.png', 'navy');
 	const libraryId = await addLibrary(page, folder, 1);
@@ -134,14 +135,20 @@ test("a tag's unsaved changes stay while its aliases and implications change (re
 	const tagged = await page.request.post(`/api/libraries/${libraryId}/images/${images['asuna.png']}/tags`, { data: { name: 'asuna' } });
 	const { tagId } = (await tagged.json()) as { tagId: number };
 	await page.goto(`/libraries/archive/tags/${tagId}`);
+	const save = page.getByRole('button', { name: 'Save' });
 
+	await page.getByLabel('Name').fill('Asuna');
+	await save.click();
+
+	await expect(page.getByLabel('Name')).toHaveValue('asuna');
+	await expect(save).toBeDisabled();
 	await page.getByLabel('Name').fill('ichinose_asuna');
 	await page.getByRole('region', { name: 'Tag', exact: true }).getByRole('button', { name: 'Character' }).click();
 	await page.getByRole('combobox', { name: 'Add a parent' }).click();
 	await page.keyboard.type('series:blue_archive');
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('region', { name: 'Parents' }).getByRole('link', { name: 'blue_archive' })).toBeVisible();
-	await page.getByRole('button', { name: 'Save' }).click();
+	await save.click();
 
 	await expect(page).toHaveTitle('ichinose_asuna | kura');
 	await expect(page.getByRole('main')).toContainText('Character · 1 image');

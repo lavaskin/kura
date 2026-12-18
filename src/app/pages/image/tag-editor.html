@@ -23,7 +23,7 @@
 						<div class="flex min-h-6 items-center gap-2 text-sm">
 							<kura-tag-link class="flex-1" [libraryId]="libraryId()" [tag]="tag" />
 							<span class="text-xs text-muted-foreground">{{ tag.count | number }}</span>
-							@if (tag.impliedBy.length === 0) {
+							@if (tag.source !== null) {
 								<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove ' + tag.name" (click)="removed.emit(tag)">
 									<ng-icon name="lucideX" aria-hidden="true" />
 								</button>

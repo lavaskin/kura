@@ -51,9 +51,10 @@ export class ImageEdits {
 		return undefined;
 	}
 
-	rate(imageId: number, rating: Rating, previous: Rating): Promise<EditResult | undefined> {
-		if (rating === previous) return Promise.resolve(undefined);
+	rate(imageId: number, rating: Rating, current: () => Rating): Promise<EditResult | undefined> {
 		return this.run(async () => {
+			const previous = current();
+			if (rating === previous) return undefined;
 			await this.list.rate([imageId], rating);
 			this.history.push({ kind: 'rated', imageId, rating: previous });
 			return { imageId, rating };

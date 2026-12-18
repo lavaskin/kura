@@ -215,7 +215,7 @@ export class ImagePage {
 	protected async rate(rating: Rating): Promise<void> {
 		const image = this.image();
 		if (!image) return;
-		this.apply(await this.edits.rate(image.id, rating, image.rating));
+		this.apply(await this.edits.rate(image.id, rating, () => this.ratingOf(image)));
 	}
 
 	protected async undo(): Promise<void> {
@@ -269,6 +269,11 @@ export class ImagePage {
 	private tagsOf(imageId: number): readonly ImageTag[] {
 		const details = this.details();
 		return details?.image.id === imageId ? details.tags : [];
+	}
+
+	private ratingOf(image: LibraryImage): Rating {
+		const details = this.details();
+		return details?.image.id === image.id ? details.image.rating : image.rating;
 	}
 
 	private apply(result: EditResult | undefined): void {
