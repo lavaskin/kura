@@ -15,6 +15,7 @@ export interface Kura {
 	readonly trash: string;
 	folder(relativePath: string): Promise<string>;
 	image(folder: string, relativePath: string, colour: string, size?: string): Promise<string>;
+	images(folder: string, pattern: string, count: number): Promise<string>;
 	animation(folder: string, relativePath: string): Promise<string>;
 	video(folder: string, relativePath: string, seconds: number): Promise<string>;
 	stop(): Promise<void>;
@@ -71,6 +72,10 @@ class KuraProcess implements Kura {
 
 	image(folder: string, relativePath: string, colour: string, size = '96x64'): Promise<string> {
 		return this.ffmpeg(folder, relativePath, ['-f', 'lavfi', '-i', `color=c=${colour}:s=${size}`, '-frames:v', '1']);
+	}
+
+	images(folder: string, pattern: string, count: number): Promise<string> {
+		return this.ffmpeg(folder, pattern, ['-f', 'lavfi', '-i', 'testsrc=size=96x64:rate=1', '-frames:v', String(count)]);
 	}
 
 	animation(folder: string, relativePath: string): Promise<string> {

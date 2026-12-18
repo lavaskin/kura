@@ -138,7 +138,7 @@ export class ImageGrid {
 			const viewport = untracked(this.viewport);
 			const previous = shape;
 			shape = next;
-			if (!viewport || !previous || previous.columns === next.columns) return;
+			if (!viewport || !previous || (previous.columns === next.columns && previous.rowHeight === next.rowHeight)) return;
 			const first = Math.floor(viewport.measureScrollOffset() / previous.rowHeight) * previous.columns;
 			afterNextRender(() => viewport.scrollToOffset(Math.floor(first / next.columns) * next.rowHeight), {
 				injector: this.injector,
@@ -150,7 +150,7 @@ export class ImageGrid {
 			if (viewed === null) return;
 			untracked(() => {
 				this.list.lastViewed.set(null);
-				this.reveal(viewed);
+				void this.reveal(viewed);
 			});
 		});
 		afterRenderEffect(() => {
@@ -200,7 +200,10 @@ export class ImageGrid {
 		this.viewport()?.scrollToOffset(0);
 	}
 
-	private reveal(id: number): void {
+	private async reveal(id: number): Promise<void> {
+		const loaded = this.list.images().length;
+		if (!(await this.list.loadThrough(id)) || this.list.viewerOpen()) return;
+		if (this.list.images().length !== loaded) await this.rendered();
 		const viewport = this.viewport();
 		const index = this.list.images().findIndex((image) => image.id === id);
 		if (!viewport || index < 0) return;
@@ -212,5 +215,9 @@ export class ImageGrid {
 			viewport.scrollToOffset(Math.max(0, top - (height - rowHeight) / 2));
 		}
 		this.focusing.set(id);
+	}
+
+	private rendered(): Promise<void> {
+		return new Promise((resolve) => afterNextRender(() => resolve(), { injector: this.injector }));
 	}
 }

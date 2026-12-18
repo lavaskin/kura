@@ -18,6 +18,8 @@ export interface BrowseQuery {
 
 export const DEFAULT_QUERY: BrowseQuery = { sort: 'newest', seed: 0, media: [], show: 'all' };
 
+const SEEDS = 2 ** 31;
+
 function oneOf<T extends string>(values: readonly T[], value: string | null, fallback: T): T {
 	return values.find((known) => known === value) ?? fallback;
 }
@@ -28,7 +30,7 @@ export function browseQueryFrom(params: ParamMap): BrowseQuery {
 	const media = (params.get('media') ?? '').split(',');
 	return {
 		sort,
-		seed: sort === 'random' && Number.isSafeInteger(seed) ? seed : 0,
+		seed: sort === 'random' && Number.isInteger(seed) && Math.abs(seed) < SEEDS ? seed : 0,
 		media: MEDIA_TYPES.filter((type) => media.includes(type)),
 		show: oneOf(SHOWN, params.get('show'), DEFAULT_QUERY.show),
 	};
@@ -56,5 +58,5 @@ export function browseQueryKey(query: BrowseQuery): string {
 }
 
 export function newSeed(): number {
-	return Math.floor(Math.random() * 2 ** 31);
+	return Math.floor(Math.random() * SEEDS);
 }

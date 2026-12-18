@@ -15,4 +15,10 @@ describe('browseQueryFrom', () => {
 
 		expect(browseQueryFrom(params)).toEqual(DEFAULT_QUERY);
 	});
+
+	it("starts a random order again from 0 when its seed is too big for the API's 32-bit seed", () => {
+		const params = convertToParamMap({ sort: 'random', seed: String(2 ** 31) });
+
+		expect(browseQueryFrom(params)).toEqual({ ...DEFAULT_QUERY, sort: 'random', seed: 0 });
+	});
 });

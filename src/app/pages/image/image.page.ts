@@ -255,9 +255,11 @@ export class ImagePage {
 				this.view.set(FIT);
 				return true;
 			case 'a':
+			case 'A':
 				void this.toggleArchived();
 				return true;
 			case 'i':
+			case 'I':
 				this.showInfo.update((shown) => !shown);
 				return true;
 			case 'Delete':

@@ -9,6 +9,8 @@ import { apiErrorMessage } from '@app/shared/api';
 import { browseQueryFrom, browseQueryKey } from '@app/shared/browse-query';
 import { Selection } from './selection';
 
+const CATCH_UP_PAGE = 500;
+
 @Injectable()
 export class ImageList {
 	private readonly service = inject(ImagesService);
@@ -42,8 +44,9 @@ export class ImageList {
 	private generation = 0;
 	private shown: { id: string; query: string } | null = null;
 	private seenNewest = 0;
+	private nextPage: Promise<void> | null = null;
+	private refreshing: Promise<void> | null = null;
 	private fetchingNewer = false;
-	private refreshing = false;
 
 	constructor() {
 		effect(() => {
@@ -64,75 +67,45 @@ export class ImageList {
 		});
 	}
 
-	async reload(): Promise<void> {
-		const id = this.libraryId();
-		if (id === null) return;
-		const query = this.query();
-		const generation = ++this.generation;
-		this.shown = { id, query: browseQueryKey(query) };
-		this.seenNewest = this.newestImageId();
+	reload(): Promise<void> {
 		this.loaded.set(false);
 		this.error.set(null);
-		this.next.set(null);
-		this.loadingMore.set(false);
 		this.newer.set([]);
 		this.newerMore.set(false);
 		this.selection.clear();
-		try {
-			const page = await this.service.page(id, query);
-			if (generation !== this.generation) return;
-			this.images.set(page.images);
-			this.next.set(page.next);
-			this.loaded.set(true);
-		} catch (error) {
-			if (generation === this.generation) this.error.set(error);
-		}
+		return this.loadFirstPage();
 	}
 
-	async loadMore(): Promise<void> {
-		const id = this.libraryId();
-		const cursor = this.next();
-		if (id === null || cursor === null || this.loadingMore() || this.error() !== null) return;
-		const generation = this.generation;
-		this.loadingMore.set(true);
-		try {
-			const page = await this.service.page(id, this.query(), { cursor });
-			if (generation !== this.generation) return;
-			const known = new Set(this.images().map((image) => image.id));
-			this.images.update((images) => [...images, ...page.images.filter((image) => !known.has(image.id))]);
-			this.next.set(page.next);
-		} catch (error) {
-			if (generation === this.generation) this.error.set(error);
-		} finally {
-			if (generation === this.generation) this.loadingMore.set(false);
-		}
-	}
-
-	async showNewer(): Promise<void> {
-		const id = this.libraryId();
-		if (id === null) return;
+	showNewer(): Promise<void> {
 		if (this.query().sort === 'newest' && !this.newerMore()) {
 			const newer = this.newer();
 			this.images.update((images) => [...newer, ...images]);
 			this.newer.set([]);
-			return;
+			return Promise.resolve();
 		}
-		if (this.refreshing) return;
-		this.refreshing = true;
-		const generation = ++this.generation;
-		this.seenNewest = this.newestImageId();
-		try {
-			const page = await this.service.page(id, this.query());
-			if (generation !== this.generation) return;
-			this.images.set(page.images);
-			this.next.set(page.next);
-			this.newer.set([]);
-			this.newerMore.set(false);
-		} catch (error) {
-			if (generation === this.generation) this.error.set(error);
-		} finally {
-			this.refreshing = false;
+		this.refreshing ??= this.loadFirstPage().finally(() => (this.refreshing = null));
+		return this.refreshing;
+	}
+
+	loadMore(limit?: number): Promise<void> {
+		if (this.nextPage) return this.nextPage;
+		const id = this.libraryId();
+		const cursor = this.next();
+		if (id === null || cursor === null || this.error() !== null) return Promise.resolve();
+		const page = this.loadPage(id, cursor, limit).finally(() => {
+			if (this.nextPage === page) this.nextPage = null;
+		});
+		this.nextPage = page;
+		return page;
+	}
+
+	async loadThrough(id: number): Promise<boolean> {
+		while (!this.isLoaded(id) && this.more() && this.error() === null) {
+			const cursor = this.next();
+			await this.loadMore(CATCH_UP_PAGE);
+			if (this.next() === cursor) break;
 		}
+		return this.isLoaded(id);
 	}
 
 	async archive(ids: readonly number[], archived: boolean): Promise<void> {
@@ -182,25 +155,69 @@ export class ImageList {
 		this.selection.remove(ids);
 	}
 
+	private isLoaded(id: number): boolean {
+		return this.images().some((image) => image.id === id);
+	}
+
+	private async loadFirstPage(): Promise<void> {
+		const id = this.libraryId();
+		if (id === null) return;
+		const query = this.query();
+		const generation = ++this.generation;
+		this.shown = { id, query: browseQueryKey(query) };
+		this.seenNewest = this.newestImageId();
+		this.next.set(null);
+		this.nextPage = null;
+		this.loadingMore.set(false);
+		try {
+			const page = await this.service.page(id, query);
+			if (generation !== this.generation) return;
+			this.images.set(page.images);
+			this.next.set(page.next);
+			this.newer.set([]);
+			this.newerMore.set(false);
+			this.loaded.set(true);
+		} catch (error) {
+			if (generation === this.generation) this.error.set(error);
+		}
+	}
+
+	private async loadPage(id: string, cursor: string, limit: number | undefined): Promise<void> {
+		const generation = this.generation;
+		this.loadingMore.set(true);
+		try {
+			const page = await this.service.page(id, this.query(), { cursor, limit });
+			if (generation !== this.generation) return;
+			const known = new Set(this.images().map((image) => image.id));
+			this.images.update((images) => [...images, ...page.images.filter((image) => !known.has(image.id))]);
+			this.next.set(page.next);
+		} catch (error) {
+			if (generation === this.generation) this.error.set(error);
+		} finally {
+			if (generation === this.generation) this.loadingMore.set(false);
+		}
+	}
+
 	private async loadNewer(): Promise<void> {
 		const id = this.libraryId();
 		if (id === null || this.fetchingNewer) return;
 		this.fetchingNewer = true;
 		const generation = this.generation;
 		const after = this.seenNewest;
-		this.seenNewest = this.newestImageId();
+		const newest = this.newestImageId();
 		try {
 			const page = await this.service.page(id, this.query(), { after });
 			if (generation !== this.generation) return;
+			this.seenNewest = Math.max(this.seenNewest, newest);
 			const known = new Set([...this.images(), ...this.newer()].map((image) => image.id));
 			const fresh = page.images.filter((image) => !known.has(image.id));
 			if (page.next !== null) this.newerMore.set(true);
 			if (fresh.length > 0) this.newer.update((newer) => [...fresh, ...newer]);
-			if (this.newestImageId() > this.seenNewest) setTimeout(() => void this.loadNewer());
 		} catch {
 			return;
 		} finally {
 			this.fetchingNewer = false;
 		}
+		if (this.newestImageId() > this.seenNewest) void this.loadNewer();
 	}
 }

@@ -44,6 +44,15 @@ test('sorting and filtering the grid keeps the choice in its address', async ({ 
 	await expect(tiles.first()).toHaveAccessibleName(/^clip\.webm/);
 	await page.getByRole('button', { name: 'Animations' }).click();
 	await expect(tiles).toHaveCount(2);
+	await page.reload();
+	await expect(tiles).toHaveCount(2);
+
+	await page.getByRole('button', { name: 'Archived' }).click();
+
+	await expect(page).toHaveURL('/libraries/mixed?sort=resolution&media=animation,video&show=archived');
+	await expect(page.getByRole('heading', { name: 'No images match' })).toBeVisible();
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'No images match' })).toBeVisible();
 });
 
 test('the viewer steps through the grid in its order, plays a video, archives from the keyboard, and goes back to the same place in the grid', async ({ page, kura }) => {
@@ -79,6 +88,22 @@ test('the viewer steps through the grid in its order, plays a video, archives fr
 	await expect(page.getByRole('link', { name: 'photo-01.png' })).not.toBeInViewport();
 	await page.getByRole('button', { name: 'Archived' }).click();
 	await expect(page.getByRole('main').getByRole('link')).toHaveCount(1);
+});
+
+test("going back from an image opened from its address scrolls the grid to it, loading the pages it hadn't loaded", async ({ page, kura }) => {
+	const folder = await kura.folder('many');
+	await kura.images(folder, 'frame-%03d.png', 130);
+	await addLibrary(page, folder, 130);
+	const listed = (await (await page.request.get('/api/libraries/many/images?limit=500')).json()) as { images: { id: number; fileName: string }[] };
+	const deep = listed.images[120];
+	await page.goto(`/libraries/many/images/${deep.id}`);
+	await expect(page.getByRole('dialog').getByRole('heading', { name: deep.fileName })).toBeVisible();
+
+	await page.keyboard.press('Escape');
+
+	await expect(page).toHaveURL('/libraries/many');
+	await expect(page.getByRole('link', { name: deep.fileName })).toBeInViewport();
+	await expect(page.getByRole('link', { name: deep.fileName })).toBeFocused();
 });
 
 test('deleting images moves their files to the trash, and one that comes back is marked deleted before', async ({ page, kura }) => {

@@ -8,6 +8,7 @@ import { firstValueFrom } from 'rxjs';
 export interface PageRequest {
 	cursor?: string;
 	after?: number;
+	limit?: number;
 }
 
 function libraryUrl(libraryId: string): string {
@@ -22,6 +23,7 @@ export class ImagesService {
 		let params = browseApiParams(query);
 		if (request.cursor !== undefined) params = params.set('cursor', request.cursor);
 		if (request.after !== undefined) params = params.set('after', request.after);
+		if (request.limit !== undefined) params = params.set('limit', request.limit);
 		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params }));
 	}
 
