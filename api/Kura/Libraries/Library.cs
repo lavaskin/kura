@@ -29,6 +29,7 @@ public sealed class Library : IAsyncDisposable
 	{
 		Entry = entry;
 		Thumbnails = new Thumbnails(Path.Combine(KuraFolder, "thumbnails"));
+		Snapshots = new Snapshots(Path.Combine(KuraFolder, "backups"), DatabasePath, time, loggers.CreateLogger<Snapshots>());
 		_changes = changes;
 		_time = time;
 		_logger = loggers.CreateLogger<Library>();
@@ -46,6 +47,8 @@ public sealed class Library : IAsyncDisposable
 	public string DatabasePath => Path.Combine(KuraFolder, "library.db");
 
 	public Thumbnails Thumbnails { get; }
+
+	public Snapshots Snapshots { get; }
 
 	public LibraryStatus Status
 	{
@@ -100,6 +103,7 @@ public sealed class Library : IAsyncDisposable
 				return Unavailable(broken);
 			}
 
+			await Snapshots.MakeDailyIfDueAsync().WaitAsync(closing);
 			if (StartWatching() is { } unwatched)
 			{
 				return Unavailable(unwatched);
@@ -149,6 +153,7 @@ public sealed class Library : IAsyncDisposable
 		try
 		{
 			await _checkThere.DisposeAsync();
+			await Snapshots.DisposeAsync();
 			_watcher?.Dispose();
 			await _indexer.DisposeAsync();
 			SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(DatabasePath)));
@@ -165,8 +170,16 @@ public sealed class Library : IAsyncDisposable
 	{
 		try
 		{
+			bool existed = File.Exists(DatabasePath);
 			Directory.CreateDirectory(Thumbnails.Folder);
 			await using var db = OpenDb();
+			if (existed
+				&& (await db.Database.GetPendingMigrationsAsync(cancellation)).FirstOrDefault() is { } migration
+				&& await SnapshotBeforeAsync(migration, cancellation) is { } unsaved)
+			{
+				return unsaved;
+			}
+
 			await db.Database.MigrateAsync(cancellation);
 			await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellation);
 			await RefreshAsync(db, cancellation);
@@ -181,6 +194,20 @@ public sealed class Library : IAsyncDisposable
 		{
 			_logger.LogError(e, "Couldn't open the database of the library at {Root}", Root);
 			return $"the database in its {KuraFolderName} folder couldn't be opened.";
+		}
+	}
+
+	private async Task<string?> SnapshotBeforeAsync(string migration, CancellationToken cancellation)
+	{
+		try
+		{
+			await Snapshots.MakeBeforeMigrationAsync(migration, cancellation);
+			return null;
+		}
+		catch (Exception e) when (e is not OperationCanceledException)
+		{
+			_logger.LogError(e, "Couldn't snapshot the database of the library at {Root} before the migration {Migration}", Root, migration);
+			return $"kura couldn't make a snapshot of its database in {Snapshots.Folder} before upgrading it, so it hasn't upgraded it.";
 		}
 	}
 
@@ -205,9 +232,18 @@ public sealed class Library : IAsyncDisposable
 
 	private void CheckStillThere()
 	{
-		if (Status.State == LibraryState.Ready && WhyNotThere() is { } reason)
+		if (Status.State != LibraryState.Ready)
+		{
+			return;
+		}
+
+		if (WhyNotThere() is { } reason)
 		{
 			MarkUnavailable(reason);
+		}
+		else
+		{
+			_ = Snapshots.MakeDailyIfDueAsync();
 		}
 	}
 

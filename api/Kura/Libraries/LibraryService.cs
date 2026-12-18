@@ -60,6 +60,8 @@ public sealed class LibraryService(
 		return library;
 	}
 
+	public SnapshotListResponse Snapshots(string id) => Find(id).Snapshots.List();
+
 	public async Task<LibraryResponse> AddAsync(string? path, CancellationToken cancellation)
 	{
 		string folder = FolderFrom(path);

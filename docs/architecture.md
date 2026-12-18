@@ -35,8 +35,10 @@ A library is a folder of images. Everything kura keeps about it is in a `.kura/`
 |---|---|
 | `.kura/library.db` | Its SQLite database: an `image` for each picture, animation or video, told apart by its SHA-256, a `file` for each copy of one on disk (a path, size and modified time, whether it's missing, and why it couldn't be read), and a `deleted_image` for the hash of each image deleted |
 | `.kura/thumbnails/<ab>/<sha256>.webp` | Each image's thumbnail, fitting within 512×512 |
+| `.kura/backups/library-YYYY-MM-DD.db` | A snapshot of the database for each day kura had the library open, the last 14 kept |
+| `.kura/backups/library-before-<migration>.db` | A snapshot of the database from just before a migration upgraded it, the last 3 kept |
 
-The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_HOME/kura/`, or `Kura:ConfigFolder`): each one's id (its folder's name as a slug, used in the site's addresses), name and path. When kura starts, it opens every library on the list in the background: it applies any new migrations to its database, starts watching the folder, and walks it all once for what changed while kura wasn't running. A library whose folder or `.kura/library.db` isn't there (its disk unmounted, the folder moved), when it opens or while it's open, is unavailable until both are back, and asking for its images tries to open it again.
+The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_HOME/kura/`, or `Kura:ConfigFolder`): each one's id (its folder's name as a slug, used in the site's addresses), name and path. When kura starts, it opens every library on the list in the background: it applies any new migrations to its database (snapshotting it first), snapshots it if it has no snapshot for the day yet, starts watching the folder, and walks it all once for what changed while kura wasn't running. A library that stays open past midnight is snapshotted again for the new day. A library whose folder or `.kura/library.db` isn't there (its disk unmounted, the folder moved), when it opens or while it's open, is unavailable until both are back, and asking for its images tries to open it again.
 
 | Endpoint | What |
 |---|---|
@@ -52,6 +54,7 @@ The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_
 | `GET /api/libraries/{id}/thumbnails/{sha256}` | An image's thumbnail |
 | `POST /api/libraries/{id}/files/{fileId}/show-in-folder` | Asks the desktop's file manager to show a file in its folder |
 | `GET /api/libraries/{id}/unreadable` | The files kura couldn't read, and why |
+| `GET /api/libraries/{id}/snapshots` | Its snapshots' folder, how many of each kind are kept, the day the last daily snapshot failed and why (until a later one is made), and each snapshot's file name, kind, time made and size, newest first. It doesn't open the library, so an unavailable library's are listed too |
 | `GET /api/events` | A server-sent events stream of every library's status whenever it changes, which the site keeps its list of libraries from |
 
 ### Indexing

@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpStatusCode, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { Indexing, Library, UnreadableFile } from '@app/models/library';
+import { Indexing, Library, SnapshotList, UnreadableFile } from '@app/models/library';
 import { API } from '@app/shared/api';
 import { firstValueFrom } from 'rxjs';
 
@@ -58,6 +58,10 @@ export class LibrariesService {
 
 	unreadable(id: string): Promise<UnreadableFile[]> {
 		return firstValueFrom(this.http.get<UnreadableFile[]>(`${API}/libraries/${encodeURIComponent(id)}/unreadable`));
+	}
+
+	snapshots(id: string): Promise<SnapshotList> {
+		return firstValueFrom(this.http.get<SnapshotList>(`${API}/libraries/${encodeURIComponent(id)}/snapshots`));
 	}
 
 	async nameOf(id: string): Promise<string | null> {

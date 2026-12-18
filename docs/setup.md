@@ -81,6 +81,22 @@ ls ~/.local/share/kura/logs                      # the deploys that built or swi
 
 It switches `current` to the newest earlier release that has run, skipping any it has gone back from before, and restarts kura with that release's units. It holds the newest commit on `main`, so the timer doesn't deploy it again until `main` moves on. Delete `~/.local/share/kura/held` to let it. If the release it goes back to doesn't start, kura goes back to the one it was on, and nothing is held.
 
+### Restoring a snapshot
+
+kura keeps snapshots of each library's database in the library's `.kura/backups/` folder: one for each day it had the library open (`library-YYYY-MM-DD.db`, the last 14) and one from just before each upgrade of the database (`library-before-<migration>.db`, the last 3). The library's settings page lists them. To put one back:
+
+```sh
+systemctl --user stop kura-deploy.timer kura
+cd <library>/.kura
+mv library.db library.db.replaced
+[ -e library.db-wal ] && mv library.db-wal library.db.replaced-wal
+[ -e library.db-shm ] && mv library.db-shm library.db.replaced-shm
+cp backups/library-2026-12-18.db library.db
+systemctl --user start kura kura-deploy.timer
+```
+
+The deploy timer is stopped too, so a deploy can't start kura partway through. The `-wal` and `-shm` files belong to the database being replaced: left in place, SQLite would apply them to the snapshot. Moved with it, `library.db.replaced` keeps any writes still in its WAL, so it can be put back the same way. Images added to the folder since the snapshot are found again when kura opens the library; their tags since then are lost. A snapshot from before an upgrade only stays as it was if kura is [rolled back](#rolling-back) to the release before that upgrade first: otherwise kura upgrades it again when it opens it. Delete `library.db.replaced` and its `-wal` and `-shm` once the library looks right.
+
 ### Uninstalling
 
 ```sh

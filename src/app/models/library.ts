@@ -22,3 +22,25 @@ export interface UnreadableFile {
 	path: string;
 	reason: string;
 }
+
+export type SnapshotKind = 'daily' | 'beforeMigration';
+
+export interface Snapshot {
+	fileName: string;
+	kind: SnapshotKind;
+	madeAt: string;
+	size: number;
+}
+
+export interface SnapshotFailure {
+	day: string;
+	reason: string;
+}
+
+export interface SnapshotList {
+	folder: string;
+	dailyKept: number;
+	beforeMigrationKept: number;
+	dailyFailure: SnapshotFailure | null;
+	snapshots: Snapshot[];
+}

@@ -109,6 +109,7 @@ Everything you can click or type in shows a focus ring when it's reached by the 
   | file | a copy of an image on disk | |
   | inbox | where new images land until they're sorted; the rest are archived | |
   | tag | a name an image is tagged with | label, keyword |
+  | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
   | trash | the desktop's trash, where deleting an image sends its files | bin, recycle bin |
 
 - **Delete** means sending an image's files to the trash: kura never deletes a file outright, and its words never suggest it might. An image whose contents come back after being deleted is "Deleted before".

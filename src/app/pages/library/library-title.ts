@@ -2,5 +2,13 @@ import { inject } from '@angular/core';
 import { ResolveFn } from '@angular/router';
 import { LibrariesService } from '@app/services/libraries.service';
 
-export const libraryTitle: ResolveFn<string> = async (route) =>
-	(await inject(LibrariesService).nameOf(route.paramMap.get('id') ?? '')) ?? 'Library not found';
+function titleFrom(page: (name: string) => string): ResolveFn<string> {
+	return async (route) => {
+		const name = await inject(LibrariesService).nameOf(route.paramMap.get('id') ?? '');
+		return name === null ? 'Library not found' : page(name);
+	};
+}
+
+export const libraryTitle = titleFrom((name) => name);
+
+export const librarySettingsTitle = titleFrom((name) => `${name} settings`);
