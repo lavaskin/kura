@@ -13,15 +13,14 @@ import {
 	signal,
 	untracked,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-images-dialog';
 import { LoadError } from '@app/components/load-error/load-error';
 import { ImageDetails, ImageFile, LibraryImage } from '@app/models/library-image';
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
 import { apiErrorMessage } from '@app/shared/api';
-import { browseQueryFrom, browseQueryKey, BrowseQuery } from '@app/shared/browse-query';
+import { BrowseQuery } from '@app/shared/browse-query';
 import { onShortcut } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -37,15 +36,12 @@ import {
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { ImageInfo } from './image-info';
+import { ViewerState } from './viewer-state';
 import { FIT, panned, Point, View, zoomedAt } from './zoom';
 
 const INFO_KEY = 'kura.viewerInfo';
 const ZOOM_STEP = 1.25;
 const CENTRE: Point = { x: 0, y: 0 };
-
-interface ViewerState {
-	fromGrid?: boolean;
-}
 
 @Component({
 	selector: 'kura-image-page',
@@ -81,10 +77,7 @@ export class ImagePage {
 	private readonly router = inject(Router);
 	private readonly location = inject(Location);
 	private readonly deleteImages = injectDeleteImages();
-	private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
-	private readonly query = computed(() => browseQueryFrom(this.queryParams()), {
-		equal: (a, b) => browseQueryKey(a) === browseQueryKey(b),
-	});
+	private readonly query = this.list.query;
 
 	protected readonly details = signal<ImageDetails | null>(null);
 	protected readonly error = signal<unknown>(null);

@@ -18,6 +18,7 @@ import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LoadError } from '@app/components/load-error/load-error';
 import { LibraryImage } from '@app/models/library-image';
+import { FROM_GRID } from '@app/pages/image/viewer-state';
 import { ImagesService } from '@app/services/images.service';
 import { CountPipe } from '@app/shared/count-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
@@ -72,7 +73,7 @@ export class ImageGrid {
 	private readonly renderedRange = signal<ListRange | null>(null);
 	private readonly focusing = signal<number | null>(null);
 
-	protected readonly fromGrid = { fromGrid: true };
+	protected readonly fromGrid = FROM_GRID;
 
 	protected readonly placeholders = Array.from({ length: 30 }, (_, i) => i);
 	protected readonly columns = computed(() =>
@@ -163,11 +164,11 @@ export class ImageGrid {
 		onShortcut((event) => {
 			if (this.list.viewerOpen() || !this.list.loaded()) return false;
 			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
-				this.list.selectAll();
+				this.list.selection.selectAll();
 				return true;
 			}
-			if (event.key === 'Escape' && this.list.selected().size > 0) {
-				this.list.clearSelection();
+			if (event.key === 'Escape' && this.list.selection.ids().size > 0) {
+				this.list.selection.clear();
 				return true;
 			}
 			if (event.key === 'Delete' && this.list.selectedImages().length > 0) {
@@ -187,10 +188,10 @@ export class ImageGrid {
 	protected clicked(event: MouseEvent, image: LibraryImage): void {
 		if (event.ctrlKey || event.metaKey) {
 			event.preventDefault();
-			this.list.toggle(image.id);
+			this.list.selection.toggle(image.id);
 		} else if (event.shiftKey) {
 			event.preventDefault();
-			this.list.selectRange(image.id);
+			this.list.selection.extendTo(image.id);
 		}
 	}
 

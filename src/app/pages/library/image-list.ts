@@ -7,6 +7,7 @@ import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { browseQueryFrom, browseQueryKey } from '@app/shared/browse-query';
+import { Selection } from './selection';
 
 @Injectable()
 export class ImageList {
@@ -31,8 +32,8 @@ export class ImageList {
 	private readonly next = signal<string | null>(null);
 	readonly more = computed(() => this.next() !== null);
 
-	readonly selected = signal<ReadonlySet<number>>(new Set());
-	readonly selectedImages = computed(() => this.images().filter((image) => this.selected().has(image.id)));
+	readonly selection = new Selection(() => this.images().map((image) => image.id));
+	readonly selectedImages = computed(() => this.images().filter((image) => this.selection.ids().has(image.id)));
 	readonly viewerOpen = signal(false);
 	readonly lastViewed = signal<number | null>(null);
 	readonly acting = signal(false);
@@ -43,7 +44,6 @@ export class ImageList {
 	private seenNewest = 0;
 	private fetchingNewer = false;
 	private refreshing = false;
-	private anchor: number | null = null;
 
 	constructor() {
 		effect(() => {
@@ -77,7 +77,7 @@ export class ImageList {
 		this.loadingMore.set(false);
 		this.newer.set([]);
 		this.newerMore.set(false);
-		this.clearSelection();
+		this.selection.clear();
 		try {
 			const page = await this.service.page(id, query);
 			if (generation !== this.generation) return;
@@ -135,36 +135,6 @@ export class ImageList {
 		}
 	}
 
-	toggle(id: number): void {
-		this.anchor = id;
-		this.selected.update((selected) => {
-			const next = new Set(selected);
-			if (!next.delete(id)) next.add(id);
-			return next;
-		});
-	}
-
-	selectRange(id: number): void {
-		const images = this.images();
-		const from = images.findIndex((image) => image.id === this.anchor);
-		const to = images.findIndex((image) => image.id === id);
-		if (from < 0 || to < 0) {
-			this.toggle(id);
-			return;
-		}
-		const range = images.slice(Math.min(from, to), Math.max(from, to) + 1).map((image) => image.id);
-		this.selected.update((selected) => new Set([...selected, ...range]));
-	}
-
-	selectAll(): void {
-		this.selected.set(new Set(this.images().map((image) => image.id)));
-	}
-
-	clearSelection(): void {
-		this.selected.set(new Set());
-		this.anchor = null;
-	}
-
 	async archive(ids: readonly number[], archived: boolean): Promise<void> {
 		const id = this.libraryId();
 		if (id === null) return;
@@ -182,7 +152,7 @@ export class ImageList {
 		this.acting.set(true);
 		try {
 			await this.archive(this.selectedImages().map((image) => image.id), archived);
-			this.clearSelection();
+			this.selection.clear();
 		} catch (error) {
 			this.actionError.set(apiErrorMessage(error));
 		} finally {
@@ -209,7 +179,7 @@ export class ImageList {
 		const gone = new Set(ids);
 		this.images.update((images) => images.filter((image) => !gone.has(image.id)));
 		this.newer.update((images) => images.filter((image) => !gone.has(image.id)));
-		this.selected.update((selected) => new Set([...selected].filter((id) => !gone.has(id))));
+		this.selection.remove(ids);
 	}
 
 	private async loadNewer(): Promise<void> {

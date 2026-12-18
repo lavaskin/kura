@@ -39,7 +39,7 @@
 			[style.height.px]="rowHeight()"
 		>
 			@for (image of row.images; track image.id) {
-				@let selected = list.selected().has(image.id);
+				@let selected = list.selection.ids().has(image.id);
 				<a
 					class="relative overflow-hidden rounded-md bg-card outline-none ring-inset focus-visible:ring-3 focus-visible:ring-ring/50"
 					[class.ring-3]="selected"
