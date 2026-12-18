@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 
 namespace Kura.Libraries;
 
-public sealed class LibraryList(IOptions<KuraOptions> options)
+public sealed class LibraryList(IOptions<KuraOptions> options, TimeProvider time, ILogger<LibraryList> logger)
 {
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -16,8 +16,18 @@ public sealed class LibraryList(IOptions<KuraOptions> options)
 			return [];
 		}
 
-		var saved = JsonSerializer.Deserialize<SavedList>(File.ReadAllText(_file), Json);
-		return saved?.Libraries ?? [];
+		try
+		{
+			var saved = JsonSerializer.Deserialize<SavedList>(File.ReadAllText(_file), Json);
+			return saved?.Libraries?.Where(entry => entry is { Id.Length: > 0, Path.Length: > 0 }).ToList() ?? [];
+		}
+		catch (JsonException e)
+		{
+			string aside = $"{_file}.unreadable-{time.GetUtcNow():yyyyMMddHHmmss}";
+			File.Move(_file, aside);
+			logger.LogError(e, "Couldn't read the list of libraries, so kura starts with none. The list is kept at {Aside}; adding a library again picks up its .kura folder as it was.", aside);
+			return [];
+		}
 	}
 
 	public void Save(IReadOnlyList<LibraryEntry> libraries)
@@ -28,5 +38,5 @@ public sealed class LibraryList(IOptions<KuraOptions> options)
 		File.Move(next, _file, overwrite: true);
 	}
 
-	private sealed record SavedList(IReadOnlyList<LibraryEntry> Libraries);
+	private sealed record SavedList(IReadOnlyList<LibraryEntry>? Libraries);
 }

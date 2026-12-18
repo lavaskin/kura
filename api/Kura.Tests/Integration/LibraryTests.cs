@@ -101,6 +101,19 @@ public sealed class LibraryTests : IAsyncLifetime
 		Assert.True(File.Exists(Path.Combine(folder, ".kura", "library.db")));
 	}
 
+	[Fact]
+	public async Task A_list_of_libraries_that_cant_be_read_is_set_aside_and_kura_starts_with_none_rather_than_not_starting()
+	{
+		using var config = new TempFolder();
+		File.WriteAllText(Path.Combine(config.Path, "libraries.json"), "{ not json");
+		await using var kura = new KuraApp(config.Path);
+
+		var listed = await kura.Client.GetFromJsonAsync<List<LibraryResponse>>("/api/libraries", KuraApp.Json);
+
+		Assert.Empty(listed!);
+		Assert.Single(Directory.GetFiles(config.Path, "libraries.json.unreadable-*"));
+	}
+
 	public Task InitializeAsync() => Task.CompletedTask;
 
 	public async Task DisposeAsync()
