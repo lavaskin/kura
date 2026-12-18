@@ -3,10 +3,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Kura.Desktop;
 using Kura.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Kura.Tests.Integration;
 
@@ -23,7 +25,7 @@ public sealed class KuraApp : IAsyncDisposable
 	private readonly KuraFactory _factory = new();
 	private readonly WebApplicationFactory<Program> _app;
 
-	public KuraApp(string? configFolder = null, string? pauseCommand = null, TimeProvider? time = null)
+	public KuraApp(string? configFolder = null, string? pauseCommand = null, TimeProvider? time = null, string? sessionBus = null)
 	{
 		_app = _factory.WithWebHostBuilder(builder =>
 		{
@@ -40,6 +42,11 @@ public sealed class KuraApp : IAsyncDisposable
 			if (time is not null)
 			{
 				builder.ConfigureTestServices(services => services.AddSingleton(time));
+			}
+
+			if (sessionBus is not null)
+			{
+				builder.UseSetting(FolderPicker.SessionBusSetting, sessionBus);
 			}
 		});
 		Client = _app.CreateClient();
@@ -61,6 +68,8 @@ public sealed class KuraApp : IAsyncDisposable
 		(await Client.GetFromJsonAsync<LibraryResponse>($"/api/libraries/{id}", Json))!;
 
 	public string TrashFolder => _factory.TrashFolder;
+
+	public void StopApplication() => _app.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
 
 	public async Task<List<ImageResponse>> Images(string libraryId, string query = "")
 	{

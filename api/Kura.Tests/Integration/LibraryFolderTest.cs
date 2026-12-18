@@ -23,9 +23,9 @@ public abstract class LibraryFolderTest : IAsyncLifetime
 		_config.Dispose();
 	}
 
-	protected KuraApp Start(string? pauseCommand = null, TimeProvider? time = null)
+	protected KuraApp Start(string? pauseCommand = null, TimeProvider? time = null, string? sessionBus = null)
 	{
-		var app = new KuraApp(_config.Path, pauseCommand, time);
+		var app = new KuraApp(_config.Path, pauseCommand, time, sessionBus);
 		_apps.Add(app);
 		return app;
 	}

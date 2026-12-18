@@ -179,13 +179,7 @@ public sealed class LibraryService(
 			throw Refused("choose a folder.");
 		}
 
-		folder = FolderPaths.ExpandHome(folder, FolderPaths.Home);
-		if (!Path.IsPathFullyQualified(folder))
-		{
-			throw Refused("give the folder's full path, starting with / or ~.");
-		}
-
-		return Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+		return FolderPaths.FromTyped(folder) ?? throw Refused("give the folder's full path, starting with / or ~.");
 	}
 
 	private void RefuseUnlessAddable(string folder)

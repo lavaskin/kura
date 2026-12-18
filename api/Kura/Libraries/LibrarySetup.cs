@@ -18,6 +18,7 @@ public static class LibrarySetup
 		services.AddHostedService(provider => provider.GetRequiredService<LibraryService>());
 		services.AddSingleton<Trash>();
 		services.AddSingleton<FileManager>();
+		services.AddSingleton<FolderPicker>();
 		services.AddSingleton<ImageService>();
 		return services;
 	}

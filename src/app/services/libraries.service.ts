@@ -1,8 +1,8 @@
 import { HttpClient, HttpErrorResponse, HttpStatusCode, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { Indexing, Library, SnapshotList, UnreadableFile } from '@app/models/library';
+import { ChosenFolder, Indexing, Library, SnapshotList, UnreadableFile } from '@app/models/library';
 import { API } from '@app/shared/api';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map, Observable } from 'rxjs';
 
 const LIBRARIES_EVENT = 'libraries';
 const RECONNECT_AFTER_MS = 3000;
@@ -54,6 +54,10 @@ export class LibrariesService {
 	async remove(id: string): Promise<void> {
 		await firstValueFrom(this.http.delete(`${API}/libraries/${encodeURIComponent(id)}`));
 		this.changeList((libraries) => libraries.filter((library) => library.id !== id));
+	}
+
+	chooseFolder(from: string): Observable<string | null> {
+		return this.http.post<ChosenFolder>(`${API}/folders/choose`, { from }).pipe(map((chosen) => chosen.path));
 	}
 
 	unreadable(id: string): Promise<UnreadableFile[]> {

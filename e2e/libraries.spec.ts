@@ -3,18 +3,27 @@ import { rename } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from './fixtures';
 
-test('adding a folder as a library shows its images, and a file put in the folder while it is open appears', async ({ page, kura }) => {
+test('adding a folder as a library, typed or chosen in the folder picker, shows its images, and a file put in the folder while it is open appears', async ({ page, kura }) => {
 	const folder = await kura.folder('Holiday');
 	await kura.image(folder, 'beach.png', 'red');
 	await kura.image(folder, 'evening/dusk.jpg', 'orange');
+	let startedIn: unknown;
+	await page.route('**/api/folders/choose', async (route) => {
+		startedIn = route.request().postDataJSON().from;
+		await route.fulfill({ json: { path: folder } });
+	});
 	await page.goto('/');
 
 	await page.getByRole('button', { name: 'Add a library' }).click();
 	await page.getByLabel('Folder').fill(`${folder}-typo`);
 	await page.getByRole('button', { name: 'Add library' }).click();
 	await expect(page.getByRole('dialog')).toContainText(`there's no folder at ${folder}-typo`);
-	await page.getByLabel('Folder').fill(folder);
-	await page.getByRole('button', { name: 'Add library' }).click();
+	await page.getByRole('button', { name: 'Choose…' }).click();
+	await expect(page.getByLabel('Folder')).toHaveValue(folder);
+	expect(startedIn).toBe(`${folder}-typo`);
+	await expect(page.getByRole('dialog')).not.toContainText("there's no folder");
+	await expect(page.getByRole('button', { name: 'Add library' })).toBeFocused();
+	await page.keyboard.press('Enter');
 
 	await expect(page).toHaveURL('/libraries/holiday');
 	await expect(page).toHaveTitle('Holiday | kura');

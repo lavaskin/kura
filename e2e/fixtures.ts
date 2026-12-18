@@ -37,6 +37,7 @@ class KuraProcess implements Kura {
 		const settings = ['--Kura:ConfigFolder', path.join(this.work, 'config'), '--Kura:TrashFolder', this.trash];
 		const app = spawn('./Kura', ['--urls', `http://127.0.0.1:${port}`, ...settings], {
 			cwd: APP,
+			env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: '' },
 			stdio: ['ignore', 'pipe', 'inherit'],
 		});
 		this.app = app;

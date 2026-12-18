@@ -4,6 +4,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Choose a library's folder in the desktop's own folder picker, from Choose… in the add library dialog, rather than typing its path (#38).
+
 ## [0.2.0] - 2026-12-18
 
 ### Added
