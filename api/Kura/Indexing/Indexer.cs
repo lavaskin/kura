@@ -205,6 +205,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		{
 			await pass.CancelAsync();
 			library.SetProgress(null);
+			Malloc.Trim();
 		}
 	}
 

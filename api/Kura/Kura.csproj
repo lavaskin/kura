@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <RootNamespace>Kura</RootNamespace>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
