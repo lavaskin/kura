@@ -1,5 +1,6 @@
 using Kura.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace Kura.Http;
 
@@ -10,7 +11,11 @@ public static class ApiErrors
 	private const string Unexpected = "Couldn't do that: something went wrong in kura.";
 
 	public static IMvcBuilder AddApiErrors(this IMvcBuilder mvc) => mvc
-		.AddMvcOptions(options => options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true)
+		.AddMvcOptions(options =>
+		{
+			options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+			options.Filters.Add<Refusals>();
+		})
 		.ConfigureApiBehaviorOptions(options =>
 		{
 			options.SuppressMapClientErrors = true;
@@ -46,4 +51,16 @@ public static class ApiErrors
 		StatusCodes.Status415UnsupportedMediaType => "The request couldn't be read.",
 		_ => Unexpected,
 	};
+
+	private sealed class Refusals : IExceptionFilter
+	{
+		public void OnException(ExceptionContext context)
+		{
+			if (context.Exception is RefusedException refused)
+			{
+				context.Result = new ObjectResult(new ErrorResponse(refused.Message)) { StatusCode = refused.Status };
+				context.ExceptionHandled = true;
+			}
+		}
+	}
 }

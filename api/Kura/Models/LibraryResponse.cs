@@ -1,0 +1,12 @@
+namespace Kura.Models;
+
+public sealed record LibraryResponse(
+	string Id,
+	string Name,
+	string Path,
+	LibraryState State,
+	string? Error,
+	int ImageCount,
+	int UnreadableCount,
+	IndexingResponse? Indexing,
+	long Revision);

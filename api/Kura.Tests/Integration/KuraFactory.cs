@@ -8,6 +8,7 @@ public sealed class KuraFactory : WebApplicationFactory<Program>
 	public const string IndexMarker = "kura-test-index";
 
 	private readonly TempFolder _webRoot = new();
+	private readonly TempFolder _config = new();
 
 	public KuraFactory()
 	{
@@ -18,6 +19,7 @@ public sealed class KuraFactory : WebApplicationFactory<Program>
 	{
 		builder.UseEnvironment("Testing");
 		builder.UseWebRoot(_webRoot.Path);
+		builder.UseSetting("Kura:ConfigFolder", _config.Path);
 	}
 
 	protected override void Dispose(bool disposing)
@@ -26,6 +28,7 @@ public sealed class KuraFactory : WebApplicationFactory<Program>
 		if (disposing)
 		{
 			_webRoot.Dispose();
+			_config.Dispose();
 		}
 	}
 }

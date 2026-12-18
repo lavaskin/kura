@@ -1,0 +1,234 @@
+using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
+using Kura.Http;
+using Kura.Indexing;
+using Kura.Models;
+
+namespace Kura.Libraries;
+
+public sealed class LibraryService(
+	LibraryList list,
+	IServiceProvider services,
+	PauseGate pause,
+	LibraryChanges changes,
+	TimeProvider time) : IHostedService
+{
+	private static readonly TimeSpan ChangesAtMostEvery = TimeSpan.FromMilliseconds(250);
+
+	private readonly SemaphoreSlim _editing = new(1, 1);
+	private ImmutableArray<Library> _open = [];
+
+	public Task StartAsync(CancellationToken cancellationToken)
+	{
+		pause.Changed += changes.Notify;
+		_open = [.. list.Load().Select(Create)];
+		foreach (var library in _open)
+		{
+			_ = library.OpenAsync(CancellationToken.None);
+		}
+
+		return Task.CompletedTask;
+	}
+
+	public async Task StopAsync(CancellationToken cancellationToken)
+	{
+		pause.Changed -= changes.Notify;
+		var open = _open;
+		_open = [];
+		foreach (var library in open)
+		{
+			await library.DisposeAsync();
+		}
+	}
+
+	public IReadOnlyList<LibraryResponse> List() => [.. _open.Select(Respond)];
+
+	public LibraryResponse Get(string id) => Respond(Find(id));
+
+	public Library Find(string id) =>
+		_open.FirstOrDefault(library => library.Entry.Id == id) ?? throw RefusedException.NotFound("Couldn't find that library.");
+
+	public async Task<Library> FindOpenAsync(string id, CancellationToken cancellation)
+	{
+		var library = Find(id);
+		if (library.Status.State != LibraryState.Ready && await library.OpenAsync(cancellation) is { } reason)
+		{
+			throw RefusedException.Conflict($"Couldn't open the library: {reason}");
+		}
+
+		return library;
+	}
+
+	public async Task<LibraryResponse> AddAsync(string? path, CancellationToken cancellation)
+	{
+		string folder = FolderFrom(path);
+		await _editing.WaitAsync(cancellation);
+		try
+		{
+			if (File.Exists(folder))
+			{
+				throw Refused($"{folder} is a file, not a folder.");
+			}
+
+			if (!Directory.Exists(folder))
+			{
+				throw Refused($"there's no folder at {folder}.");
+			}
+
+			foreach (var other in _open)
+			{
+				if (other.Root == folder)
+				{
+					throw Refused($"{folder} is already a library.", StatusCodes.Status409Conflict);
+				}
+
+				if (IsInside(folder, other.Root))
+				{
+					throw Refused($"{folder} is inside the library {other.Entry.Name}.", StatusCodes.Status409Conflict);
+				}
+
+				if (IsInside(other.Root, folder))
+				{
+					throw Refused($"{folder} holds the library {other.Entry.Name}.", StatusCodes.Status409Conflict);
+				}
+			}
+
+			if (!CanWrite(folder))
+			{
+				throw Refused($"kura can't write to {folder}, and it needs to make a {Library.KuraFolderName} folder there.");
+			}
+
+			string name = Path.GetFileName(folder) is { Length: > 0 } last ? last : folder;
+			var library = Create(new LibraryEntry(Slug.Unique(name, _open.Select(l => l.Entry.Id)), name, folder));
+			if (await library.OpenAsync(cancellation) is { } reason)
+			{
+				await library.DisposeAsync();
+				throw Refused(reason);
+			}
+
+			var next = _open.Add(library);
+			try
+			{
+				list.Save([.. next.Select(l => l.Entry)]);
+			}
+			catch
+			{
+				await library.DisposeAsync();
+				throw;
+			}
+
+			_open = next;
+			changes.Notify();
+			return Respond(library);
+		}
+		finally
+		{
+			_editing.Release();
+		}
+	}
+
+	public async Task RemoveAsync(string id, CancellationToken cancellation)
+	{
+		await _editing.WaitAsync(cancellation);
+		try
+		{
+			var library = Find(id);
+			var next = _open.Remove(library);
+			list.Save([.. next.Select(l => l.Entry)]);
+			_open = next;
+			changes.Notify();
+			await library.DisposeAsync();
+		}
+		finally
+		{
+			_editing.Release();
+		}
+	}
+
+	public async IAsyncEnumerable<IReadOnlyList<LibraryResponse>> WatchAsync([EnumeratorCancellation] CancellationToken cancellation)
+	{
+		while (true)
+		{
+			var next = changes.Next;
+			yield return List();
+			if (!await NextChangeAsync(next, cancellation))
+			{
+				yield break;
+			}
+		}
+	}
+
+	private async Task<bool> NextChangeAsync(Task next, CancellationToken cancellation)
+	{
+		try
+		{
+			await next.WaitAsync(cancellation);
+			await Task.Delay(ChangesAtMostEvery, time, cancellation);
+			return true;
+		}
+		catch (OperationCanceledException)
+		{
+			return false;
+		}
+	}
+
+	private Library Create(LibraryEntry entry) => ActivatorUtilities.CreateInstance<Library>(services, entry);
+
+	private LibraryResponse Respond(Library library)
+	{
+		var status = library.Status;
+		return new LibraryResponse(
+			library.Entry.Id,
+			library.Entry.Name,
+			library.Entry.Path,
+			status.State,
+			status.Error,
+			status.ImageCount,
+			status.UnreadableCount,
+			status.Indexing is { } progress ? new IndexingResponse(progress.Done, progress.Found, pause.Paused) : null,
+			status.Revision);
+	}
+
+	private static string FolderFrom(string? path)
+	{
+		string folder = path?.Trim() ?? "";
+		if (folder.Length == 0)
+		{
+			throw Refused("choose a folder.");
+		}
+
+		if (folder == "~" || folder.StartsWith("~/", StringComparison.Ordinal))
+		{
+			folder = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), folder[1..]);
+		}
+
+		if (!Path.IsPathFullyQualified(folder))
+		{
+			throw Refused("give the folder's full path, starting with / or ~.");
+		}
+
+		return Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+	}
+
+	private static bool IsInside(string folder, string other) =>
+		folder.StartsWith(other.EndsWith('/') ? other : $"{other}/", StringComparison.Ordinal);
+
+	private static bool CanWrite(string folder)
+	{
+		try
+		{
+			string kura = Directory.CreateDirectory(Path.Combine(folder, Library.KuraFolderName)).FullName;
+			string probe = Path.Combine(kura, $".write-test-{Guid.NewGuid():N}");
+			File.WriteAllBytes(probe, []);
+			File.Delete(probe);
+			return true;
+		}
+		catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+		{
+			return false;
+		}
+	}
+
+	private static RefusedException Refused(string reason, int status = StatusCodes.Status400BadRequest) =>
+		new(status, $"Couldn't add the library: {reason}");
+}
