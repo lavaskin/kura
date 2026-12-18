@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text;
 using Microsoft.Extensions.Options;
 
 namespace Kura.Desktop;
@@ -32,7 +33,14 @@ public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 		string? mountPoint = Mounts.MountPointOf(Path.GetDirectoryName(file)!);
 		if (mountPoint is null || mountPoint == Mounts.MountPointOf(home))
 		{
-			return MoveInto(home, file, file);
+			try
+			{
+				return MoveInto(home, file, file);
+			}
+			catch (CrossDeviceException e)
+			{
+				throw new NoTrashException(mountPoint ?? Path.GetDirectoryName(file)!, e);
+			}
 		}
 
 		IOException? unusable = null;
@@ -48,7 +56,14 @@ public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 				continue;
 			}
 
-			return MoveInto(trash, file, Path.GetRelativePath(mountPoint, file));
+			try
+			{
+				return MoveInto(trash, file, Path.GetRelativePath(mountPoint, file));
+			}
+			catch (CrossDeviceException e)
+			{
+				unusable = e;
+			}
 		}
 
 		throw new NoTrashException(mountPoint, unusable!);
@@ -98,7 +113,7 @@ public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 			string trashed = Path.Combine(files, name);
 			try
 			{
-				File.Move(file, trashed, overwrite: true);
+				Rename(file, trashed);
 				return trashed;
 			}
 			catch
@@ -107,6 +122,23 @@ public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 				throw;
 			}
 		}
+	}
+
+	private static void Rename(string from, string to)
+	{
+		if (rename(Encoding.UTF8.GetBytes($"{from}\0"), Encoding.UTF8.GetBytes($"{to}\0")) == 0)
+		{
+			return;
+		}
+
+		int error = Marshal.GetLastPInvokeError();
+		throw error switch
+		{
+			Errno.CrossDevice => new CrossDeviceException(from, to),
+			Errno.NotPermitted or Errno.AccessDenied => new UnauthorizedAccessException($"kura isn't allowed to move {from} to {to}."),
+			Errno.NoSuchFile => new FileNotFoundException($"There's no file at {from}.", from),
+			_ => new IOException($"Couldn't move {from} to {to}: {Marshal.GetPInvokeErrorMessage(error)}", error),
+		};
 	}
 
 	private static bool TryCreate(string path, string contents)
@@ -132,4 +164,18 @@ public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 
 	[DllImport("libc")]
 	private static extern uint getuid();
+
+	[DllImport("libc", SetLastError = true)]
+	private static extern int rename(byte[] from, byte[] to);
+
+	private static class Errno
+	{
+		public const int NotPermitted = 1;
+		public const int NoSuchFile = 2;
+		public const int AccessDenied = 13;
+		public const int CrossDevice = 18;
+	}
+
+	private sealed class CrossDeviceException(string from, string to)
+		: IOException($"{from} and {to} are on different devices, so moving it would copy it");
 }
