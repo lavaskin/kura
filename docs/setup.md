@@ -20,7 +20,7 @@ Settings are in `api/Kura/appsettings.json` (the published app's address in `app
 |---|---|---|
 | `Urls` | Where the app listens. Keep it on `127.0.0.1`: kura has no sign-in (ADR 0002). | `http://127.0.0.1:5080`, or `5081` under `npm run api` |
 | `AllowedHosts` | The host names a request may be addressed to. Keep it to the machine's own: it's what stops a web page reaching kura by DNS rebinding (ADR 0002). | `localhost;127.0.0.1` |
-| `Kura:ConfigFolder` | The folder kura keeps its list of libraries in (`libraries.json`). The tests point it at a temporary folder. | `$XDG_CONFIG_HOME/kura`, or `~/.config/kura` |
+| `Kura:ConfigFolder` | The folder kura keeps its list of libraries in (`libraries.json`); it can start with `~/`. The tests point it at a temporary folder. | `$XDG_CONFIG_HOME/kura`, or `~/.config/kura`; `~/.config/kura-development` under `npm run api` (`appsettings.Development.json`) |
 | `Kura:PauseCommand` | A command run (with `sh -c`) before indexing each file, at most every 2 seconds: while it exits 0, indexing waits. The installed service gets it from `KURA_PAUSE_COMMAND` ([Deploy settings](#deploy-settings)). | None: indexing never waits |
 
 ## What kura needs on the machine

@@ -29,6 +29,6 @@ public static class IndexableFiles
 
 	public static bool IsHidden(ReadOnlySpan<char> name) => name.Length > 0 && name[0] == '.';
 
-	public static bool IsInHiddenFolderOrHidden(string relativePath) =>
+	public static bool IsHiddenPath(string relativePath) =>
 		relativePath.Split('/').Any(segment => IsHidden(segment));
 }

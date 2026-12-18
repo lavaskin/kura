@@ -10,6 +10,10 @@ There's one SQLite database per library, `.kura/library.db`, rather than one for
 
 `libraries.json` in `$XDG_CONFIG_HOME/kura/` (or `Kura:ConfigFolder`) has each library's id, name and path. The id is the folder's name as a slug (`blue-archive`, then `blue-archive-2`), so the address of a library reads as what it is, and it's kept when the library is renamed. It's written to a new file and renamed over the old, so a crash never leaves half a list. A list that can't be read is moved aside (`libraries.json.unreadable-<time>`) and kura starts with none, rather than not starting: a deploy would otherwise blame the new release for it and roll back. Nothing is lost, since each library's data is in its own `.kura/`. `api/Kura/Libraries/LibraryList.cs`, `api/Kura/Libraries/Slug.cs`
 
+## Development keeps its own list of libraries
+
+`npm run api` runs in the Development environment, whose settings point the config folder at `~/.config/kura-development/` rather than the installed kura's. kura opens every library on its list when it starts and applies its migrations, so a branch sharing the installed app's list would upgrade the real libraries' databases with migrations that may never be released, and two processes would index the same folders at once. `api/Kura/appsettings.Development.json`, `api/Kura/KuraOptions.cs`
+
 ## A folder can't be inside another library or hold one
 
 Two libraries over the same files would index them twice, with two sets of tags that disagree, and the outer library's `.kura/` would be walked as the inner's. So adding refuses a folder inside a listed library or holding one, as well as one that's already listed. Only the list is checked, not the disk for other `.kura/` folders: walking a home folder looking for them would take minutes. `api/Kura/Libraries/LibraryService.cs` (`AddAsync`)

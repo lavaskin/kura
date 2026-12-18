@@ -65,4 +65,4 @@ The version is `version` in `package.json`. The API's build reads it from there 
 
 ## Developing
 
-`npm start` runs the site on port 4202 with Angular's dev server, which forwards `/api` to the API that `npm run api` runs on port 5081. The published app (`npm run publish`) is self-contained for `linux-x64`, with the site in its `wwwroot/`, and runs from its own folder. Both use the libraries in `~/.config/kura/libraries.json` unless `Kura__ConfigFolder` says otherwise.
+`npm start` runs the site on port 4202 with Angular's dev server, which forwards `/api` to the API that `npm run api` runs on port 5081. The published app (`npm run publish`) is self-contained for `linux-x64`, with the site in its `wwwroot/`, and runs from its own folder. `npm run api` keeps its own list of libraries, in `~/.config/kura-development/`, so a branch never opens the installed kura's libraries (ADR 0009).

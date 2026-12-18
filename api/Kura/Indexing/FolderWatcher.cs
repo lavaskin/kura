@@ -51,7 +51,7 @@ public sealed class FolderWatcher : IDisposable
 	private void Changed(string fullPath)
 	{
 		string relative = Path.GetRelativePath(_root, fullPath);
-		if (relative == "." || relative.StartsWith("..", StringComparison.Ordinal) || IndexableFiles.IsInHiddenFolderOrHidden(relative))
+		if (relative == "." || relative.StartsWith("..", StringComparison.Ordinal) || IndexableFiles.IsHiddenPath(relative))
 		{
 			return;
 		}
