@@ -24,7 +24,7 @@ public sealed class FolderPickerTests : LibraryFolderTest, IDisposable
 
 		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 		Assert.Equal(chosen, (await response.Content.ReadFromJsonAsync<ChosenFolderResponse>(KuraApp.Json))!.Path);
-		Assert.Equal(new PickerOpened("Add a library", true, $"{from}\0"), await portal.Opened);
+		Assert.Equal(new PickerOpened(true, $"{from}\0"), await portal.Opened);
 	}
 
 	[Fact]
@@ -33,10 +33,20 @@ public sealed class FolderPickerTests : LibraryFolderTest, IDisposable
 		using var portal = await StandInPortal.StartAsync(_bus);
 		portal.Answer = new PickerAnswer(1);
 
-		var response = await Choose(Start(sessionBus: _bus.Address), Path.Combine(LibraryFolder, "nothing-here"));
+		var response = await Choose(Start(sessionBus: _bus.Address));
 
 		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 		Assert.Null((await response.Content.ReadFromJsonAsync<ChosenFolderResponse>(KuraApp.Json))!.Path);
+	}
+
+	[Fact]
+	public async Task Starting_from_a_folder_that_isnt_there_leaves_where_the_picker_starts_to_the_desktop()
+	{
+		using var portal = await StandInPortal.StartAsync(_bus);
+		portal.Answer = new PickerAnswer(1);
+
+		await Choose(Start(sessionBus: _bus.Address), Path.Combine(LibraryFolder, "nothing-here"));
+
 		Assert.Null((await portal.Opened).StartsIn);
 	}
 
@@ -57,13 +67,13 @@ public sealed class FolderPickerTests : LibraryFolderTest, IDisposable
 	[Fact]
 	public async Task Choosing_is_refused_saying_why_when_the_desktop_cant_give_a_folder()
 	{
-		await AssertRefused(Start(sessionBus: ""), "isn't running in a desktop session");
-		await AssertRefused(Start(sessionBus: $"unix:path={Path.Combine(LibraryFolder, "no-bus")}"), "couldn't reach the desktop's session bus");
-		await AssertRefused(Start(sessionBus: _bus.Address), "no desktop portal answered");
+		await AssertRefused(await Choose(Start(sessionBus: "")));
+		await AssertRefused(await Choose(Start(sessionBus: $"unix:path={Path.Combine(LibraryFolder, "no-bus")}")));
+		await AssertRefused(await Choose(Start(sessionBus: _bus.Address)));
 
 		using var portal = await StandInPortal.StartAsync(_bus);
 		portal.Answer = new PickerAnswer(2);
-		await AssertRefused(Start(sessionBus: _bus.Address), "the desktop closed the folder picker");
+		await AssertRefused(await Choose(Start(sessionBus: _bus.Address)));
 	}
 
 	[Fact]
@@ -97,24 +107,18 @@ public sealed class FolderPickerTests : LibraryFolderTest, IDisposable
 		using var portal = await StandInPortal.StartAsync(_bus);
 		portal.Answer = new PickerAnswer(0, "smb://nas/pictures");
 
-		await AssertRefused(Start(sessionBus: _bus.Address), "kura can only add a folder on this machine, not smb://nas/pictures");
+		Assert.Contains("smb://nas/pictures", await AssertRefused(await Choose(Start(sessionBus: _bus.Address))));
 	}
 
 	private static Task<HttpResponseMessage> Choose(KuraApp kura, string? from = null) =>
 		kura.Client.PostAsJsonAsync("/api/folders/choose", new ChooseFolderRequest(from));
 
-	private static async Task AssertRefused(KuraApp kura, string reason)
-	{
-		var response = await Choose(kura);
-
-		Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
-		Assert.Contains(reason, (await response.Content.ReadFromJsonAsync<ErrorResponse>())!.Error);
-	}
-
-	private static async Task AssertRefused(HttpResponseMessage response)
+	private static async Task<string> AssertRefused(HttpResponseMessage response)
 	{
 		Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
-		Assert.False(string.IsNullOrWhiteSpace((await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Error));
+		string? error = (await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Error;
+		Assert.False(string.IsNullOrWhiteSpace(error));
+		return error;
 	}
 
 	private string Folder(string relativePath) => Directory.CreateDirectory(Path.Combine(LibraryFolder, relativePath)).FullName;

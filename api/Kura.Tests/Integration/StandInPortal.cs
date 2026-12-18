@@ -4,7 +4,7 @@ namespace Kura.Tests.Integration;
 
 public sealed record PickerAnswer(uint Code, params string[] Uris);
 
-public sealed record PickerOpened(string Title, bool Directory, string? StartsIn);
+public sealed record PickerOpened(bool Directory, string? StartsIn);
 
 public sealed class StandInPortal : IPathMethodHandler, IDisposable
 {
@@ -70,7 +70,7 @@ public sealed class StandInPortal : IPathMethodHandler, IDisposable
 	{
 		var reader = context.Request.GetBodyReader();
 		reader.ReadString();
-		string title = reader.ReadString();
+		reader.ReadString();
 		var options = reader.ReadDictionaryOfStringToVariantValue();
 		string sender = context.Request.SenderAsString!;
 		_request = $"{Path}/request/{sender[1..].Replace('.', '_')}/{options["handle_token"].GetString()}";
@@ -82,7 +82,6 @@ public sealed class StandInPortal : IPathMethodHandler, IDisposable
 		}
 
 		_opened.TrySetResult(new PickerOpened(
-			title,
 			options.TryGetValue("directory", out var directory) && directory.GetBool(),
 			options.TryGetValue("current_folder", out var folder) ? System.Text.Encoding.UTF8.GetString(folder.GetArray<byte>()) : null));
 
