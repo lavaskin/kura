@@ -8,6 +8,7 @@ using Kura.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Kura.Tests.Integration;
 
@@ -67,6 +68,8 @@ public sealed class KuraApp : IAsyncDisposable
 		(await Client.GetFromJsonAsync<LibraryResponse>($"/api/libraries/{id}", Json))!;
 
 	public string TrashFolder => _factory.TrashFolder;
+
+	public void StopApplication() => _app.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
 
 	public async Task<List<ImageResponse>> Images(string libraryId, string query = "")
 	{

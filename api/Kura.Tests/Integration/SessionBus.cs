@@ -6,6 +6,7 @@ public sealed class SessionBus : IDisposable
 {
 	private readonly TempFolder _folder = new();
 	private readonly Process _daemon;
+	private bool _stopped;
 
 	public SessionBus()
 	{
@@ -37,6 +38,12 @@ public sealed class SessionBus : IDisposable
 
 	public void Dispose()
 	{
+		if (_stopped)
+		{
+			return;
+		}
+
+		_stopped = true;
 		_daemon.Kill();
 		_daemon.WaitForExit();
 		_daemon.Dispose();

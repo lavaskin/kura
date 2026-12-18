@@ -4,13 +4,20 @@ using Tmds.DBus.Protocol;
 
 namespace Kura.Desktop;
 
-public sealed class FolderPicker(IConfiguration configuration, ILogger<FolderPicker> logger)
+public sealed class FolderPicker(
+	IConfiguration configuration,
+	IHostApplicationLifetime lifetime,
+	TimeProvider time,
+	ILogger<FolderPicker> logger)
 {
 	public const string SessionBusSetting = "DBUS_SESSION_BUS_ADDRESS";
 
 	private const string Portal = "org.freedesktop.portal.Desktop";
 	private const string PortalPath = "/org/freedesktop/portal/desktop";
 	private const string RequestInterface = "org.freedesktop.portal.Request";
+	private const string ServiceUnknown = "org.freedesktop.DBus.Error.ServiceUnknown";
+	private const string UnknownMethod = "org.freedesktop.DBus.Error.UnknownMethod";
+	private const string UnknownInterface = "org.freedesktop.DBus.Error.UnknownInterface";
 	private const uint Chosen = 0;
 	private const uint Cancelled = 1;
 
@@ -18,23 +25,8 @@ public sealed class FolderPicker(IConfiguration configuration, ILogger<FolderPic
 
 	public async Task<string?> ChooseAsync(string? from, CancellationToken cancellation)
 	{
-		string? address = configuration[SessionBusSetting];
-		if (string.IsNullOrWhiteSpace(address))
-		{
-			throw CouldntOpen("kura isn't running in a desktop session.");
-		}
-
-		using var connection = new DBusConnection(address);
-		try
-		{
-			await connection.ConnectAsync();
-		}
-		catch (DBusConnectionException exception)
-		{
-			logger.LogWarning(exception, "kura couldn't reach the session bus at {Address}", address);
-			throw CouldntOpen("kura couldn't reach the desktop's session bus.");
-		}
-
+		using var connection = await ConnectAsync();
+		using var until = CancellationTokenSource.CreateLinkedTokenSource(cancellation, lifetime.ApplicationStopping);
 		string token = $"kura_{Guid.NewGuid():N}";
 		string request = $"{PortalPath}/request/{connection.UniqueName![1..].Replace('.', '_')}/{token}";
 		var answer = new TaskCompletionSource<PortalResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -54,29 +46,27 @@ public sealed class FolderPicker(IConfiguration configuration, ILogger<FolderPic
 			ObserverFlags.EmitOnConnectionClosed | ObserverFlags.EmitOnReaderFailed,
 			emitOnCapturedContext: false);
 
-		try
-		{
-			await connection.CallMethodAsync(OpenFile(connection, token, StartIn(from)));
-		}
-		catch (DBusErrorReplyException exception) when (exception.ErrorName == "org.freedesktop.DBus.Error.ServiceUnknown")
-		{
-			throw CouldntOpen("no desktop portal answered.");
-		}
-		catch (DBusErrorReplyException exception)
-		{
-			logger.LogWarning("The desktop portal didn't open a folder picker: {Error} {Message}", exception.ErrorName, exception.ErrorMessage);
-			throw CouldntOpen("the desktop portal refused.");
-		}
-
+		cancellation.ThrowIfCancellationRequested();
 		PortalResponse response;
 		try
 		{
-			response = await answer.Task.WaitAsync(cancellation);
+			await OpenAsync(connection, token, StartIn(from));
+			response = await answer.Task.WaitAsync(until.Token);
 		}
-		catch (OperationCanceledException)
+		catch (OperationCanceledException) when (until.IsCancellationRequested)
 		{
 			await CloseAsync(connection, request);
+			if (!cancellation.IsCancellationRequested)
+			{
+				throw Refused("Couldn't choose a folder: kura is stopping.");
+			}
+
 			throw;
+		}
+		catch (DBusConnectionException exception)
+		{
+			logger.LogWarning(exception, "kura lost the session bus while the folder picker was open");
+			throw Refused("Couldn't choose a folder: the desktop's session bus went away.");
 		}
 
 		return response switch
@@ -85,6 +75,49 @@ public sealed class FolderPicker(IConfiguration configuration, ILogger<FolderPic
 			{ Code: Chosen, Uris: [string uri, ..] } => PathFrom(uri),
 			_ => throw Refused("Couldn't choose a folder: the desktop closed the folder picker."),
 		};
+	}
+
+	private async Task<DBusConnection> ConnectAsync()
+	{
+		string? address = configuration[SessionBusSetting];
+		if (string.IsNullOrWhiteSpace(address))
+		{
+			throw CouldntOpen("kura isn't running in a desktop session.");
+		}
+
+		var connection = new DBusConnection(address);
+		try
+		{
+			await connection.ConnectAsync();
+			return connection;
+		}
+		catch (DBusConnectionException exception)
+		{
+			connection.Dispose();
+			logger.LogWarning(exception, "kura couldn't reach the session bus at {Address}", address);
+			throw CouldntOpen("kura couldn't reach the desktop's session bus.");
+		}
+	}
+
+	private async Task OpenAsync(DBusConnection connection, string token, string? startIn)
+	{
+		try
+		{
+			await connection.CallMethodAsync(OpenFile(connection, token, startIn));
+		}
+		catch (DBusErrorReplyException exception) when (exception.ErrorName == ServiceUnknown)
+		{
+			throw CouldntOpen("no desktop portal answered.");
+		}
+		catch (DBusErrorReplyException exception) when (exception.ErrorName is UnknownMethod or UnknownInterface)
+		{
+			throw CouldntOpen("the desktop portal has no folder picker.");
+		}
+		catch (DBusErrorReplyException exception)
+		{
+			logger.LogWarning("The desktop portal didn't open a folder picker: {Error} {Message}", exception.ErrorName, exception.ErrorMessage);
+			throw CouldntOpen("the desktop portal refused.");
+		}
 	}
 
 	private static string? StartIn(string? from) =>
@@ -128,7 +161,7 @@ public sealed class FolderPicker(IConfiguration configuration, ILogger<FolderPic
 	{
 		try
 		{
-			await connection.CallMethodAsync(Close(connection, request)).WaitAsync(CloseTimeout);
+			await connection.CallMethodAsync(Close(connection, request)).WaitAsync(CloseTimeout, time);
 		}
 		catch (Exception exception) when (exception is DBusExceptionBase or TimeoutException)
 		{

@@ -67,6 +67,31 @@ public sealed class FolderPickerTests : LibraryFolderTest, IDisposable
 	}
 
 	[Fact]
+	public async Task Kura_stopping_closes_the_picker()
+	{
+		using var portal = await StandInPortal.StartAsync(_bus);
+		var kura = Start(sessionBus: _bus.Address);
+		_ = Choose(kura);
+
+		await portal.Opened.WaitAsync(Patience);
+		kura.StopApplication();
+
+		await portal.Closed.WaitAsync(Patience);
+	}
+
+	[Fact]
+	public async Task Losing_the_session_bus_while_choosing_is_refused()
+	{
+		using var portal = await StandInPortal.StartAsync(_bus);
+		var choosing = Choose(Start(sessionBus: _bus.Address));
+
+		await portal.Opened.WaitAsync(Patience);
+		_bus.Dispose();
+
+		await AssertRefused(await choosing.WaitAsync(Patience));
+	}
+
+	[Fact]
 	public async Task A_folder_that_isnt_on_this_machine_is_refused()
 	{
 		using var portal = await StandInPortal.StartAsync(_bus);
@@ -84,6 +109,12 @@ public sealed class FolderPickerTests : LibraryFolderTest, IDisposable
 
 		Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
 		Assert.Contains(reason, (await response.Content.ReadFromJsonAsync<ErrorResponse>())!.Error);
+	}
+
+	private static async Task AssertRefused(HttpResponseMessage response)
+	{
+		Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+		Assert.False(string.IsNullOrWhiteSpace((await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Error));
 	}
 
 	private string Folder(string relativePath) => Directory.CreateDirectory(Path.Combine(LibraryFolder, relativePath)).FullName;
