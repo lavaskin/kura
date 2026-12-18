@@ -16,7 +16,7 @@ The `kura` fixture starts the published app for each test, on a port the system 
 
 ## Integration tests use real SQLite files and folders
 
-`WebApplicationFactory` runs the app in memory with a temporary web root and config folder, and tests add libraries from temporary folders, with images and videos made at test time (`TestMedia`: libvips for still images, ffmpeg for animations, BMPs and videos). No in-memory database or fake file system: the code under test is the code that runs, watcher included, so a test waits for what it expects (`KuraApp.Eventually`) rather than for a fixed time. A test that restarts kura starts a second app on the same config folder. `api/Kura.Tests/Integration/KuraFactory.cs`, `api/Kura.Tests/Integration/KuraApp.cs`, `api/Kura.Tests/TestMedia.cs`, `api/Kura.Tests/TempFolder.cs`
+`WebApplicationFactory` runs the app in memory with a temporary web root and config folder, and tests add libraries from temporary folders, with images and videos made at test time (`TestMedia`: libvips for still images, ffmpeg for animations, BMPs and videos). No in-memory database or fake file system: the code under test is the code that runs, watcher included, so a test waits for what it expects (`KuraApp.Eventually`) rather than for a fixed time. A test that restarts kura starts a second app on the same config folder. Those tests are split into small classes by topic, since xUnit runs classes in parallel and a class's tests in turn. `api/Kura.Tests/Integration/KuraFactory.cs`, `api/Kura.Tests/Integration/KuraApp.cs`, `api/Kura.Tests/Integration/LibraryFolderTest.cs`, `api/Kura.Tests/TestMedia.cs`, `api/Kura.Tests/TempFolder.cs`
 
 ## Desktop only
 

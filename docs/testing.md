@@ -23,6 +23,7 @@ What the API does, through its HTTP endpoints, in `api/Kura.Tests/Integration/`:
 
 - **`KuraApp`** runs one app with its own config folder (or a given one, to start kura again on the same libraries), and has the calls tests make: adding a library, its images across pages, and `Eventually` for what happens in the background, like a file the watcher picks up. Wait for what you expect, never for a fixed time.
 - **`TestMedia`** makes images, animations, BMPs, videos and broken files at test time, so each test's folder holds exactly what it's about. It needs ffmpeg.
+- **`LibraryFolderTest`** is the base for a class whose tests each get a library folder and config folder of their own (`Start()` runs kura on them, `StopAsync` stops it to start again). xUnit runs test classes side by side but a class's tests one after another, and tests that wait on the watcher take a second or more each, so keep a class to a few of them, grouped by topic.
 
 What the deploy script does, in `deploy/test-deploy.sh`: it runs `deploy/deploy.sh` and the real units against a git repo it makes, with a stand-in app and `systemctl` ([ADR 0008](adr/0008-deploying.md)). A change to what the script does gets a check there, and a check guarding a bug that really happened ends its name with `(regression: <what went wrong>)`.
 
