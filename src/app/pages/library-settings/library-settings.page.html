@@ -6,18 +6,26 @@
 				{{ library.name }}
 			</a>
 			<h1 class="text-title font-semibold">Settings</h1>
+			@if (library.error; as error) {
+				<p class="text-sm text-destructive">{{ error }}</p>
+			}
 		</div>
 		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="snapshots-heading">
 			<div class="flex flex-col gap-1">
 				<h2 id="snapshots-heading" class="text-sm font-semibold">Snapshots</h2>
 				<p class="text-sm text-muted-foreground">
-					Copies of this library's database. kura makes one each day it runs, keeping the last 14, and one before an
-					upgrade changes the database, keeping the last 3. To restore one, stop kura and follow "Restoring a snapshot"
-					in docs/setup.md.
+					Copies of this library's database, made each day kura has it open and before an upgrade changes it. To restore
+					one, stop kura and follow “Restoring a snapshot” in docs/setup.md.
 				</p>
 			</div>
 			@if (snapshots.hasValue()) {
 				@let list = snapshots.value();
+				@if (list.dailyFailure; as failure) {
+					<p class="text-sm text-destructive">
+						Couldn't make the snapshot for {{ failure.day | date: 'mediumDate' }}: {{ failure.reason }} kura tries again
+						tomorrow, or when it next starts.
+					</p>
+				}
 				@if (list.snapshots.length === 0) {
 					<kura-empty-state
 						icon="lucideDatabaseBackup"
@@ -37,7 +45,13 @@
 						}
 					</ul>
 				}
-				<p class="truncate text-xs text-muted-foreground">In {{ list.folder }}</p>
+				<div class="flex flex-col gap-1 text-xs text-muted-foreground">
+					<p>
+						kura keeps the last {{ list.dailyKept }} daily snapshots and the last {{ list.beforeMigrationKept }} from before
+						an upgrade.
+					</p>
+					<p class="truncate">In {{ list.folder }}</p>
+				</div>
 			} @else if (snapshots.error()) {
 				<kura-load-error title="Couldn't load the snapshots" [error]="snapshots.error()" [level]="2" (retry)="snapshots.reload()" />
 			} @else {

@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Runtime.Versioning;
 using Kura.Data;
 using Kura.Libraries;
 using Kura.Models;
@@ -16,13 +17,15 @@ public sealed class SnapshotTests : LibraryFolderTest
 	private string Database => Path.Combine(LibraryFolder, ".kura", "library.db");
 
 	[Fact]
-	public async Task A_library_is_snapshotted_when_it_opens_and_again_each_day_kura_runs_keeping_the_last_14()
+	public async Task A_library_is_snapshotted_for_its_local_date_when_it_opens_and_again_each_day_kura_runs_keeping_the_last_14_listed_newest_first()
 	{
-		var clock = new TestClock(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
+		var clock = new TestClock(new DateTimeOffset(2026, 6, 15, 21, 0, 0, TimeSpan.FromHours(-5)));
 		Directory.CreateDirectory(Backups);
 		foreach (int day in Enumerable.Range(1, 13))
 		{
-			File.WriteAllBytes(Path.Combine(Backups, $"library-2026-06-{day:00}.db"), []);
+			string older = Path.Combine(Backups, $"library-2026-06-{day:00}.db");
+			File.WriteAllBytes(older, []);
+			File.SetLastWriteTimeUtc(older, new DateTime(2026, 6, day, 12, 0, 0, DateTimeKind.Utc));
 		}
 
 		TestMedia.Image(LibraryFolder, "a.png", 1);
@@ -42,9 +45,30 @@ public sealed class SnapshotTests : LibraryFolderTest
 			list => list.Snapshots.Any(s => s.FileName == "library-2026-06-16.db"),
 			"the next day's snapshot");
 		Assert.Equal(
-			[.. Enumerable.Range(2, 12).Append(15).Append(16).Select(day => $"library-2026-06-{day:00}.db")],
-			nextDay.Snapshots.Select(s => s.FileName).Order(StringComparer.Ordinal));
+			[.. new[] { 16, 15 }.Concat(Enumerable.Range(2, 12).Reverse()).Select(day => $"library-2026-06-{day:00}.db")],
+			nextDay.Snapshots.Select(s => s.FileName));
 		Assert.Equal(1, ImagesIn(Path.Combine(Backups, "library-2026-06-16.db")));
+	}
+
+	[Fact]
+	public async Task A_daily_snapshot_that_fails_is_listed_until_the_next_days_is_made()
+	{
+		var clock = new TestClock(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
+		Directory.CreateDirectory(Path.GetDirectoryName(Backups)!);
+		File.WriteAllBytes(Backups, []);
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start(time: clock);
+		var library = await kura.AddLibrary(LibraryFolder);
+
+		var failed = await ListSnapshots(kura, library.Id);
+		Assert.Equal(new DateOnly(2026, 6, 15), failed.DailyFailure?.Day);
+		Assert.Empty(failed.Snapshots);
+
+		File.Delete(Backups);
+		clock.Skip(TimeSpan.FromDays(1));
+
+		var made = await KuraApp.Eventually(() => ListSnapshots(kura, library.Id), list => list.DailyFailure is null, "the failure to clear");
+		Assert.Equal(["library-2026-06-16.db"], made.Snapshots.Select(s => s.FileName));
 	}
 
 	[Fact]
@@ -74,7 +98,8 @@ public sealed class SnapshotTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task A_library_whose_database_cant_be_snapshotted_before_a_migration_isnt_upgraded_and_opens_once_it_can_be()
+	[UnsupportedOSPlatform("windows")]
+	public async Task A_library_whose_database_cant_be_snapshotted_before_a_migration_isnt_upgraded_still_lists_its_snapshots_and_opens_once_it_can_be()
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var first = Start();
@@ -82,16 +107,22 @@ public sealed class SnapshotTests : LibraryFolderTest
 		await first.Indexed(library.Id, 1);
 		await StopAsync(first);
 		string migration = RollBackLastMigration();
-		Directory.Delete(Backups, recursive: true);
-		File.WriteAllBytes(Backups, []);
+		File.SetUnixFileMode(Backups, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+		KuraApp second;
+		try
+		{
+			second = Start();
 
-		var second = Start();
-
-		var unavailable = await KuraApp.Eventually(() => second.Library(library.Id), l => l.State == LibraryState.Unavailable, "the library to be unavailable");
-		Assert.Contains("snapshot", unavailable.Error);
-		Assert.DoesNotContain(migration, AppliedMigrations(Database));
-
-		File.Delete(Backups);
+			var unavailable = await KuraApp.Eventually(() => second.Library(library.Id), l => l.State == LibraryState.Unavailable, "the library to be unavailable");
+			Assert.Contains("snapshot", unavailable.Error);
+			var whileUnavailable = await ListSnapshots(second, library.Id);
+			Assert.Contains(whileUnavailable.Snapshots, s => s.Kind == SnapshotKind.Daily);
+			Assert.DoesNotContain(migration, AppliedMigrations(Database));
+		}
+		finally
+		{
+			File.SetUnixFileMode(Backups, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+		}
 
 		await second.ImagesWhen(library.Id, images => images.Count == 1, "the image once the library opens");
 		Assert.Contains(migration, AppliedMigrations(Database));

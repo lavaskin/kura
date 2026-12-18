@@ -32,7 +32,15 @@ export interface Snapshot {
 	size: number;
 }
 
+export interface SnapshotFailure {
+	day: string;
+	reason: string;
+}
+
 export interface SnapshotList {
 	folder: string;
+	dailyKept: number;
+	beforeMigrationKept: number;
+	dailyFailure: SnapshotFailure | null;
 	snapshots: Snapshot[];
 }

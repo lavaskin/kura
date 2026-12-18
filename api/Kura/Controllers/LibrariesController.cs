@@ -33,6 +33,5 @@ public sealed class LibrariesController(LibraryService libraries, ImageService i
 		images.UnreadableAsync(id, cancellation);
 
 	[HttpGet("{id}/snapshots")]
-	public Task<SnapshotListResponse> Snapshots(string id, CancellationToken cancellation) =>
-		libraries.SnapshotsAsync(id, cancellation);
+	public SnapshotListResponse Snapshots(string id) => libraries.Snapshots(id);
 }

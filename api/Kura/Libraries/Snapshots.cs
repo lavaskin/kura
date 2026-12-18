@@ -1,15 +1,16 @@
 using System.Text.RegularExpressions;
 using Kura.Data;
 using Kura.Models;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using static SQLitePCL.raw;
 
 namespace Kura.Libraries;
 
 public sealed partial class Snapshots(string folder, string databasePath, TimeProvider time, ILogger<Snapshots> logger) : IAsyncDisposable
 {
-	public const int DailyKept = 14;
-	public const int BeforeMigrationKept = 3;
-
+	private const int DailyKept = 14;
+	private const int BeforeMigrationKept = 3;
 	private const string Partial = ".partial";
 
 	private readonly SemaphoreSlim _making = new(1, 1);
@@ -17,6 +18,7 @@ public sealed partial class Snapshots(string folder, string databasePath, TimePr
 	private readonly Lock _dailyLock = new();
 	private DateOnly? _triedDay;
 	private Task _daily = Task.CompletedTask;
+	private SnapshotFailureResponse? _dailyFailure;
 
 	public string Folder { get; } = folder;
 
@@ -40,18 +42,15 @@ public sealed partial class Snapshots(string folder, string databasePath, TimePr
 	public Task MakeBeforeMigrationAsync(string migration, CancellationToken cancellation) =>
 		MakeAsync(BeforeMigrationName(migration), SnapshotKind.BeforeMigration, BeforeMigrationKept, cancellation);
 
-	public IReadOnlyList<SnapshotResponse> List()
+	public SnapshotListResponse List()
 	{
-		if (!Directory.Exists(Folder))
+		SnapshotFailureResponse? failure;
+		lock (_dailyLock)
 		{
-			return [];
+			failure = _dailyFailure;
 		}
 
-		return [.. new DirectoryInfo(Folder).EnumerateFiles("*.db")
-			.Select(file => KindOf(file.Name) is { } kind ? new SnapshotResponse(file.Name, kind, file.LastWriteTimeUtc, file.Length) : null)
-			.OfType<SnapshotResponse>()
-			.OrderByDescending(snapshot => snapshot.MadeAt)
-			.ThenByDescending(snapshot => snapshot.FileName, StringComparer.Ordinal)];
+		return new SnapshotListResponse(Folder, DailyKept, BeforeMigrationKept, failure, Made());
 	}
 
 	public async ValueTask DisposeAsync()
@@ -73,43 +72,85 @@ public sealed partial class Snapshots(string folder, string databasePath, TimePr
 		: BeforeMigrationFile().IsMatch(fileName) ? SnapshotKind.BeforeMigration
 		: null;
 
+	private List<SnapshotResponse> Made()
+	{
+		if (!Directory.Exists(Folder))
+		{
+			return [];
+		}
+
+		return [.. new DirectoryInfo(Folder).EnumerateFiles("*.db")
+			.Select(file => KindOf(file.Name) is { } kind ? new SnapshotResponse(file.Name, kind, file.LastWriteTimeUtc, file.Length) : null)
+			.OfType<SnapshotResponse>()
+			.OrderByDescending(snapshot => snapshot.MadeAt)
+			.ThenByDescending(snapshot => snapshot.FileName, StringComparer.Ordinal)];
+	}
+
 	private async Task MakeDailyAsync(DateOnly day)
 	{
+		SnapshotFailureResponse? failure = null;
 		try
 		{
-			if (!File.Exists(Path.Combine(Folder, DailyName(day))))
-			{
-				await MakeAsync(DailyName(day), SnapshotKind.Daily, DailyKept, _closing.Token);
-			}
+			await MakeAsync(DailyName(day), SnapshotKind.Daily, DailyKept, _closing.Token);
 		}
 		catch (OperationCanceledException) when (_closing.IsCancellationRequested)
 		{
+			return;
 		}
 		catch (Exception e)
 		{
 			logger.LogError(e, "Couldn't make the daily snapshot in {Folder}", Folder);
+			failure = new SnapshotFailureResponse(day, WhyNot(e));
+		}
+
+		lock (_dailyLock)
+		{
+			_dailyFailure = failure;
 		}
 	}
+
+	private string WhyNot(Exception e) => e switch
+	{
+		SqliteException { SqliteErrorCode: SQLITE_FULL } => "the disk is full.",
+		SqliteException { SqliteErrorCode: SQLITE_CANTOPEN or SQLITE_READONLY or SQLITE_PERM } or IOException or UnauthorizedAccessException =>
+			$"kura can't write to {Folder}.",
+		_ => e.Message,
+	};
 
 	private async Task MakeAsync(string name, SnapshotKind kind, int kept, CancellationToken cancellation)
 	{
 		await _making.WaitAsync(cancellation);
 		try
 		{
+			string path = Path.Combine(Folder, name);
+			if (File.Exists(path))
+			{
+				return;
+			}
+
 			Directory.CreateDirectory(Folder);
 			foreach (string leftover in Directory.EnumerateFiles(Folder, $"*{Partial}"))
 			{
 				File.Delete(leftover);
 			}
 
-			string path = Path.Combine(Folder, name);
 			string partial = path + Partial;
-			await using (var db = LibraryDb.Open(databasePath))
+			try
 			{
-				await db.Database.ExecuteSqlAsync($"VACUUM INTO {partial}", cancellation);
+				await using (var db = LibraryDb.Open(databasePath))
+				{
+					await db.Database.ExecuteSqlAsync($"VACUUM INTO {partial}", cancellation);
+				}
+
+				File.Move(partial, path);
+			}
+			catch
+			{
+				TryDelete(partial);
+				throw;
 			}
 
-			File.Move(partial, path, overwrite: true);
+			File.SetLastWriteTimeUtc(path, time.GetUtcNow().UtcDateTime);
 			Prune(kind, kept);
 		}
 		finally
@@ -126,14 +167,19 @@ public sealed partial class Snapshots(string folder, string databasePath, TimePr
 			.Skip(kept);
 		foreach (string path in old)
 		{
-			try
-			{
-				File.Delete(path);
-			}
-			catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-			{
-				logger.LogWarning(e, "Couldn't delete the old snapshot {Path}", path);
-			}
+			TryDelete(path);
+		}
+	}
+
+	private void TryDelete(string path)
+	{
+		try
+		{
+			File.Delete(path);
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+		{
+			logger.LogWarning(e, "Couldn't delete {Path}", path);
 		}
 	}
 
