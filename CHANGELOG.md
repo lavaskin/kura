@@ -7,6 +7,15 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 ### Added
 
 - Choose a library's folder in the desktop's own folder picker, from Choose… in the add library dialog, rather than typing its path (#38).
+- Tags, each in a category (artist, series, character, general or meta) with its own colour, with aliases that stand for them and implications that bring other tags with them (#6).
+- Tag an image from the viewer's panel as you type, with suggestions, and give it a rating, from the keys too: `T` for the tag field, `1`–`4` and `0` for the rating, and `Ctrl+Z` to undo (#6).
+- A library's tags page lists its tags with how many images have each, and a tag's page renames it, changes its category, description, aliases and implications, shows its newest images, and deletes it (#6).
+- Renaming a tag to one that already exists merges the two, after asking (#6).
+- Make a tag from the tags page, in the category it belongs in, before tagging anything with it (#6).
+
+### Changed
+
+- The viewer fits the image again with `F` rather than `0`, which now makes an image unrated (#6).
 
 ## [0.2.0] - 2026-12-18
 

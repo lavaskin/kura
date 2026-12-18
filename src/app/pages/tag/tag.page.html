@@ -1,0 +1,209 @@
+@if (library(); as library) {
+	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+		<div class="flex flex-col items-start gap-2">
+			<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'tags']">
+				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
+				Tags
+			</a>
+			@if (current(); as details) {
+				<div class="flex w-full items-end justify-between gap-4">
+					<div class="flex min-w-0 flex-col gap-1">
+						<h1 class="text-title font-semibold break-all" [class]="colours[details.tag.category]">{{ details.tag.name }}</h1>
+						<p class="text-sm text-muted-foreground">
+							{{ categoryLabels[details.tag.category] }} · {{ details.tag.count | count: 'image' }}
+						</p>
+					</div>
+					<button hlmBtn class="shrink-0" variant="destructive" size="sm" type="button" (click)="delete()">
+						<ng-icon name="lucideTrash2" aria-hidden="true" />
+						Delete
+					</button>
+				</div>
+				@if (actionError()) {
+					<p class="text-sm text-destructive">{{ actionError() }}</p>
+				}
+			}
+		</div>
+		@if (current(); as details) {
+			<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="tag-heading">
+				<h2 id="tag-heading" class="text-sm font-semibold">Tag</h2>
+				<form class="flex flex-col gap-4" (submit)="save($event)">
+					<div class="grid grid-cols-2 gap-4">
+						<div class="flex flex-col gap-2">
+							<label hlmLabel for="tag-name">Name</label>
+							<input
+								hlmInput
+								id="tag-name"
+								autocomplete="off"
+								spellcheck="false"
+								[value]="name()"
+								(input)="edit('name', $event)"
+							/>
+						</div>
+						<div class="flex flex-col gap-2">
+							<span hlmLabel id="tag-category">Category</span>
+							<kura-category-picker labelledBy="tag-category" [(category)]="category" />
+						</div>
+					</div>
+					<div class="flex flex-col gap-2">
+						<label hlmLabel for="tag-description">Description</label>
+						<textarea hlmTextarea id="tag-description" [value]="description()" (input)="edit('description', $event)"></textarea>
+					</div>
+					<div class="flex items-center gap-4">
+						<button hlmBtn type="submit" [disabled]="!changed() || saving()">Save</button>
+						@if (saveError()) {
+							<p class="text-sm text-destructive">{{ saveError() }}</p>
+						} @else {
+							<p class="text-sm text-muted-foreground">Renaming it to a tag that already exists merges the two.</p>
+						}
+					</div>
+				</form>
+			</section>
+			<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="aliases-heading">
+				<div class="flex flex-col gap-1">
+					<h2 id="aliases-heading" class="text-sm font-semibold">Aliases</h2>
+					<p class="text-sm text-muted-foreground">Other names for {{ details.tag.name }}: typing one anywhere uses it.</p>
+				</div>
+				@if (details.aliases.length > 0) {
+					<ul class="flex flex-wrap gap-2">
+						@for (alias of details.aliases; track alias) {
+							<li class="flex items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-2 text-sm">
+								<span class="break-all">{{ alias }}</span>
+								<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove the alias ' + alias" (click)="removeAlias(alias)">
+									<ng-icon name="lucideX" aria-hidden="true" />
+								</button>
+							</li>
+						}
+					</ul>
+				}
+				<form class="flex flex-col gap-2" (submit)="addAlias($event)">
+					<label hlmLabel class="sr-only" for="tag-alias">Add an alias</label>
+					<div class="flex items-center gap-2">
+						<input
+							hlmInput
+							class="w-64"
+							id="tag-alias"
+							autocomplete="off"
+							spellcheck="false"
+							placeholder="Add an alias…"
+							[value]="alias()"
+							(input)="edit('alias', $event)"
+						/>
+						<button hlmBtn variant="outline" type="submit" [disabled]="!alias().trim()">Add</button>
+					</div>
+					@if (aliasError()) {
+						<p class="text-sm text-destructive">{{ aliasError() }}</p>
+					}
+				</form>
+			</section>
+			<div class="grid grid-cols-2 gap-6">
+				<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="parents-heading">
+					<div class="flex flex-col gap-1">
+						<h2 id="parents-heading" class="text-sm font-semibold">Parents</h2>
+						<p class="text-sm text-muted-foreground">Tags {{ details.tag.name }} implies: its images get these too.</p>
+					</div>
+					@if (details.parents.length > 0) {
+						<ul class="flex flex-col gap-1">
+							@for (parent of details.parents; track parent.id) {
+								<li class="flex min-h-6 items-center gap-2 text-sm">
+									<kura-tag-link class="flex-1" [libraryId]="library.id" [tag]="parent" />
+									<span class="text-xs text-muted-foreground">{{ parent.count | count: 'image' }}</span>
+									<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Stop implying ' + parent.name" (click)="removeParent(parent)">
+										<ng-icon name="lucideX" aria-hidden="true" />
+									</button>
+								</li>
+							}
+						</ul>
+					}
+					<div class="flex flex-col gap-2">
+						<label hlmLabel class="sr-only" for="tag-parent">Add a parent</label>
+						<kura-tag-field inputId="tag-parent" placeholder="Add a parent…" [libraryId]="library.id" (added)="addParent($event)" />
+						@if (parentError()) {
+							<p class="text-sm text-destructive">{{ parentError() }}</p>
+						}
+					</div>
+				</section>
+				<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="children-heading">
+					<div class="flex flex-col gap-1">
+						<h2 id="children-heading" class="text-sm font-semibold">Children</h2>
+						<p class="text-sm text-muted-foreground">Tags that imply {{ details.tag.name }}: their images get it too.</p>
+					</div>
+					@if (details.children.length > 0) {
+						<ul class="flex flex-col gap-1">
+							@for (child of details.children; track child.id) {
+								<li class="flex min-h-6 items-center gap-2 text-sm">
+									<kura-tag-link class="flex-1" [libraryId]="library.id" [tag]="child" />
+									<span class="text-xs text-muted-foreground">{{ child.count | count: 'image' }}</span>
+									<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Stop ' + child.name + ' implying it'" (click)="removeChild(child)">
+										<ng-icon name="lucideX" aria-hidden="true" />
+									</button>
+								</li>
+							}
+						</ul>
+					}
+					<div class="flex flex-col gap-2">
+						<label hlmLabel class="sr-only" for="tag-child">Add a child</label>
+						<kura-tag-field inputId="tag-child" placeholder="Add a child…" [libraryId]="library.id" (added)="addChild($event)" />
+						@if (childError()) {
+							<p class="text-sm text-destructive">{{ childError() }}</p>
+						}
+					</div>
+				</section>
+			</div>
+			<section class="flex flex-col gap-4" aria-labelledby="images-heading">
+				<div class="flex items-end justify-between gap-4">
+					<h2 id="images-heading" class="text-sm font-semibold">Images</h2>
+					@if (details.tag.count > previewSize) {
+						<p class="text-sm text-muted-foreground">The newest {{ previewSize }} of {{ details.tag.count | count: 'image' }}</p>
+					}
+				</div>
+				@if (preview.hasValue()) {
+					@if (preview.value().images.length === 0) {
+						<kura-empty-state
+							icon="lucideImages"
+							title="No images yet"
+							[level]="2"
+							description="Images you tag with it in the viewer show here."
+						/>
+					} @else {
+						<ul class="grid grid-cols-8 gap-2">
+							@for (image of preview.value().images; track image.id) {
+								<li>
+									<a
+										class="block aspect-square overflow-hidden rounded-md bg-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+										[routerLink]="['/libraries', library.id, 'images', image.id]"
+										[state]="closeGoesBack"
+									>
+										<img class="size-full object-contain" loading="lazy" decoding="async" [src]="thumbnail(image.sha256)" [alt]="image.fileName" />
+									</a>
+								</li>
+							}
+						</ul>
+					}
+				} @else if (preview.error()) {
+					<kura-load-error title="Couldn't load its images" [error]="preview.error()" [level]="2" (retry)="preview.reload()" />
+				} @else {
+					<ul class="grid grid-cols-8 gap-2">
+						@for (tile of previewPlaceholders; track tile) {
+							<li><hlm-skeleton class="aspect-square w-full" /></li>
+						}
+					</ul>
+				}
+			</section>
+		} @else if (notFound()) {
+			<kura-empty-state
+				icon="lucideTag"
+				title="Tag not found"
+				description="There's no tag at this address. It may have been deleted, or merged into another."
+			>
+				<a hlmBtn variant="outline" [routerLink]="['/libraries', library.id, 'tags']">Go to tags</a>
+			</kura-empty-state>
+		} @else if (details.error()) {
+			<kura-load-error title="Couldn't load the tag" [error]="details.error()" (retry)="details.reload()" />
+		} @else {
+			<hlm-skeleton class="h-8 w-48" />
+			<hlm-skeleton class="h-64 w-full" />
+		}
+	</div>
+} @else {
+	<kura-library-fallback />
+}

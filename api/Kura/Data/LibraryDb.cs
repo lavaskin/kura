@@ -17,6 +17,14 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public DbSet<DeletedImage> DeletedImages => Set<DeletedImage>();
 
+	public DbSet<Tag> Tags => Set<Tag>();
+
+	public DbSet<TagAlias> TagAliases => Set<TagAlias>();
+
+	public DbSet<TagImplication> TagImplications => Set<TagImplication>();
+
+	public DbSet<ImageTag> ImageTags => Set<ImageTag>();
+
 	public static LibraryDb Open(string databasePath) => new(new DbContextOptionsBuilder<LibraryDb>()
 		.UseSqlite(ConnectionString(databasePath))
 		.AddInterceptors(Functions)

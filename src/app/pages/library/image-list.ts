@@ -2,7 +2,7 @@ import { computed, effect, inject, Injectable, signal, untracked } from '@angula
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-images-dialog';
-import { LibraryImage } from '@app/models/library-image';
+import { LibraryImage, Rating } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
@@ -118,6 +118,14 @@ export class ImageList {
 		} else {
 			this.images.update((images) => images.map((image) => (changed.has(image.id) ? { ...image, archived } : image)));
 		}
+	}
+
+	async rate(ids: readonly number[], rating: Rating): Promise<void> {
+		const id = this.libraryId();
+		if (id === null) return;
+		await this.service.rate(id, [...ids], rating);
+		const changed = new Set(ids);
+		this.images.update((images) => images.map((image) => (changed.has(image.id) ? { ...image, rating } : image)));
 	}
 
 	async archiveSelected(archived: boolean): Promise<void> {

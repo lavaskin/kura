@@ -1,4 +1,7 @@
+import { ImageTag } from '@app/models/tag';
+
 export type MediaType = 'image' | 'animation' | 'video';
+export type Rating = 'unrated' | 'general' | 'sensitive' | 'questionable' | 'explicit';
 
 export interface LibraryImage {
 	id: number;
@@ -11,6 +14,7 @@ export interface LibraryImage {
 	durationSeconds: number | null;
 	archived: boolean;
 	deletedBefore: boolean;
+	rating: Rating;
 	dateAdded: string;
 	modified: string;
 	fileName: string;
@@ -31,6 +35,7 @@ export interface ImageFile {
 export interface ImageDetails {
 	image: LibraryImage;
 	files: ImageFile[];
+	tags: ImageTag[];
 	previous: LibraryImage | null;
 	next: LibraryImage | null;
 }

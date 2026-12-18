@@ -4,6 +4,8 @@ public sealed class RefusedException(int status, string message) : Exception(mes
 {
 	public int Status { get; } = status;
 
+	public static RefusedException BadRequest(string message) => new(StatusCodes.Status400BadRequest, message);
+
 	public static RefusedException NotFound(string message) => new(StatusCodes.Status404NotFound, message);
 
 	public static RefusedException Conflict(string message) => new(StatusCodes.Status409Conflict, message);

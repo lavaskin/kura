@@ -93,6 +93,52 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<List<UnreadableFileResponse>> Unreadable(string libraryId) =>
 		(await Client.GetFromJsonAsync<List<UnreadableFileResponse>>($"/api/libraries/{libraryId}/unreadable", Json))!;
 
+	public Task<HttpResponseMessage> AddTag(string libraryId, int imageId, string name) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/tags", new AddImageTagRequest(name), Json);
+
+	public async Task<ImageTagsResponse> Tag(string libraryId, int imageId, string name) =>
+		await Succeeded<ImageTagsResponse>(await AddTag(libraryId, imageId, name));
+
+	public async Task<ImageTagsResponse> Untag(string libraryId, int imageId, int tagId) =>
+		await Succeeded<ImageTagsResponse>(await Client.DeleteAsync($"/api/libraries/{libraryId}/images/{imageId}/tags/{tagId}"));
+
+	public Task<HttpResponseMessage> AddParent(string libraryId, int tagId, string name) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}/parents", new AddImplicationRequest(name), Json);
+
+	public Task<HttpResponseMessage> AddChild(string libraryId, int tagId, string name) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}/children", new AddImplicationRequest(name), Json);
+
+	public async Task Imply(string libraryId, int tagId, string parent)
+	{
+		var response = await AddParent(libraryId, tagId, parent);
+		Assert.True(response.StatusCode == HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+	}
+
+	public async Task<TagListResponse> Tags(string libraryId, string query = "") =>
+		(await Client.GetFromJsonAsync<TagListResponse>($"/api/libraries/{libraryId}/tags?{query}", Json))!;
+
+	public async Task<TagResponse> FindTag(string libraryId, string name) =>
+		(await Client.GetFromJsonAsync<TagResponse>($"/api/libraries/{libraryId}/tags/find?name={Uri.EscapeDataString(name)}", Json))!;
+
+	public async Task<TagDetailsResponse> TagDetails(string libraryId, int tagId) =>
+		(await Client.GetFromJsonAsync<TagDetailsResponse>($"/api/libraries/{libraryId}/tags/{tagId}", Json))!;
+
+	public Task<HttpResponseMessage> ChangeTag(string libraryId, int tagId, ChangeTagRequest change) =>
+		Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}", change, Json);
+
+	public static async Task<T> Succeeded<T>(HttpResponseMessage response)
+	{
+		Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+		return (await response.Content.ReadFromJsonAsync<T>(Json))!;
+	}
+
+	public static async Task<string> Refused(HttpResponseMessage response, HttpStatusCode status)
+	{
+		string body = await response.Content.ReadAsStringAsync();
+		Assert.True(response.StatusCode == status, $"Expected {status}, got {response.StatusCode}: {body}");
+		return JsonSerializer.Deserialize<ErrorResponse>(body, Json)!.Error;
+	}
+
 	public Task<LibraryResponse> Indexed(string libraryId, int images) =>
 		Eventually(() => Library(libraryId), library => library.Indexing is null && library.ImageCount == images, $"{images} images indexed");
 

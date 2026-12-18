@@ -18,7 +18,7 @@ import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LoadError } from '@app/components/load-error/load-error';
 import { LibraryImage } from '@app/models/library-image';
-import { FROM_GRID } from '@app/pages/image/viewer-state';
+import { CLOSE_GOES_BACK } from '@app/pages/image/viewer-state';
 import { ImagesService } from '@app/services/images.service';
 import { CountPipe } from '@app/shared/count-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
@@ -73,7 +73,7 @@ export class ImageGrid {
 	private readonly renderedRange = signal<ListRange | null>(null);
 	private readonly focusing = signal<number | null>(null);
 
-	protected readonly fromGrid = FROM_GRID;
+	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 
 	protected readonly placeholders = Array.from({ length: 30 }, (_, i) => i);
 	protected readonly columns = computed(() =>

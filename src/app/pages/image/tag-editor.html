@@ -1,0 +1,57 @@
+<section class="flex flex-col gap-4" aria-labelledby="viewer-tags-heading">
+	<div class="flex flex-col gap-2">
+		<h3 id="viewer-tags-heading" class="text-xs font-semibold text-muted-foreground">Tags</h3>
+		<label hlmLabel class="sr-only" for="viewer-tag-field">Add a tag</label>
+		<kura-tag-field
+			inputId="viewer-tag-field"
+			[libraryId]="libraryId()"
+			(added)="added.emit($event)"
+			(removeLast)="removeLast.emit()"
+			(undo)="undo.emit()"
+			(left)="left.emit()"
+		/>
+		@if (error()) {
+			<p class="text-sm text-destructive">{{ error() }}</p>
+		}
+	</div>
+	@for (group of groups(); track group.category) {
+		<div class="flex flex-col gap-1">
+			<h4 class="text-xs text-muted-foreground">{{ categoryLabels[group.category] }}</h4>
+			<ul class="flex flex-col gap-1">
+				@for (tag of group.tags; track tag.id) {
+					<li class="flex flex-col">
+						<div class="flex min-h-6 items-center gap-2 text-sm">
+							<kura-tag-link class="flex-1" [libraryId]="libraryId()" [tag]="tag" />
+							<span class="text-xs text-muted-foreground">{{ tag.count | number }}</span>
+							@if (tag.source !== null) {
+								<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove ' + tag.name" (click)="removed.emit(tag)">
+									<ng-icon name="lucideX" aria-hidden="true" />
+								</button>
+							} @else {
+								<span class="size-6 shrink-0"></span>
+							}
+						</div>
+						@if (tag.impliedBy.length > 0) {
+							<span class="text-xs text-muted-foreground">Implied by {{ tag.impliedBy.join(', ') }}</span>
+						}
+					</li>
+				}
+			</ul>
+		</div>
+	}
+</section>
+<section class="flex flex-col gap-2" aria-labelledby="viewer-rating-heading">
+	<h3 id="viewer-rating-heading" class="text-xs font-semibold text-muted-foreground">Rating</h3>
+	<hlm-toggle-group
+		type="single"
+		variant="outline"
+		size="sm"
+		aria-labelledby="viewer-rating-heading"
+		[value]="rating() === 'unrated' ? null : rating()"
+		(valueChange)="rate($event)"
+	>
+		@for (choice of ratings; track choice) {
+			<button hlmToggleGroupItem type="button" [value]="choice">{{ ratingLabels[choice] }}</button>
+		}
+	</hlm-toggle-group>
+</section>

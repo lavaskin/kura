@@ -13,6 +13,7 @@ public sealed record ImageResponse(
 	double? DurationSeconds,
 	bool Archived,
 	bool DeletedBefore,
+	Rating Rating,
 	DateTime DateAdded,
 	DateTime Modified,
 	string FileName,

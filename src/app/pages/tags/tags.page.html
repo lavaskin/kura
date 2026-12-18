@@ -1,0 +1,105 @@
+@if (library(); as library) {
+	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+		<div class="flex flex-col items-start gap-2">
+			<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id]">
+				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
+				{{ library.name }}
+			</a>
+			<div class="flex w-full items-end justify-between gap-4">
+				<h1 class="text-title font-semibold">Tags</h1>
+				<div class="flex items-center gap-4">
+					@if (loaded()) {
+						<p class="text-sm text-muted-foreground">{{ total() | count: 'tag' }}</p>
+					}
+					<button hlmBtn type="button" (click)="makeTag()">
+						<ng-icon name="lucidePlus" aria-hidden="true" />
+						New tag
+					</button>
+				</div>
+			</div>
+		</div>
+		<div class="flex items-center gap-4">
+			<input
+				hlmInput
+				class="w-64"
+				type="search"
+				placeholder="Search tags"
+				aria-label="Search tags"
+				autocomplete="off"
+				spellcheck="false"
+				[value]="query().search"
+				(input)="search($event)"
+			/>
+			<hlm-toggle-group
+				type="multiple"
+				variant="outline"
+				size="sm"
+				aria-label="Categories"
+				[value]="query().categories"
+				(valueChange)="showCategories($event)"
+			>
+				@for (category of categories; track category.value) {
+					<button hlmToggleGroupItem type="button" [value]="category.value">{{ category.label }}</button>
+				}
+			</hlm-toggle-group>
+			<button hlmBtn class="ml-auto" variant="outline" size="sm" type="button" [hlmDropdownMenuTrigger]="sortMenu" align="end">
+				<ng-icon name="lucideArrowDownUp" aria-hidden="true" />
+				{{ sortLabel() }}
+			</button>
+		</div>
+		@if (error()) {
+			<kura-load-error title="Couldn't load the tags" [error]="error()" [level]="2" (retry)="reload()" />
+		} @else if (!loaded()) {
+			<div class="flex flex-col gap-2">
+				@for (row of placeholders; track row) {
+					<hlm-skeleton class="h-9 w-full" />
+				}
+			</div>
+		} @else if (tags().length === 0) {
+			@if (filtered()) {
+				<kura-empty-state
+					icon="lucideTags"
+					title="No tags match"
+					[level]="2"
+					description="None of this library's tags match the search or categories you chose. Change them to see others."
+				/>
+			} @else {
+				<kura-empty-state
+					icon="lucideTags"
+					title="No tags yet"
+					[level]="2"
+					description="Tags you add to images in the viewer, or make here with New tag, show here."
+				/>
+			}
+		} @else {
+			<ul class="flex flex-col divide-y rounded-lg border bg-card">
+				@for (tag of tags(); track tag.id) {
+					<li class="flex items-center gap-4 px-4 py-2 text-sm">
+						<kura-tag-link class="flex-1" [libraryId]="library.id" [tag]="tag" />
+						<span class="w-24 shrink-0 text-muted-foreground">{{ categoryLabels[tag.category] }}</span>
+						<span class="w-28 shrink-0 text-right text-muted-foreground">{{ tag.count | count: 'image' }}</span>
+					</li>
+				}
+			</ul>
+			@if (more()) {
+				<button hlmBtn class="self-center" variant="outline" type="button" [disabled]="loadingMore()" (click)="loadMore()">
+					Show more
+				</button>
+			}
+		}
+	</div>
+} @else {
+	<kura-library-fallback />
+}
+<ng-template #sortMenu>
+	<hlm-dropdown-menu class="w-44">
+		<hlm-dropdown-menu-group>
+			@for (sort of sorts; track sort.value) {
+				<button hlmDropdownMenuRadio type="button" keepOpen="false" [checked]="query().sort === sort.value" (triggered)="sortBy(sort.value)">
+					<hlm-dropdown-menu-radio-indicator />
+					{{ sort.label }}
+				</button>
+			}
+		</hlm-dropdown-menu-group>
+	</hlm-dropdown-menu>
+</ng-template>

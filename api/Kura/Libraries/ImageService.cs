@@ -4,6 +4,7 @@ using Kura.Desktop;
 using Kura.Http;
 using Kura.Indexing;
 using Kura.Models;
+using Kura.Tags;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 
@@ -63,6 +64,7 @@ public sealed partial class ImageService(
 			.ThenBy(f => f.FileId)
 			.Select(f => new ImageFileResponse(f.FileId, f.Path, f.Missing))
 			.ToListAsync(cancellation);
+		var tags = await new LibraryTags(db, time).OfImageAsync(imageId, cancellation);
 
 		var position = query.PositionOf(image);
 		var shown = query.Shown(db.Images);
@@ -72,7 +74,7 @@ public sealed partial class ImageService(
 		var previous = await query.InOrder(query.Past(shown, position, backwards: true), backwards: true)
 			.Select(ImageQuery.Response)
 			.FirstOrDefaultAsync(cancellation);
-		return new ImageDetailsResponse(image, files, previous, next);
+		return new ImageDetailsResponse(image, files, tags, previous, next);
 	}
 
 	public async Task<Original> OriginalAsync(string libraryId, string sha256, CancellationToken cancellation)
@@ -107,6 +109,13 @@ public sealed partial class ImageService(
 			await db.Images
 				.Where(i => ids.Contains(i.ImageId))
 				.ExecuteUpdateAsync(set => set.SetProperty(i => i.Archived, archived), cancellation);
+		}
+
+		if (request.Rating is { } rating)
+		{
+			await db.Images
+				.Where(i => ids.Contains(i.ImageId))
+				.ExecuteUpdateAsync(set => set.SetProperty(i => i.Rating, rating), cancellation);
 		}
 	}
 
@@ -241,7 +250,7 @@ public sealed partial class ImageService(
 	}
 
 	private static List<int> Chosen(IReadOnlyList<int>? ids, string action) =>
-		ids is { Count: > 0 } ? [.. ids.Distinct()] : throw new RefusedException(StatusCodes.Status400BadRequest, $"Couldn't {action} the images: choose some first.");
+		ids is { Count: > 0 } ? [.. ids.Distinct()] : throw RefusedException.BadRequest($"Couldn't {action} the images: choose some first.");
 
 	[GeneratedRegex("^[0-9a-f]{64}$")]
 	private static partial Regex Sha256();

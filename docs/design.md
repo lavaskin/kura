@@ -43,6 +43,7 @@ The theme is `src/theme.css` (sizes) and the tokens in `src/styles.css` (colours
 | `--input` | `border-input`, `bg-input` | Form fields |
 | `--ring` | `ring-ring` | Focus rings |
 | `--radius` | `rounded-sm` to `rounded-4xl` | Corners, each a step of `--radius` |
+| `--tag-artist` and the other categories | `text-tag-artist`, … | A tag's name: see [Colour](#colour) |
 
 `text-*-foreground` goes with its `bg-*` (`bg-primary text-primary-foreground`).
 
@@ -72,7 +73,16 @@ Colour only where it means something.
 
 - **Primary (pastel red) is for what you can click as the main action and what's selected or in progress:** the main button on a page or dialog, a selected image or tag, a progress bar, the focus ring.
 - **Destructive (a strong red) is the only status colour:** errors, and actions that delete. It's deeper and more saturated than primary, so a main button and a delete button are told apart at a glance.
-- **Everything else is the surfaces and text above,** greys with primary's hue at a very low chroma, so they read as a warm charcoal beside it rather than a blue-grey. No decorative tints, gradients or per-card colours. Tag categories get colours of their own when tags arrive, listed here.
+- **Everything else is the surfaces and text above,** greys with primary's hue at a very low chroma, so they read as a warm charcoal beside it rather than a blue-grey. No decorative tints, gradients or per-card colours.
+- **A tag's name is in its category's colour** wherever a tag shows (`TagLink`, a tag's page title, the tag field's suggestions), and so is a category's name where one is chosen, and nothing else. They follow Danbooru's, as pastels at primary's lightness, but artist is orange rather than red, so it isn't read as primary or destructive. The class for each is in `CATEGORY_COLOURS` (`src/app/shared/tags.ts`), since Tailwind only finds class names written out in full.
+
+  | Category | Utility | Colour |
+  |---|---|---|
+  | artist | `text-tag-artist` | Orange |
+  | series | `text-tag-series` | Purple |
+  | character | `text-tag-character` | Green |
+  | general | `text-tag-general` | Blue |
+  | meta | `text-tag-meta` | Yellow |
 - **Contrast:** text in primary or destructive keeps at least 4.5:1 on the page and on a card, and so does `primary-foreground` on primary. Check a new value for any of them against both.
 
 ## Components
@@ -83,6 +93,10 @@ Colour only where it means something.
 - **Shared components** (`src/app/components/`), used rather than a hand-built copy:
   - `EmptyState`: an icon, a title and a description in the middle of the page, with any actions projected under them. Every empty page and "nothing here" state uses it. Its title is the page's `h1`, or an `h2` (`[level]="2"`) when it's part of a page that has its own title.
   - `LoadError`: an `EmptyState` saying what couldn't load, with the API's message and a Try again button. Every load that can fail shows it, with `(retry)` loading again, and takes the same `[level]`.
+  - `TagLink`: a tag's name in its category's colour, linking to its page. Every tag listed is one.
+  - `TagField`: a field that adds a tag as you type, with suggestions from the library's tags and their aliases. Every place a tag is typed uses it.
+  - `CategoryPicker`: the five categories as a toggle group, each in its colour. Every place a tag's category is chosen uses it.
+  - `LibraryFallback`: what a library's page shows while its library isn't there: placeholders while the list of libraries loads, then "Library not found" or a `LoadError`. Every page under `/libraries/{id}` uses it in the branch where its library is missing (`grid` for the library's own page, whose placeholders are its grid's).
 - **Icons are Lucide,** through `@ng-icons/lucide`, provided by the component that shows them (`providers: [provideIcons({ … })]`). An icon next to text is `aria-hidden`.
 
 ## Focus
@@ -109,6 +123,11 @@ Everything you can click or type in shows a focus ring when it's reached by the 
   | file | a copy of an image on disk | |
   | inbox | where new images land until they're sorted; the rest are archived | |
   | tag | a name an image is tagged with | label, keyword |
+  | category | artist, series, character, general or meta: the kind of thing a tag names | type (that's an image's picture, animation or video) |
+  | alias | another name that stands for a tag: typing it uses the tag | synonym |
+  | parent, child | a tag's parents are the tags it implies, its children the tags that imply it | |
+  | implied | a tag an image has because another of its tags implies it | inherited |
+  | rating | general, sensitive, questionable or explicit, or unrated | |
   | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
   | trash | the desktop's trash, where deleting an image sends its files | bin, recycle bin |
 

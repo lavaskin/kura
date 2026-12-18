@@ -1,5 +1,6 @@
 using Kura.Libraries;
 using Kura.Models;
+using Kura.Tags;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 
@@ -7,7 +8,7 @@ namespace Kura.Controllers;
 
 [ApiController]
 [Route("api/libraries/{libraryId}")]
-public sealed class ImagesController(ImageService images) : ControllerBase
+public sealed class ImagesController(ImageService images, ImageTagService imageTags) : ControllerBase
 {
 	private const string Immutable = "private, max-age=31536000, immutable";
 
@@ -36,6 +37,14 @@ public sealed class ImagesController(ImageService images) : ControllerBase
 		await images.DeleteAsync(libraryId, request, cancellation);
 		return NoContent();
 	}
+
+	[HttpPost("images/{imageId:int}/tags")]
+	public Task<ImageTagsResponse> AddTag(string libraryId, int imageId, AddImageTagRequest request, CancellationToken cancellation) =>
+		imageTags.AddAsync(libraryId, imageId, request, cancellation);
+
+	[HttpDelete("images/{imageId:int}/tags/{tagId:int}")]
+	public Task<ImageTagsResponse> RemoveTag(string libraryId, int imageId, int tagId, CancellationToken cancellation) =>
+		imageTags.RemoveAsync(libraryId, imageId, tagId, cancellation);
 
 	[HttpGet("originals/{sha256}")]
 	public async Task<IActionResult> Original(string libraryId, string sha256, CancellationToken cancellation)

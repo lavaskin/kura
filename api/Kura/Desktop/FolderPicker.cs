@@ -43,7 +43,7 @@ public sealed class FolderPicker(
 					answer.TrySetException(notification.CompletionReason);
 				}
 			},
-			ObserverFlags.EmitOnConnectionClosed | ObserverFlags.EmitOnReaderFailed,
+			ObserverFlags.EmitOnConnectionClosed | ObserverFlags.EmitOnConnectionFailed | ObserverFlags.EmitOnReaderFailed,
 			emitOnCapturedContext: false);
 
 		cancellation.ThrowIfCancellationRequested();
