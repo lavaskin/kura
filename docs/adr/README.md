@@ -13,6 +13,7 @@ Why the code is the way it is, wherever the obvious way would be wrong: library 
 | [0007](0007-api-errors.md) | How every API error gets an `{ "error": "..." }` body |
 | [0008](0008-deploying.md) | The machine deploying `main` by itself: user units, release folders, the health check, held commits, and the script's traps |
 | [0009](0009-libraries-and-indexing.md) | Libraries and their `.kura` folders, the list of libraries, indexing and the watcher, thumbnails, unreadable files, background threads and the pause command, memory, and the events stream |
+| [0010](0010-browsing-and-deleting.md) | The grid's sorting, cursor and random order, its address, the viewer over it, virtualising it, new images joining it, deleting to the trash, deleted images remembered, serving originals, and showing a file in its folder |
 
 ## Writing one
 

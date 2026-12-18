@@ -21,11 +21,14 @@ Settings are in `api/Kura/appsettings.json` (the published app's address in `app
 | `Urls` | Where the app listens. Keep it on `127.0.0.1`: kura has no sign-in (ADR 0002). | `http://127.0.0.1:5080`, or `5081` under `npm run api` |
 | `AllowedHosts` | The host names a request may be addressed to. Keep it to the machine's own: it's what stops a web page reaching kura by DNS rebinding (ADR 0002). | `localhost;127.0.0.1` |
 | `Kura:ConfigFolder` | The folder kura keeps its list of libraries in (`libraries.json`); it can start with `~/`. The tests point it at a temporary folder. | `$XDG_CONFIG_HOME/kura`, or `~/.config/kura`; `~/.config/kura-development` under `npm run api` (`appsettings.Development.json`) |
+| `Kura:TrashFolder` | The trash deleting sends files to when they're on the same mount (`files/` and `info/` inside, as file managers use them); it can start with `~/`. Files on other mounts go to that mount's own trash. The tests point it at a temporary folder. | `$XDG_DATA_HOME/Trash`, or `~/.local/share/Trash` |
 | `Kura:PauseCommand` | A command run (with `sh -c`) before indexing each file, at most every 2 seconds: while it exits 0, indexing waits. The installed service gets it from `KURA_PAUSE_COMMAND` ([Deploy settings](#deploy-settings)). | None: indexing never waits |
 
 ## What kura needs on the machine
 
 ffmpeg (`ffmpeg` and `ffprobe` on the PATH), to read videos, BMPs and AVIFs that move: without it, they're listed as files kura couldn't read, saying why. Everything else, libvips included, comes inside the published app.
+
+Show in folder needs `dbus-send` (from `dbus`) and a file manager that answers `org.freedesktop.FileManager1` on the session bus, as Dolphin, Nautilus, Nemo and Thunar do. Without them, it says why it couldn't.
 
 ## Installing it
 

@@ -61,6 +61,8 @@ No other sizes, and no bracket ones. Weights: 400 for text, 500 for spartan's ti
 ## Spacing and layout
 
 - **The top bar** is `h-14`, with `px-4` and a bottom border, on every page. At its left is kura's mark as the link home: the kanji 蔵 (kura, a storehouse) in dark red on a pastel red tile, `public/favicon.svg` (the tab's icon too) at `size-8`, with `alt="kura"`.
+- **A library's grid fills the page below its toolbar and scrolls by itself,** so the page's title and the toolbar stay in view. The window doesn't scroll: `main` does, for pages taller than it.
+- **The viewer covers the whole window,** top bar included, with a bar of its own the same height: the way back to the grid at its left, the image's actions at its right, and its info in a panel down the right side.
 - **Spacing is Tailwind's scale** (`gap-2`, `p-4`): no bracket sizes. Between blocks on a page, `gap-6`; inside a panel, `gap-4`; between a label and its field, `gap-2`.
 - **kura is a desktop tool:** it's built for a window 1,280px wide and up, and nothing scrolls sideways at that width. A phone layout comes with using kura from other devices.
 
@@ -106,7 +108,9 @@ Everything you can click or type in shows a focus ring when it's reached by the 
   | file | a copy of an image on disk | |
   | inbox | where new images land until they're sorted; the rest are archived | |
   | tag | a name an image is tagged with | label, keyword |
+  | trash | the desktop's trash, where deleting an image sends its files | bin, recycle bin |
 
+- **Delete** means sending an image's files to the trash: kura never deletes a file outright, and its words never suggest it might. An image whose contents come back after being deleted is "Deleted before".
 - **Errors** say what couldn't happen: "Couldn't …". The API's error bodies are written for the person using kura and shown as they are.
 - **"…" not three dots.**
 - **The app's name is "kura",** in lowercase, everywhere.

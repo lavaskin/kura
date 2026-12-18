@@ -12,6 +12,11 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - A library whose folder or disk has gone says so, and opens again once it's back (#3).
 - A library's page shows its images newest first, and the top bar switches between libraries and shows indexing progress (#3).
 - Indexing waits while `KURA_PAUSE_COMMAND` says to, like deploys (#3).
+- A library's grid scrolls through all its images, sorted and filtered how you choose, at three thumbnail sizes (#4).
+- Select images in the grid to archive them, move them to the inbox or delete them (#4).
+- A viewer shows an image at its own address, zooms and pans, plays videos, shows its details, and goes through the grid with the arrow keys (#4).
+- Deleting an image sends its files to the trash, and if it comes back it's marked as deleted before (#4).
+- Show in folder opens the file manager at an image's file (#4).
 
 ### Changed
 
