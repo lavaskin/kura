@@ -8,7 +8,7 @@ import { lucideFolderOpen } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 
-const MEDIA_TYPE_LABELS: Record<MediaType, string> = { image: 'Image', animation: 'Animation', video: 'Video' };
+const MEDIA_TYPE_LABELS: Record<MediaType, string> = { image: 'Picture', animation: 'Animation', video: 'Video' };
 
 @Component({
 	selector: 'kura-image-info',

@@ -31,7 +31,7 @@ const SORT_LABELS: Record<ImageSort, string> = {
 	random: 'Random',
 };
 
-const MEDIA_LABELS: Record<MediaType, string> = { image: 'Images', animation: 'Animations', video: 'Videos' };
+const MEDIA_LABELS: Record<MediaType, string> = { image: 'Pictures', animation: 'Animations', video: 'Videos' };
 const SHOWN_LABELS: Record<Shown, string> = { all: 'All', inbox: 'Inbox', archived: 'Archived' };
 const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 	small: { icon: 'lucideGrid3x3', label: 'Small thumbnails' },

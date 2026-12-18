@@ -105,6 +105,7 @@ Everything you can click or type in shows a focus ring when it's reached by the 
   |---|---|---|
   | library | a folder kura manages, with its `.kura/` | collection, folder (when it means the library) |
   | image | one picture, animation or video, told apart by its contents | post, item, media |
+  | picture | an image that's a still, not an animation or a video | photo, still |
   | file | a copy of an image on disk | |
   | inbox | where new images land until they're sorted; the rest are archived | |
   | tag | a name an image is tagged with | label, keyword |
