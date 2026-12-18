@@ -31,4 +31,8 @@ public sealed class LibrariesController(LibraryService libraries, ImageService i
 	[HttpGet("{id}/unreadable")]
 	public Task<IReadOnlyList<UnreadableFileResponse>> Unreadable(string id, CancellationToken cancellation) =>
 		images.UnreadableAsync(id, cancellation);
+
+	[HttpGet("{id}/snapshots")]
+	public Task<SnapshotListResponse> Snapshots(string id, CancellationToken cancellation) =>
+		libraries.SnapshotsAsync(id, cancellation);
 }
