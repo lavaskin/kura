@@ -9,8 +9,8 @@
 | 5080 | The published app (`api/Kura/appsettings.Production.json`), and the installed one |
 | 4800 | The end-to-end tests' app, locally (`E2E_PORT` changes it) |
 | 4810 | The end-to-end tests' app in CI |
-| 4820 | The deploy script test's stand-in app, locally (`KURA_TEST_PORT` changes it) |
-| 4830 | The deploy script test's stand-in app in CI |
+| 4820, 4821 | The deploy script test's stand-in app, locally, and the port it moves to when the test changes `KURA_PORT` (`KURA_TEST_PORT` changes the first) |
+| 4830, 4831 | The same in CI |
 
 They're chosen not to clash with the owner's other apps, which use 4200, 4201, 4400, 4410, 4600, 4610, 5071 and 5072.
 
@@ -25,34 +25,35 @@ Settings are in `api/Kura/appsettings.json` (the published app's address in `app
 
 ## Installing it
 
-kura is installed on the machine that holds the images, for the account that owns them, as a systemd user service that deploys each new commit on `main` by itself (ADR 0008). The machine needs `git`, Node 24 or later, the .NET 10 SDK or later, `curl` and `flock`.
+kura is installed on the machine that holds the images, for the account that owns them, as a systemd user service that deploys each new commit on `main` by itself (ADR 0008). The machine needs `git`, Node 24 or later, the .NET 10 SDK or later, `curl`, `flock`, `chrt` and `ionice`, on the PATH systemd gives user services (`systemctl --user show-environment`), since that's where the deploys look for them.
 
 ```sh
 deploy/deploy.sh install
 ```
 
-It clones the repo into `~/.local/share/kura/src`, builds and publishes `main` into a release folder, starts kura on `http://127.0.0.1:5080`, and enables two user units: `kura.service` (the app, started at login) and `kura-deploy.timer`, which runs `kura-deploy.service` 5 minutes after the last check finished. Running it again is harmless.
+It clones the repo into `~/.local/share/kura/src`, builds and publishes `main` into a release folder at idle priority, starts kura on `http://127.0.0.1:5080`, and enables two user units: `kura.service` (the app, started at login and restarted whenever it stops) and `kura-deploy.timer`, which runs `kura-deploy.service` 5 minutes after the last check finished. If the build fails, nothing is installed: fix it on `main` and run it again. Running it again is harmless, and applies changed settings straight away.
 
 | Path (under `~/.local/share/kura`) | What |
 |---|---|
-| `src/` | The clone the deploys build in, checked out at the last commit tried |
-| `releases/<yyyymmdd-hhmmss>-<commit>/` | Published releases, the last 5 kept, each with its commit in `COMMIT` |
+| `src/` | The clone the deploys build in, checked out at the last commit built |
+| `releases/<yyyymmdd-hhmmss>-<commit>/` | Published releases, named in UTC, the last 5 kept. Each has its commit in `COMMIT`, and the deploy script and units it runs with in `deploy/` |
 | `current` | A link to the running release |
-| `logs/deploy-*.log` | One log per deploy that built something, the last 30 kept |
-| `held` | A commit not to deploy: one whose build failed, which didn't start, or which was rolled back from. It's skipped until the branch moves on |
+| `install.env` | The branch and port `install` was given, which the timer and the commands below use too |
+| `logs/deploy-*.log` | One log per deploy that built or switched something, the last 30 kept |
+| `held` | A commit not to deploy: one whose build failed, which didn't start, or which the branch was on when kura was rolled back. It's skipped until the branch moves on |
 
-The units are in `~/.local/share/systemd/user/`, written again from `deploy/units/` by every deploy, so a release can change them.
+The units are in `~/.local/share/systemd/user/`, written from the release by every switch to it, so a release can change them, and going back to a release brings back its own.
 
 ### Deploy settings
 
-`~/.config/kura/deploy.env`, if it's there, is read by every deploy, as `KEY=value` lines, and wins over the environment. `KURA_DATA`, `KURA_BRANCH` and `KURA_PORT` given in the environment when installing are also written into the deploy service, so its timer keeps using them.
+`~/.config/kura/deploy.env`, if it's there, is read by every deploy and wins over the environment and `install.env`. It's run by bash, so quote a value with spaces in it: `KURA_PAUSE_COMMAND='pgrep -x game'`. A changed setting takes effect at the next check, which restarts kura if it's the port.
 
 | Setting | What it does | Default |
 |---|---|---|
-| `KURA_PAUSE_COMMAND` | A command run before each deploy: while it exits 0, deploys wait, so a build never competes with something that needs the CPU (a game) | None |
+| `KURA_PAUSE_COMMAND` | A command run before each deploy, and again before switching to what it built: while it exits 0, deploys wait, so a build never competes with something that needs the CPU (a game) | None |
 | `KURA_BRANCH` | The branch to deploy | `main` |
 | `KURA_PORT` | The port kura listens on, on `127.0.0.1` | `5080` |
-| `KURA_DATA` | Where the clone, releases and logs live | `~/.local/share/kura` |
+| `KURA_DATA` | Where `install` puts the clone, releases and logs. It can't change once installed: to move kura, uninstall it and install it again | `~/.local/share/kura` |
 | `KURA_REPO` | Where `install` clones from | `https://github.com/lavaskin/kura.git` |
 | `KURA_START_TIMEOUT` | How many seconds a new release has to answer `/api/status` before it's rolled back | `60` |
 
@@ -62,22 +63,22 @@ The units are in `~/.local/share/systemd/user/`, written again from `deploy/unit
 systemctl --user status kura kura-deploy.timer   # running, and when the next check is
 journalctl --user -u kura                        # kura's own output
 journalctl --user -u kura-deploy                 # every check, including the ones with nothing to do
-ls ~/.local/share/kura/logs                      # the deploys that built something
+ls ~/.local/share/kura/logs                      # the deploys that built or switched something
 ```
 
 ### Rolling back
 
 ```sh
-~/.local/share/kura/src/deploy/deploy.sh rollback
+~/.local/share/kura/current/deploy/deploy.sh rollback
 ```
 
-It switches `current` to the release before the running one and restarts kura, and holds the commit it left, so the timer doesn't deploy it again until `main` moves on. Delete `~/.local/share/kura/held` to let it.
+It switches `current` to the release before the running one, skipping any it has gone back from before, and restarts kura with that release's units. It holds the newest commit on `main`, so the timer doesn't deploy it again until `main` moves on. Delete `~/.local/share/kura/held` to let it.
 
 ### Uninstalling
 
 ```sh
-~/.local/share/kura/src/deploy/deploy.sh uninstall
+~/.local/share/kura/current/deploy/deploy.sh uninstall
 rm -rf ~/.local/share/kura ~/.config/kura
 ```
 
-The first stops and removes the units; the second removes the releases, logs and clone. Libraries keep their own `.kura/` folders either way.
+The first stops any deploy that's running and removes the units; the second removes the releases, logs and clone. Libraries keep their own `.kura/` folders either way.

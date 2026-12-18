@@ -12,7 +12,7 @@ CI runs on pushes to `main` as well as on pull requests, to catch anything pushe
 
 ## Every workflow runs on self-hosted runners
 
-CI, Release and Link ticket run on self-hosted runners (`runs-on: [self-hosted, linux, x64]`, and `self-hosted: true` for Link ticket), which use none of the account's GitHub Actions minutes and are several times faster than GitHub's 2-CPU runners. A runner runs one job at a time, which is why CI is one job. With no runner online, jobs wait in the queue until one is. The end-to-end tests use port 4810 in CI (`E2E_PORT`) and the deploy script's test 4830 (`KURA_TEST_PORT`), so a CI run on a developer's machine doesn't collide with a local run on 4800 or 4820. `.github/workflows/ci.yml`
+CI, Release and Link ticket run on self-hosted runners (`runs-on: [self-hosted, linux, x64]`, and `self-hosted: true` for Link ticket), which use none of the account's GitHub Actions minutes and are several times faster than GitHub's 2-CPU runners. A runner runs one job at a time, which is why CI is one job. With no runner online, jobs wait in the queue until one is. The end-to-end tests use port 4810 in CI (`E2E_PORT`) and the deploy script's test 4830 and 4831 (`KURA_TEST_PORT`), so a CI run on a developer's machine doesn't collide with a local run on 4800, 4820 or 4821. `.github/workflows/ci.yml`
 
 ## CI leans on the runner's own caches
 

@@ -6,17 +6,27 @@ kura runs on the machine that holds the images, as a systemd user service, and t
 
 The CI runner runs as a locked-down system account that can't see anyone's home folder (`ProtectHome`), which is what keeps a compromised package in a job away from personal files. Deploying from CI would mean giving that account a way into the account that owns the images. Instead the machine checks `main` every few minutes, as its owner, the way the owner's server builds its own apps. A release isn't needed: `main` only moves when a release is merged. `deploy/deploy.sh` (`deploy`), `deploy/units/kura-deploy.timer`
 
-## User units, in the data folder's systemd path, written by every deploy
+## Each release carries its own deploy script and units
 
-The units are user units, since kura reads and moves its owner's files and needs no root. They're written to `~/.local/share/systemd/user/` (where software installed for one user puts its units, leaving `~/.config/systemd/user/` for the owner's own overrides), from the templates in `deploy/units/`, by every deploy rather than once at install, so a release that changes a unit takes effect with that release. The settings given at install (`KURA_DATA`, `KURA_BRANCH`, `KURA_PORT`) are written into the deploy service's `Environment=`, so a deploy started by the timer, with none of the installer's environment, uses them too; the test runs the service's own command with an empty environment to check that. `deploy/units/`, `deploy/deploy.sh` (`install_units`)
+The units are user units, since kura reads and moves its owner's files and needs no root. They're written to `~/.local/share/systemd/user/` (where software installed for one user puts its units, leaving `~/.config/systemd/user/` for the owner's own overrides). Each release keeps a copy of `deploy.sh` and the unit templates in `<release>/deploy/`, and every switch to a release writes that release's units, whether it's a deploy, a rollback, or going back after a failed start. A release that changes a unit takes effect with that release, and going back to a release brings back the units it ran with. `kura-deploy.service` runs `current/deploy/deploy.sh`, not the clone's: a deploy checks out the commit it's trying in the clone, so the clone's script is whatever commit was last tried, including one whose build failed because its script was broken. `deploy/deploy.sh` (`build`, `switch_to`, `install_units`), `deploy/units/kura-deploy.service`
+
+## An installed copy finds its own settings
+
+A script run from an installed copy (`<data>/current/deploy/` or `<data>/src/deploy/`) takes the data folder from its own path, and the branch and port from `<data>/install.env`, which `install` writes with the ones it was given. `deploy.env` and the environment still win over that file. So the timer, which starts with none of the installer's environment, and a rollback run by hand from a shell without it, use the same settings as the install. The test runs the service's own command with none of the installer's settings in its environment to check that. A setting can't move the data folder once it's installed, since the units and the copy's own path name it. `deploy/deploy.sh` (`load_settings`, `install`)
+
+## A changed setting takes effect at the next check
+
+Each check renders the units with the current settings, and if they differ from the installed ones (after `KURA_PORT` changes), it writes them and restarts kura, so a change to `deploy.env` needs nothing else run. `deploy/deploy.sh` (`deploy`, `units_match`)
 
 ## Release folders, a `current` link, and a health check before it counts
 
-Each deploy publishes into `releases/<yyyymmdd-hhmmss>-<commit>/` and points `current` at it (a new link renamed over the old, so the switch is atomic), then restarts kura and waits for `/api/status` to answer. A build that fails never touches what's running. A release that doesn't answer within `KURA_START_TIMEOUT` is switched back from and deleted, since there's nothing in it worth rolling back to. Rolling back by hand is pointing `current` at the release before. `deploy/deploy.sh` (`deploy`, `switch_to`, `wait_until_up`, `rollback`)
+Each deploy publishes into `releases/<yyyymmdd-hhmmss>-<commit>/` and points `current` at it (a new link renamed over the old, so the switch is atomic), then restarts kura and waits for `/api/status` to answer. A build that fails never touches what's running. A release that doesn't answer within `KURA_START_TIMEOUT` is switched back from and deleted, since there's nothing in it worth rolling back to. Rolling back by hand is pointing `current` at the release before. The names are in UTC, so they sort in the order the releases were made even across a daylight saving change, which `prune` and `rollback` rely on. `deploy/deploy.sh` (`deploy`, `switch_to`, `wait_until_up`, `rollback`)
 
 ## A commit that failed, or was rolled back from, is held
 
-The timer would otherwise rebuild a broken commit every 5 minutes, or redeploy one the owner just rolled back from. So such a commit is written to `held`, and skipped until the branch moves on to another commit, which clears it once it deploys. `deploy/deploy.sh` (`HELD`)
+The timer would otherwise rebuild a broken commit every 5 minutes, or redeploy one the owner just rolled back from. So such a commit is written to `held`, and skipped until the branch moves on to another commit, which clears it once it deploys.
+
+A rollback holds the branch's newest commit, the one the timer would deploy, not the commit of the release it leaves. Holding that one would let a second rollback, or a rollback while the branch's commit was already held for a failed build, bring back the commit the owner went back from. A rollback also marks the release it leaves (`ROLLED_BACK`), so a later rollback skips it rather than landing on a release the owner already turned away from. A release that's deployed again loses the mark. `deploy/deploy.sh` (`hold`, `rollback`, `release_before`)
 
 ## The lock isn't passed to what the deploy starts
 
@@ -28,11 +38,19 @@ Bash ignores `set -e` inside a subshell whose status is tested (on the left of `
 
 ## The script survives replacing itself
 
-A deploy checks out the new commit in the clone the script runs from, which can change `deploy.sh` under the running copy. Bash reads a script as it goes, so it could carry on in the middle of the new file. Everything is in functions, which bash reads whole before running, and the last line, `main "$@"; exit`, is read in one go, so nothing after the checkout is read from the file. `deploy/deploy.sh`
+`install` runs the clone's script, whose deploy checks out the commit it's deploying in that same clone, which can change `deploy.sh` under the running copy. Bash reads a script as it goes, so it could carry on in the middle of the new file. Everything is in functions, which bash reads whole before running, and the last line, `main "$@"; exit`, is read in one go, so nothing after the checkout is read from the file. `deploy/deploy.sh`
 
 ## Idle priority, and waiting for a pause command
 
-kura and its deploys run at idle CPU and disk priority (`Nice`, `CPUSchedulingPolicy`, `IOSchedulingClass`), so neither takes time from anything else on the machine. A deploy also waits while `KURA_PAUSE_COMMAND` exits 0, so a build doesn't start during something that needs every core even at idle priority, like a game; the timer tries again later. The timer counts its 5 minutes from when the last check finished (`OnUnitInactiveSec`), so a slow build never has the next check queued behind it. `deploy/units/`, `deploy/deploy.sh` (`deploy`)
+kura, its deploys and `install`'s first build run at idle CPU and disk priority (`Nice`, `CPUSchedulingPolicy` and `IOSchedulingClass` in the units, `chrt` and `ionice` for `install`), so none of them takes time from anything else on the machine.
+
+A deploy also waits while `KURA_PAUSE_COMMAND` exits 0, so a build doesn't start during something that needs every core even at idle priority, like a game; the timer tries again later. A build can take minutes, so the command is asked again once it's done. If a game started during the build, the release stays built but unused, and the first check after the game ends switches to it without building it again. A release that doesn't answer in time while the command says to wait is switched back from, but neither held nor deleted: an app at idle priority can be starved by a game without being broken, so the next check tries it again.
+
+The timer counts its 5 minutes from when the last check finished (`OnUnitInactiveSec`), so a slow build never has the next check queued behind it. That also means a check that never finishes would stop the timer for good, so the deploy service gets an hour (`TimeoutStartSec`) before systemd stops it: a `git fetch` or `npm ci` can hang on the network. `deploy/units/`, `deploy/deploy.sh` (`deploy`, `paused`)
+
+## Built with the machine's own tools
+
+A deploy builds with the Node and .NET SDK on the PATH systemd gives user services, which `install` checks rather than the PATH of the shell it's run from. They can be newer than CI's. CI pins the .NET SDK it tests with and warnings are errors (`api/Directory.Build.props`), so a warning that only a newer SDK raises fails a build that passed CI. The commit is then held, with the build's output in its log in `logs/`. `deploy/deploy.sh` (`install`, `build`)
 
 ## Started at login, not at boot
 
@@ -40,4 +58,4 @@ kura and its deploys run at idle CPU and disk priority (`Nice`, `CPUSchedulingPo
 
 ## The test runs the real script against a throwaway repo
 
-`deploy/test-deploy.sh` runs `deploy.sh` and the real unit templates against a git repo it makes, whose build and publish are a few shell commands and whose "app" is a tiny Python server answering `/api/status`, with a stand-in for `systemctl` that starts it. It covers installing, a new commit, a failed build, a release that doesn't start, rolling back, the pause command, the timer's own environment, pruning and uninstalling, in about half a minute. CI runs it. `deploy/test-deploy.sh`
+`deploy/test-deploy.sh` runs `deploy.sh` and the real unit templates against a git repo it makes, whose build and publish are a few shell commands and whose "app" is a tiny Python server answering `/api/status`. A stand-in for `systemctl`, first on `PATH`, starts that app. The test has its own `XDG_CONFIG_HOME` and `XDG_DATA_HOME`, so it never touches the machine's real units or settings. It covers installing, a new commit, a failed build, a release that doesn't start, rolling back (twice, and while a commit is held), the pause command (before a build, during one, and during a start), the timer's own environment, a changed setting, the deploy lock, pruning and uninstalling, in about a minute. CI runs it. `deploy/test-deploy.sh`
