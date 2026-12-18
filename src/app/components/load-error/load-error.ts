@@ -12,7 +12,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	template: `
-		<kura-empty-state icon="lucideTriangleAlert" [title]="title()" [description]="message()">
+		<kura-empty-state icon="lucideTriangleAlert" [title]="title()" [description]="message()" [level]="level()">
 			<button hlmBtn variant="outline" type="button" (click)="retry.emit()">Try again</button>
 		</kura-empty-state>
 	`,
@@ -20,6 +20,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 export class LoadError {
 	readonly title = input.required<string>();
 	readonly error = input.required<unknown>();
+	readonly level = input<1 | 2>(1);
 	readonly retry = output<void>();
 
 	protected readonly message = computed(() => apiErrorMessage(this.error()));

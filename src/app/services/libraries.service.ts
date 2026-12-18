@@ -1,6 +1,6 @@
-import { HttpClient, httpResource } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpStatusCode, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { Library } from '@app/models/library';
+import { Indexing, Library, UnreadableFile } from '@app/models/library';
 import { API } from '@app/shared/api';
 import { firstValueFrom } from 'rxjs';
 
@@ -16,6 +16,15 @@ export class LibrariesService {
 	readonly open = computed(() => {
 		const id = this.openId();
 		return this.libraries.hasValue() ? (this.libraries.value().find((library) => library.id === id) ?? null) : null;
+	});
+	readonly indexing = computed<Indexing | null>(() => {
+		const busy = (this.libraries.hasValue() ? this.libraries.value() : []).flatMap((library) => library.indexing ?? []);
+		if (busy.length === 0) return null;
+		return {
+			done: busy.reduce((total, indexing) => total + indexing.done, 0),
+			found: busy.reduce((total, indexing) => total + indexing.found, 0),
+			paused: busy.some((indexing) => indexing.paused),
+		};
 	});
 
 	constructor() {
@@ -38,21 +47,33 @@ export class LibrariesService {
 
 	async add(path: string): Promise<Library> {
 		const library = await firstValueFrom(this.http.post<Library>(`${API}/libraries`, { path }));
-		this.libraries.update((libraries) => [...(libraries ?? []).filter((l) => l.id !== library.id), library]);
+		this.changeList((libraries) => [...libraries.filter((l) => l.id !== library.id), library]);
 		return library;
 	}
 
 	async remove(id: string): Promise<void> {
 		await firstValueFrom(this.http.delete(`${API}/libraries/${encodeURIComponent(id)}`));
-		this.libraries.update((libraries) => libraries?.filter((library) => library.id !== id));
+		this.changeList((libraries) => libraries.filter((library) => library.id !== id));
 	}
 
-	async nameOf(id: string): Promise<string | undefined> {
+	unreadable(id: string): Promise<UnreadableFile[]> {
+		return firstValueFrom(this.http.get<UnreadableFile[]>(`${API}/libraries/${encodeURIComponent(id)}/unreadable`));
+	}
+
+	async nameOf(id: string): Promise<string | null> {
+		if (this.libraries.hasValue()) return this.libraries.value().find((library) => library.id === id)?.name ?? null;
 		try {
-			const library = await firstValueFrom(this.http.get<Library>(`${API}/libraries/${encodeURIComponent(id)}`));
-			return library.name;
-		} catch {
-			return undefined;
+			return (await firstValueFrom(this.http.get<Library>(`${API}/libraries/${encodeURIComponent(id)}`))).name;
+		} catch (error) {
+			return error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound ? null : id;
+		}
+	}
+
+	private changeList(change: (libraries: Library[]) => Library[]): void {
+		if (this.libraries.hasValue()) {
+			this.libraries.set(change(this.libraries.value()));
+		} else {
+			this.libraries.reload();
 		}
 	}
 }

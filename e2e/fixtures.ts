@@ -33,18 +33,23 @@ class KuraProcess implements Kura {
 		this.app = app;
 		this.url = await new Promise<string>((resolve, reject) => {
 			let output = '';
-			app.stdout?.on('data', (chunk: Buffer) => {
+			const read = (chunk: Buffer): void => {
 				output += chunk.toString();
 				const listening = LISTENING.exec(output);
-				if (listening) resolve(listening[1]);
-			});
-			app.on('exit', (code) => reject(new Error(`kura exited with ${code} before it was listening:\n${output}`)));
+				if (!listening) return;
+				app.stdout?.off('data', read).resume();
+				app.off('exit', exited);
+				resolve(listening[1]);
+			};
+			const exited = (code: number | null): void => reject(new Error(`kura exited with ${code} before it was listening:\n${output}`));
+			app.stdout?.on('data', read);
+			app.on('exit', exited);
 		});
 	}
 
 	async stop(): Promise<void> {
 		const app = this.app;
-		if (!app || app.exitCode !== null) return;
+		if (!app || app.exitCode !== null || app.signalCode !== null) return;
 		const exited = new Promise((resolve) => app.once('exit', resolve));
 		app.kill('SIGTERM');
 		await exited;

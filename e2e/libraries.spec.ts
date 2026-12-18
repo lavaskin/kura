@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
+import path from 'node:path';
 import { expect, test } from './fixtures';
 
 test('adding a folder as a library shows its images, and a file put in the folder while it is open appears', async ({ page, kura }) => {
@@ -57,15 +59,28 @@ test('an open page keeps up with the library after kura restarts, though the eve
 	await expect(page.getByRole('img', { name: 'after-restart.png' })).toBeVisible({ timeout: 20_000 });
 });
 
-test("a library whose folder has gone says why it can't open, and opens again once the folder is back", async ({ page, kura }) => {
+test('removing a library takes it off kura and leaves its .kura folder in place', async ({ page, kura }) => {
+	const folder = await kura.folder('scans');
+	await kura.image(folder, 'receipt.png', 'white');
+	expect((await page.request.post('/api/libraries', { data: { path: folder } })).status()).toBe(201);
+	await page.goto('/');
+
+	await page.getByRole('button', { name: 'Remove scans from kura' }).click();
+
+	await expect(page.getByRole('heading', { name: 'No libraries yet' })).toBeVisible();
+	await page.getByRole('banner').getByRole('button', { name: 'Libraries' }).click();
+	await expect(page.getByRole('menuitem', { name: 'scans' })).toHaveCount(0);
+	expect(existsSync(path.join(folder, '.kura', 'library.db'))).toBe(true);
+});
+
+test("a library whose folder goes while it's open says why it can't open, and opens again once the folder is back", async ({ page, kura }) => {
 	const folder = await kura.folder('travel');
 	await kura.image(folder, 'paris.png', 'navy');
 	expect((await page.request.post('/api/libraries', { data: { path: folder } })).status()).toBe(201);
-	await kura.stop();
-	await rename(folder, `${folder}-elsewhere`);
-	await kura.start();
-
 	await page.goto('/libraries/travel');
+	await expect(page.getByRole('img', { name: 'paris.png' })).toBeVisible();
+
+	await rename(folder, `${folder}-elsewhere`);
 
 	await expect(page.getByRole('heading', { name: "Couldn't load the images" })).toBeVisible();
 	await expect(page.getByText(`there's no folder at ${folder} any more`)).toBeVisible();

@@ -15,5 +15,5 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 })
 export class App {
 	protected readonly status = inject(StatusService).status;
-	protected readonly open = inject(LibrariesService).open;
+	protected readonly indexing = inject(LibrariesService).indexing;
 }

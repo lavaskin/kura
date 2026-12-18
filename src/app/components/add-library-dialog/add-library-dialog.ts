@@ -17,7 +17,7 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 		<hlm-dialog-header>
 			<h2 hlmDialogTitle>Add a library</h2>
 			<p hlmDialogDescription>
-				A library is a folder of images. kura indexes everything in it, and keeps its own files in a .kura folder inside.
+				A library is a folder of images. kura indexes everything in it, and keeps its database and thumbnails in a .kura folder inside.
 			</p>
 		</hlm-dialog-header>
 		<form class="flex flex-col gap-6" (submit)="add($event)">

@@ -19,7 +19,7 @@ const PLACEHOLDERS = Array.from({ length: 30 }, (_, i) => i);
 	host: { class: 'flex flex-1 flex-col' },
 	template: `
 		@if (error()) {
-			<kura-load-error title="Couldn't load the images" [error]="error()" (retry)="reload()" />
+			<kura-load-error title="Couldn't load the images" [error]="error()" [level]="2" (retry)="reload()" />
 		} @else if (!loaded()) {
 			<ul class="grid grid-cols-6 gap-2 xl:grid-cols-8 2xl:grid-cols-10">
 				@for (tile of placeholders; track tile) {
@@ -30,6 +30,7 @@ const PLACEHOLDERS = Array.from({ length: 30 }, (_, i) => i);
 			<kura-empty-state
 				icon="lucideImages"
 				title="No images yet"
+				[level]="2"
 				[description]="library().indexing ? 'kura is indexing this library. Images show here as it finds them.' : 'Images you put in ' + library().path + ' show here.'"
 			/>
 		} @else {
@@ -54,7 +55,7 @@ export class ImageGrid {
 
 	private readonly service = inject(ImagesService);
 	private readonly libraryId = computed(() => this.library().id);
-	private readonly newestImageId = computed(() => this.library().newestImageId);
+	private readonly unavailable = computed(() => this.library().state === 'unavailable');
 	private readonly end = viewChild(InView);
 
 	protected readonly placeholders = PLACEHOLDERS;
@@ -65,19 +66,21 @@ export class ImageGrid {
 	protected readonly loadingMore = signal(false);
 
 	private generation = 0;
+	private shownId: string | null = null;
 	private fetchingNewer = false;
-	private newerAgain = false;
 
 	constructor() {
 		effect(() => {
-			this.libraryId();
-			untracked(() => void this.reload());
+			const id = this.libraryId();
+			const unavailable = this.unavailable();
+			untracked(() => {
+				if (id !== this.shownId || unavailable !== (this.error() !== null)) void this.reload();
+			});
 		});
 		effect(() => {
-			const newest = this.newestImageId();
-			untracked(() => {
-				if (newest > (this.images()[0]?.id ?? 0)) void this.loadNewer();
-			});
+			const newest = this.library().newestImageId;
+			if (!this.loaded() || this.error() !== null) return;
+			if (newest > (this.images()[0]?.id ?? 0)) untracked(() => void this.loadNewer());
 		});
 		effect(() => {
 			if (this.end()?.visible() && this.more() && !this.loadingMore()) {
@@ -92,6 +95,7 @@ export class ImageGrid {
 
 	protected async reload(): Promise<void> {
 		const generation = ++this.generation;
+		this.shownId = this.libraryId();
 		this.loaded.set(false);
 		this.error.set(null);
 		this.more.set(false);
@@ -124,31 +128,31 @@ export class ImageGrid {
 	}
 
 	private async loadNewer(): Promise<void> {
-		if (!this.loaded()) return;
-		if (this.fetchingNewer) {
-			this.newerAgain = true;
-			return;
-		}
+		if (this.fetchingNewer) return;
 		this.fetchingNewer = true;
+		const generation = this.generation;
 		try {
-			do {
-				this.newerAgain = false;
-				const generation = this.generation;
-				const page = await this.service.page(this.libraryId(), { after: this.images()[0]?.id ?? 0 });
-				if (generation !== this.generation) return;
-				if (page.more) {
-					const first = await this.service.page(this.libraryId());
-					if (generation !== this.generation) return;
-					this.images.set(first.images);
-					this.more.set(first.more);
-				} else if (page.images.length > 0) {
-					this.images.update((images) => [...page.images, ...images]);
-				}
-			} while (this.newerAgain);
+			const page = await this.service.page(this.libraryId(), { after: this.images()[0]?.id ?? 0 });
+			if (generation !== this.generation) return;
+			if (page.more) {
+				await this.showFirstPage();
+			} else if (page.images.length > 0) {
+				this.images.update((images) => [...page.images, ...images]);
+			}
 		} catch {
-			this.newerAgain = false;
+			return;
 		} finally {
 			this.fetchingNewer = false;
 		}
+	}
+
+	private async showFirstPage(): Promise<void> {
+		const generation = ++this.generation;
+		this.more.set(false);
+		this.loadingMore.set(false);
+		const page = await this.service.page(this.libraryId());
+		if (generation !== this.generation) return;
+		this.images.set(page.images);
+		this.more.set(page.more);
 	}
 }
