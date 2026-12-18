@@ -4,7 +4,7 @@ kura is a local booru: point it at a folder of images and tag, search and sort t
 
 ## Rules
 
-- **Run the checks for what you changed:** `npm test -- --watch=false`, `npm run test:api`, `npm run build` then `npm run publish` then `npm run e2e` (against that app), `npm run check:css` and `npm run check:comments`.
+- **Run the checks for what you changed:** `npm test -- --watch=false`, `npm run test:api`, `npm run build` then `npm run publish` then `npm run e2e` (against that app), `npm run check:css` and `npm run check:comments`, and `bash deploy/test-deploy.sh` after changing `deploy/`.
 - **The site and the API change together:** one ticket, one branch, one pull request.
 - **The API's error bodies are `{ "error": "..." }`,** written for the person using kura: the site shows them as they are.
 - **Controllers bind requests and call services, which do the work.** Requests and responses are records in `api/Kura/Models/`, never the database's entities.
@@ -50,9 +50,11 @@ The code has no comments. A decision behind it (why it's this way when the obvio
 | End-to-end tests | `npm run e2e`, after `npm run publish` (they run the published app on port 4800) |
 | Design system check | `npm run check:css` |
 | Comment check | `npm run check:comments` |
+| Deploy script test | `bash deploy/test-deploy.sh` (needs `python3`, and what `install` checks for: `git`, Node 24 or later, `npm`, the .NET 10 SDK or later, `curl`, `flock`, `chrt` and `ionice`) |
+| Install it as a service | `deploy/deploy.sh install` (`docs/setup.md`, Installing it) |
 
 ## CI
 
-**Every workflow runs on self-hosted runners** (`runs-on: [self-hosted, linux, x64]`), which use none of the account's GitHub Actions minutes. A runner's machine needs `gh` and `jq` (the Link ticket and Release workflows use them) and Chromium's system libraries (`npx playwright install-deps chromium`); the jobs fetch Node, the .NET SDK and Chromium themselves and keep them between runs. With no runner online, jobs wait in the queue until one is.
+**Every workflow runs on self-hosted runners** (`runs-on: [self-hosted, linux, x64]`), which use none of the account's GitHub Actions minutes. A runner's machine needs `gh` and `jq` (the Link ticket and Release workflows use them), `python3`, `curl`, `flock`, `chrt` and `ionice` (the deploy script's test) and Chromium's system libraries (`npx playwright install-deps chromium`); the jobs fetch Node, the .NET SDK and Chromium themselves and keep them between runs. With no runner online, jobs wait in the queue until one is.
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `main`, as one check, **CI**: install, Chromium, type-check the end-to-end tests, build the site, the site's unit tests, the API's tests, publish the app, the end-to-end tests against it, the design system check, both comment checks, and both audits. A step runs even when an earlier one failed, unless it needs that one's output, so one run reports every failure: open the run to see which step it was. A failed end-to-end run uploads its report as the `playwright-report` artifact (`npx playwright show-report <folder>`). Why it's set up this way: ADR 0006.
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`, as one check, **CI**: install, Chromium, type-check the end-to-end tests, build the site, the site's unit tests, the API's tests, publish the app, the end-to-end tests against it, the deploy script's test, the design system check, both comment checks, and both audits. A step runs even when an earlier one failed, unless it needs that one's output, so one run reports every failure: open the run to see which step it was. A failed end-to-end run uploads its report as the `playwright-report` artifact (`npx playwright show-report <folder>`). Why it's set up this way: ADR 0006.

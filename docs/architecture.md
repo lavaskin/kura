@@ -18,6 +18,7 @@ browser ──► 127.0.0.1:5080 (Kura)
 | `api/Kura.Tests/` | The API's tests: `Integration/` runs the whole app in memory against real files |
 | `e2e/` | End-to-end tests, run against the published app |
 | `scripts/` | The design system and comment checks |
+| `deploy/` | Installing kura as a user service that deploys itself (`deploy.sh`, the units in `units/`), and the script's test |
 | `docs/` | These docs, and the ADRs in `docs/adr/` |
 
 ## How a request is served

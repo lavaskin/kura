@@ -21,6 +21,8 @@ Keep them few and broad: one test follows what someone does from start to end (a
 
 What the API does, through its HTTP endpoints, in `api/Kura.Tests/Integration/`: the whole app runs in memory (`WebApplicationFactory`), against real SQLite files and real folders in a temporary directory, never an in-memory fake of either. Test what each endpoint does with the files and the database, its refusals (`{ "error": "..." }` and the status code), and the rules it enforces.
 
+What the deploy script does, in `deploy/test-deploy.sh`: it runs `deploy/deploy.sh` and the real units against a git repo it makes, with a stand-in app and `systemctl` ([ADR 0008](adr/0008-deploying.md)). A change to what the script does gets a check there, and a check guarding a bug that really happened ends its name with `(regression: <what went wrong>)`.
+
 ## Write a unit test for
 
 - **Logic with real branching,** kept in plain functions and classes so it can be tested without a page or a database: parsing a search, the tag implication graph, how folder names turn into tags. Test its edges, not every value it can return.
@@ -50,6 +52,7 @@ npm run e2e                                                      # every end-to-
 npx playwright test --ui                                         # pick tests and watch them run
 npx playwright show-report                                       # the last run's report, with a trace of each failure
 npx tsc -p e2e                                                   # type-check them: Playwright doesn't
+bash deploy/test-deploy.sh                                       # the deploy script, against a throwaway repo
 ```
 
 `playwright.config.ts` starts `artifacts/kura/Kura` on port 4800, or `E2E_PORT` if it's set (CI uses 4810), and reuses an app already there except in CI. Every test runs at desktop width (1,440×900): kura is a desktop tool.
