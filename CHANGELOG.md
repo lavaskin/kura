@@ -19,6 +19,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - A viewer shows an image at its own address, zooms and pans, plays videos, shows its details, and goes through the grid with the arrow keys (#4).
 - Deleting an image sends its files to the trash, and if it comes back it's marked as deleted before (#4).
 - Show in folder opens the file manager at an image's file (#4).
+- The viewer's info panel shows an image's aspect ratio (#28).
 
 ### Changed
 

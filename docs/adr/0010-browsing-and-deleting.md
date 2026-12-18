@@ -41,3 +41,7 @@ The viewer loads an image's file from `/api/libraries/{id}/originals/{sha256}`, 
 ## Show in folder asks the desktop's file manager over D-Bus
 
 kura calls `org.freedesktop.FileManager1.ShowItems` on the session bus, which Dolphin, Nautilus, Nemo and Thunar answer by opening the folder with the file selected, rather than starting one file manager itself. It goes through `dbus-send`, so kura needs no D-Bus library; commas in the file's address are escaped, since `dbus-send` splits an array argument on them. `api/Kura/Desktop/FileManager.cs`
+
+## An aspect ratio is exact only when it's short
+
+The info panel's aspect ratio is the width and height divided by their greatest common divisor, but only while neither number is over 32; past that, it's a decimal with the shorter side as 1 (1:1.41, 2.37:1). Reducing every ratio exactly reads well for the sizes screens and cameras make (16:9, 4:3), but most of a real library is cropped, resized or drawn at odd sizes, which give ratios like 2894:4093 that say no more than the dimensions above them. 32 keeps the widest common ratio, 32:9, exact. An exact ratio is always the reduced one, so 1920×1200 is 8:5, not 16:10, since nothing says which unreduced form someone would expect. The decimal always has two places, so a nearly square 1919×1918 shows as 1.00:1 and isn't mistaken for a square's 1:1. `src/app/shared/aspect-ratio-pipe.ts`
