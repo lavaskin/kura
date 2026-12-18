@@ -1,127 +1,223 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ListRange } from '@angular/cdk/collections';
+import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
+import { DOCUMENT } from '@angular/common';
+import {
+	afterNextRender,
+	afterRenderEffect,
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	effect,
+	inject,
+	Injector,
+	signal,
+	untracked,
+	viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LoadError } from '@app/components/load-error/load-error';
-import { Library } from '@app/models/library';
 import { LibraryImage } from '@app/models/library-image';
+import { FROM_GRID } from '@app/pages/image/viewer-state';
 import { ImagesService } from '@app/services/images.service';
-import { InView } from '@app/shared/in-view';
-import { provideIcons } from '@ng-icons/core';
-import { lucideImages } from '@ng-icons/lucide';
+import { CountPipe } from '@app/shared/count-pipe';
+import { DurationPipe } from '@app/shared/duration-pipe';
+import { onShortcut } from '@app/shared/shortcuts';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideImages, lucidePlay } from '@ng-icons/lucide';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { ImageList } from './image-list';
+import { THUMBNAIL_PIXELS, ThumbnailSizes } from './thumbnail-size';
 
-const PLACEHOLDERS = Array.from({ length: 30 }, (_, i) => i);
+const GAP = 8;
+const PLACEHOLDER_ROWS = 2;
+
+interface GridRow {
+	index: number;
+	images: LibraryImage[];
+	placeholders: number[];
+}
 
 @Component({
 	selector: 'kura-image-grid',
-	imports: [EmptyState, LoadError, InView, HlmSkeletonImports],
-	providers: [provideIcons({ lucideImages })],
+	imports: [
+		ScrollingModule,
+		RouterLink,
+		NgIcon,
+		CountPipe,
+		DurationPipe,
+		EmptyState,
+		LoadError,
+		HlmBadgeImports,
+		HlmButtonImports,
+		HlmSkeletonImports,
+	],
+	providers: [provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideImages, lucidePlay })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { class: 'flex flex-1 flex-col' },
+	host: { class: 'relative flex min-h-0 flex-1 flex-col' },
 	templateUrl: './image-grid.html',
 })
 export class ImageGrid {
-	readonly library = input.required<Library>();
-
+	protected readonly list = inject(ImageList);
 	private readonly service = inject(ImagesService);
-	private readonly libraryId = computed(() => this.library().id);
-	private readonly unavailable = computed(() => this.library().state === 'unavailable');
-	private readonly end = viewChild(InView);
+	private readonly sizes = inject(ThumbnailSizes);
+	private readonly document = inject(DOCUMENT);
+	private readonly injector = inject(Injector);
+	private readonly viewport = viewChild(CdkVirtualScrollViewport);
 
-	protected readonly placeholders = PLACEHOLDERS;
-	protected readonly images = signal<LibraryImage[]>([]);
-	protected readonly loaded = signal(false);
-	protected readonly error = signal<unknown>(null);
-	protected readonly more = signal(false);
-	protected readonly loadingMore = signal(false);
+	private readonly width = signal(0);
+	private readonly height = signal(0);
+	private readonly offset = signal(0);
+	private readonly renderedRange = signal<ListRange | null>(null);
+	private readonly focusing = signal<number | null>(null);
 
-	private generation = 0;
-	private shownId: string | null = null;
-	private fetchingNewer = false;
+	protected readonly fromGrid = FROM_GRID;
+
+	protected readonly placeholders = Array.from({ length: 30 }, (_, i) => i);
+	protected readonly columns = computed(() =>
+		Math.max(1, Math.floor((this.width() + GAP) / (THUMBNAIL_PIXELS[this.sizes.size()] + GAP))),
+	);
+	protected readonly rowHeight = computed(() =>
+		this.width() > 0 ? (this.width() - GAP * (this.columns() - 1)) / this.columns() + GAP : THUMBNAIL_PIXELS[this.sizes.size()] + GAP,
+	);
+	protected readonly columnTemplate = computed(() => `repeat(${this.columns()}, minmax(0, 1fr))`);
+	protected readonly rows = computed(() => {
+		const images = this.list.images();
+		const columns = this.columns();
+		const rows: GridRow[] = [];
+		for (let start = 0; start < images.length; start += columns) {
+			rows.push({ index: rows.length, images: images.slice(start, start + columns), placeholders: [] });
+		}
+		if (this.list.loadingMore()) {
+			const placeholders = Array.from({ length: columns }, (_, i) => i);
+			for (let i = 0; i < PLACEHOLDER_ROWS; i++) rows.push({ index: rows.length, images: [], placeholders });
+		}
+		return rows;
+	});
+	protected readonly atTop = computed(() => this.offset() < this.rowHeight() / 2);
+	protected readonly newerCount = computed(() => this.list.newer().length);
+	protected readonly newerWaiting = computed(() => this.newerCount() > 0 || this.list.newerMore());
 
 	constructor() {
-		effect(() => {
-			const id = this.libraryId();
-			const unavailable = this.unavailable();
-			untracked(() => {
-				if (id !== this.shownId || unavailable !== (this.error() !== null)) void this.reload();
+		effect((onCleanup) => {
+			const viewport = this.viewport();
+			if (!viewport) return;
+			const element = viewport.elementRef.nativeElement;
+			const measure = (): void => {
+				this.width.set(element.clientWidth);
+				this.height.set(element.clientHeight);
+				this.offset.set(element.scrollTop);
+			};
+			const observer = new ResizeObserver(measure);
+			observer.observe(element);
+			const scrolled = viewport.elementScrolled().subscribe(() => this.offset.set(element.scrollTop));
+			const rendered = viewport.renderedRangeStream.subscribe((range) => this.renderedRange.set(range));
+			measure();
+			onCleanup(() => {
+				observer.disconnect();
+				scrolled.unsubscribe();
+				rendered.unsubscribe();
 			});
 		});
 		effect(() => {
-			const newest = this.library().newestImageId;
-			if (!this.loaded() || this.error() !== null) return;
-			if (newest > (this.images()[0]?.id ?? 0)) untracked(() => void this.loadNewer());
+			const height = this.height();
+			const rowHeight = this.rowHeight();
+			const lastShown = (this.offset() + height) / rowHeight;
+			if (height > 0 && this.list.more() && lastShown + (2 * height) / rowHeight >= this.rows().length) {
+				untracked(() => void this.list.loadMore());
+			}
 		});
 		effect(() => {
-			if (this.end()?.visible() && this.more() && !this.loadingMore()) {
-				untracked(() => void this.loadMore());
+			if (this.newerWaiting() && this.atTop() && !this.list.viewerOpen()) untracked(() => void this.list.showNewer());
+		});
+		let shape: { columns: number; rowHeight: number } | null = null;
+		effect(() => {
+			const next = { columns: this.columns(), rowHeight: this.rowHeight() };
+			const viewport = untracked(this.viewport);
+			const previous = shape;
+			shape = next;
+			if (!viewport || !previous || (previous.columns === next.columns && previous.rowHeight === next.rowHeight)) return;
+			const first = Math.floor(viewport.measureScrollOffset() / previous.rowHeight) * previous.columns;
+			afterNextRender(() => viewport.scrollToOffset(Math.floor(first / next.columns) * next.rowHeight), {
+				injector: this.injector,
+			});
+		});
+		effect(() => {
+			if (this.list.viewerOpen()) return;
+			const viewed = untracked(this.list.lastViewed);
+			if (viewed === null) return;
+			untracked(() => {
+				this.list.lastViewed.set(null);
+				void this.reveal(viewed);
+			});
+		});
+		afterRenderEffect(() => {
+			this.renderedRange();
+			const id = this.focusing();
+			const tile = id === null ? null : this.document.getElementById(`image-${id}`);
+			if (!tile) return;
+			tile.focus({ preventScroll: true });
+			this.focusing.set(null);
+		});
+		onShortcut((event) => {
+			if (this.list.viewerOpen() || !this.list.loaded()) return false;
+			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+				this.list.selection.selectAll();
+				return true;
 			}
+			if (event.key === 'Escape' && this.list.selection.ids().size > 0) {
+				this.list.selection.clear();
+				return true;
+			}
+			if (event.key === 'Delete' && this.list.selectedImages().length > 0) {
+				void this.list.deleteSelected();
+				return true;
+			}
+			return false;
 		});
 	}
 
+	protected readonly trackRow = (_: number, row: GridRow): number => row.index;
+
 	protected thumbnail(image: LibraryImage): string {
-		return this.service.thumbnail(this.libraryId(), image.sha256);
+		return this.service.thumbnail(this.list.libraryId() ?? '', image.sha256);
 	}
 
-	protected async reload(): Promise<void> {
-		const generation = ++this.generation;
-		this.shownId = this.libraryId();
-		this.loaded.set(false);
-		this.error.set(null);
-		this.more.set(false);
-		this.loadingMore.set(false);
-		try {
-			const page = await this.service.page(this.libraryId());
-			if (generation !== this.generation) return;
-			this.images.set(page.images);
-			this.more.set(page.more);
-			this.loaded.set(true);
-		} catch (error) {
-			if (generation === this.generation) this.error.set(error);
+	protected clicked(event: MouseEvent, image: LibraryImage): void {
+		if (event.ctrlKey || event.metaKey) {
+			event.preventDefault();
+			this.list.selection.toggle(image.id);
+		} else if (event.shiftKey) {
+			event.preventDefault();
+			this.list.selection.extendTo(image.id);
 		}
 	}
 
-	private async loadMore(): Promise<void> {
-		const last = this.images().at(-1);
-		if (!last) return;
-		const generation = this.generation;
-		this.loadingMore.set(true);
-		try {
-			const page = await this.service.page(this.libraryId(), { before: last.id });
-			if (generation !== this.generation) return;
-			this.images.update((images) => [...images, ...page.images]);
-			this.more.set(page.more);
-			this.loadingMore.set(false);
-		} catch (error) {
-			if (generation === this.generation) this.error.set(error);
-		}
+	protected async showNewer(): Promise<void> {
+		await this.list.showNewer();
+		this.viewport()?.scrollToOffset(0);
 	}
 
-	private async loadNewer(): Promise<void> {
-		if (this.fetchingNewer) return;
-		this.fetchingNewer = true;
-		const generation = this.generation;
-		try {
-			const page = await this.service.page(this.libraryId(), { after: this.images()[0]?.id ?? 0 });
-			if (generation !== this.generation) return;
-			if (page.more) {
-				await this.showFirstPage();
-			} else if (page.images.length > 0) {
-				this.images.update((images) => [...page.images, ...images]);
-			}
-		} catch {
-			return;
-		} finally {
-			this.fetchingNewer = false;
+	private async reveal(id: number): Promise<void> {
+		const loaded = this.list.images().length;
+		if (!(await this.list.loadThrough(id)) || this.list.viewerOpen()) return;
+		if (this.list.images().length !== loaded) await this.rendered();
+		const viewport = this.viewport();
+		const index = this.list.images().findIndex((image) => image.id === id);
+		if (!viewport || index < 0) return;
+		const rowHeight = this.rowHeight();
+		const top = Math.floor(index / this.columns()) * rowHeight;
+		const offset = viewport.measureScrollOffset();
+		const height = this.height();
+		if (top < offset || top + rowHeight > offset + height) {
+			viewport.scrollToOffset(Math.max(0, top - (height - rowHeight) / 2));
 		}
+		this.focusing.set(id);
 	}
 
-	private async showFirstPage(): Promise<void> {
-		const generation = ++this.generation;
-		this.more.set(false);
-		this.loadingMore.set(false);
-		const page = await this.service.page(this.libraryId());
-		if (generation !== this.generation) return;
-		this.images.set(page.images);
-		this.more.set(page.more);
+	private rendered(): Promise<void> {
+		return new Promise((resolve) => afterNextRender(() => resolve(), { injector: this.injector }));
 	}
 }

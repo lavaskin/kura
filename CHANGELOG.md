@@ -14,6 +14,11 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Indexing waits while `KURA_PAUSE_COMMAND` says to, like deploys (#3).
 - kura snapshots each library's database every day, keeping the last 14, and before an upgrade changes it, keeping the last 3 (#5).
 - A library's settings page lists its snapshots, even while the library is unavailable, and says when a day's snapshot couldn't be made (#5).
+- A library's grid scrolls through all its images, sorted and filtered how you choose, at three thumbnail sizes (#4).
+- Select images in the grid to archive them, move them to the inbox or delete them (#4).
+- A viewer shows an image at its own address, zooms and pans, plays videos, shows its details, and goes through the grid with the arrow keys (#4).
+- Deleting an image sends its files to the trash, and if it comes back it's marked as deleted before (#4).
+- Show in folder opens the file manager at an image's file (#4).
 
 ### Changed
 

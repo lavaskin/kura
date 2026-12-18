@@ -60,20 +60,26 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<LibraryResponse> Library(string id) =>
 		(await Client.GetFromJsonAsync<LibraryResponse>($"/api/libraries/{id}", Json))!;
 
-	public async Task<List<ImageResponse>> Images(string libraryId)
+	public string TrashFolder => _factory.TrashFolder;
+
+	public async Task<List<ImageResponse>> Images(string libraryId, string query = "")
 	{
 		var images = new List<ImageResponse>();
-		ImagePageResponse page;
+		string? cursor = null;
 		do
 		{
-			string before = images.Count > 0 ? $"&before={images[^1].Id}" : "";
-			page = (await Client.GetFromJsonAsync<ImagePageResponse>($"/api/libraries/{libraryId}/images?limit=2{before}", Json))!;
+			string from = cursor is null ? "" : $"&cursor={Uri.EscapeDataString(cursor)}";
+			var page = (await Client.GetFromJsonAsync<ImagePageResponse>($"/api/libraries/{libraryId}/images?limit=2{query}{from}", Json))!;
 			images.AddRange(page.Images);
+			cursor = page.Next;
 		}
-		while (page.More);
+		while (cursor is not null);
 
 		return images;
 	}
+
+	public async Task<ImageDetailsResponse> Details(string libraryId, int imageId, string query = "") =>
+		(await Client.GetFromJsonAsync<ImageDetailsResponse>($"/api/libraries/{libraryId}/images/{imageId}?{query}", Json))!;
 
 	public async Task<List<UnreadableFileResponse>> Unreadable(string libraryId) =>
 		(await Client.GetFromJsonAsync<List<UnreadableFileResponse>>($"/api/libraries/{libraryId}/unreadable", Json))!;

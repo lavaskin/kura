@@ -42,6 +42,15 @@
       ],
       "@spartan-ng/helm/progress": [
         "./src/app/ui/progress/src/index.ts"
+      ],
+      "@spartan-ng/helm/toggle-group": [
+        "./src/app/ui/toggle-group/src/index.ts"
+      ],
+      "@spartan-ng/helm/toggle": [
+        "./src/app/ui/toggle/src/index.ts"
+      ],
+      "@spartan-ng/helm/badge": [
+        "./src/app/ui/badge/src/index.ts"
       ]
     }
   },

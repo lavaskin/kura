@@ -22,9 +22,7 @@ public static class ApiErrors
 			options.InvalidModelStateResponseFactory = context =>
 			{
 				string field = context.ModelState.FirstOrDefault(entry => entry.Value?.Errors.Count > 0).Key;
-				return new BadRequestObjectResult(new ErrorResponse(string.IsNullOrEmpty(field)
-					? "The request couldn't be read."
-					: $"The request couldn't be read ({field.TrimStart('$', '.')})."));
+				return new BadRequestObjectResult(new ErrorResponse(CouldntRead(field?.TrimStart('$', '.'))));
 			};
 		});
 
@@ -44,11 +42,15 @@ public static class ApiErrors
 		return app;
 	}
 
+	internal static string CouldntRead(string? field) => string.IsNullOrEmpty(field)
+		? "The request couldn't be read."
+		: $"The request couldn't be read ({field}).";
+
 	private static string MessageFor(int status, string method) => status switch
 	{
 		StatusCodes.Status404NotFound => "There's nothing at that address.",
 		StatusCodes.Status405MethodNotAllowed => $"That address doesn't take a {method} request.",
-		StatusCodes.Status415UnsupportedMediaType => "The request couldn't be read.",
+		StatusCodes.Status415UnsupportedMediaType => CouldntRead(null),
 		_ => Unexpected,
 	};
 

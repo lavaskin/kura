@@ -237,6 +237,8 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 				{
 					Sha256 = hashes.Sha256,
 					Md5 = hashes.Md5,
+					Size = reading.File.Size,
+					DeletedBefore = await db.DeletedImages.AnyAsync(d => d.Sha256 == hashes.Sha256, cancellation),
 					Width = media.Width,
 					Height = media.Height,
 					MediaType = media.MediaType,

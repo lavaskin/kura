@@ -1,26 +1,55 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { ImagePage } from '@app/models/library-image';
+import { ImageDetails, ImagePage } from '@app/models/library-image';
 import { API } from '@app/shared/api';
+import { browseApiParams, BrowseQuery } from '@app/shared/browse-query';
 import { firstValueFrom } from 'rxjs';
 
 export interface PageRequest {
-	before?: number;
+	cursor?: string;
 	after?: number;
+	limit?: number;
+}
+
+function libraryUrl(libraryId: string): string {
+	return `${API}/libraries/${encodeURIComponent(libraryId)}`;
 }
 
 @Injectable({ providedIn: 'root' })
 export class ImagesService {
 	private readonly http = inject(HttpClient);
 
-	page(libraryId: string, request: PageRequest = {}): Promise<ImagePage> {
-		let params = new HttpParams();
-		if (request.before !== undefined) params = params.set('before', request.before);
+	page(libraryId: string, query: BrowseQuery, request: PageRequest = {}): Promise<ImagePage> {
+		let params = browseApiParams(query);
+		if (request.cursor !== undefined) params = params.set('cursor', request.cursor);
 		if (request.after !== undefined) params = params.set('after', request.after);
-		return firstValueFrom(this.http.get<ImagePage>(`${API}/libraries/${encodeURIComponent(libraryId)}/images`, { params }));
+		if (request.limit !== undefined) params = params.set('limit', request.limit);
+		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params }));
+	}
+
+	details(libraryId: string, imageId: number, query: BrowseQuery): Promise<ImageDetails> {
+		return firstValueFrom(
+			this.http.get<ImageDetails>(`${libraryUrl(libraryId)}/images/${imageId}`, { params: browseApiParams(query) }),
+		);
+	}
+
+	async archive(libraryId: string, ids: number[], archived: boolean): Promise<void> {
+		await firstValueFrom(this.http.patch(`${libraryUrl(libraryId)}/images`, { ids, archived }));
+	}
+
+	async delete(libraryId: string, ids: number[]): Promise<void> {
+		await firstValueFrom(this.http.post(`${libraryUrl(libraryId)}/images/delete`, { ids }));
+	}
+
+	async showInFolder(libraryId: string, fileId: number): Promise<void> {
+		await firstValueFrom(this.http.post(`${libraryUrl(libraryId)}/files/${fileId}/show-in-folder`, null));
 	}
 
 	thumbnail(libraryId: string, sha256: string): string {
-		return `${API}/libraries/${encodeURIComponent(libraryId)}/thumbnails/${sha256}`;
+		return `${libraryUrl(libraryId)}/thumbnails/${sha256}`;
+	}
+
+	original(libraryId: string, sha256: string): string {
+		return `${libraryUrl(libraryId)}/originals/${sha256}`;
 	}
 }
