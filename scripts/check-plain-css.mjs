@@ -1,10 +1,7 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { siteFiles } from './site-files.mjs';
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const APP = join(ROOT, 'src/app');
 const SKIP_MARKER = 'Not Tailwind:';
 
 const BREAKPOINTS = ['40rem', '48rem', '64rem', '80rem', '96rem'];
@@ -272,14 +269,6 @@ function inlineStyles(source) {
 	return found;
 }
 
-function* filesIn(directory) {
-	for (const entry of readdirSync(directory, { withFileTypes: true })) {
-		const path = join(directory, entry.name);
-		if (entry.isDirectory()) yield* filesIn(path);
-		else yield path;
-	}
-}
-
 const problems = [];
 const unreadable = [];
 
@@ -292,8 +281,7 @@ function check(css, file, options) {
 	}
 }
 
-for (const path of filesIn(APP)) {
-	const file = relative(ROOT, path);
+for (const { path, file } of siteFiles()) {
 	if (/\.(scss|css)$/.test(path)) {
 		check(readFileSync(path, 'utf8'), file, { lineComments: path.endsWith('.scss') });
 	} else if (path.endsWith('.ts') && !path.endsWith('.spec.ts')) {
@@ -314,7 +302,7 @@ if (problems.length > 0) {
 	}
 	console.error(
 		`\n${problems.length} rule${problems.length === 1 ? '' : 's'} Tailwind already says. Put the utilities in the template ` +
-			`(a host's in its \`host: { class }\`) and drop the rule, or, if it has to stay, say why over it: // ${SKIP_MARKER} <why>`,
+			`(a host's in its \`host: { class }\`) and drop the rule, or, if it has to stay, say why over it: /* ${SKIP_MARKER} <why> */`,
 	);
 }
 if (unreadable.length > 0 || problems.length > 0) {

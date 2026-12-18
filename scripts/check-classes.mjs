@@ -1,11 +1,8 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { siteFiles } from './site-files.mjs';
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const SRC = join(ROOT, 'src');
-const VENDORED = join(SRC, 'app/ui');
+const THEME = new Set(['src/styles.css', 'src/theme.css']);
 
 const PALETTE = 'slate|gray|zinc|neutral|stone|mauve|olive|mist|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
 const COLOR_UTILITIES = 'bg|text|border(?:-[xytrblse])?|ring|ring-offset|outline|fill|stroke|from|via|to|decoration|shadow|inset-shadow|inset-ring|accent|caret|divide|placeholder';
@@ -25,6 +22,8 @@ const RULES = [
 	},
 ];
 
+const HEX_COLOUR = /(?:^|[;{\s])[\w-]+\s*:[^;{}\n'"`]*?(?<=[\s:,(])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/gim;
+
 function utilityOf(token) {
 	let depth = 0;
 	let start = 0;
@@ -40,42 +39,50 @@ function lineAt(source, index) {
 	return source.slice(0, index).split('\n').length;
 }
 
-function* classLists(source) {
-	for (const match of source.matchAll(/\bclass="([^"]*)"/g)) yield { text: match[1], index: match.index };
-	for (const match of source.matchAll(/\bclass:\s*(['"`])([^'"`]*)\1/g)) yield { text: match[2], index: match.index };
-	for (const match of source.matchAll(/\[class\.([^\]=\s]+)\]/g)) yield { text: match[1], index: match.index };
+function literalsIn(expression) {
+	return [...expression.matchAll(/'([^']*)'|"([^"]*)"|`([^`]*)`/g)].map((match) => match[1] ?? match[2] ?? match[3]);
 }
 
-function* filesIn(directory) {
-	for (const entry of readdirSync(directory, { withFileTypes: true })) {
-		const path = join(directory, entry.name);
-		if (path === VENDORED) continue;
-		if (entry.isDirectory()) yield* filesIn(path);
-		else yield path;
+function* classLists(source) {
+	for (const match of source.matchAll(/\bclass=(["'])(.*?)\1/gs)) yield { text: match[2], index: match.index };
+	for (const match of source.matchAll(/\bclass:\s*(['"`])([^'"`]*)\1/g)) yield { text: match[2], index: match.index };
+	for (const match of source.matchAll(/\[class\.([^\]=\s]+)\]/g)) yield { text: match[1], index: match.index };
+	for (const match of source.matchAll(/\[(?:class|ngClass)\]=(["'])(.*?)\1/gs)) {
+		for (const text of literalsIn(match[2])) yield { text, index: match.index };
+	}
+	for (const match of source.matchAll(/(['"])\[class\]\1\s*:\s*(['"`])(.*?)\2/gs)) {
+		for (const text of literalsIn(match[3])) yield { text, index: match.index };
 	}
 }
 
 const problems = [];
+const report = (file, source, index, message) => problems.push(`${file}:${lineAt(source, index)}: ${message}`);
 
-for (const path of filesIn(SRC)) {
-	const file = relative(ROOT, path);
+for (const { path, file } of siteFiles()) {
+	const stylesheet = path.endsWith('.css');
+	const script = path.endsWith('.ts') && !path.endsWith('.spec.ts');
+	if (!stylesheet && !script && !path.endsWith('.html')) continue;
 	const source = readFileSync(path, 'utf8');
 
-	if (path.endsWith('.css')) {
+	if (stylesheet || script) {
 		for (const match of source.matchAll(/@apply\b/g)) {
-			problems.push(`${file}:${lineAt(source, match.index)}: @apply: write the utilities in the template, or make a component`);
+			report(file, source, match.index, '@apply: write the utilities in the template, or make a component');
 		}
-		continue;
 	}
-	if (!/\.(html|ts)$/.test(path) || path.endsWith('.spec.ts')) continue;
+	if ((stylesheet && !THEME.has(file)) || script) {
+		for (const match of source.matchAll(HEX_COLOUR)) {
+			report(file, source, match.index, 'a hex colour: use a theme colour (docs/design.md, Colour)');
+		}
+	}
+	if (stylesheet) continue;
 
-	for (const match of source.matchAll(/\sstyle="[^"]*"/g)) {
-		problems.push(`${file}:${lineAt(source, match.index)}: a style attribute: use utilities, or a [style.x] binding for a value that changes`);
+	for (const match of source.matchAll(/\sstyle=["']/g)) {
+		report(file, source, match.index, 'a style attribute: use utilities, or a [style.x] binding for a value that changes');
 	}
 	for (const { text, index } of classLists(source)) {
 		for (const token of text.split(/\s+/).filter(Boolean)) {
 			const rule = RULES.find((candidate) => candidate.test(token, utilityOf(token)));
-			if (rule) problems.push(`${file}:${lineAt(source, index)}: ${token} is ${rule.why}`);
+			if (rule) report(file, source, index, `${token} is ${rule.why}`);
 		}
 	}
 }

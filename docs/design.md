@@ -108,7 +108,7 @@ Everything you can click or type in shows a focus ring when it's reached by the 
 
 ## What CI checks
 
-`npm run check:css` runs two checks over `src/` (skipping `src/app/ui/`):
+`npm run check:css` runs two checks over `src/`, skipping `src/app/ui/` (both read their files from `scripts/site-files.mjs`):
 
-- `scripts/check-plain-css.mjs`: a component stylesheet rule that's a lone class (or `:host`) with only layout and text a utility already says.
-- `scripts/check-classes.mjs`: in templates and `host` classes, a bracket value or selector, a colour from Tailwind's palette, a text size off the [scale](#type), a `style` attribute; and `@apply` in any stylesheet.
+- `scripts/check-plain-css.mjs`: a stylesheet rule, in a file or a component's `styles`, that's a lone class (or `:host`) with only layout and text a utility already says.
+- `scripts/check-classes.mjs`: in templates and `host` classes (`class`, `[class]`, `[class.x]`, `[ngClass]` and a host's `'[class]'`), a bracket value or selector, a colour from Tailwind's palette, a text size off the [scale](#type) and a `style` attribute; in any stylesheet, `@apply`, and a hex colour outside the theme's own files.

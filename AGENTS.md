@@ -18,7 +18,7 @@ kura is a local booru: point it at a folder of images and tag, search and sort t
 Before any change to the UI or its words, read `docs/design.md`: every rule for how kura looks and what it says. The ones broken most often:
 
 - **Tailwind first:** custom CSS only where Tailwind has no way to say it (bracket values and selectors don't count), so an element's look is in its template.
-- **Colours and sizes only from the theme** (`bg-background`, `bg-card`, `text-muted-foreground`, `text-primary`, `border`, `text-sm`, `text-title`), never Tailwind's palette, hex values or bracket values. The theme doesn't have Tailwind's palette at all, and `npm run check:css` fails on a palette colour, a bracket value, a text size off the scale, `@apply` or a `style` attribute in `src/app`.
+- **Colours and sizes only from the theme** (`bg-background`, `bg-card`, `text-muted-foreground`, `text-primary`, `border`, `text-sm`, `text-title`), never Tailwind's palette, hex values or bracket values. The theme doesn't have Tailwind's palette at all, and `npm run check:css` fails on a palette colour, a bracket value, a text size off the scale, a hex colour, `@apply` or a `style` attribute anywhere in `src/` but spartan's `src/app/ui/`.
 - **spartan/ui for components:** its helm components live in `src/app/ui/` and are added with its CLI, never hand-written or restyled one by one (`docs/design.md`, Components).
 - **The shared components,** not a hand-built copy: `EmptyState`.
 - **Loading is placeholders** (spartan's skeleton), never a spinner or "Loading…".

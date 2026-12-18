@@ -20,4 +20,6 @@ kura is for looking at images, which read best on a dark page. The tokens are se
 
 ## A second check covers templates
 
-`scripts/check-plain-css.mjs` (shared with the owner's other apps) only reads stylesheets. `scripts/check-classes.mjs` reads templates and `host` classes too, failing on a bracket value or selector, a palette colour, an off-scale text size, a `style` attribute and `@apply`. The palette and text sizes are already gone from the theme; the check makes using one fail loudly rather than silently do nothing. It skips `src/app/ui/`, spartan's code. `scripts/check-classes.mjs`
+`scripts/check-plain-css.mjs` (shared with the owner's other apps) only reads stylesheets. `scripts/check-classes.mjs` reads templates and `host` classes too, failing on a bracket value or selector, a palette colour, an off-scale text size, a `style` attribute, `@apply`, and a hex colour outside the theme's files. The palette and text sizes are already gone from the theme; the check makes using one fail loudly rather than silently do nothing. A bound class (`[class]`, `[ngClass]`) is checked by the string literals in its expression, since those are the classes it can add.
+
+Both checks take their files from `scripts/site-files.mjs`: everything under `src/` but `src/app/ui/`, spartan's code. It's the one place that says which files are kura's own, so the two can't drift onto different folders; the shared script's copies in the other apps walk the folders themselves. `scripts/check-classes.mjs`, `scripts/check-plain-css.mjs`, `scripts/site-files.mjs`
