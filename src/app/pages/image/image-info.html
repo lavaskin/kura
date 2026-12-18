@@ -7,6 +7,10 @@
 			<dd>{{ image.width | number }} × {{ image.height | number }}</dd>
 		</div>
 		<div class="flex justify-between gap-4">
+			<dt class="text-muted-foreground">Aspect ratio</dt>
+			<dd>{{ image.width | aspectRatio: image.height }}</dd>
+		</div>
+		<div class="flex justify-between gap-4">
 			<dt class="text-muted-foreground">Size</dt>
 			<dd>{{ image.size | bytes }}</dd>
 		</div>

@@ -1,6 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { ImageDetails, ImageFile, MediaType } from '@app/models/library-image';
+import { AspectRatioPipe } from '@app/shared/aspect-ratio-pipe';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -12,7 +13,7 @@ const MEDIA_TYPE_LABELS: Record<MediaType, string> = { image: 'Picture', animati
 
 @Component({
 	selector: 'kura-image-info',
-	imports: [DatePipe, DecimalPipe, BytesPipe, DurationPipe, NgIcon, HlmBadgeImports, HlmButtonImports],
+	imports: [DatePipe, DecimalPipe, AspectRatioPipe, BytesPipe, DurationPipe, NgIcon, HlmBadgeImports, HlmButtonImports],
 	providers: [provideIcons({ lucideFolderOpen })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6 overflow-y-auto bg-card p-4' },
