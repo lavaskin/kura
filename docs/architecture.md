@@ -83,7 +83,7 @@ A library's page is a grid of its images, sorted and filtered by its address's q
 
 ### Tags
 
-A tag is a lowercase name in one category, with aliases that stand for it and implications that bring other tags with it. An image's tags are each given (by hand, and later by a folder rule or an accepted suggestion) or implied by one that's given, or both, and the implied ones are stored with the image, recomputed whenever its tags or an implication change, so searching and counting read one table (ADR 0011). A library's tags are at `/libraries/{id}/tags`, where New tag makes one in the category chosen, each at `/libraries/{id}/tags/{tagId}`, and an image's are in the viewer's panel.
+A tag is a lowercase name in one category, with aliases that stand for it and implications that bring other tags with it. An image's tags are each given (by hand, by a folder rule or by an accepted suggestion: where it was given from) or implied by one that's given, or both, and the implied ones are stored with the image, recomputed whenever its tags or an implication change, so searching and counting read one table (ADR 0011). A library's tags are at `/libraries/{id}/tags`, where New tag makes one in the category chosen, each at `/libraries/{id}/tags/{tagId}`, and an image's are in the viewer's panel.
 
 ### Changing a library's database
 
