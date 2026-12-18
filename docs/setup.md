@@ -31,14 +31,14 @@ kura is installed on the machine that holds the images, for the account that own
 deploy/deploy.sh install
 ```
 
-It clones the repo into `~/.local/share/kura/src`, builds and publishes `main` into a release folder at idle priority, starts kura on `http://127.0.0.1:5080`, and enables two user units: `kura.service` (the app, started at login and restarted whenever it stops) and `kura-deploy.timer`, which runs `kura-deploy.service` 5 minutes after the last check finished. If the build fails, nothing is installed: fix it on `main` and run it again. Running it again is harmless, and applies changed settings straight away.
+It clones the repo into `~/.local/share/kura/src`, builds and publishes `main` into a release folder at idle priority, starts kura on `http://127.0.0.1:5080`, and enables two user units: `kura.service` (the app, started at login and restarted whenever it stops) and `kura-deploy.timer`, which runs `kura-deploy.service` 5 minutes after the last check finished. If the build fails or kura doesn't start, nothing is installed and the commit is held: fix it on `main` and run it again. Running it again is harmless. It keeps the branch and port it was installed with unless it's given others, and applies changed settings straight away.
 
 | Path (under `~/.local/share/kura`) | What |
 |---|---|
 | `src/` | The clone the deploys build in, checked out at the last commit built |
-| `releases/<yyyymmdd-hhmmss>-<commit>/` | Published releases, named in UTC, the last 5 kept. Each has its commit in `COMMIT`, and the deploy script and units it runs with in `deploy/` |
+| `releases/<yyyymmdd-hhmmss>-<commit>/` | Published releases, named in UTC, the last 5 kept. Each has its commit in `COMMIT`, `STARTED` once it has answered, and the deploy script and units it runs with in `deploy/` |
 | `current` | A link to the running release |
-| `install.env` | The branch and port `install` was given, which the timer and the commands below use too |
+| `install.env` | The branch and port `install` was given, which the timer, the commands below and `install` run again use too |
 | `logs/deploy-*.log` | One log per deploy that built or switched something, the last 30 kept |
 | `held` | A commit not to deploy: one whose build failed, which didn't start, or which the branch was on when kura was rolled back. It's skipped until the branch moves on |
 
@@ -72,7 +72,7 @@ ls ~/.local/share/kura/logs                      # the deploys that built or swi
 ~/.local/share/kura/current/deploy/deploy.sh rollback
 ```
 
-It switches `current` to the release before the running one, skipping any it has gone back from before, and restarts kura with that release's units. It holds the newest commit on `main`, so the timer doesn't deploy it again until `main` moves on. Delete `~/.local/share/kura/held` to let it.
+It switches `current` to the newest earlier release that has run, skipping any it has gone back from before, and restarts kura with that release's units. It holds the newest commit on `main`, so the timer doesn't deploy it again until `main` moves on. Delete `~/.local/share/kura/held` to let it. If the release it goes back to doesn't start, kura goes back to the one it was on, and nothing is held.
 
 ### Uninstalling
 

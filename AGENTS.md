@@ -50,7 +50,7 @@ The code has no comments. A decision behind it (why it's this way when the obvio
 | End-to-end tests | `npm run e2e`, after `npm run publish` (they run the published app on port 4800) |
 | Design system check | `npm run check:css` |
 | Comment check | `npm run check:comments` |
-| Deploy script test | `bash deploy/test-deploy.sh` (needs `python3`, `curl`, `flock`, `chrt` and `ionice`) |
+| Deploy script test | `bash deploy/test-deploy.sh` (needs `python3`, and what `install` checks for: `git`, Node 24 or later, `npm`, the .NET 10 SDK or later, `curl`, `flock`, `chrt` and `ionice`) |
 | Install it as a service | `deploy/deploy.sh install` (`docs/setup.md`, Installing it) |
 
 ## CI
