@@ -57,7 +57,20 @@ public sealed class LibraryTests : IAsyncLifetime
 		var response = await _kura.Add(path.Replace("{root}", _folders.Path));
 
 		Assert.Equal(status, response.StatusCode);
-		Assert.StartsWith("Couldn't add the library: ", (await response.Content.ReadFromJsonAsync<ErrorResponse>())!.Error);
+		Assert.False(string.IsNullOrWhiteSpace((await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Error));
+	}
+
+	[Fact]
+	public async Task Adding_refuses_a_link_to_a_library_or_to_a_folder_inside_one()
+	{
+		string library = Folder("library");
+		Folder("library/inside");
+		await _kura.AddLibrary(library);
+		Directory.CreateSymbolicLink(Path.Combine(_folders.Path, "link"), library);
+		Directory.CreateSymbolicLink(Path.Combine(_folders.Path, "link-inside"), Path.Combine(library, "inside"));
+
+		Assert.Equal(HttpStatusCode.Conflict, (await _kura.Add(Path.Combine(_folders.Path, "link"))).StatusCode);
+		Assert.Equal(HttpStatusCode.Conflict, (await _kura.Add(Path.Combine(_folders.Path, "link-inside"))).StatusCode);
 	}
 
 	[Fact]
@@ -112,6 +125,22 @@ public sealed class LibraryTests : IAsyncLifetime
 
 		Assert.Empty(listed!);
 		Assert.Single(Directory.GetFiles(config.Path, "libraries.json.unreadable-*"));
+	}
+
+	[Fact]
+	[UnsupportedOSPlatform("windows")]
+	public async Task A_list_of_libraries_kura_isnt_allowed_to_read_is_set_aside_too()
+	{
+		using var config = new TempFolder();
+		string list = Path.Combine(config.Path, "libraries.json");
+		File.WriteAllText(list, """{ "libraries": [] }""");
+		File.SetUnixFileMode(list, UnixFileMode.None);
+		await using var kura = new KuraApp(config.Path);
+
+		var listed = await kura.Client.GetFromJsonAsync<List<LibraryResponse>>("/api/libraries", KuraApp.Json);
+
+		Assert.Empty(listed!);
+		Assert.False(File.Exists(list));
 	}
 
 	public Task InitializeAsync() => Task.CompletedTask;

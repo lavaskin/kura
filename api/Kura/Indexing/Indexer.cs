@@ -105,9 +105,9 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		}
 
 		string root = library.Root;
-		if (!Directory.Exists(root))
+		if (library.WhyNotThere() is { } notThere)
 		{
-			library.MarkUnavailable($"there's no folder at {root} any more.");
+			library.MarkUnavailable(notThere);
 			return;
 		}
 
@@ -155,7 +155,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			await ReadAllAsync(db, root, [.. toRead.OrderBy(file => file.Modified)], cancellation);
 		}
 
-		if (gone.Count > 0 || toRead.Count > 0)
+		if ((gone.Count > 0 || toRead.Count > 0) && library.Status.State == LibraryState.Ready)
 		{
 			await library.RefreshAsync(db, cancellation);
 		}
@@ -185,14 +185,21 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			await db.Images.Select(i => i.Sha256).ToDictionaryAsync(sha256 => sha256, _ => true, cancellation));
 		library.SetProgress(new IndexingProgress(0, files.Count));
 		using var pass = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+		List<Task<FileReading>> reads = [.. files.Select(file => work.Run(() => reader.Read(root, file, library.Thumbnails, knownHashes.ContainsKey), pass.Token))];
 		try
 		{
-			var reads = files.Select(file => work.Run(() => reader.Read(root, file, library.Thumbnails, knownHashes.ContainsKey), pass.Token));
 			int done = 0;
 			long refreshedAt = time.GetTimestamp();
 			await foreach (var read in Task.WhenEach(reads).WithCancellation(cancellation))
 			{
-				await ApplyAsync(db, await read, knownHashes, cancellation);
+				var reading = await read;
+				if (reading.Problem is { } problem && !problem.IsInFile() && library.WhyNotThere() is { } gone)
+				{
+					library.MarkUnavailable(gone);
+					return;
+				}
+
+				await ApplyAsync(db, reading, knownHashes, cancellation);
 				library.SetProgress(new IndexingProgress(++done, files.Count));
 				if (time.GetElapsedTime(refreshedAt) >= RefreshEvery)
 				{
@@ -204,6 +211,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		finally
 		{
 			await pass.CancelAsync();
+			await Task.WhenAll(reads.Cast<Task>()).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 			library.SetProgress(null);
 			Malloc.Trim();
 		}

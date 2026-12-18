@@ -25,13 +25,26 @@ public sealed class BackgroundWork : IDisposable
 	public Task<T> Run<T>(Func<T> work, CancellationToken cancellation)
 	{
 		var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+		int claimed = 0;
+		var unqueued = cancellation.Register(() =>
+		{
+			if (Interlocked.Exchange(ref claimed, 1) == 0)
+			{
+				done.TrySetCanceled(cancellation);
+			}
+		});
 		try
 		{
 			_queue.Add(() =>
 			{
+				unqueued.Dispose();
+				if (Interlocked.Exchange(ref claimed, 1) == 1)
+				{
+					return;
+				}
+
 				try
 				{
-					cancellation.ThrowIfCancellationRequested();
 					_pause.WaitWhilePaused(cancellation);
 					done.TrySetResult(work());
 				}
@@ -43,10 +56,11 @@ public sealed class BackgroundWork : IDisposable
 				{
 					done.TrySetException(e);
 				}
-			}, cancellation);
+			});
 		}
-		catch (Exception e) when (e is InvalidOperationException or OperationCanceledException)
+		catch (InvalidOperationException)
 		{
+			unqueued.Dispose();
 			done.TrySetCanceled(cancellation);
 		}
 

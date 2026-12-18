@@ -36,7 +36,7 @@ A library is a folder of images. Everything kura keeps about it is in a `.kura/`
 | `.kura/library.db` | Its SQLite database: an `image` for each picture, animation or video, told apart by its SHA-256, and a `file` for each copy of one on disk (a path, size and modified time, whether it's missing, and why it couldn't be read) |
 | `.kura/thumbnails/<ab>/<sha256>.webp` | Each image's thumbnail, fitting within 512×512 |
 
-The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_HOME/kura/`, or `Kura:ConfigFolder`): each one's id (its folder's name as a slug, used in the site's addresses), name and path. When kura starts, it opens every library on the list in the background: it applies any new migrations to its database, starts watching the folder, and walks it all once for what changed while kura wasn't running. A library whose folder isn't there is unavailable until it's back, and asking for its images tries to open it again.
+The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_HOME/kura/`, or `Kura:ConfigFolder`): each one's id (its folder's name as a slug, used in the site's addresses), name and path. When kura starts, it opens every library on the list in the background: it applies any new migrations to its database, starts watching the folder, and walks it all once for what changed while kura wasn't running. A library whose folder or `.kura/library.db` isn't there (its disk unmounted, the folder moved), when it opens or while it's open, is unavailable until both are back, and asking for its images tries to open it again.
 
 | Endpoint | What |
 |---|---|

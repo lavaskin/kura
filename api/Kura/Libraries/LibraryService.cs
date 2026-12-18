@@ -11,7 +11,8 @@ public sealed class LibraryService(
 	IServiceProvider services,
 	PauseGate pause,
 	LibraryChanges changes,
-	TimeProvider time) : IHostedService
+	TimeProvider time,
+	ILogger<LibraryService> logger) : IHostedService
 {
 	private static readonly TimeSpan ChangesAtMostEvery = TimeSpan.FromMilliseconds(250);
 
@@ -24,7 +25,7 @@ public sealed class LibraryService(
 		_open = [.. list.Load().Select(Create)];
 		foreach (var library in _open)
 		{
-			_ = library.OpenAsync(CancellationToken.None);
+			_ = library.OpenAsync();
 		}
 
 		return Task.CompletedTask;
@@ -51,7 +52,7 @@ public sealed class LibraryService(
 	public async Task<Library> FindOpenAsync(string id, CancellationToken cancellation)
 	{
 		var library = Find(id);
-		if (library.Status.State != LibraryState.Ready && (await library.OpenAsync(cancellation)).Error is { } error)
+		if (library.Status.State != LibraryState.Ready && (await library.OpenAsync().WaitAsync(cancellation)).Error is { } error)
 		{
 			throw RefusedException.Conflict(error);
 		}
@@ -65,59 +66,38 @@ public sealed class LibraryService(
 		await _editing.WaitAsync(cancellation);
 		try
 		{
-			if (File.Exists(folder))
-			{
-				throw Refused($"{folder} is a file, not a folder.");
-			}
-
-			if (!Directory.Exists(folder))
-			{
-				throw Refused($"there's no folder at {folder}.");
-			}
-
-			foreach (var other in _open)
-			{
-				if (other.Root == folder)
-				{
-					throw Refused($"{folder} is already a library.", StatusCodes.Status409Conflict);
-				}
-
-				if (FolderPaths.Contains(other.Root, folder))
-				{
-					throw Refused($"{folder} is inside the library {other.Entry.Name}.", StatusCodes.Status409Conflict);
-				}
-
-				if (FolderPaths.Contains(folder, other.Root))
-				{
-					throw Refused($"{folder} holds the library {other.Entry.Name}.", StatusCodes.Status409Conflict);
-				}
-			}
-
-			if (!CanWrite(folder))
-			{
-				throw Refused($"kura can't write to {folder}, and it needs to make a {Library.KuraFolderName} folder there.");
-			}
-
+			RefuseUnlessAddable(folder);
+			string kuraFolder = Path.Combine(folder, Library.KuraFolderName);
+			bool makesKuraFolder = !Directory.Exists(kuraFolder);
 			string name = Path.GetFileName(folder) is { Length: > 0 } last ? last : folder;
 			var library = Create(new LibraryEntry(Slug.Unique(name, _open.Select(l => l.Entry.Id)), name, folder));
-			if ((await library.OpenAsync(cancellation)).Reason is { } reason)
-			{
-				await library.DisposeAsync();
-				throw Refused(reason);
-			}
-
-			var next = _open.Add(library);
 			try
 			{
+				if (!CanWrite(kuraFolder))
+				{
+					throw Refused($"kura can't write to {folder}, and it needs to make a {Library.KuraFolderName} folder there.");
+				}
+
+				if ((await library.OpenAsync(create: true)).Reason is { } reason)
+				{
+					throw Refused(reason);
+				}
+
+				var next = _open.Add(library);
 				list.Save([.. next.Select(l => l.Entry)]);
+				_open = next;
 			}
 			catch
 			{
 				await library.DisposeAsync();
+				if (makesKuraFolder)
+				{
+					RemoveKuraFolder(kuraFolder);
+				}
+
 				throw;
 			}
 
-			_open = next;
 			changes.Notify();
 			return Respond(library);
 		}
@@ -206,12 +186,45 @@ public sealed class LibraryService(
 		return Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
 	}
 
-	private static bool CanWrite(string folder)
+	private void RefuseUnlessAddable(string folder)
+	{
+		if (File.Exists(folder))
+		{
+			throw Refused($"{folder} is a file, not a folder.");
+		}
+
+		if (!Directory.Exists(folder))
+		{
+			throw Refused($"there's no folder at {folder}.");
+		}
+
+		string real = FolderPaths.Real(folder);
+		foreach (var other in _open)
+		{
+			string otherReal = FolderPaths.Real(other.Root);
+			if (otherReal == real)
+			{
+				throw Refused($"{folder} is already the library {other.Entry.Name}.", StatusCodes.Status409Conflict);
+			}
+
+			if (FolderPaths.Contains(otherReal, real))
+			{
+				throw Refused($"{folder} is inside the library {other.Entry.Name}.", StatusCodes.Status409Conflict);
+			}
+
+			if (FolderPaths.Contains(real, otherReal))
+			{
+				throw Refused($"{folder} holds the library {other.Entry.Name}.", StatusCodes.Status409Conflict);
+			}
+		}
+	}
+
+	private static bool CanWrite(string kuraFolder)
 	{
 		try
 		{
-			string kura = Directory.CreateDirectory(Path.Combine(folder, Library.KuraFolderName)).FullName;
-			string probe = Path.Combine(kura, $".write-test-{Guid.NewGuid():N}");
+			Directory.CreateDirectory(kuraFolder);
+			string probe = Path.Combine(kuraFolder, $".write-test-{Guid.NewGuid():N}");
 			File.WriteAllBytes(probe, []);
 			File.Delete(probe);
 			return true;
@@ -219,6 +232,21 @@ public sealed class LibraryService(
 		catch (Exception e) when (e is UnauthorizedAccessException or IOException)
 		{
 			return false;
+		}
+	}
+
+	private void RemoveKuraFolder(string kuraFolder)
+	{
+		try
+		{
+			if (Directory.Exists(kuraFolder))
+			{
+				Directory.Delete(kuraFolder, recursive: true);
+			}
+		}
+		catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+		{
+			logger.LogWarning(e, "Couldn't remove the {KuraFolder} folder kura made for a library it then couldn't add", kuraFolder);
 		}
 	}
 
