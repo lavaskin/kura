@@ -7,6 +7,10 @@
 			</div>
 			<div class="flex shrink-0 items-center gap-4">
 				<p class="text-sm text-muted-foreground">{{ library.imageCount | count: 'image' }}</p>
+				<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'tags']">
+					<ng-icon name="lucideTags" aria-hidden="true" />
+					Tags
+				</a>
 				<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'settings']">
 					<ng-icon name="lucideSettings" aria-hidden="true" />
 					Settings

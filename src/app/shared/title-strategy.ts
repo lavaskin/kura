@@ -4,7 +4,7 @@ import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
 
 const APP_NAME = 'kura';
 
-function pageTitle(title: string | undefined): string {
+export function pageTitle(title: string | undefined): string {
 	return title ? `${title} | ${APP_NAME}` : APP_NAME;
 }
 
