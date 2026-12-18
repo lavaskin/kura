@@ -1,0 +1,10 @@
+[Unit]
+Description=Deploy kura's newest commit
+
+[Service]
+Type=oneshot
+Environment=KURA_DATA=@DATA@ KURA_BRANCH=@BRANCH@ KURA_PORT=@PORT@ KURA_UNITS=@UNITS@
+ExecStart=@DATA@/src/deploy/deploy.sh deploy
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle

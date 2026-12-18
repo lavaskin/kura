@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+WORK=$(mktemp -d)
+ORIGIN="$WORK/origin"
+
+cleanup() {
+	if [[ -f "$WORK/kura.pid" ]]; then
+		kill "$(< "$WORK/kura.pid")" 2> /dev/null || true
+	fi
+	rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+export XDG_CONFIG_HOME="$WORK/config"
+export KURA_DATA="$WORK/data"
+export KURA_UNITS="$WORK/units"
+export KURA_REPO="$ORIGIN"
+export KURA_BRANCH=main
+export KURA_PORT="${KURA_TEST_PORT:-4820}"
+export KURA_START_TIMEOUT=5
+export KURA_SYSTEMCTL="$WORK/bin/systemctl"
+export KURA_TEST_WORK="$WORK"
+unset KURA_PAUSE_COMMAND
+
+DEPLOY="$KURA_DATA/src/deploy/deploy.sh"
+passed=0
+
+check() {
+	local what="$1"
+	shift
+	if ! "$@"; then
+		echo "FAIL: $what" >&2
+		exit 1
+	fi
+	passed=$((passed + 1))
+	echo "ok: $what"
+}
+
+equal() { [[ "$1" == "$2" ]] || { echo "  expected '$2', got '$1'" >&2; return 1; }; }
+running() { curl -fsS --max-time 2 "http://127.0.0.1:$KURA_PORT/api/status" 2> /dev/null | sed -E 's/.*"version":"([^"]*)".*/\1/'; }
+deployed() { cat "$KURA_DATA/current/COMMIT"; }
+head_of_origin() { git -C "$ORIGIN" rev-parse HEAD; }
+releases() { find "$KURA_DATA/releases" -mindepth 1 -maxdepth 1 -type d | wc -l; }
+logs() { find "$KURA_DATA/logs" -name 'deploy-*.log' | wc -l; }
+held() { cat "$KURA_DATA/held" 2> /dev/null || true; }
+fails() { ! "$@" > /dev/null 2>&1; }
+
+commit() {
+	local version="$1" build="${2:-exit 0}"
+	echo "$version" > "$ORIGIN/version"
+	echo "$build" > "$ORIGIN/build.sh"
+	git -C "$ORIGIN" add -A
+	git -C "$ORIGIN" commit --quiet -m "$version"
+	sleep 1
+}
+
+make_fakes() {
+	mkdir -p "$WORK/bin" "$ORIGIN"
+	cat > "$WORK/bin/systemctl" << 'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "$*" >> "$KURA_TEST_WORK/systemctl.log"
+if [[ "$*" == "restart kura.service" ]]; then
+	pidfile="$KURA_TEST_WORK/kura.pid"
+	if [[ -f "$pidfile" ]]; then
+		pid=$(< "$pidfile")
+		kill "$pid" 2> /dev/null || true
+		while kill -0 "$pid" 2> /dev/null; do sleep 0.1; done
+	fi
+	unit="$KURA_UNITS/kura.service"
+	directory=$(sed -n 's/^WorkingDirectory=//p' "$unit")
+	read -r -a command <<< "$(sed -n 's/^ExecStart=//p' "$unit")"
+	(cd "$directory" && exec "${command[@]}") > /dev/null 2>&1 &
+	echo $! > "$pidfile"
+fi
+EOF
+	chmod +x "$WORK/bin/systemctl"
+
+	git init --quiet -b main "$ORIGIN"
+	git -C "$ORIGIN" config user.email test@example.com
+	git -C "$ORIGIN" config user.name test
+	cp -r "$ROOT/deploy" "$ORIGIN/deploy"
+	printf 'artifacts/\nnode_modules/\n' > "$ORIGIN/.gitignore"
+	cat > "$ORIGIN/package.json" << 'EOF'
+{
+  "name": "fake-kura",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "sh build.sh",
+    "publish": "mkdir -p artifacts/kura && cp kura.py artifacts/kura/Kura && cp version artifacts/kura/version"
+  }
+}
+EOF
+	cat > "$ORIGIN/package-lock.json" << 'EOF'
+{
+  "name": "fake-kura",
+  "version": "1.0.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "fake-kura",
+      "version": "1.0.0"
+    }
+  }
+}
+EOF
+	cat > "$ORIGIN/kura.py" << 'EOF'
+#!/usr/bin/env python3
+import http.server
+import sys
+
+port = int(sys.argv[sys.argv.index('--urls') + 1].rsplit(':', 1)[1])
+version = open('version').read().strip()
+if version == 'broken':
+    sys.exit(1)
+
+
+class Status(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200 if self.path == '/api/status' else 404)
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(('{"version":"%s"}' % version).encode())
+
+    def log_message(self, *args):
+        pass
+
+
+http.server.HTTPServer(('127.0.0.1', port), Status).serve_forever()
+EOF
+	chmod +x "$ORIGIN/kura.py"
+}
+
+make_fakes
+commit 1
+
+"$ROOT/deploy/deploy.sh" install > /dev/null
+check "install clones the branch, deploys it and starts kura" equal "$(running)" 1
+check "install enables kura and the deploy timer" grep -q 'enable kura.service kura-deploy.timer' "$WORK/systemctl.log"
+check "the units point at the data folder and the port" grep -qx "ExecStart=$KURA_DATA/current/Kura --urls http://127.0.0.1:$KURA_PORT" "$KURA_UNITS/kura.service"
+check "the deploy service runs the clone's own deploy script" grep -qx "ExecStart=$KURA_DATA/src/deploy/deploy.sh deploy" "$KURA_UNITS/kura-deploy.service"
+
+"$DEPLOY" > /dev/null
+check "with nothing new on the branch, a deploy does nothing" equal "$(releases) $(logs)" "1 1"
+
+commit 2
+"$DEPLOY" > /dev/null
+check "a new commit is built and deployed" equal "$(running) $(deployed)" "2 $(head_of_origin)"
+
+commit 3 'exit 1'
+check "a failed build fails the deploy" fails "$DEPLOY"
+check "a failed build leaves the running release alone" equal "$(running)" 2
+check "a failed build holds its commit" equal "$(held)" "$(head_of_origin)"
+"$DEPLOY" > /dev/null
+check "a held commit isn't built again" equal "$(logs)" 3
+
+commit 4
+"$DEPLOY" > /dev/null
+check "a commit after a held one deploys, and clears the hold" equal "$(running) $(held)" "4 "
+
+commit broken
+check "a release that doesn't start fails the deploy" fails "$DEPLOY"
+check "a release that doesn't start is rolled back" equal "$(running)" 4
+check "a release that doesn't start holds its commit" equal "$(held)" "$(head_of_origin)"
+
+commit 6
+"$DEPLOY" > /dev/null
+"$DEPLOY" rollback > /dev/null
+check "rollback goes back to the release before" equal "$(running)" 4
+check "rollback holds the commit it left" equal "$(held)" "$(head_of_origin)"
+"$DEPLOY" > /dev/null
+check "a deploy after a rollback doesn't bring the commit back" equal "$(running)" 4
+
+echo 'KURA_PAUSE_COMMAND=true' > "$WORK/pause.env"
+mkdir -p "$XDG_CONFIG_HOME/kura"
+cp "$WORK/pause.env" "$XDG_CONFIG_HOME/kura/deploy.env"
+commit 7
+"$DEPLOY" > /dev/null
+check "while the pause command says so, nothing deploys" equal "$(running)" 4
+rm "$XDG_CONFIG_HOME/kura/deploy.env"
+"$DEPLOY" > /dev/null
+check "once it doesn't, the commit deploys" equal "$(running)" 7
+
+commit 8
+read -r -a unit_environment <<< "$(sed -n 's/^Environment=//p' "$KURA_UNITS/kura-deploy.service")"
+read -r -a unit_command <<< "$(sed -n 's/^ExecStart=//p' "$KURA_UNITS/kura-deploy.service")"
+env -i HOME="$HOME" PATH="$PATH" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" KURA_SYSTEMCTL="$KURA_SYSTEMCTL" KURA_TEST_WORK="$WORK" \
+	"${unit_environment[@]}" "${unit_command[@]}" > /dev/null
+check "the deploy service's own settings are enough to deploy" equal "$(running)" 8
+
+for version in 9 10 11 12 13; do
+	commit "$version"
+	"$DEPLOY" > /dev/null
+done
+check "only the last 5 releases are kept" equal "$(releases) $(running)" "5 13"
+
+"$DEPLOY" uninstall > /dev/null
+check "uninstall removes the units" equal "$(find "$KURA_UNITS" -type f | wc -l)" 0
+
+echo "All $passed checks passed."
