@@ -32,8 +32,8 @@ Before writing or changing a test, read `docs/testing.md`. In short: user flows 
 
 The code has no comments. A decision behind it (why it's this way when the obvious way would be wrong) is in `docs/adr/`, one ADR per topic: read the ADR for what you're changing before you change it, and add to it (`docs/adr/README.md`) rather than writing a comment. A hack gets a ticket, not a comment explaining it away. A test guarding against a real bug says which in its name.
 
-- **Two kinds stay, since tools read them:** a `Not Tailwind: <why>` comment over a stylesheet rule (`npm run check:css` skips it) and tool directives (`@ts-expect-error`, `prettier-ignore`, shebangs).
-- **`npm run check:comments`** fails CI on any comment in the site's files (TypeScript, HTML, CSS, YAML, shell). It's a ratchet: `scripts/comment-baseline.json` lists the comments a file may still have, and it's empty, so none may. `npm run check:comments -- --list [path]` lists any there are.
+- **Two kinds stay, since tools read them:** a `Not Tailwind: <why>` comment over a stylesheet rule (`npm run check:css` skips it) and tool directives (`@ts-expect-error`, `prettier-ignore`, shebangs: the full list is in ADR 0001).
+- **`npm run check:comments`** fails CI on any comment in a file that isn't C# (TypeScript and JavaScript, HTML, CSS and SCSS, JSON, YAML, shell and Python). It's a ratchet: `scripts/comment-baseline.json` lists the comments a file may still have, and it's empty, so none may. `npm run check:comments -- --list [path]` lists any there are.
 - **The API's comments** are checked by `lavaskin/workflows`' `check-comments` action, configured in `.github/check-comments.json` (migrations are skipped). With that repo cloned, `dotnet run --file <workflows>/check-comments/check-comments.cs -- check` runs it from this repo's root.
 - **Clearing any that come in** (a merge, a file copied from elsewhere, a helm component from spartan's CLI): the `delete-comment` skill (`.agents/skills/delete-comment/`).
 

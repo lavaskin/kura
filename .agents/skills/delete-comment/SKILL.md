@@ -15,12 +15,12 @@ The repo has no code comments: code says what it does, and a decision behind it 
 
 ## What the check counts, and what's allowed
 
-It reads every file git knows (tracked or new, not ignored), except `public/`: `//`, `/* */` and JSDoc in TS and JS (including HTML comments in inline `template:` strings and CSS comments in inline `styles:`), `<!-- -->` in HTML, comments in SCSS and CSS, `//` in `.vscode/*.json`, and `#` in shell, YAML and Python (and Python docstrings). Comments on consecutive lines count as one.
+It reads every file git knows (tracked or new, not ignored), except `public/`: `//`, `/* */` and JSDoc in TS and JS (including HTML comments in inline `template:` strings and CSS comments in inline `styles:`), `<!-- -->` in HTML, comments in SCSS and CSS, `//` and `/* */` in JSON, and `#` in shell, YAML and Python (and Python docstrings). Comments on consecutive lines count as one. C# is the `check-comments` action's (`AGENTS.md`, Comments and ADRs).
 
-Not counted, and left alone:
+Not counted, and left alone (ADR 0001 says why):
 
-- `Not Tailwind: <why>`: `npm run check:css` only skips a stylesheet rule with one over it (`docs/design.md`).
-- Tool directives: `@ts-expect-error`, `eslint-disable`, `prettier-ignore`, coverage ignores, `/// <reference`, shebangs, `shellcheck`. The full list is `ALLOWED` in the script.
+- `Not Tailwind: <why>` in a stylesheet or a component's `styles`: `npm run check:css` only skips a stylesheet rule with one over it (`docs/design.md`). Anywhere else it counts.
+- Tool directives: `@ts-expect-error`, `prettier-ignore`, `@vitest-environment`, `/// <reference`, shebangs and `shellcheck` (`TOOL_DIRECTIVES` in the script). `@ts-ignore` and `@ts-nocheck` count: turn one into `@ts-expect-error`, or fix the type.
 
 ## The pass
 

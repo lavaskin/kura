@@ -8,21 +8,19 @@ import ts from 'typescript';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const BASELINE = join(ROOT, 'scripts/comment-baseline.json');
 
-const ALLOWED = [
-	/Not Tailwind:/,
-	/@ts-(expect-error|ignore|nocheck)/,
-	/\b(eslint|stylelint|biome)-(disable|enable)/,
+const NOT_TAILWIND = /Not Tailwind:/;
+
+const TOOL_DIRECTIVES = [
+	/^\/[/*]\s*@ts-expect-error\b/,
 	/\bprettier-ignore\b/,
-	/\b(istanbul|c8|v8) ignore\b/,
 	/@vitest-environment\b/,
 	/^\/\/\/\s*<reference\b/,
 	/^#!/,
 	/^#\s*shellcheck\b/,
-	/^#\s*(noqa|type:)/,
-	/^#\s*yaml-language-server:/,
 ];
 
-const isAllowed = (text) => ALLOWED.some((pattern) => pattern.test(text.trim()));
+const isAllowed = (text, inStylesheet) =>
+	(inStylesheet && NOT_TAILWIND.test(text)) || TOOL_DIRECTIVES.some((pattern) => pattern.test(text.trim()));
 
 function linesAt(source) {
 	const starts = [0];
@@ -72,6 +70,8 @@ function cStyleComments(source, { lineComments, quotes = ['"', "'"] }) {
 	}
 	return ranges;
 }
+
+const stylesheet = (ranges) => ranges.map(([start, end]) => [start, end, true]);
 
 function htmlComments(source) {
 	const ranges = [];
@@ -154,8 +154,8 @@ function scriptComments(source, file) {
 				const offset = literal.getStart(sourceFile) + 1;
 				const text = literal.text;
 				const inner =
-					node.name.text === 'template' ? htmlComments(text) : cStyleComments(text, { lineComments: false });
-				for (const [start, end] of inner) seen.set(offset + start, [offset + start, offset + end]);
+					node.name.text === 'template' ? htmlComments(text) : stylesheet(cStyleComments(text, { lineComments: false }));
+				for (const [start, end, inStylesheet] of inner) seen.set(offset + start, [offset + start, offset + end, inStylesheet]);
 			}
 		}
 		ts.forEachChild(node, visit);
@@ -167,9 +167,9 @@ function scriptComments(source, file) {
 const SCANNERS = [
 	[/\.(ts|mts|cts|js|mjs|cjs)$/, scriptComments],
 	[/\.html$/, htmlComments],
-	[/\.scss$/, (source) => cStyleComments(source, { lineComments: true })],
-	[/\.css$/, (source) => cStyleComments(source, { lineComments: false })],
-	[/^\.vscode\/.*\.json$/, (source) => cStyleComments(source, { lineComments: true, quotes: ['"'] })],
+	[/\.scss$/, (source) => stylesheet(cStyleComments(source, { lineComments: true }))],
+	[/\.css$/, (source) => stylesheet(cStyleComments(source, { lineComments: false }))],
+	[/\.jsonc?$/, (source) => cStyleComments(source, { lineComments: true, quotes: ['"'] })],
 	[/\.(sh|ya?ml)$/, (source) => hashComments(source)],
 	[/\.py$/, (source) => hashComments(source, { docstrings: true })],
 ];
@@ -200,14 +200,14 @@ export function commentsIn(file, source) {
 	if (!scanner) return [];
 	const counted = [];
 	let continuing = null;
-	for (const range of scanner(source, file).sort((a, b) => a[0] - b[0])) {
-		const text = source.slice(...range);
-		const gap = continuing === null ? null : source.slice(continuing, range[0]);
+	for (const [start, end, inStylesheet = false] of scanner(source, file).sort((a, b) => a[0] - b[0])) {
+		const text = source.slice(start, end);
+		const gap = continuing === null ? null : source.slice(continuing, start);
 		const continues = gap !== null && /^[ \t]*\r?\n[ \t]*$/.test(gap);
-		if (isAllowed(text)) continuing = /Not Tailwind:/.test(text) ? range[1] : null;
-		else if (continues) continuing = range[1];
+		if (isAllowed(text, inStylesheet)) continuing = NOT_TAILWIND.test(text) ? end : null;
+		else if (continues) continuing = end;
 		else {
-			counted.push(range);
+			counted.push([start, end]);
 			continuing = null;
 		}
 	}
