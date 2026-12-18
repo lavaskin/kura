@@ -1,3 +1,4 @@
+using Kura.Desktop;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -24,6 +25,7 @@ public sealed class KuraFactory : WebApplicationFactory<Program>
 		builder.UseWebRoot(_webRoot.Path);
 		builder.UseSetting("Kura:ConfigFolder", _config.Path);
 		builder.UseSetting("Kura:TrashFolder", _trash.Path);
+		builder.UseSetting(FolderPicker.SessionBusSetting, "");
 	}
 
 	protected override void Dispose(bool disposing)

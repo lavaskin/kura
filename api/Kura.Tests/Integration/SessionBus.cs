@@ -1,0 +1,45 @@
+using System.Diagnostics;
+
+namespace Kura.Tests.Integration;
+
+public sealed class SessionBus : IDisposable
+{
+	private readonly TempFolder _folder = new();
+	private readonly Process _daemon;
+
+	public SessionBus()
+	{
+		string config = Path.Combine(_folder.Path, "bus.conf");
+		File.WriteAllText(config, $"""
+			<busconfig>
+			  <type>session</type>
+			  <listen>unix:path={Path.Combine(_folder.Path, "bus")}</listen>
+			  <auth>EXTERNAL</auth>
+			  <policy context="default">
+			    <allow send_destination="*" eavesdrop="true"/>
+			    <allow eavesdrop="true"/>
+			    <allow own="*"/>
+			  </policy>
+			</busconfig>
+			""");
+		var start = new ProcessStartInfo("dbus-daemon", ["--config-file", config, "--nofork", "--print-address"])
+		{
+			RedirectStandardOutput = true,
+			UseShellExecute = false,
+		};
+		_daemon = Process.Start(start)!;
+		Address = _daemon.StandardOutput.ReadLine() is { Length: > 0 } address
+			? address
+			: throw new InvalidOperationException("dbus-daemon didn't start a bus for the test.");
+	}
+
+	public string Address { get; }
+
+	public void Dispose()
+	{
+		_daemon.Kill();
+		_daemon.WaitForExit();
+		_daemon.Dispose();
+		_folder.Dispose();
+	}
+}
