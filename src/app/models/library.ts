@@ -15,7 +15,7 @@ export interface Library {
 	imageCount: number;
 	unreadableCount: number;
 	indexing: Indexing | null;
-	revision: number;
+	newestImageId: number;
 }
 
 export interface UnreadableFile {

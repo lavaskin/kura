@@ -10,7 +10,7 @@ public sealed record LibraryStatus(
 	int ImageCount,
 	int UnreadableCount,
 	IndexingProgress? Indexing,
-	long Revision)
+	int NewestImageId)
 {
 	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, null, 0);
 }

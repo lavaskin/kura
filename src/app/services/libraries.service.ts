@@ -5,6 +5,7 @@ import { API } from '@app/shared/api';
 import { firstValueFrom } from 'rxjs';
 
 const LIBRARIES_EVENT = 'libraries';
+const RECONNECT_AFTER_MS = 3000;
 
 @Injectable({ providedIn: 'root' })
 export class LibrariesService {
@@ -18,9 +19,21 @@ export class LibrariesService {
 	});
 
 	constructor() {
-		const events = new EventSource(`${API}/events`);
-		events.addEventListener(LIBRARIES_EVENT, (event) => this.libraries.set(JSON.parse(event.data) as Library[]));
-		inject(DestroyRef).onDestroy(() => events.close());
+		let events: EventSource | undefined;
+		let reconnect: ReturnType<typeof setTimeout> | undefined;
+		const connect = (): void => {
+			const source = new EventSource(`${API}/events`);
+			source.addEventListener(LIBRARIES_EVENT, (event) => this.libraries.set(JSON.parse(event.data) as Library[]));
+			source.addEventListener('error', () => {
+				if (source.readyState === EventSource.CLOSED) reconnect = setTimeout(connect, RECONNECT_AFTER_MS);
+			});
+			events = source;
+		};
+		connect();
+		inject(DestroyRef).onDestroy(() => {
+			clearTimeout(reconnect);
+			events?.close();
+		});
 	}
 
 	async add(path: string): Promise<Library> {

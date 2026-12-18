@@ -54,7 +54,7 @@ export class ImageGrid {
 
 	private readonly service = inject(ImagesService);
 	private readonly libraryId = computed(() => this.library().id);
-	private readonly revision = computed(() => this.library().revision);
+	private readonly newestImageId = computed(() => this.library().newestImageId);
 	private readonly end = viewChild(InView);
 
 	protected readonly placeholders = PLACEHOLDERS;
@@ -74,8 +74,10 @@ export class ImageGrid {
 			untracked(() => void this.reload());
 		});
 		effect(() => {
-			this.revision();
-			untracked(() => void this.loadNewer());
+			const newest = this.newestImageId();
+			untracked(() => {
+				if (newest > (this.images()[0]?.id ?? 0)) void this.loadNewer();
+			});
 		});
 		effect(() => {
 			if (this.end()?.visible() && this.more() && !this.loadingMore()) {

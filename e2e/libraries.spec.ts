@@ -42,6 +42,21 @@ test('the top bar switches between libraries, and a library opens from its addre
 	await expect(page).toHaveTitle('dogs | kura');
 });
 
+test('an open page keeps up with the library after kura restarts, though the events stream was refused once (regression: the page stopped hearing about changes until it was reloaded)', async ({ page, kura }) => {
+	const folder = await kura.folder('notes');
+	await kura.image(folder, 'first.png', 'green');
+	expect((await page.request.post('/api/libraries', { data: { path: folder } })).status()).toBe(201);
+	await page.goto('/libraries/notes');
+	await expect(page.getByRole('img', { name: 'first.png' })).toBeVisible();
+
+	await page.route('**/api/events', (route) => route.fulfill({ status: 502 }), { times: 1 });
+	await kura.stop();
+	await kura.start();
+	await kura.image(folder, 'after-restart.png', 'purple');
+
+	await expect(page.getByRole('img', { name: 'after-restart.png' })).toBeVisible({ timeout: 20_000 });
+});
+
 test("a library whose folder has gone says why it can't open, and opens again once the folder is back", async ({ page, kura }) => {
 	const folder = await kura.folder('travel');
 	await kura.image(folder, 'paris.png', 'navy');

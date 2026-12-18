@@ -186,7 +186,7 @@ public sealed class LibraryService(
 			status.ImageCount,
 			status.UnreadableCount,
 			status.Indexing is { } progress ? new IndexingResponse(progress.Done, progress.Found, pause.Paused) : null,
-			status.Revision);
+			status.NewestImageId);
 	}
 
 	private static string FolderFrom(string? path)

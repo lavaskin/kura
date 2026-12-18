@@ -115,9 +115,11 @@ public sealed class Library : IAsyncDisposable
 
 	public async Task RefreshAsync(LibraryDb db, CancellationToken cancellation)
 	{
-		int images = await db.Images.CountAsync(i => i.Files.Any(f => !f.Missing), cancellation);
+		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
+		int images = await shown.CountAsync(cancellation);
+		int newest = await shown.MaxAsync(i => (int?)i.ImageId, cancellation) ?? 0;
 		int unreadable = await db.Files.CountAsync(f => f.Problem != null, cancellation);
-		Update(status => status with { ImageCount = images, UnreadableCount = unreadable, Revision = status.Revision + 1 });
+		Update(status => status with { ImageCount = images, UnreadableCount = unreadable, NewestImageId = newest });
 	}
 
 	public async ValueTask DisposeAsync()
