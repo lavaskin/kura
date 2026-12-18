@@ -24,7 +24,13 @@ ASP.NET Core finds `wwwroot/` and `appsettings.json` in its content root, which 
 
 ## Localhost only, and no accounts
 
-kura listens on `127.0.0.1` (`Urls` in `appsettings.json`), so only the machine itself can reach it, and has no sign-in: whoever can reach it is the owner. Libraries can hold explicit images, so listening on the network needs a sign-in first, and is a ticket of its own. `api/Kura/appsettings.json`
+kura listens on `127.0.0.1`, so only the machine itself can reach it, and has no sign-in: whoever can reach it is the owner. Libraries can hold explicit images, so listening on the network needs a sign-in first, and is a ticket of its own.
+
+- **Only `localhost` and `127.0.0.1` are allowed as the request's host** (`AllowedHosts`). Any web page open in the same browser can point a domain of its own at `127.0.0.1` (DNS rebinding) and then call kura's API as if it were kura's own page; its requests still name the attacker's domain as the host, so they're refused with a 400.
+- **The published app's address is in `appsettings.Production.json`,** not `appsettings.json`. ASP.NET Core reads `appsettings.json` after the `ASPNETCORE_` environment variables, so a `Urls` there would beat the development address `dotnet run` passes from `launchSettings.json`, and `npm run api` would start on the installed app's port.
+- **Angular's dev server forwards `/api` to `127.0.0.1:5081`,** not `localhost`: Node can resolve `localhost` to `::1` first, where kura doesn't listen.
+
+`api/Kura/appsettings.json`, `api/Kura/appsettings.Production.json`, `api/Kura/Properties/launchSettings.json`, `proxy.conf.json`
 
 ## One version, in `package.json`
 

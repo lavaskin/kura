@@ -60,6 +60,17 @@ public sealed class SiteTests(KuraFactory factory) : IClassFixture<KuraFactory>
 		Assert.False(string.IsNullOrWhiteSpace(body?.Error));
 	}
 
+	[Fact]
+	public async Task A_request_for_another_host_is_refused_so_a_web_page_cant_reach_kura_by_dns_rebinding()
+	{
+		var request = new HttpRequestMessage(HttpMethod.Get, "/api/status");
+		request.Headers.Host = "kura.attacker.example";
+
+		var response = await _client.SendAsync(request);
+
+		Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+	}
+
 	private static string PackageJsonVersion()
 	{
 		var folder = new DirectoryInfo(AppContext.BaseDirectory);
