@@ -49,7 +49,7 @@ The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_
 | `GET /api/libraries/{id}/images` | Its images, newest first, a page at a time (`?before=` the last id for older ones, `?after=` the first for newer) |
 | `GET /api/libraries/{id}/thumbnails/{sha256}` | An image's thumbnail |
 | `GET /api/libraries/{id}/unreadable` | The files kura couldn't read, and why |
-| `GET /api/libraries/{id}/snapshots` | Its snapshots' folder, and each snapshot's file name, kind, time made and size, newest first |
+| `GET /api/libraries/{id}/snapshots` | Its snapshots' folder, how many of each kind are kept, the day the last daily snapshot failed and why (until a later one is made), and each snapshot's file name, kind, time made and size, newest first. It doesn't open the library, so an unavailable library's are listed too |
 | `GET /api/events` | A server-sent events stream of every library's status whenever it changes, which the site keeps its list of libraries from |
 
 ### Indexing
