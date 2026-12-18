@@ -14,7 +14,7 @@ Nothing else backs up a library's tags, so kura keeps snapshots of its database 
 - **Before a migration:** when a library's existing database has migrations to apply, kura snapshots it first as `library-before-<the first of them>.db`. If that snapshot fails, the library is unavailable, saying so, and the database isn't upgraded: a migration is the riskiest thing that happens to it, and the snapshot is there for when one goes wrong. A database kura has only just made has nothing to lose and isn't snapshotted.
 - **Keeping them:** after each snapshot, the snapshots of its kind beyond the newest 14 daily or 3 before a migration, by name, are deleted. Names sort by date, and migration ids start with the time they were made, so the name gives the order even when the files' times don't (a folder copied without keeping them).
 
-Restoring one is by hand with kura stopped ([setup.md](../setup.md#restoring-a-snapshot)), since swapping a database kura has open would need every connection to it closed first. `api/Kura/Libraries/Snapshots.cs`, `api/Kura/Libraries/Library.cs` (`OpenDatabaseAsync`, `SnapshotIfDue`)
+Restoring one is by hand with kura stopped ([setup.md](../setup.md#restoring-a-snapshot)), since swapping a database kura has open would need every connection to it closed first. `api/Kura/Libraries/Snapshots.cs` (`MakeDailyIfDueAsync`), `api/Kura/Libraries/Library.cs` (`OpenDatabaseAsync`)
 
 ## The list of libraries is a file in the config folder, with an id made from the folder's name
 

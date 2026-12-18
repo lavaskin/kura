@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Libraries;
 
-public sealed partial class Snapshots(string folder, string databasePath, ILogger<Snapshots> logger)
+public sealed partial class Snapshots(string folder, string databasePath, TimeProvider time, ILogger<Snapshots> logger) : IAsyncDisposable
 {
 	public const int DailyKept = 14;
 	public const int BeforeMigrationKept = 3;
@@ -13,17 +13,29 @@ public sealed partial class Snapshots(string folder, string databasePath, ILogge
 	private const string Partial = ".partial";
 
 	private readonly SemaphoreSlim _making = new(1, 1);
+	private readonly CancellationTokenSource _closing = new();
+	private readonly Lock _dailyLock = new();
+	private DateOnly? _triedDay;
+	private Task _daily = Task.CompletedTask;
 
 	public string Folder { get; } = folder;
 
-	public static string DailyName(DateOnly day) => $"library-{day:yyyy-MM-dd}.db";
-
 	public static string BeforeMigrationName(string migration) => $"library-before-{migration}.db";
 
-	public bool HasDaily(DateOnly day) => File.Exists(Path.Combine(Folder, DailyName(day)));
+	public Task MakeDailyIfDueAsync()
+	{
+		var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+		lock (_dailyLock)
+		{
+			if (_triedDay != today && _daily.IsCompleted && !_closing.IsCancellationRequested)
+			{
+				_triedDay = today;
+				_daily = Task.Run(() => MakeDailyAsync(today));
+			}
 
-	public Task MakeDailyAsync(DateOnly day, CancellationToken cancellation) =>
-		MakeAsync(DailyName(day), SnapshotKind.Daily, DailyKept, cancellation);
+			return _daily;
+		}
+	}
 
 	public Task MakeBeforeMigrationAsync(string migration, CancellationToken cancellation) =>
 		MakeAsync(BeforeMigrationName(migration), SnapshotKind.BeforeMigration, BeforeMigrationKept, cancellation);
@@ -42,10 +54,42 @@ public sealed partial class Snapshots(string folder, string databasePath, ILogge
 			.ThenByDescending(snapshot => snapshot.FileName, StringComparer.Ordinal)];
 	}
 
+	public async ValueTask DisposeAsync()
+	{
+		await _closing.CancelAsync();
+		Task daily;
+		lock (_dailyLock)
+		{
+			daily = _daily;
+		}
+
+		await daily;
+	}
+
+	private static string DailyName(DateOnly day) => $"library-{day:yyyy-MM-dd}.db";
+
 	private static SnapshotKind? KindOf(string fileName) =>
 		DailyFile().IsMatch(fileName) ? SnapshotKind.Daily
 		: BeforeMigrationFile().IsMatch(fileName) ? SnapshotKind.BeforeMigration
 		: null;
+
+	private async Task MakeDailyAsync(DateOnly day)
+	{
+		try
+		{
+			if (!File.Exists(Path.Combine(Folder, DailyName(day))))
+			{
+				await MakeAsync(DailyName(day), SnapshotKind.Daily, DailyKept, _closing.Token);
+			}
+		}
+		catch (OperationCanceledException) when (_closing.IsCancellationRequested)
+		{
+		}
+		catch (Exception e)
+		{
+			logger.LogError(e, "Couldn't make the daily snapshot in {Folder}", Folder);
+		}
+	}
 
 	private async Task MakeAsync(string name, SnapshotKind kind, int kept, CancellationToken cancellation)
 	{
