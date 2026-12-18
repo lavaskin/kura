@@ -78,10 +78,13 @@ public sealed class BrowsingTests : LibraryFolderTest
 		Assert.False(string.IsNullOrWhiteSpace((await nothingChosen.Content.ReadFromJsonAsync<ErrorResponse>())?.Error));
 		var unknownSort = await kura.Client.GetAsync($"/api/libraries/{library.Id}/images?sort=sideways");
 		Assert.Equal(HttpStatusCode.BadRequest, unknownSort.StatusCode);
+		var cursorBeforeTime = await kura.Client.GetAsync($"/api/libraries/{library.Id}/images?sort=modified&cursor=-1:1");
+		Assert.Equal(HttpStatusCode.BadRequest, cursorBeforeTime.StatusCode);
+		Assert.False(string.IsNullOrWhiteSpace((await cursorBeforeTime.Content.ReadFromJsonAsync<ErrorResponse>())?.Error));
 	}
 
 	[Fact]
-	public async Task An_images_details_list_its_files_with_the_missing_ones_marked_and_its_neighbours_in_the_grids_order()
+	public async Task An_images_details_list_its_files_from_the_one_its_named_by_with_the_missing_ones_last_and_its_neighbours_in_the_grids_order()
 	{
 		string copy = TestMedia.Image(LibraryFolder, "b.png", 2, 200, 200);
 		Directory.CreateDirectory(Path.Combine(LibraryFolder, "copies"));
@@ -106,6 +109,20 @@ public sealed class BrowsingTests : LibraryFolderTest
 		var withVideos = await kura.Details(library.Id, b.Id, "sort=resolution");
 		Assert.Equal("d.mp4", withVideos.Previous?.FileName);
 		Assert.Equal(HttpStatusCode.NotFound, (await kura.Client.GetAsync($"/api/libraries/{library.Id}/images/999")).StatusCode);
+
+		Directory.CreateDirectory(Path.Combine(LibraryFolder, "a"));
+		File.Copy(Path.Combine(LibraryFolder, "c.png"), Path.Combine(LibraryFolder, "a", "c.png"));
+		var c = (await kura.ImagesWhen(library.Id, images => images.Any(i => i.FileName == "c.png" && i.FileCount == 2), "c.png's second copy"))
+			.Single(i => i.FileName == "c.png");
+		Assert.Equal(["c.png", "a/c.png"], (await kura.Details(library.Id, c.Id)).Files.Select(f => f.Path));
+
+		var missing = details.Files.Single(f => f.Missing);
+		var showingMissing = await kura.Client.PostAsync($"/api/libraries/{library.Id}/files/{missing.Id}/show-in-folder", null);
+		Assert.Equal(HttpStatusCode.NotFound, showingMissing.StatusCode);
+		Assert.False(string.IsNullOrWhiteSpace((await showingMissing.Content.ReadFromJsonAsync<ErrorResponse>())?.Error));
+		Assert.Equal(
+			HttpStatusCode.NotFound,
+			(await kura.Client.PostAsync($"/api/libraries/{library.Id}/files/999/show-in-folder", null)).StatusCode);
 	}
 
 	[Fact]

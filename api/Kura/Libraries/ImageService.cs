@@ -26,7 +26,7 @@ public sealed partial class ImageService(
 	public async Task<ImagePageResponse> PageAsync(string libraryId, ImageListRequest list, ImagePageRequest paging, CancellationToken cancellation)
 	{
 		var query = new ImageQuery(list);
-		var from = paging.Cursor is null ? null : ImagePosition.Parse(paging.Cursor) ?? throw RefusedException.Unreadable("cursor");
+		var from = paging.Cursor is null ? null : query.Read(paging.Cursor) ?? throw RefusedException.Unreadable("cursor");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		int take = Math.Clamp(paging.Limit ?? PageSize, 1, LargestPage);
 		await using var db = library.OpenDb();
@@ -60,7 +60,7 @@ public sealed partial class ImageService(
 		var files = await db.Files
 			.Where(f => f.ImageId == imageId)
 			.OrderBy(f => f.Missing)
-			.ThenBy(f => f.Path)
+			.ThenBy(f => f.FileId)
 			.Select(f => new ImageFileResponse(f.FileId, f.Path, f.Missing))
 			.ToListAsync(cancellation);
 

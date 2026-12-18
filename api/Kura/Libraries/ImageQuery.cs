@@ -49,7 +49,7 @@ public sealed class ImageQuery
 		int seed = request.Seed ?? 0;
 		_key = (request.Sort ?? ImageSort.Newest) switch
 		{
-			ImageSort.Oldest => new SortKey<int>(i => i.ImageId, descending: false, image => image.Id, key => (int)key),
+			ImageSort.Oldest => new SortKey<int>(i => i.ImageId, descending: false, image => image.Id, key => checked((int)key)),
 			ImageSort.Modified => new SortKey<DateTime?>(
 				i => i.Files.Where(f => !f.Missing).Max(f => (DateTime?)f.DateModified),
 				descending: true,
@@ -66,7 +66,7 @@ public sealed class ImageQuery
 				descending: false,
 				image => LibraryDb.Shuffle(image.Id, seed),
 				key => key),
-			_ => new SortKey<int>(i => i.ImageId, descending: true, image => image.Id, key => (int)key),
+			_ => new SortKey<int>(i => i.ImageId, descending: true, image => image.Id, key => checked((int)key)),
 		};
 	}
 
@@ -87,6 +87,9 @@ public sealed class ImageQuery
 		return shown;
 	}
 
+	public ImagePosition? Read(string cursor) =>
+		ImagePosition.Parse(cursor) is { } position && _key.Reads(position.Key) ? position : null;
+
 	public IQueryable<Image> InOrder(IQueryable<Image> images, bool backwards = false) =>
 		_key.InOrder(images, backwards);
 
@@ -102,6 +105,8 @@ public sealed class ImageQuery
 		public abstract IQueryable<Image> Past(IQueryable<Image> images, ImagePosition position, bool backwards);
 
 		public abstract long PositionOf(ImageResponse image);
+
+		public abstract bool Reads(long position);
 	}
 
 	private sealed class SortKey<TKey>(
@@ -127,6 +132,19 @@ public sealed class ImageQuery
 		}
 
 		public override long PositionOf(ImageResponse image) => toPosition(image);
+
+		public override bool Reads(long position)
+		{
+			try
+			{
+				_ = fromPosition(position);
+				return true;
+			}
+			catch (Exception e) when (e is ArgumentOutOfRangeException or OverflowException)
+			{
+				return false;
+			}
+		}
 
 		private static MemberExpression Captured<T>(T value) =>
 			Expression.Property(Expression.Constant(new Box<T>(value)), nameof(Box<T>.Value));

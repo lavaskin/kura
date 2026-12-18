@@ -47,6 +47,10 @@ public sealed class DeletingTests : LibraryFolderTest
 
 		var back = (await kura.ImagesWhen(library.Id, images => images.Count == 2, "the deleted image back")).Single(i => i.FileName == "back again.png");
 		Assert.Equal((photo.Sha256, true, false), (back.Sha256, back.DeletedBefore, back.Archived));
+
+		var nothingChosen = await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/delete", new DeleteImagesRequest([]));
+		Assert.Equal(HttpStatusCode.BadRequest, nothingChosen.StatusCode);
+		Assert.False(string.IsNullOrWhiteSpace((await nothingChosen.Content.ReadFromJsonAsync<ErrorResponse>())?.Error));
 	}
 
 	[Fact]
