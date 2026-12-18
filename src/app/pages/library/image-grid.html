@@ -1,0 +1,83 @@
+@if (list.error()) {
+	<kura-load-error title="Couldn't load the images" [error]="list.error()" [level]="2" (retry)="list.reload()" />
+} @else if (!list.loaded()) {
+	<ul class="grid grid-cols-6 gap-2 xl:grid-cols-8 2xl:grid-cols-10">
+		@for (tile of placeholders; track tile) {
+			<li><hlm-skeleton class="aspect-square w-full" /></li>
+		}
+	</ul>
+} @else if (list.images().length === 0) {
+	@if (list.query().media.length > 0 || list.query().show !== 'all') {
+		<kura-empty-state
+			icon="lucideImages"
+			title="No images match"
+			[level]="2"
+			description="None of this library's images match the filters you chose. Change them to see others."
+		/>
+	} @else {
+		<kura-empty-state
+			icon="lucideImages"
+			title="No images yet"
+			[level]="2"
+			[description]="list.library()?.indexing ? 'kura is indexing this library. Images show here as it finds them.' : 'Images you put in ' + list.library()?.path + ' show here.'"
+		/>
+	}
+} @else {
+	@if (newerWaiting() && !atTop()) {
+		<div class="absolute top-2 left-1/2 z-10 -translate-x-1/2">
+			<button hlmBtn size="sm" type="button" (click)="showNewer()">
+				<ng-icon name="lucideArrowUp" aria-hidden="true" />
+				{{ list.newerMore() ? 'Show new images' : 'Show ' + (newerCount() | count: 'new image') }}
+			</button>
+		</div>
+	}
+	<cdk-virtual-scroll-viewport class="min-h-0 flex-1" [itemSize]="rowHeight()" [minBufferPx]="rowHeight() * 2" [maxBufferPx]="rowHeight() * 4">
+		<div
+			*cdkVirtualFor="let row of rows(); trackBy: trackRow"
+			class="grid gap-2 pb-2"
+			[style.grid-template-columns]="columnTemplate()"
+			[style.height.px]="rowHeight()"
+		>
+			@for (image of row.images; track image.id) {
+				@let selected = list.selection.ids().has(image.id);
+				<a
+					class="relative overflow-hidden rounded-md bg-card outline-none ring-inset focus-visible:ring-3 focus-visible:ring-ring/50"
+					[class.ring-3]="selected"
+					[class.ring-primary]="selected"
+					[id]="'image-' + image.id"
+					[routerLink]="['images', image.id]"
+					queryParamsHandling="preserve"
+					[state]="fromGrid"
+					(click)="clicked($event, image)"
+				>
+					<img class="size-full object-contain" loading="lazy" decoding="async" [src]="thumbnail(image)" [alt]="image.fileName" />
+					@if (selected) {
+						<span class="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+							<ng-icon name="lucideCheck" class="text-xs" aria-hidden="true" />
+							<span class="sr-only">Selected</span>
+						</span>
+					}
+					@if (image.deletedBefore) {
+						<span class="absolute top-1.5 left-1.5"><span hlmBadge variant="secondary">Deleted before</span></span>
+					}
+					<span class="absolute bottom-1.5 left-1.5 flex gap-1">
+						@if (image.mediaType === 'video') {
+							<span hlmBadge variant="secondary">
+								<ng-icon name="lucidePlay" aria-hidden="true" />
+								{{ image.durationSeconds ?? 0 | duration }}
+							</span>
+						} @else if (image.mediaType === 'animation') {
+							<span hlmBadge variant="secondary"><ng-icon name="lucideFilm" aria-hidden="true" />Animation</span>
+						}
+						@if (image.archived && list.query().show === 'all') {
+							<span hlmBadge variant="secondary"><ng-icon name="lucideArchive" aria-hidden="true" />Archived</span>
+						}
+					</span>
+				</a>
+			}
+			@for (tile of row.placeholders; track tile) {
+				<hlm-skeleton class="size-full" />
+			}
+		</div>
+	</cdk-virtual-scroll-viewport>
+}

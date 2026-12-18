@@ -1,0 +1,179 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using System.Text;
+using Microsoft.Extensions.Options;
+
+namespace Kura.Desktop;
+
+public sealed class NoTrashException(string mountPoint, Exception inner)
+	: IOException($"there's no trash kura can use on {mountPoint}", inner);
+
+public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
+{
+	private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+
+	public string Send(string path)
+	{
+		if (OperatingSystem.IsWindows())
+		{
+			throw new PlatformNotSupportedException("kura's trash is the freedesktop one.");
+		}
+
+		string file = Path.Combine(FolderPaths.Real(Path.GetDirectoryName(Path.GetFullPath(path))!), Path.GetFileName(path));
+		if (!File.Exists(file))
+		{
+			throw new FileNotFoundException($"There's no file at {file}.", file);
+		}
+
+		string home = options.Value.TrashFolderOrDefault();
+		Prepare(home);
+		string? mountPoint = Mounts.MountPointOf(Path.GetDirectoryName(file)!);
+		if (mountPoint is null || mountPoint == Mounts.MountPointOf(home))
+		{
+			try
+			{
+				return MoveInto(home, file, file);
+			}
+			catch (CrossDeviceException e)
+			{
+				throw new NoTrashException(mountPoint ?? Path.GetDirectoryName(file)!, e);
+			}
+		}
+
+		IOException? unusable = null;
+		foreach (string trash in TrashesOn(mountPoint))
+		{
+			try
+			{
+				Prepare(trash);
+			}
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+			{
+				unusable = new IOException(e.Message, e);
+				continue;
+			}
+
+			try
+			{
+				return MoveInto(trash, file, Path.GetRelativePath(mountPoint, file));
+			}
+			catch (CrossDeviceException e)
+			{
+				unusable = e;
+			}
+		}
+
+		throw new NoTrashException(mountPoint, unusable!);
+	}
+
+	[UnsupportedOSPlatform("windows")]
+	private static IEnumerable<string> TrashesOn(string mountPoint)
+	{
+		string uid = getuid().ToString(CultureInfo.InvariantCulture);
+		var shared = new DirectoryInfo(Path.Combine(mountPoint, ".Trash"));
+		if (shared.Exists && shared.LinkTarget is null && shared.UnixFileMode.HasFlag(UnixFileMode.StickyBit))
+		{
+			yield return Path.Combine(shared.FullName, uid);
+		}
+
+		yield return Path.Combine(mountPoint, $".Trash-{uid}");
+	}
+
+	[UnsupportedOSPlatform("windows")]
+	private static void Prepare(string trash)
+	{
+		Directory.CreateDirectory(Path.Combine(trash, "files"), Private);
+		Directory.CreateDirectory(Path.Combine(trash, "info"), Private);
+	}
+
+	private string MoveInto(string trash, string file, string originalPath)
+	{
+		string files = Path.Combine(trash, "files");
+		string info = Path.Combine(trash, "info");
+		string contents = string.Create(CultureInfo.InvariantCulture, $"""
+			[Trash Info]
+			Path={string.Join('/', originalPath.Split('/').Select(Uri.EscapeDataString))}
+			DeletionDate={time.GetLocalNow():yyyy-MM-ddTHH:mm:ss}
+
+			""");
+		for (int copy = 1; ; copy++)
+		{
+			string name = copy == 1
+				? Path.GetFileName(file)
+				: $"{Path.GetFileNameWithoutExtension(file)}.{copy}{Path.GetExtension(file)}";
+			string infoFile = Path.Combine(info, $"{name}.trashinfo");
+			if (File.Exists(Path.Combine(files, name)) || !TryCreate(infoFile, contents))
+			{
+				continue;
+			}
+
+			string trashed = Path.Combine(files, name);
+			try
+			{
+				Rename(file, trashed);
+				return trashed;
+			}
+			catch
+			{
+				File.Delete(infoFile);
+				throw;
+			}
+		}
+	}
+
+	private static void Rename(string from, string to)
+	{
+		if (rename(Encoding.UTF8.GetBytes($"{from}\0"), Encoding.UTF8.GetBytes($"{to}\0")) == 0)
+		{
+			return;
+		}
+
+		int error = Marshal.GetLastPInvokeError();
+		throw error switch
+		{
+			Errno.CrossDevice => new CrossDeviceException(from, to),
+			Errno.NotPermitted or Errno.AccessDenied => new UnauthorizedAccessException($"kura isn't allowed to move {from} to {to}."),
+			Errno.NoSuchFile => new FileNotFoundException($"There's no file at {from}.", from),
+			_ => new IOException($"Couldn't move {from} to {to}: {Marshal.GetPInvokeErrorMessage(error)}", error),
+		};
+	}
+
+	private static bool TryCreate(string path, string contents)
+	{
+		FileStream stream;
+		try
+		{
+			stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+		}
+		catch (IOException) when (File.Exists(path))
+		{
+			return false;
+		}
+
+		using (stream)
+		using (var writer = new StreamWriter(stream))
+		{
+			writer.Write(contents);
+		}
+
+		return true;
+	}
+
+	[DllImport("libc")]
+	private static extern uint getuid();
+
+	[DllImport("libc", SetLastError = true)]
+	private static extern int rename(byte[] from, byte[] to);
+
+	private static class Errno
+	{
+		public const int NotPermitted = 1;
+		public const int NoSuchFile = 2;
+		public const int AccessDenied = 13;
+		public const int CrossDevice = 18;
+	}
+
+	private sealed class CrossDeviceException(string from, string to)
+		: IOException($"{from} and {to} are on different devices, so moving it would copy it");
+}

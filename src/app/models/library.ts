@@ -1,0 +1,46 @@
+export type LibraryState = 'opening' | 'ready' | 'unavailable';
+
+export interface Indexing {
+	done: number;
+	found: number;
+	paused: boolean;
+}
+
+export interface Library {
+	id: string;
+	name: string;
+	path: string;
+	state: LibraryState;
+	error: string | null;
+	imageCount: number;
+	unreadableCount: number;
+	indexing: Indexing | null;
+	newestImageId: number;
+}
+
+export interface UnreadableFile {
+	path: string;
+	reason: string;
+}
+
+export type SnapshotKind = 'daily' | 'beforeMigration';
+
+export interface Snapshot {
+	fileName: string;
+	kind: SnapshotKind;
+	madeAt: string;
+	size: number;
+}
+
+export interface SnapshotFailure {
+	day: string;
+	reason: string;
+}
+
+export interface SnapshotList {
+	folder: string;
+	dailyKept: number;
+	beforeMigrationKept: number;
+	dailyFailure: SnapshotFailure | null;
+	snapshots: Snapshot[];
+}

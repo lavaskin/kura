@@ -1,0 +1,42 @@
+@if (library(); as library) {
+	<div class="flex min-h-0 flex-1 flex-col gap-6 px-6 pt-6" [inert]="list.viewerOpen()">
+		<div class="flex items-end justify-between gap-4">
+			<div class="flex min-w-0 flex-col gap-1">
+				<h1 class="truncate text-title font-semibold">{{ library.name }}</h1>
+				<p class="truncate text-sm text-muted-foreground">{{ library.path }}</p>
+			</div>
+			<div class="flex shrink-0 items-center gap-4">
+				<p class="text-sm text-muted-foreground">{{ library.imageCount | count: 'image' }}</p>
+				<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'settings']">
+					<ng-icon name="lucideSettings" aria-hidden="true" />
+					Settings
+				</a>
+			</div>
+		</div>
+		@if (library.unreadableCount > 0) {
+			<kura-unreadable-files [library]="library" />
+		}
+		<div class="flex min-h-0 flex-1 flex-col gap-4">
+			<kura-grid-toolbar />
+			<kura-image-grid />
+		</div>
+	</div>
+	<router-outlet (activate)="list.viewerOpen.set(true)" (deactivate)="list.viewerOpen.set(false)" />
+} @else if (libraries.hasValue()) {
+	<kura-empty-state
+		icon="lucideFolderX"
+		title="Library not found"
+		description="There's no library at this address. It may have been removed from kura."
+	>
+		<a hlmBtn variant="outline" routerLink="/">Go to libraries</a>
+	</kura-empty-state>
+} @else if (libraries.error()) {
+	<kura-load-error title="Couldn't load the library" [error]="libraries.error()" (retry)="libraries.reload()" />
+} @else {
+	<div class="flex flex-1 flex-col gap-6 p-6">
+		<div class="flex flex-col gap-1">
+			<hlm-skeleton class="h-8 w-48" />
+			<hlm-skeleton class="h-5 w-80" />
+		</div>
+	</div>
+}

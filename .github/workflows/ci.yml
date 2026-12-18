@@ -18,8 +18,6 @@ jobs:
     name: CI
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 30
-    env:
-      E2E_PORT: 4810
     steps:
       - uses: actions/checkout@v7
 

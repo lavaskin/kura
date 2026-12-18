@@ -1,8 +1,118 @@
 import { expect, test as base } from '@playwright/test';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 export { expect };
 
-export const test = base.extend<{ pageErrors: void }>({
+const APP = path.resolve('artifacts/kura');
+const LISTENING = /Now listening on: (http:\/\/127\.0\.0\.1:\d+)/;
+
+export interface Kura {
+	readonly url: string;
+	readonly trash: string;
+	folder(relativePath: string): Promise<string>;
+	image(folder: string, relativePath: string, colour: string, size?: string): Promise<string>;
+	images(folder: string, pattern: string, count: number): Promise<string>;
+	animation(folder: string, relativePath: string): Promise<string>;
+	video(folder: string, relativePath: string, seconds: number): Promise<string>;
+	stop(): Promise<void>;
+	start(): Promise<void>;
+}
+
+class KuraProcess implements Kura {
+	url = '';
+	private app: ChildProcess | undefined;
+
+	readonly trash: string;
+
+	constructor(readonly work: string) {
+		this.trash = path.join(work, 'trash');
+	}
+
+	async start(): Promise<void> {
+		const port = this.url ? new URL(this.url).port : '0';
+		const settings = ['--Kura:ConfigFolder', path.join(this.work, 'config'), '--Kura:TrashFolder', this.trash];
+		const app = spawn('./Kura', ['--urls', `http://127.0.0.1:${port}`, ...settings], {
+			cwd: APP,
+			stdio: ['ignore', 'pipe', 'inherit'],
+		});
+		this.app = app;
+		this.url = await new Promise<string>((resolve, reject) => {
+			let output = '';
+			const read = (chunk: Buffer): void => {
+				output += chunk.toString();
+				const listening = LISTENING.exec(output);
+				if (!listening) return;
+				app.stdout?.off('data', read).resume();
+				app.off('exit', exited);
+				resolve(listening[1]);
+			};
+			const exited = (code: number | null): void => reject(new Error(`kura exited with ${code} before it was listening:\n${output}`));
+			app.stdout?.on('data', read);
+			app.on('exit', exited);
+		});
+	}
+
+	async stop(): Promise<void> {
+		const app = this.app;
+		if (!app || app.exitCode !== null || app.signalCode !== null) return;
+		const exited = new Promise((resolve) => app.once('exit', resolve));
+		app.kill('SIGTERM');
+		await exited;
+	}
+
+	async folder(relativePath: string): Promise<string> {
+		const folder = path.join(this.work, 'folders', relativePath);
+		await mkdir(folder, { recursive: true });
+		return folder;
+	}
+
+	image(folder: string, relativePath: string, colour: string, size = '96x64'): Promise<string> {
+		return this.ffmpeg(folder, relativePath, ['-f', 'lavfi', '-i', `color=c=${colour}:s=${size}`, '-frames:v', '1']);
+	}
+
+	images(folder: string, pattern: string, count: number): Promise<string> {
+		return this.ffmpeg(folder, pattern, ['-f', 'lavfi', '-i', 'testsrc=size=96x64:rate=1', '-frames:v', String(count)]);
+	}
+
+	animation(folder: string, relativePath: string): Promise<string> {
+		return this.ffmpeg(folder, relativePath, ['-f', 'lavfi', '-i', 'testsrc=duration=0.6:size=96x64:rate=5']);
+	}
+
+	video(folder: string, relativePath: string, seconds: number): Promise<string> {
+		return this.ffmpeg(folder, relativePath, [
+			'-f', 'lavfi', '-i', `testsrc=duration=${seconds}:size=96x64:rate=10`,
+			'-c:v', 'libaom-av1', '-cpu-used', '8', '-pix_fmt', 'yuv420p',
+		]);
+	}
+
+	private async ffmpeg(folder: string, relativePath: string, input: string[]): Promise<string> {
+		const file = path.join(folder, relativePath);
+		await mkdir(path.dirname(file), { recursive: true });
+		execFileSync('ffmpeg', ['-v', 'error', '-nostdin', '-y', ...input, file]);
+		return file;
+	}
+}
+
+export const test = base.extend<{ kura: Kura; pageErrors: void }>({
+	kura: async ({}, use) => {
+		if (!existsSync(path.join(APP, 'Kura'))) {
+			throw new Error('There is no published app in artifacts/kura: run npm run build and npm run publish first.');
+		}
+		const kura = new KuraProcess(await mkdtemp(path.join(tmpdir(), 'kura-e2e-')));
+		await kura.start();
+
+		await use(kura);
+
+		await kura.stop();
+		await rm(kura.work, { recursive: true, force: true });
+	},
+	baseURL: async ({ kura }, use) => {
+		await use(kura.url);
+	},
 	pageErrors: [
 		async ({ page }, use) => {
 			const errors: string[] = [];

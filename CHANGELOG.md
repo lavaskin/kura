@@ -4,6 +4,29 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
+### Added
+
+- Add a folder as a library, and kura indexes every image, animation and video in it (#3).
+- Remove a library from kura, after confirming, without losing what kura knows about it: adding the folder again picks it up (#3, #32).
+- kura keeps each library up to date as files are added, moved or deleted, and lists the files it can't read (#3).
+- A library whose folder or disk has gone says so, and opens again once it's back (#3).
+- A library's page shows its images newest first, and the top bar switches between libraries and shows indexing progress (#3).
+- Indexing waits while `KURA_PAUSE_COMMAND` says to, like deploys (#3).
+- kura snapshots each library's database every day, keeping the last 14, and before an upgrade changes it, keeping the last 3 (#5).
+- A library's settings page lists its snapshots, even while the library is unavailable, and says when a day's snapshot couldn't be made (#5).
+- A library's grid scrolls through all its images, sorted and filtered how you choose, at three thumbnail sizes (#4).
+- Select images in the grid to archive them, move them to the inbox or delete them (#4).
+- A viewer shows an image at its own address, zooms and pans, plays videos, shows its details, and goes through the grid with the arrow keys (#4).
+- Deleting an image sends its files to the trash, and if it comes back it's marked as deleted before (#4).
+- Show in folder opens the file manager at an image's file (#4).
+- The viewer's info panel shows an image's aspect ratio (#28).
+
+### Changed
+
+- kura's mark is now the kanji 蔵, shown in the top bar and the browser tab, and its colour is a pastel red instead of pink (#23).
+
 ## [0.1.0] - 2026-12-17
 
 ### Added
@@ -11,5 +34,6 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.1.0...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.2.0...dev
+[0.2.0]: https://github.com/lavaskin/kura/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/lavaskin/kura/releases/tag/v0.1.0

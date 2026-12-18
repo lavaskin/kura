@@ -9,6 +9,7 @@ kura is a local booru: point it at a folder of images and tag, search and sort t
 - **The API's error bodies are `{ "error": "..." }`,** written for the person using kura: the site shows them as they are.
 - **Controllers bind requests and call services, which do the work.** Requests and responses are records in `api/Kura/Models/`, never the database's entities.
 - **The clock is the injected `TimeProvider`,** never `DateTime.Now` or `DateTimeOffset.UtcNow`, so tests can set it.
+- **A template longer than about 20 lines goes in its own `.html` file** beside its component (`templateUrl`), pages above all; only short ones stay inline (`template`).
 - **Every route has a `title`** (`app.routes.ts`); a spec fails on one without. The title strategy adds "| kura".
 - **Never change the version** (`package.json`'s `version`, which the API reads too): it's bumped by hand when releasing (`CONTRIBUTING.md`). Do add `CHANGELOG.md` entries under `[Unreleased]` for anything someone using kura would notice.
 - **Update all `@angular/*` packages together:** the framework's and `@angular/cdk` to the same version, and `@angular/cli` and `@angular/build`, which have patch releases of their own, to the newest of the same minor.
@@ -20,7 +21,7 @@ Before any change to the UI or its words, read `docs/design.md`: every rule for 
 - **Tailwind first:** custom CSS only where Tailwind has no way to say it (bracket values and selectors don't count), so an element's look is in its template.
 - **Colours and sizes only from the theme** (`bg-background`, `bg-card`, `text-muted-foreground`, `text-primary`, `border`, `text-sm`, `text-title`), never Tailwind's palette, hex values or bracket values. The theme doesn't have Tailwind's palette at all, and `npm run check:css` fails on a palette colour, a bracket value, a text size off the scale, a hex colour, `@apply` or a `style` attribute anywhere in `src/` but spartan's `src/app/ui/`.
 - **spartan/ui for components:** its helm components live in `src/app/ui/` and are added with its CLI, never hand-written or restyled one by one (`docs/design.md`, Components).
-- **The shared components,** not a hand-built copy: `EmptyState`.
+- **The shared components,** not a hand-built copy: `EmptyState` and `LoadError`.
 - **Loading is placeholders** (spartan's skeleton), never a spinner or "Loading…".
 - **Words:** sentence case, and one word for each thing (an image, a file, a library: `docs/design.md`, Wording).
 
@@ -47,7 +48,8 @@ The code has no comments. A decision behind it (why it's this way when the obvio
 | API tests | `npm run test:api` |
 | Build the site | `npm run build` |
 | Publish the app | `npm run publish`, after `npm run build` (into `artifacts/kura/`, with the site inside) |
-| End-to-end tests | `npm run e2e`, after `npm run publish` (they run the published app on port 4800) |
+| End-to-end tests | `npm run e2e`, after `npm run publish` (each test starts the published app on a free port) |
+| Add a migration | `dotnet tool restore`, then `dotnet ef migrations add <Name> --project api/Kura` (`docs/architecture.md`, Changing a library's database) |
 | Design system check | `npm run check:css` |
 | Comment check | `npm run check:comments` |
 | Deploy script test | `bash deploy/test-deploy.sh` (needs `python3`, and what `install` checks for: `git`, Node 24 or later, `npm`, the .NET 10 SDK or later, `curl`, `flock`, `chrt` and `ionice`) |
@@ -55,6 +57,6 @@ The code has no comments. A decision behind it (why it's this way when the obvio
 
 ## CI
 
-**Every workflow runs on self-hosted runners** (`runs-on: [self-hosted, linux, x64]`), which use none of the account's GitHub Actions minutes. A runner's machine needs `gh` and `jq` (the Link ticket and Release workflows use them), `python3`, `curl`, `flock`, `chrt` and `ionice` (the deploy script's test) and Chromium's system libraries (`npx playwright install-deps chromium`); the jobs fetch Node, the .NET SDK and Chromium themselves and keep them between runs. With no runner online, jobs wait in the queue until one is.
+**Every workflow runs on self-hosted runners** (`runs-on: [self-hosted, linux, x64]`), which use none of the account's GitHub Actions minutes. A runner's machine needs `gh` and `jq` (the Link ticket and Release workflows use them), `python3`, `curl`, `flock`, `chrt` and `ionice` (the deploy script's test), ffmpeg with libaom (the API's and end-to-end tests make videos and images with it, and kura reads videos with it) and Chromium's system libraries (`npx playwright install-deps chromium`); the jobs fetch Node, the .NET SDK and Chromium themselves and keep them between runs. With no runner online, jobs wait in the queue until one is.
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`, as one check, **CI**: install, Chromium, type-check the end-to-end tests, build the site, the site's unit tests, the API's tests, publish the app, the end-to-end tests against it, the deploy script's test, the design system check, both comment checks, and both audits. A step runs even when an earlier one failed, unless it needs that one's output, so one run reports every failure: open the run to see which step it was. A failed end-to-end run uploads its report as the `playwright-report` artifact (`npx playwright show-report <folder>`). Why it's set up this way: ADR 0006.

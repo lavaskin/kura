@@ -1,0 +1,38 @@
+namespace Kura.Tests.Integration;
+
+public abstract class LibraryFolderTest : IAsyncLifetime
+{
+	private readonly TempFolder _library = new();
+	private readonly TempFolder _config = new();
+	private readonly List<KuraApp> _apps = [];
+
+	protected string LibraryFolder => _library.Path;
+
+	protected string ConfigFolder => _config.Path;
+
+	public Task InitializeAsync() => Task.CompletedTask;
+
+	public async Task DisposeAsync()
+	{
+		foreach (var app in _apps)
+		{
+			await app.DisposeAsync();
+		}
+
+		_library.Dispose();
+		_config.Dispose();
+	}
+
+	protected KuraApp Start(string? pauseCommand = null, TimeProvider? time = null)
+	{
+		var app = new KuraApp(_config.Path, pauseCommand, time);
+		_apps.Add(app);
+		return app;
+	}
+
+	protected async Task StopAsync(KuraApp app)
+	{
+		_apps.Remove(app);
+		await app.DisposeAsync();
+	}
+}

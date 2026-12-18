@@ -1,0 +1,85 @@
+<div class="flex min-h-0 flex-1 flex-col" cdkTrapFocus>
+	<header class="flex h-14 shrink-0 items-center gap-4 border-b px-4">
+		<button hlmBtn variant="ghost" size="icon" type="button" aria-label="Back to the grid" (click)="close()">
+			<ng-icon name="lucideArrowLeft" aria-hidden="true" />
+		</button>
+		<h2 id="viewer-title" class="min-w-0 truncate text-sm font-semibold">{{ image()?.fileName ?? 'Image' }}</h2>
+		@if (actionError()) {
+			<p class="min-w-0 truncate text-sm text-destructive" [title]="actionError()">{{ actionError() }}</p>
+		}
+		@if (image(); as image) {
+			<div class="ml-auto flex shrink-0 items-center gap-2">
+				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="acting()" (click)="toggleArchived()">
+					<ng-icon [name]="image.archived ? 'lucideInbox' : 'lucideArchive'" aria-hidden="true" />
+					{{ image.archived ? 'Move to inbox' : 'Archive' }}
+				</button>
+				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="!firstFile()" (click)="showInFolder(firstFile())">
+					<ng-icon name="lucideFolderOpen" aria-hidden="true" />
+					Show in folder
+				</button>
+				<button hlmBtn variant="destructive" size="sm" type="button" (click)="delete()">
+					<ng-icon name="lucideTrash2" aria-hidden="true" />
+					Delete
+				</button>
+				<button
+					hlmBtn
+					variant="ghost"
+					size="icon"
+					type="button"
+					aria-label="Info"
+					[attr.aria-pressed]="showInfo()"
+					(click)="showInfo.set(!showInfo())"
+				>
+					<ng-icon name="lucideInfo" aria-hidden="true" />
+				</button>
+			</div>
+		}
+	</header>
+	<div class="flex min-h-0 flex-1">
+		<div
+			class="relative min-w-0 flex-1 touch-none overflow-hidden"
+			[class.cursor-grab]="view().scale > 1 && !dragging()"
+			[class.cursor-grabbing]="dragging()"
+			(wheel)="wheel($event)"
+			(pointerdown)="pointerDown($event)"
+			(pointermove)="pointerMove($event)"
+			(pointerup)="pointerUp()"
+			(pointercancel)="pointerUp()"
+		>
+			@if (image(); as image) {
+				@if (image.mediaType === 'video') {
+					<video class="size-full" controls autoplay loop [src]="original(image)" [attr.aria-label]="image.fileName"></video>
+				} @else {
+					<img
+						class="size-full object-contain select-none"
+						draggable="false"
+						[src]="original(image)"
+						[alt]="image.fileName"
+						[style.transform]="transform()"
+					/>
+				}
+				@if (details()?.previous; as previous) {
+					<div class="absolute top-1/2 left-4 -translate-y-1/2">
+						<button hlmBtn variant="secondary" size="icon" type="button" aria-label="Previous image" (click)="step(previous)">
+							<ng-icon name="lucideChevronLeft" aria-hidden="true" />
+						</button>
+					</div>
+				}
+				@if (details()?.next; as next) {
+					<div class="absolute top-1/2 right-4 -translate-y-1/2">
+						<button hlmBtn variant="secondary" size="icon" type="button" aria-label="Next image" (click)="step(next)">
+							<ng-icon name="lucideChevronRight" aria-hidden="true" />
+						</button>
+					</div>
+				}
+			} @else if (error()) {
+				<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
+			} @else {
+				<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
+			}
+		</div>
+		@if (showInfo() && details(); as details) {
+			<kura-image-info class="w-80 shrink-0 border-l" [details]="details" (showInFolder)="showInFolder($event)" />
+		}
+	</div>
+</div>

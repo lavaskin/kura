@@ -1,11 +1,17 @@
-<header class="flex h-14 shrink-0 items-center justify-between gap-4 border-b px-4">
-	<a routerLink="/" class="rounded-md text-lg font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">kura</a>
-	@if (status.hasValue()) {
-		<span class="text-xs text-muted-foreground">v{{ status.value().version }}</span>
-	} @else if (status.isLoading()) {
-		<hlm-skeleton class="h-4 w-12" />
-	}
+<header class="flex h-14 shrink-0 items-center gap-4 border-b px-4">
+	<a routerLink="/" class="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><img src="favicon.svg" alt="kura" class="block size-8" /></a>
+	<kura-library-switcher />
+	<div class="ml-auto flex items-center gap-6">
+		@if (indexing(); as indexing) {
+			<kura-indexing-progress [indexing]="indexing" />
+		}
+		@if (status.hasValue()) {
+			<span class="text-xs text-muted-foreground">v{{ status.value().version }}</span>
+		} @else if (status.isLoading()) {
+			<hlm-skeleton class="h-4 w-12" />
+		}
+	</div>
 </header>
-<main class="flex flex-1 flex-col">
+<main class="flex min-h-0 flex-1 flex-col overflow-y-auto">
 	<router-outlet />
 </main>

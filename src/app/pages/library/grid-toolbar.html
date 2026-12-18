@@ -1,0 +1,73 @@
+<div class="flex h-9 items-center gap-4">
+	@if (selected().length > 0) {
+		<span class="text-sm font-semibold">{{ selected().length | count: 'image' }} selected</span>
+		<div class="flex items-center gap-2">
+			<button hlmBtn variant="outline" size="sm" type="button" [disabled]="list.acting() || !anyInInbox()" (click)="list.archiveSelected(true)">
+				<ng-icon name="lucideArchive" aria-hidden="true" />
+				Archive
+			</button>
+			<button hlmBtn variant="outline" size="sm" type="button" [disabled]="list.acting() || !anyArchived()" (click)="list.archiveSelected(false)">
+				<ng-icon name="lucideInbox" aria-hidden="true" />
+				Move to inbox
+			</button>
+			<button hlmBtn variant="destructive" size="sm" type="button" [disabled]="list.acting()" (click)="list.deleteSelected()">
+				<ng-icon name="lucideTrash2" aria-hidden="true" />
+				Delete
+			</button>
+		</div>
+	} @else {
+		<div class="flex items-center gap-2">
+			<button hlmBtn variant="outline" size="sm" type="button" [hlmDropdownMenuTrigger]="sortMenu" align="start">
+				<ng-icon name="lucideArrowDownUp" aria-hidden="true" />
+				{{ sortLabel() }}
+			</button>
+			@if (query().sort === 'random') {
+				<button hlmBtn variant="ghost" size="sm" type="button" (click)="reshuffle()">
+					<ng-icon name="lucideShuffle" aria-hidden="true" />
+					Reshuffle
+				</button>
+			}
+		</div>
+		<hlm-toggle-group type="multiple" variant="outline" size="sm" aria-label="Media types" [value]="query().media" (valueChange)="showMedia($event)">
+			@for (type of mediaTypes; track type.value) {
+				<button hlmToggleGroupItem type="button" [value]="type.value">{{ type.label }}</button>
+			}
+		</hlm-toggle-group>
+		<hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Inbox or archived" [nullable]="false" [value]="query().show" (valueChange)="show($event)">
+			@for (place of shown; track place.value) {
+				<button hlmToggleGroupItem type="button" [value]="place.value">{{ place.label }}</button>
+			}
+		</hlm-toggle-group>
+	}
+	<hlm-toggle-group
+		class="ml-auto"
+		type="single"
+		variant="outline"
+		size="sm"
+		aria-label="Thumbnail size"
+		[nullable]="false"
+		[value]="sizes.size()"
+		(valueChange)="resize($event)"
+	>
+		@for (size of thumbnailSizes; track size.value) {
+			<button hlmToggleGroupItem type="button" [value]="size.value" [aria-label]="size.label">
+				<ng-icon [name]="size.icon" aria-hidden="true" />
+			</button>
+		}
+	</hlm-toggle-group>
+</div>
+@if (list.actionError()) {
+	<p class="text-sm text-destructive">{{ list.actionError() }}</p>
+}
+<ng-template #sortMenu>
+	<hlm-dropdown-menu class="w-52">
+		<hlm-dropdown-menu-group>
+			@for (sort of sorts; track sort.value) {
+				<button hlmDropdownMenuRadio type="button" keepOpen="false" [checked]="query().sort === sort.value" (triggered)="sortBy(sort.value)">
+					<hlm-dropdown-menu-radio-indicator />
+					{{ sort.label }}
+				</button>
+			}
+		</hlm-dropdown-menu-group>
+	</hlm-dropdown-menu>
+</ng-template>

@@ -1,0 +1,283 @@
+using System.Collections.Concurrent;
+using Kura.Data;
+using Kura.Libraries;
+using Kura.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kura.Indexing;
+
+public sealed class Indexer(Library library, BackgroundWork work, MediaReader reader, TimeProvider time, ILogger<Indexer> logger) : IAsyncDisposable
+{
+	private static readonly TimeSpan Settle = TimeSpan.FromSeconds(1);
+	private static readonly TimeSpan RefreshEvery = TimeSpan.FromMilliseconds(500);
+
+	private readonly CancellationTokenSource _stop = new();
+	private readonly SemaphoreSlim _wake = new(0);
+	private readonly Lock _requests = new();
+	private readonly HashSet<string> _paths = new(StringComparer.Ordinal);
+	private bool _fullPass;
+	private Task? _loop;
+
+	public void Start()
+	{
+		lock (_requests)
+		{
+			_loop ??= Task.Run(() => LoopAsync(_stop.Token));
+		}
+	}
+
+	public void RequestFullPass()
+	{
+		lock (_requests)
+		{
+			_fullPass = true;
+			Wake();
+		}
+	}
+
+	public void RequestPaths(IEnumerable<string> paths)
+	{
+		lock (_requests)
+		{
+			_paths.UnionWith(paths);
+			Wake();
+		}
+	}
+
+	public async ValueTask DisposeAsync()
+	{
+		await _stop.CancelAsync();
+		if (_loop is not null)
+		{
+			await _loop;
+		}
+
+		_stop.Dispose();
+	}
+
+	private void Wake()
+	{
+		if (_wake.CurrentCount == 0)
+		{
+			_wake.Release();
+		}
+	}
+
+	private async Task LoopAsync(CancellationToken cancellation)
+	{
+		while (!cancellation.IsCancellationRequested)
+		{
+			try
+			{
+				await _wake.WaitAsync(cancellation);
+				bool full;
+				string[] paths;
+				lock (_requests)
+				{
+					full = _fullPass;
+					paths = [.. _paths];
+					_fullPass = false;
+					_paths.Clear();
+				}
+
+				if (full || paths.Length > 0)
+				{
+					await PassAsync(full, paths, cancellation);
+				}
+			}
+			catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+			{
+				return;
+			}
+			catch (Exception e)
+			{
+				logger.LogError(e, "Indexing the library at {Root} failed", library.Root);
+				library.SetProgress(null);
+			}
+		}
+	}
+
+	private async Task PassAsync(bool full, IReadOnlyCollection<string> paths, CancellationToken cancellation)
+	{
+		if (library.Status.State != LibraryState.Ready)
+		{
+			return;
+		}
+
+		string root = library.Root;
+		if (library.WhyNotThere() is { } notThere)
+		{
+			library.MarkUnavailable(notThere);
+			return;
+		}
+
+		await using var db = library.OpenDb();
+		await db.Database.OpenConnectionAsync(cancellation);
+		await db.Database.ExecuteSqlRawAsync("PRAGMA synchronous=NORMAL;", cancellation);
+
+		var known = await db.Files.AsNoTracking()
+			.Select(f => new KnownFile(f.FileId, f.Path, f.Size, f.DateModified, f.Missing, f.Problem, f.Image == null ? null : f.Image.Sha256))
+			.ToDictionaryAsync(f => f.Path, StringComparer.Ordinal, cancellation);
+		var onDisk = full ? FolderScan.All(root) : FolderScan.Paths(root, paths);
+
+		var gone = known.Values
+			.Where(k => !k.Missing && !onDisk.ContainsKey(k.Path) && (full || FolderScan.InScope(k.Path, paths)))
+			.Select(k => k.FileId)
+			.ToList();
+		if (gone.Count > 0)
+		{
+			await MarkGoneAsync(db, gone, cancellation);
+		}
+
+		var now = time.GetUtcNow().UtcDateTime;
+		var toRead = new List<DiskFile>();
+		var settling = new List<string>();
+		foreach (var file in onDisk.Values.Where(file => NeedsReading(file, known.GetValueOrDefault(file.Path), full)))
+		{
+			var age = now - file.Modified;
+			if (age >= TimeSpan.Zero && age < Settle)
+			{
+				settling.Add(file.Path);
+			}
+			else
+			{
+				toRead.Add(file);
+			}
+		}
+
+		if (settling.Count > 0)
+		{
+			_ = RequestLaterAsync(settling, cancellation);
+		}
+
+		if (toRead.Count > 0)
+		{
+			await ReadAllAsync(db, root, [.. toRead.OrderBy(file => file.Modified)], cancellation);
+		}
+
+		if ((gone.Count > 0 || toRead.Count > 0) && library.Status.State == LibraryState.Ready)
+		{
+			await library.RefreshAsync(db, cancellation);
+		}
+	}
+
+	private bool NeedsReading(DiskFile file, KnownFile? known, bool full) =>
+		known is null
+		|| known.Missing
+		|| known.Size != file.Size
+		|| known.DateModified != file.Modified
+		|| (full && known.Problem is { } problem && !problem.IsInFile())
+		|| (full && known.Sha256 is not null && !library.Thumbnails.Exists(known.Sha256));
+
+	private static async Task MarkGoneAsync(LibraryDb db, List<int> gone, CancellationToken cancellation)
+	{
+		await db.Files
+			.Where(f => gone.Contains(f.FileId) && f.ImageId == null)
+			.ExecuteDeleteAsync(cancellation);
+		await db.Files
+			.Where(f => gone.Contains(f.FileId) && f.ImageId != null)
+			.ExecuteUpdateAsync(set => set.SetProperty(f => f.Missing, true), cancellation);
+	}
+
+	private async Task ReadAllAsync(LibraryDb db, string root, List<DiskFile> files, CancellationToken cancellation)
+	{
+		var knownHashes = new ConcurrentDictionary<string, bool>(
+			await db.Images.Select(i => i.Sha256).ToDictionaryAsync(sha256 => sha256, _ => true, cancellation));
+		library.SetProgress(new IndexingProgress(0, files.Count));
+		using var pass = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+		List<Task<FileReading>> reads = [.. files.Select(file => work.Run(() => reader.Read(root, file, library.Thumbnails, knownHashes.ContainsKey), pass.Token))];
+		try
+		{
+			int done = 0;
+			long refreshedAt = time.GetTimestamp();
+			await foreach (var read in Task.WhenEach(reads).WithCancellation(cancellation))
+			{
+				var reading = await read;
+				if (reading.Problem is { } problem && !problem.IsInFile() && library.WhyNotThere() is { } gone)
+				{
+					library.MarkUnavailable(gone);
+					return;
+				}
+
+				await ApplyAsync(db, reading, knownHashes, cancellation);
+				library.SetProgress(new IndexingProgress(++done, files.Count));
+				if (time.GetElapsedTime(refreshedAt) >= RefreshEvery)
+				{
+					await library.RefreshAsync(db, cancellation);
+					refreshedAt = time.GetTimestamp();
+				}
+			}
+		}
+		finally
+		{
+			await pass.CancelAsync();
+			await Task.WhenAll(reads.Cast<Task>()).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+			library.SetProgress(null);
+			Malloc.Trim();
+		}
+	}
+
+	private async Task ApplyAsync(LibraryDb db, FileReading reading, ConcurrentDictionary<string, bool> knownHashes, CancellationToken cancellation)
+	{
+		db.ChangeTracker.Clear();
+		var file = await db.Files.SingleOrDefaultAsync(f => f.Path == reading.File.Path, cancellation);
+		if (reading.Hashes is not { } hashes)
+		{
+			file ??= db.Files.Add(new LibraryFile { Path = reading.File.Path }).Entity;
+			file.ImageId = null;
+			file.Problem = reading.Problem;
+		}
+		else
+		{
+			var image = await db.Images.SingleOrDefaultAsync(i => i.Sha256 == hashes.Sha256, cancellation);
+			if (image is null)
+			{
+				var media = reading.Media!;
+				image = db.Images.Add(new Image
+				{
+					Sha256 = hashes.Sha256,
+					Md5 = hashes.Md5,
+					Size = reading.File.Size,
+					DeletedBefore = await db.DeletedImages.AnyAsync(d => d.Sha256 == hashes.Sha256, cancellation),
+					Width = media.Width,
+					Height = media.Height,
+					MediaType = media.MediaType,
+					DurationSeconds = media.DurationSeconds,
+					DateAdded = time.GetUtcNow().UtcDateTime,
+				}).Entity;
+			}
+			else if (file is null)
+			{
+				file = await db.Files.FirstOrDefaultAsync(f => f.ImageId == image.ImageId && f.Missing, cancellation);
+			}
+
+			file ??= db.Files.Add(new LibraryFile { Path = reading.File.Path }).Entity;
+			file.Path = reading.File.Path;
+			file.Image = image;
+			file.Problem = null;
+		}
+
+		file.Size = reading.File.Size;
+		file.DateModified = reading.File.Modified;
+		file.Missing = false;
+		await db.SaveChangesAsync(cancellation);
+		if (reading.Hashes is { } saved)
+		{
+			knownHashes.TryAdd(saved.Sha256, true);
+		}
+	}
+
+	private async Task RequestLaterAsync(IReadOnlyCollection<string> paths, CancellationToken cancellation)
+	{
+		try
+		{
+			await Task.Delay(Settle, time, cancellation);
+			RequestPaths(paths);
+		}
+		catch (OperationCanceledException)
+		{
+		}
+	}
+
+	private sealed record KnownFile(int FileId, string Path, long Size, DateTime DateModified, bool Missing, FileProblem? Problem, string? Sha256);
+}

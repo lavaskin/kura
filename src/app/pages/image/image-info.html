@@ -1,0 +1,105 @@
+@let image = details().image;
+<section class="flex flex-col gap-2">
+	<h3 class="text-xs font-semibold text-muted-foreground">Image</h3>
+	<dl class="flex flex-col gap-2 text-sm">
+		<div class="flex justify-between gap-4">
+			<dt class="text-muted-foreground">Dimensions</dt>
+			<dd>{{ image.width | number }} × {{ image.height | number }}</dd>
+		</div>
+		<div class="flex justify-between gap-4">
+			<dt class="text-muted-foreground">Aspect ratio</dt>
+			<dd>{{ image.width | aspectRatio: image.height }}</dd>
+		</div>
+		<div class="flex justify-between gap-4">
+			<dt class="text-muted-foreground">Size</dt>
+			<dd>{{ image.size | bytes }}</dd>
+		</div>
+		<div class="flex justify-between gap-4">
+			<dt class="text-muted-foreground">Type</dt>
+			<dd>{{ mediaTypes[image.mediaType] }}@if (image.durationSeconds !== null) {, {{ image.durationSeconds | duration }}}</dd>
+		</div>
+		<div class="flex justify-between gap-4">
+			<dt class="text-muted-foreground">Added</dt>
+			<dd>{{ image.dateAdded | date: 'medium' }}</dd>
+		</div>
+		<div class="flex justify-between gap-4">
+			<dt class="text-muted-foreground">Modified</dt>
+			<dd>{{ image.modified | date: 'medium' }}</dd>
+		</div>
+		<div class="flex justify-between gap-4">
+			<dt class="text-muted-foreground">In</dt>
+			<dd class="flex items-center gap-2">
+				@if (image.deletedBefore) {
+					<span hlmBadge variant="secondary">Deleted before</span>
+				}
+				{{ image.archived ? 'Archived' : 'Inbox' }}
+			</dd>
+		</div>
+	</dl>
+</section>
+<section class="flex flex-col gap-2">
+	<h3 class="text-xs font-semibold text-muted-foreground">{{ details().files.length === 1 ? 'File' : 'Files' }}</h3>
+	<ul class="flex flex-col gap-2">
+		@for (file of details().files; track file.id) {
+			<li class="flex items-start gap-2 text-sm">
+				<span class="min-w-0 flex-1 break-all" [class.text-muted-foreground]="file.missing">{{ file.path }}</span>
+				@if (file.missing) {
+					<span hlmBadge variant="outline">Missing</span>
+				} @else {
+					<button
+						hlmBtn
+						variant="ghost"
+						size="icon-sm"
+						type="button"
+						[attr.aria-label]="'Show ' + file.path + ' in its folder'"
+						(click)="showInFolder.emit(file)"
+					>
+						<ng-icon name="lucideFolderOpen" aria-hidden="true" />
+					</button>
+				}
+			</li>
+		}
+	</ul>
+</section>
+<section class="flex flex-col gap-2">
+	<h3 class="text-xs font-semibold text-muted-foreground">Hashes</h3>
+	<dl class="flex flex-col gap-2 text-xs">
+		<div class="flex flex-col gap-1">
+			<dt class="text-muted-foreground">SHA-256</dt>
+			<dd class="font-mono break-all">{{ image.sha256 }}</dd>
+		</div>
+		<div class="flex flex-col gap-1">
+			<dt class="text-muted-foreground">MD5</dt>
+			<dd class="font-mono break-all">{{ image.md5 }}</dd>
+		</div>
+	</dl>
+</section>
+<section class="mt-auto flex flex-col gap-2">
+	<h3 class="text-xs font-semibold text-muted-foreground">Keys</h3>
+	<dl class="flex flex-col gap-1 text-xs">
+		<div class="flex gap-4">
+			<dt class="w-12 shrink-0 text-muted-foreground">← →</dt>
+			<dd>Previous and next</dd>
+		</div>
+		<div class="flex gap-4">
+			<dt class="w-12 shrink-0 text-muted-foreground">Esc</dt>
+			<dd>Back to the grid</dd>
+		</div>
+		<div class="flex gap-4">
+			<dt class="w-12 shrink-0 text-muted-foreground">+ − 0</dt>
+			<dd>Zoom in, out and fit</dd>
+		</div>
+		<div class="flex gap-4">
+			<dt class="w-12 shrink-0 text-muted-foreground">A</dt>
+			<dd>Archive or move to inbox</dd>
+		</div>
+		<div class="flex gap-4">
+			<dt class="w-12 shrink-0 text-muted-foreground">I</dt>
+			<dd>Show or hide this panel</dd>
+		</div>
+		<div class="flex gap-4">
+			<dt class="w-12 shrink-0 text-muted-foreground">Delete</dt>
+			<dd>Delete</dd>
+		</div>
+	</dl>
+</section>

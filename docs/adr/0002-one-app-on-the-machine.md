@@ -16,7 +16,7 @@ The built files' names change with their contents, so browsers can keep them; `i
 
 ## The published app runs from its own folder
 
-ASP.NET Core finds `wwwroot/` and `appsettings.json` in its content root, which is the working directory. The app is started from its published folder (the end-to-end tests' `webServer.cwd`, and the service's working directory), rather than overriding the content root in code, which `WebApplicationFactory` also sets for tests. `playwright.config.ts`
+ASP.NET Core finds `wwwroot/` and `appsettings.json` in its content root, which is the working directory. The app is started from its published folder (the end-to-end tests' `kura` fixture, and the service's working directory), rather than overriding the content root in code, which `WebApplicationFactory` also sets for tests. `e2e/fixtures.ts`
 
 ## It's published self-contained
 

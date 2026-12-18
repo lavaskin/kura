@@ -13,7 +13,11 @@ import { HlmEmptyImports } from '@spartan-ng/helm/empty';
 				<hlm-empty-media variant="icon">
 					<ng-icon [name]="icon()" aria-hidden="true" />
 				</hlm-empty-media>
-				<h1 hlmEmptyTitle>{{ title() }}</h1>
+				@if (level() === 1) {
+					<h1 hlmEmptyTitle>{{ title() }}</h1>
+				} @else {
+					<h2 hlmEmptyTitle>{{ title() }}</h2>
+				}
 				<p hlmEmptyDescription>{{ description() }}</p>
 			</hlm-empty-header>
 			<hlm-empty-content>
@@ -26,4 +30,5 @@ export class EmptyState {
 	readonly icon = input.required<string>();
 	readonly title = input.required<string>();
 	readonly description = input.required<string>();
+	readonly level = input<1 | 2>(1);
 }

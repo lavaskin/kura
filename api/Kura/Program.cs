@@ -1,10 +1,12 @@
 using Kura.Http;
+using Kura.Libraries;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddLibraries(builder.Configuration);
 
-builder.Services.AddControllers().AddApiErrors();
+builder.Services.AddControllers().AddApiErrors().AddApiJson();
 
 var app = builder.Build();
 

@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <RootNamespace>Kura</RootNamespace>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
@@ -11,6 +12,16 @@
   <Target Name="RequireBuiltSite" BeforeTargets="ComputeFilesToPublish" Condition="!Exists('../../dist/kura/browser/index.html')">
     <Error Text="The site isn't built, so the published app would have no pages. Run npm run build first." />
   </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="NetVips" />
+    <PackageReference Include="NetVips.Native.linux-x64" />
+  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Kura.Tests" />

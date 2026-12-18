@@ -7,12 +7,10 @@
 | 4202 | `npm start`, Angular's dev server |
 | 5081 | `npm run api`, the API in development (`api/Kura/Properties/launchSettings.json`) |
 | 5080 | The published app (`api/Kura/appsettings.Production.json`), and the installed one |
-| 4800 | The end-to-end tests' app, locally (`E2E_PORT` changes it) |
-| 4810 | The end-to-end tests' app in CI |
 | 4820, 4821 | The deploy script test's stand-in app, locally, and the port it moves to when the test changes `KURA_PORT` (`KURA_TEST_PORT` changes the first) |
 | 4830, 4831 | The same in CI |
 
-They're chosen not to clash with the owner's other apps, which use 4200, 4201, 4400, 4410, 4600, 4610, 5071 and 5072.
+They're chosen not to clash with the owner's other apps, which use 4200, 4201, 4400, 4410, 4600, 4610, 5071 and 5072. The end-to-end tests start an app for each test on a port the system picks.
 
 ## Settings
 
@@ -22,10 +20,19 @@ Settings are in `api/Kura/appsettings.json` (the published app's address in `app
 |---|---|---|
 | `Urls` | Where the app listens. Keep it on `127.0.0.1`: kura has no sign-in (ADR 0002). | `http://127.0.0.1:5080`, or `5081` under `npm run api` |
 | `AllowedHosts` | The host names a request may be addressed to. Keep it to the machine's own: it's what stops a web page reaching kura by DNS rebinding (ADR 0002). | `localhost;127.0.0.1` |
+| `Kura:ConfigFolder` | The folder kura keeps its list of libraries in (`libraries.json`); it can start with `~/`. The tests point it at a temporary folder. | `$XDG_CONFIG_HOME/kura`, or `~/.config/kura`; `~/.config/kura-development` under `npm run api` (`appsettings.Development.json`) |
+| `Kura:TrashFolder` | The trash deleting sends files to when they're on the same mount (`files/` and `info/` inside, as file managers use them); it can start with `~/`. Files on other mounts go to that mount's own trash. The tests point it at a temporary folder. | `$XDG_DATA_HOME/Trash`, or `~/.local/share/Trash` |
+| `Kura:PauseCommand` | A command run (with `sh -c`) before indexing each file, at most every 2 seconds: while it exits 0, indexing waits. The installed service gets it from `KURA_PAUSE_COMMAND` ([Deploy settings](#deploy-settings)). | None: indexing never waits |
+
+## What kura needs on the machine
+
+ffmpeg (`ffmpeg` and `ffprobe` on the PATH), to read videos, BMPs and AVIFs that move: without it, they're listed as files kura couldn't read, saying why. Everything else, libvips included, comes inside the published app.
+
+Show in folder needs `dbus-send` (from `dbus`) and a file manager that answers `org.freedesktop.FileManager1` on the session bus, as Dolphin, Nautilus, Nemo and Thunar do. Without them, it says why it couldn't.
 
 ## Installing it
 
-kura is installed on the machine that holds the images, for the account that owns them, as a systemd user service that deploys each new commit on `main` by itself (ADR 0008). The machine needs `git`, Node 24 or later, the .NET 10 SDK or later, `curl`, `flock`, `chrt` and `ionice`, on the PATH systemd gives user services (`systemctl --user show-environment`), since that's where the deploys look for them.
+kura is installed on the machine that holds the images, for the account that owns them, as a systemd user service that deploys each new commit on `main` by itself (ADR 0008). The machine needs `git`, Node 24 or later, the .NET 10 SDK or later, `curl`, `flock`, `chrt` and `ionice`, on the PATH systemd gives user services (`systemctl --user show-environment`), since that's where the deploys look for them, and kura itself needs ffmpeg ([above](#what-kura-needs-on-the-machine)).
 
 ```sh
 deploy/deploy.sh install
@@ -50,7 +57,7 @@ The units are in `~/.local/share/systemd/user/`, written from the release by eve
 
 | Setting | What it does | Default |
 |---|---|---|
-| `KURA_PAUSE_COMMAND` | A command run before each deploy, and again before switching to what it built: while it exits 0, deploys wait, so a build never competes with something that needs the CPU (a game) | None |
+| `KURA_PAUSE_COMMAND` | A command run before each deploy, and again before switching to what it built: while it exits 0, deploys wait, so a build never competes with something that needs the CPU (a game). kura gets it too, as `Kura:PauseCommand`, so its indexing waits as well | None |
 | `KURA_BRANCH` | The branch to deploy | `main` |
 | `KURA_PORT` | The port kura listens on, on `127.0.0.1` | `5080` |
 | `KURA_DATA` | Where `install` puts the clone, releases and logs. It can't change once installed: to move kura, uninstall it and install it again | `~/.local/share/kura` |
@@ -74,6 +81,22 @@ ls ~/.local/share/kura/logs                      # the deploys that built or swi
 
 It switches `current` to the newest earlier release that has run, skipping any it has gone back from before, and restarts kura with that release's units. It holds the newest commit on `main`, so the timer doesn't deploy it again until `main` moves on. Delete `~/.local/share/kura/held` to let it. If the release it goes back to doesn't start, kura goes back to the one it was on, and nothing is held.
 
+### Restoring a snapshot
+
+kura keeps snapshots of each library's database in the library's `.kura/backups/` folder: one for each day it had the library open (`library-YYYY-MM-DD.db`, the last 14) and one from just before each upgrade of the database (`library-before-<migration>.db`, the last 3). The library's settings page lists them. To put one back:
+
+```sh
+systemctl --user stop kura-deploy.timer kura
+cd <library>/.kura
+mv library.db library.db.replaced
+[ -e library.db-wal ] && mv library.db-wal library.db.replaced-wal
+[ -e library.db-shm ] && mv library.db-shm library.db.replaced-shm
+cp backups/library-2026-12-18.db library.db
+systemctl --user start kura kura-deploy.timer
+```
+
+The deploy timer is stopped too, so a deploy can't start kura partway through. The `-wal` and `-shm` files belong to the database being replaced: left in place, SQLite would apply them to the snapshot. Moved with it, `library.db.replaced` keeps any writes still in its WAL, so it can be put back the same way. Images added to the folder since the snapshot are found again when kura opens the library; their tags since then are lost. A snapshot from before an upgrade only stays as it was if kura is [rolled back](#rolling-back) to the release before that upgrade first: otherwise kura upgrades it again when it opens it. Delete `library.db.replaced` and its `-wal` and `-shm` once the library looks right.
+
 ### Uninstalling
 
 ```sh
@@ -81,4 +104,4 @@ It switches `current` to the newest earlier release that has run, skipping any i
 rm -rf ~/.local/share/kura ~/.config/kura
 ```
 
-The first stops any deploy that's running and removes the units; the second removes the releases, logs and clone. Libraries keep their own `.kura/` folders either way.
+The first stops any deploy that's running and removes the units; the second removes the releases, logs and clone, and the list of libraries. Libraries keep their own `.kura/` folders either way: adding one again picks up its tags as they were.

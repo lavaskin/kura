@@ -1,0 +1,28 @@
+namespace Kura.Data;
+
+public sealed class Image
+{
+	public int ImageId { get; set; }
+
+	public required string Sha256 { get; set; }
+
+	public required string Md5 { get; set; }
+
+	public long Size { get; set; }
+
+	public int Width { get; set; }
+
+	public int Height { get; set; }
+
+	public MediaType MediaType { get; set; }
+
+	public double? DurationSeconds { get; set; }
+
+	public bool Archived { get; set; }
+
+	public bool DeletedBefore { get; set; }
+
+	public DateTime DateAdded { get; set; }
+
+	public List<LibraryFile> Files { get; } = [];
+}

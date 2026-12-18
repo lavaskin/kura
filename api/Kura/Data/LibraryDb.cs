@@ -1,0 +1,62 @@
+using System.Data.Common;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+
+namespace Kura.Data;
+
+public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(options)
+{
+	private const string ShuffleFunction = "kura_shuffle";
+
+	private static readonly SqlFunctions Functions = new();
+
+	public DbSet<Image> Images => Set<Image>();
+
+	public DbSet<LibraryFile> Files => Set<LibraryFile>();
+
+	public DbSet<DeletedImage> DeletedImages => Set<DeletedImage>();
+
+	public static LibraryDb Open(string databasePath) => new(new DbContextOptionsBuilder<LibraryDb>()
+		.UseSqlite(ConnectionString(databasePath))
+		.AddInterceptors(Functions)
+		.Options);
+
+	public static string ConnectionString(string databasePath) => new SqliteConnectionStringBuilder
+	{
+		DataSource = databasePath,
+		ForeignKeys = true,
+		DefaultTimeout = 30,
+	}.ToString();
+
+	public static long Shuffle(int imageId, int seed)
+	{
+		ulong z = ((ulong)(uint)seed << 32 | (uint)imageId) + 0x9E3779B97F4A7C15UL;
+		z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+		z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+		return (long)((z ^ (z >> 31)) >> 1);
+	}
+
+	protected override void OnModelCreating(ModelBuilder modelBuilder)
+	{
+		modelBuilder.ApplyConfigurationsFromAssembly(typeof(LibraryDb).Assembly);
+		modelBuilder.HasDbFunction(() => Shuffle(default, default)).HasName(ShuffleFunction);
+	}
+
+	private sealed class SqlFunctions : DbConnectionInterceptor
+	{
+		public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData) => Register(connection);
+
+		public override Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData, CancellationToken cancellationToken = default)
+		{
+			Register(connection);
+			return Task.CompletedTask;
+		}
+
+		private static void Register(DbConnection connection) =>
+			((SqliteConnection)connection).CreateFunction<long, long, long>(
+				ShuffleFunction,
+				(imageId, seed) => Shuffle((int)imageId, (int)seed),
+				isDeterministic: true);
+	}
+}

@@ -36,7 +36,7 @@ The theme is `src/theme.css` (sizes) and the tokens in `src/styles.css` (colours
 | `--popover` | `bg-popover` | Menus, popovers and dialogs, a step lighter than a card |
 | `--muted` | `bg-muted` | Quiet surfaces: a placeholder, a chip, an icon's tile |
 | `--muted-foreground` | `text-muted-foreground` | Secondary text: hints, counts, the version |
-| `--primary` | `bg-primary`, `text-primary` | kura's pink: see [Colour](#colour) |
+| `--primary` | `bg-primary`, `text-primary` | kura's pastel red: see [Colour](#colour) |
 | `--secondary`, `--accent` | `bg-secondary`, `bg-accent` | spartan's own: a secondary button, a hovered row |
 | `--destructive` | `text-destructive`, `bg-destructive` | Errors and deleting |
 | `--border` | `border` (any side) | Every border and divider |
@@ -53,14 +53,16 @@ The theme is `src/theme.css` (sizes) and the tokens in `src/styles.css` (colours
 | `text-xs` (0.75rem) | Counts, metadata, the version, keyboard hints |
 | `text-sm` (0.875rem) | Most UI: buttons, fields, menus, lists, descriptions |
 | `text-base` (1rem) | Reading text: a dialog's message, a long description |
-| `text-lg` (1.125rem) | The wordmark, and empty states' and dialogs' titles |
+| `text-lg` (1.125rem) | Empty states' and dialogs' titles |
 | `text-title` (1.5rem) | A page's title |
 
-No other sizes, and no bracket ones. Weights: 400 for text, 500 for spartan's titles and buttons, 600 for emphasis and the wordmark.
+No other sizes, and no bracket ones. Weights: 400 for text, 500 for spartan's titles and buttons, 600 for emphasis. kura has no wordmark: the top bar shows its mark instead ([Spacing and layout](#spacing-and-layout)).
 
 ## Spacing and layout
 
-- **The top bar** is `h-14`, with `px-4` and a bottom border, on every page.
+- **The top bar** is `h-14`, with `px-4` and a bottom border, on every page. At its left is kura's mark as the link home: the kanji 蔵 (kura, a storehouse) in dark red on a pastel red tile, `public/favicon.svg` (the tab's icon too) at `size-8`, with `alt="kura"`.
+- **A library's grid fills the page below its toolbar and scrolls by itself,** so the page's title and the toolbar stay in view. The window doesn't scroll: `main` does, for pages taller than it.
+- **The viewer covers the whole window,** top bar included, with a bar of its own the same height: the way back to the grid at its left, the image's actions at its right, and its info in a panel down the right side.
 - **Spacing is Tailwind's scale** (`gap-2`, `p-4`): no bracket sizes. Between blocks on a page, `gap-6`; inside a panel, `gap-4`; between a label and its field, `gap-2`.
 - **kura is a desktop tool:** it's built for a window 1,280px wide and up, and nothing scrolls sideways at that width. A phone layout comes with using kura from other devices.
 
@@ -68,9 +70,10 @@ No other sizes, and no bracket ones. Weights: 400 for text, 500 for spartan's ti
 
 Colour only where it means something.
 
-- **Primary (pink) is for what you can click as the main action and what's selected or in progress:** the main button on a page or dialog, a selected image or tag, a progress bar, the focus ring.
-- **Destructive (red) is the only status colour:** errors, and actions that delete.
-- **Everything else is the surfaces and text above.** No decorative tints, gradients or per-card colours. Tag categories get colours of their own when tags arrive, listed here.
+- **Primary (pastel red) is for what you can click as the main action and what's selected or in progress:** the main button on a page or dialog, a selected image or tag, a progress bar, the focus ring.
+- **Destructive (a strong red) is the only status colour:** errors, and actions that delete. It's deeper and more saturated than primary, so a main button and a delete button are told apart at a glance.
+- **Everything else is the surfaces and text above,** greys with primary's hue at a very low chroma, so they read as a warm charcoal beside it rather than a blue-grey. No decorative tints, gradients or per-card colours. Tag categories get colours of their own when tags arrive, listed here.
+- **Contrast:** text in primary or destructive keeps at least 4.5:1 on the page and on a card, and so does `primary-foreground` on primary. Check a new value for any of them against both.
 
 ## Components
 
@@ -78,7 +81,8 @@ Colour only where it means something.
 - **Use helm components as they come:** a `variant` and `size` from their own inputs, never classes that restyle them one by one. A change to how one looks everywhere is a change to its file in `src/app/ui/`.
 - **The rules on this page are for kura's own templates.** `src/app/ui/` is spartan's code, with its own bracket values and selectors, and the checks skip it.
 - **Shared components** (`src/app/components/`), used rather than a hand-built copy:
-  - `EmptyState`: an icon, a title and a description in the middle of the page, with any actions projected under them. Every empty page and "nothing here" state uses it.
+  - `EmptyState`: an icon, a title and a description in the middle of the page, with any actions projected under them. Every empty page and "nothing here" state uses it. Its title is the page's `h1`, or an `h2` (`[level]="2"`) when it's part of a page that has its own title.
+  - `LoadError`: an `EmptyState` saying what couldn't load, with the API's message and a Try again button. Every load that can fail shows it, with `(retry)` loading again, and takes the same `[level]`.
 - **Icons are Lucide,** through `@ng-icons/lucide`, provided by the component that shows them (`providers: [provideIcons({ … })]`). An icon next to text is `aria-hidden`.
 
 ## Focus
@@ -89,6 +93,8 @@ Everything you can click or type in shows a focus ring when it's reached by the 
 
 - **Loading is placeholders** (`hlm-skeleton`, the size of what it stands in for), never a spinner or "Loading…".
 - **Nothing to show** is an `EmptyState`, saying what would be here and how to get it.
+- **A load that failed** is a `LoadError`.
+- **Work in the background** shows its progress as a count and a progress bar (`IndexingProgress`): "Indexing 1,234 of 5,000 files". The top bar shows it on every page, across every library that's indexing, and the libraries page shows each library's own beside it.
 
 ## Wording
 
@@ -99,9 +105,14 @@ Everything you can click or type in shows a focus ring when it's reached by the 
   |---|---|---|
   | library | a folder kura manages, with its `.kura/` | collection, folder (when it means the library) |
   | image | one picture, animation or video, told apart by its contents | post, item, media |
+  | picture | an image that's a still, not an animation or a video | photo, still |
   | file | a copy of an image on disk | |
+  | inbox | where new images land until they're sorted; the rest are archived | |
   | tag | a name an image is tagged with | label, keyword |
+  | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
+  | trash | the desktop's trash, where deleting an image sends its files | bin, recycle bin |
 
+- **Delete** means sending an image's files to the trash: kura never deletes a file outright, and its words never suggest it might. An image whose contents come back after being deleted is "Deleted before".
 - **Errors** say what couldn't happen: "Couldn't …". The API's error bodies are written for the person using kura and shown as they are.
 - **"…" not three dots.**
 - **The app's name is "kura",** in lowercase, everywhere.

@@ -8,16 +8,22 @@ public sealed class KuraFactory : WebApplicationFactory<Program>
 	public const string IndexMarker = "kura-test-index";
 
 	private readonly TempFolder _webRoot = new();
+	private readonly TempFolder _config = new();
+	private readonly TempFolder _trash = new();
 
 	public KuraFactory()
 	{
 		File.WriteAllText(Path.Combine(_webRoot.Path, "index.html"), $"<!doctype html><title>{IndexMarker}</title>");
 	}
 
+	public string TrashFolder => _trash.Path;
+
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
 	{
 		builder.UseEnvironment("Testing");
 		builder.UseWebRoot(_webRoot.Path);
+		builder.UseSetting("Kura:ConfigFolder", _config.Path);
+		builder.UseSetting("Kura:TrashFolder", _trash.Path);
 	}
 
 	protected override void Dispose(bool disposing)
@@ -26,6 +32,8 @@ public sealed class KuraFactory : WebApplicationFactory<Program>
 		if (disposing)
 		{
 			_webRoot.Dispose();
+			_config.Dispose();
+			_trash.Dispose();
 		}
 	}
 }
