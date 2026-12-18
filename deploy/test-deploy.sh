@@ -229,7 +229,7 @@ check "rollback holds the branch's commit" equal "$(held)" "$(head_of_origin)"
 check "a deploy after a rollback doesn't bring the commit back" equal "$(running)" 4
 "$DEPLOY" rollback > /dev/null
 "$DEPLOY" > /dev/null
-check "rolling back twice doesn't bring the branch's commit back either" equal "$(running) $(held)" "2 $(head_of_origin)"
+check "rolling back twice doesn't bring the branch's commit back either (regression: the second rollback held the commit of the release it left, so the branch's deployed again)" equal "$(running) $(held)" "2 $(head_of_origin)"
 
 echo 'KURA_PAUSE_COMMAND=true' > "$WORK/pause.env"
 mkdir -p "$XDG_CONFIG_HOME/kura"
@@ -248,7 +248,7 @@ commit 7b 'exit 1'
 logs=$(log_count)
 "$DEPLOY" rollback > /dev/null
 "$DEPLOY" > /dev/null
-check "rolling back while the branch's commit is held keeps it held" equal "$(running) $(held) $(log_count)" "1 $(head_of_origin) $logs"
+check "rolling back while the branch's commit is held keeps it held (regression: it held the commit of the release it left, so the one that failed was built again)" equal "$(running) $(held) $(log_count)" "1 $(head_of_origin) $logs"
 
 commit 8
 read -r -a unit_command <<< "$(sed -n 's/^ExecStart=//p' "$UNITS/kura-deploy.service")"
@@ -283,11 +283,20 @@ commit 11
 "$DEPLOY" > /dev/null 2>&1 || true
 check "a process the build leaves running doesn't keep the next deploy out (regression: .NET's build servers held the deploy lock)" equal "$(running)" 11
 
+"$DEPLOY" rollback > /dev/null
+"$DEPLOY" rollback > /dev/null
+check "rollback skips a release that never started (regression: it went back to one that didn't start while the pause command said to wait)" equal "$(running)" 9
+
 for version in 12 13 14 15 16; do
 	commit "$version"
 	"$DEPLOY" > /dev/null
 done
 check "only the last 5 releases are kept" equal "$(release_count) $(running)" "5 16"
+
+kept=("$KURA_DATA"/releases/*)
+rm "${kept[-2]}/Kura"
+check "a rollback to a release that doesn't start fails" fails "$DEPLOY" rollback
+check "and goes back to the release it left, holding nothing (regression: it left kura down, with the branch's commit held)" equal "$(running) $(held)" "16 "
 
 "$DEPLOY" uninstall > /dev/null
 check "uninstall removes the units" equal "$(find "$UNITS" -type f | wc -l)" 0

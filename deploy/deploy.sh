@@ -128,6 +128,7 @@ deploy() {
 
 	switch_to "$release"
 	if wait_until_up; then
+		touch "$release/STARTED"
 		rm -f "$HELD"
 		prune
 		echo "kura is running $(basename "$release")."
@@ -147,17 +148,20 @@ deploy() {
 }
 
 rollback() {
-	local running previous
+	local running previous branch_commit
 	running=$(release_of "$CURRENT")
 	[[ -n "$running" ]] || fail "kura isn't deployed yet."
 	previous=$(release_before "$running")
-	[[ -n "$previous" ]] || fail "There's no release older than $(basename "$running") to go back to."
+	[[ -n "$previous" ]] || fail "There's no release before $(basename "$running") to go back to: rollback skips any that never started, and any it has gone back from before."
+	branch_commit=$(git -C "$SRC" rev-parse "origin/$BRANCH")
 
-	touch "$running/ROLLED_BACK"
-	hold "$(git -C "$SRC" rev-parse "origin/$BRANCH")" "Going back to $(basename "$previous")."
 	switch_to "$previous"
-	wait_until_up || fail "$(basename "$previous") didn't start either. Check: journalctl --user -u kura"
-	echo "kura is back on $(basename "$previous")."
+	if ! wait_until_up; then
+		go_back_to "$running"
+		fail "$(basename "$previous") didn't start, so kura is back on $(basename "$running"). Check: journalctl --user -u kura"
+	fi
+	touch "$running/ROLLED_BACK"
+	hold "$branch_commit" "kura is back on $(basename "$previous")."
 }
 
 uninstall() {
@@ -266,7 +270,9 @@ release_before() {
 	local release before=""
 	while read -r release; do
 		[[ "$release" != "$1" ]] || break
-		[[ -f "$release/ROLLED_BACK" ]] || before=$release
+		if [[ -f "$release/STARTED" && ! -f "$release/ROLLED_BACK" ]]; then
+			before=$release
+		fi
 	done < <(releases)
 	echo "$before"
 }
