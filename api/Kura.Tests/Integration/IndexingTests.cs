@@ -14,20 +14,28 @@ public sealed class IndexingTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "sub/deeper/still.webp", 3);
 		TestMedia.Image(LibraryFolder, "still.avif", 4);
 		TestMedia.AnimatedGif(LibraryFolder, "moving.gif");
+		TestMedia.AnimatedAvif(LibraryFolder, "moving.avif");
 		TestMedia.Bitmap(LibraryFolder, "old.bmp", 40, 30);
 		TestMedia.Video(LibraryFolder, "clip.mp4", 2, 80, 60);
 		File.WriteAllText(Path.Combine(LibraryFolder, "notes.txt"), "not an image");
 		TestMedia.Image(LibraryFolder, ".hidden/secret.png", 5);
+		TestMedia.Image(LibraryFolder, ".dotfile.png", 6);
+		string outside = TestMedia.Image(ConfigFolder, "outside/elsewhere.png", 7);
+		File.CreateSymbolicLink(Path.Combine(LibraryFolder, "linked.png"), outside);
+		Directory.CreateSymbolicLink(Path.Combine(LibraryFolder, "linked folder"), Path.GetDirectoryName(outside)!);
 		var kura = Start();
 
 		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 7);
+		await kura.Indexed(library.Id, 8);
 
 		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
-		Assert.Equal(["clip.mp4", "large.png", "moving.gif", "old.bmp", "photo.jpg", "still.avif", "still.webp"], images.Keys.Order());
+		Assert.Equal(["clip.mp4", "large.png", "moving.avif", "moving.gif", "old.bmp", "photo.jpg", "still.avif", "still.webp"], images.Keys.Order());
+		Assert.Empty(await kura.Unreadable(library.Id));
 		Assert.All(images.Values, image => Assert.False(image.Archived));
 		Assert.Equal((1024, 600, MediaType.Image), (images["large.png"].Width, images["large.png"].Height, images["large.png"].MediaType));
 		Assert.Equal(MediaType.Animation, images["moving.gif"].MediaType);
+		Assert.Equal((64, 48, MediaType.Animation), (images["moving.avif"].Width, images["moving.avif"].Height, images["moving.avif"].MediaType));
+		Assert.Equal(MediaType.Image, images["still.avif"].MediaType);
 		Assert.Equal((40, 30, MediaType.Image), (images["old.bmp"].Width, images["old.bmp"].Height, images["old.bmp"].MediaType));
 		Assert.Equal((80, 60, MediaType.Video), (images["clip.mp4"].Width, images["clip.mp4"].Height, images["clip.mp4"].MediaType));
 		Assert.Equal(2, images["clip.mp4"].DurationSeconds!.Value, 0.2);

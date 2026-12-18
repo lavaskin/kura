@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Kura.Data;
 using NetVips;
 
@@ -48,6 +49,7 @@ public sealed class MediaReader
 			{
 				FileKind.Video => ReadVideo(path, hashes.Sha256, thumbnails),
 				FileKind.Bitmap => ReadBitmap(path, hashes.Sha256, thumbnails),
+				_ when IsAvifSequence(path) => ReadAvifSequence(path, hashes.Sha256, thumbnails),
 				_ => ReadImage(path, hashes.Sha256, thumbnails),
 			};
 			return new FileReading(file, hashes, media, null);
@@ -108,9 +110,51 @@ public sealed class MediaReader
 	private MediaInfo ReadVideo(string path, string sha256, Thumbnails thumbnails)
 	{
 		var video = _ffmpeg.Probe(path);
-		byte[] frame = _ffmpeg.Frame(path, (video.DurationSeconds ?? 0) * VideoThumbnailAt);
+		SaveFrame(path, (video.DurationSeconds ?? 0) * VideoThumbnailAt, sha256, thumbnails);
+		return new MediaInfo(video.Width, video.Height, MediaType.Video, video.DurationSeconds);
+	}
+
+	private MediaInfo ReadAvifSequence(string path, string sha256, Thumbnails thumbnails)
+	{
+		var animation = _ffmpeg.Probe(path);
+		SaveFrame(path, 0, sha256, thumbnails);
+		return new MediaInfo(animation.Width, animation.Height, MediaType.Animation, null);
+	}
+
+	private void SaveFrame(string path, double atSeconds, string sha256, Thumbnails thumbnails)
+	{
+		byte[] frame = _ffmpeg.Frame(path, atSeconds);
 		using var thumbnail = NetVips.Image.ThumbnailBuffer(frame, Thumbnails.Size, height: Thumbnails.Size, size: Enums.Size.Down);
 		thumbnails.Save(sha256, thumbnail);
-		return new MediaInfo(video.Width, video.Height, MediaType.Video, video.DurationSeconds);
+	}
+
+	private static bool IsAvifSequence(string path)
+	{
+		if (!Path.GetExtension(path).Equals(".avif", StringComparison.OrdinalIgnoreCase))
+		{
+			return false;
+		}
+
+		Span<byte> header = stackalloc byte[64];
+		using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+		{
+			header = header[..stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false)];
+		}
+
+		if (header.Length < 16 || !header[4..8].SequenceEqual("ftyp"u8))
+		{
+			return false;
+		}
+
+		int brandsEnd = Math.Min(BinaryPrimitives.ReadInt32BigEndian(header), header.Length);
+		for (int brand = 8; brand + 4 <= brandsEnd; brand += brand == 8 ? 8 : 4)
+		{
+			if (header.Slice(brand, 4).SequenceEqual("avis"u8))
+			{
+				return true;
+			}
+		}
+
+		return false;
 	}
 }

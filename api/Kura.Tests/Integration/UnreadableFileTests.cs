@@ -1,3 +1,5 @@
+using System.Runtime.Versioning;
+
 namespace Kura.Tests.Integration;
 
 public sealed class UnreadableFileTests : LibraryFolderTest
@@ -39,5 +41,23 @@ public sealed class UnreadableFileTests : LibraryFolderTest
 		var waiting = await KuraApp.Eventually(() => second.Library(library.Id), l => l.Indexing?.Paused == true, "indexing to pause");
 
 		Assert.Equal(1, waiting.Indexing!.Found);
+	}
+
+	[Fact]
+	[UnsupportedOSPlatform("windows")]
+	public async Task A_file_kura_wasnt_allowed_to_read_is_read_again_when_the_library_opens_though_it_hasnt_changed()
+	{
+		string locked = TestMedia.Image(LibraryFolder, "locked.png", 1);
+		File.SetUnixFileMode(locked, UnixFileMode.None);
+		var first = Start();
+		var library = await first.AddLibrary(LibraryFolder);
+		await KuraApp.Eventually(() => first.Library(library.Id), l => l is { Indexing: null, UnreadableCount: 1 }, "the file it isn't allowed to read");
+		await StopAsync(first);
+		File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
+		var second = Start();
+
+		await second.Indexed(library.Id, 1);
+		Assert.Empty(await second.Unreadable(library.Id));
 	}
 }
