@@ -3,6 +3,7 @@ set -euo pipefail
 
 KEEP_RELEASES=5
 KEEP_LOGS=30
+LOG_WRITER=""
 
 main() {
 	load_settings
@@ -89,6 +90,7 @@ deploy() {
 	running=$(release_of "$CURRENT")
 
 	if [[ -n "$running" ]] && ! units_match "$running"; then
+		start_log
 		echo "kura's settings changed, so it's restarting with them."
 		switch_to "$running"
 		wait_until_up || fail "kura didn't start with the new settings. Check: journalctl --user -u kura"
@@ -130,7 +132,7 @@ deploy() {
 	if wait_until_up; then
 		touch "$release/STARTED"
 		rm -f "$HELD"
-		prune
+		prune_releases
 		echo "kura is running $(basename "$release")."
 		return 0
 	fi
@@ -165,8 +167,8 @@ rollback() {
 }
 
 uninstall() {
+	systemctl --user stop kura-deploy.timer kura-deploy.service || true
 	systemctl --user disable --now kura-deploy.timer kura.service || true
-	systemctl --user stop kura-deploy.service || true
 	rm -f "$UNITS/kura.service" "$UNITS/kura-deploy.service" "$UNITS/kura-deploy.timer"
 	systemctl --user daemon-reload
 	echo "kura's services are gone. Its releases, logs and clone are still in $DATA; delete it to remove them. Libraries keep their .kura folders."
@@ -232,14 +234,11 @@ wait_until_up() {
 	return 1
 }
 
-prune() {
-	local current release log
+prune_releases() {
+	local current release
 	current=$(release_of "$CURRENT")
 	releases | sort -r | tail -n "+$((KEEP_RELEASES + 1))" | while read -r release; do
 		[[ "$release" == "$current" ]] || rm -rf "$release"
-	done
-	find "$LOGS" -maxdepth 1 -name 'deploy-*.log' | sort -r | tail -n "+$((KEEP_LOGS + 1))" | while read -r log; do
-		rm -f "$log"
 	done
 }
 
@@ -288,8 +287,23 @@ commit_of() {
 }
 
 start_log() {
+	[[ -z "$LOG_WRITER" ]] || return 0
+	local log
 	mkdir -p "$LOGS"
-	exec > >(tee -a "$LOGS/deploy-$(date -u +%Y%m%d-%H%M%S).log") 2>&1
+	find "$LOGS" -maxdepth 1 -name 'deploy-*.log' | sort -r | tail -n "+$KEEP_LOGS" | while read -r log; do
+		rm -f "$log"
+	done
+	exec 3>&1 4>&2 > >(tee -a "$LOGS/deploy-$(date -u +%Y%m%d-%H%M%S).log") 2>&1
+	LOG_WRITER=$!
+	trap finish_log EXIT
+}
+
+finish_log() {
+	local tries=50
+	exec 1>&3 2>&4
+	while kill -0 "$LOG_WRITER" 2> /dev/null && ((tries-- > 0)); do
+		sleep 0.1
+	done
 }
 
 fail() {

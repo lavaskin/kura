@@ -48,6 +48,7 @@ deployed() { cat "$KURA_DATA/current/COMMIT"; }
 head_of_origin() { git -C "$ORIGIN" rev-parse HEAD; }
 release_count() { find "$KURA_DATA/releases" -mindepth 1 -maxdepth 1 -type d | wc -l; }
 log_count() { find "$KURA_DATA/logs" -name 'deploy-*.log' | wc -l; }
+newest_log() { find "$KURA_DATA/logs" -name 'deploy-*.log' | sort | tail -n 1; }
 held() { cat "$KURA_DATA/held" 2> /dev/null || true; }
 fails() { ! "$@" > /dev/null 2>&1; }
 
@@ -256,9 +257,10 @@ env -i HOME="$HOME" PATH="$PATH" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" XDG_DATA_HOM
 	"${unit_command[@]}" > /dev/null
 check "the deploy service deploys with none of the installer's settings in its environment" equal "$(running)" 8
 
+logs=$(log_count)
 echo "KURA_PORT=$((KURA_PORT + 1))" > "$XDG_CONFIG_HOME/kura/deploy.env"
 "$DEPLOY" > /dev/null
-check "a changed setting takes effect at the next check" equal "$(running "$((KURA_PORT + 1))")" 8
+check "a changed setting takes effect at the next check, which writes a log" equal "$(running "$((KURA_PORT + 1))") $(log_count)" "8 $((logs + 1))"
 rm "$XDG_CONFIG_HOME/kura/deploy.env"
 "$DEPLOY" > /dev/null
 check "and so does changing it back" equal "$(running)" 8
@@ -297,6 +299,14 @@ kept=("$KURA_DATA"/releases/*)
 rm "${kept[-2]}/Kura"
 check "a rollback to a release that doesn't start fails" fails "$DEPLOY" rollback
 check "and goes back to the release it left, holding nothing (regression: it left kura down, with the branch's commit held)" equal "$(running) $(held)" "16 "
+
+for n in $(seq -w 1 30); do
+	touch "$KURA_DATA/logs/deploy-20000101-0000$n.log"
+done
+commit 17 'exit 1'
+"$DEPLOY" > /dev/null 2>&1 || true
+check "only the last 30 logs are kept, even when the deploy fails" equal "$(log_count)" 30
+check "a failed deploy's log ends with why" grep -q '^The build failed' <(tail -n 1 "$(newest_log)")
 
 "$DEPLOY" uninstall > /dev/null
 check "uninstall removes the units" equal "$(find "$UNITS" -type f | wc -l)" 0
