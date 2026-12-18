@@ -1,0 +1,59 @@
+{
+  "name": "kura",
+  "version": "0.1.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "api": "dotnet run --project api/Kura",
+    "build": "ng build",
+    "publish": "dotnet publish api/Kura -c Release -r linux-x64 --self-contained -o artifacts/kura",
+    "test": "ng test",
+    "test:api": "dotnet test api",
+    "e2e": "playwright test",
+    "check:css": "node scripts/check-plain-css.mjs && node scripts/check-classes.mjs",
+    "check:comments": "node scripts/check-comments.mjs"
+  },
+  "prettier": {
+    "printWidth": 100,
+    "singleQuote": true,
+    "overrides": [
+      {
+        "files": "*.html",
+        "options": {
+          "parser": "angular"
+        }
+      }
+    ]
+  },
+  "private": true,
+  "dependencies": {
+    "@angular/cdk": "^22.3.4",
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/forms": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/router": "^22.3.4",
+    "@ng-icons/core": "^36.2.0",
+    "@ng-icons/lucide": "^36.2.0",
+    "@spartan-ng/brain": "^1.11.3",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "rxjs": "~7.8.0",
+    "tailwindcss": "^4.3.5",
+    "tslib": "^2.3.0",
+    "tw-animate-css": "^1.5.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.4",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "jsdom": "^31.0.0",
+    "postcss": "^8.5.35",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0"
+  }
+}

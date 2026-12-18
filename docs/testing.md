@@ -1,0 +1,66 @@
+# Testing
+
+A test is worth having when it can catch a real bug. One that checks fixed things (wording, classes, that an element is there) breaks on every wording or styling change, catches nothing, and adds to the suite's time. So write a test only for what this page asks for. A new file doesn't need a new spec, and a pull request adds a test only when the rules below ask for one. Why the tests are set up this way: [ADR 0005](adr/0005-testing.md).
+
+kura's tests lean on end-to-end and integration tests, against the real app with real files and databases, because kura's risks are in files on disk, thumbnails, the database and search, which mocks would hide.
+
+- [Test end to end](#test-end-to-end)
+- [Write an integration test for](#write-an-integration-test-for)
+- [Write a unit test for](#write-a-unit-test-for)
+- [Don't test](#dont-test)
+- [Running them](#running-them)
+- [Writing an end-to-end test](#writing-an-end-to-end-test)
+
+## Test end to end
+
+User flows are end-to-end tests in a real browser (Playwright, in `e2e/`), against the published app: clicking through a page, dialogs, forms, keyboard shortcuts, navigation, and loading and error states.
+
+Keep them few and broad: one test follows what someone does from start to end (add a library, find an image, tag it, find it by its tag), rather than one test per element.
+
+## Write an integration test for
+
+What the API does, through its HTTP endpoints, in `api/Kura.Tests/Integration/`: the whole app runs in memory (`WebApplicationFactory`), against real SQLite files and real folders in a temporary directory, never an in-memory fake of either. Test what each endpoint does with the files and the database, its refusals (`{ "error": "..." }` and the status code), and the rules it enforces.
+
+What the deploy script does, in `deploy/test-deploy.sh`: it runs `deploy/deploy.sh` and the real units against a git repo it makes, with a stand-in app and `systemctl` ([ADR 0008](adr/0008-deploying.md)). A change to what the script does gets a check there, and a check guarding a bug that really happened ends its name with `(regression: <what went wrong>)`.
+
+## Write a unit test for
+
+- **Logic with real branching,** kept in plain functions and classes so it can be tested without a page or a database: parsing a search, the tag implication graph, how folder names turn into tags. Test its edges, not every value it can return.
+- **The API contracts the site depends on,** where the code does more than pass data through.
+- **Convention tests** that keep new code within the project's rules: every route has a title (`app.routes.spec.ts`).
+- **A bug that really happened,** with its name saying which bug, so nobody deletes it as a test of something obvious: `"… (regression: <what went wrong>)"` in TypeScript, `…_regression_<what_went_wrong>` in C#. Not a comment: the repo has none ([ADR 0001](adr/0001-no-code-comments.md)).
+
+## Don't test
+
+- **Fixed wording or copy,** including text built by a function when the test only checks the words.
+- **CSS or utility classes, icons, layout, or that an element exists.** `docs/design.md` and `npm run check:css` cover how things look, and a missing element is plain on the page.
+- **Accessibility attributes** (`aria-label`, `role`), except where a test reads one because it's behaviour (`aria-current`, `aria-selected`).
+- **Inputs passed straight on to a child, spartan's own behaviour, and HTTP calls that only pass data through.**
+- **A component or helper just because it exists.**
+
+When a test in this list breaks after a change, delete it rather than updating it. `data-testid`s are only for a test that needs one.
+
+## Running them
+
+```sh
+npm test -- --watch=false                                        # the site's unit tests (npm test watches)
+npx ng test --watch=false --include='src/app/shared/**/*.spec.ts' # some of them
+npm run test:api                                                 # the API's integration and unit tests
+npm run test:api -- --filter SiteTests                           # some of them
+npm run build && npm run publish                                 # the end-to-end tests run the published app
+npm run e2e                                                      # every end-to-end test; npx playwright test e2e/app.spec.ts for one file
+npx playwright test --ui                                         # pick tests and watch them run
+npx playwright show-report                                       # the last run's report, with a trace of each failure
+npx tsc -p e2e                                                   # type-check them: Playwright doesn't
+bash deploy/test-deploy.sh                                       # the deploy script, against a throwaway repo
+```
+
+`playwright.config.ts` starts `artifacts/kura/Kura` on port 4800, or `E2E_PORT` if it's set (CI uses 4810), and reuses an app already there except in CI. Every test runs at desktop width (1,440×900): kura is a desktop tool.
+
+## Writing an end-to-end test
+
+- **Import `test` and `expect` from `./fixtures`,** not from `@playwright/test`. Each test then fails if the page throws an error nothing catches.
+- **Find things by role and visible text,** the way a person would: `getByRole('button', { name: 'Add library' })`, `getByLabel('Folder')`. A `data-testid` only where there's no other way. Don't find things by CSS classes, spartan's included.
+- **Assert what the person sees change,** and, where it matters, what changed on disk.
+- **Test shared behaviour once,** on one page, not on every page that uses it.
+- **Flaky means a race,** usually in the app: reproduce it with `npx playwright test --repeat-each 40 --retries 0`, and fix the race rather than raising a timeout.

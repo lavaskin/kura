@@ -1,0 +1,14 @@
+[Unit]
+Description=kura, a local booru
+
+[Service]
+WorkingDirectory=@DATA@/current
+ExecStart=@DATA@/current/Kura --urls http://127.0.0.1:@PORT@
+Restart=always
+RestartSec=5
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=default.target
