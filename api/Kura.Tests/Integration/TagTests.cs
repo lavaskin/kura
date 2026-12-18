@@ -103,6 +103,57 @@ public sealed class TagTests : LibraryFolderTest
 	}
 
 	[Fact]
+	public async Task A_merge_that_would_make_a_loop_is_refused_naming_it_until_the_path_between_them_goes()
+	{
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		int huTao = (await kura.Tag(library.Id, (await kura.Images(library.Id)).Single().Id, "hu_tao")).TagId;
+		await kura.Imply(library.Id, huTao, "genshin_impact");
+		int genshinImpact = (await kura.FindTag(library.Id, "genshin_impact")).Id;
+		await kura.Imply(library.Id, genshinImpact, "mihoyo");
+		int mihoyo = (await kura.FindTag(library.Id, "mihoyo")).Id;
+		var merge = new ChangeTagRequest("hu_tao", null, null, Merge: true);
+
+		Assert.Equal(
+			"Couldn't merge mihoyo into hu_tao: hu_tao → genshin_impact → hu_tao would make a loop.",
+			await KuraApp.Refused(await kura.ChangeTag(library.Id, mihoyo, merge), HttpStatusCode.Conflict));
+		Assert.Equal(["mihoyo"], (await kura.TagDetails(library.Id, genshinImpact)).Parents.Select(t => t.Name));
+
+		var unimplied = await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/tags/{mihoyo}/children/{genshinImpact}");
+
+		Assert.Equal(HttpStatusCode.NoContent, unimplied.StatusCode);
+		var merged = await KuraApp.Succeeded<TagDetailsResponse>(await kura.ChangeTag(library.Id, mihoyo, merge));
+		Assert.Equal(huTao, merged.Tag.Id);
+		Assert.Equal(["mihoyo"], merged.Aliases);
+	}
+
+	[Fact]
+	public async Task An_alias_finds_its_tag_by_name_and_in_the_list_until_it_is_removed()
+	{
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		int huTao = (await kura.Tag(library.Id, (await kura.Images(library.Id)).Single().Id, "hu_tao")).TagId;
+		string aliases = $"/api/libraries/{library.Id}/tags/{huTao}/aliases";
+		await kura.Client.PostAsJsonAsync(aliases, new AddAliasRequest("walnut"), KuraApp.Json);
+
+		Assert.Equal(["hu_tao"], (await kura.Tags(library.Id, "search=waln")).Tags.Select(t => t.Name));
+		Assert.Equal(huTao, (await kura.FindTag(library.Id, "walnut")).Id);
+
+		var removed = await kura.Client.DeleteAsync($"{aliases}?name=Walnut");
+
+		Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+		Assert.Empty((await kura.TagDetails(library.Id, huTao)).Aliases);
+		Assert.Empty((await kura.Tags(library.Id, "search=waln")).Tags);
+		Assert.Equal(
+			HttpStatusCode.NotFound,
+			(await kura.Client.GetAsync($"/api/libraries/{library.Id}/tags/find?name=walnut")).StatusCode);
+	}
+
+	[Fact]
 	public async Task Making_a_tag_puts_it_in_the_category_chosen_or_typed_and_refuses_a_name_already_taken()
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
