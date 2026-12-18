@@ -5,7 +5,13 @@
 				<h1 class="truncate text-title font-semibold">{{ library.name }}</h1>
 				<p class="truncate text-sm text-muted-foreground">{{ library.path }}</p>
 			</div>
-			<p class="shrink-0 text-sm text-muted-foreground">{{ library.imageCount | count: 'image' }}</p>
+			<div class="flex shrink-0 items-center gap-4">
+				<p class="text-sm text-muted-foreground">{{ library.imageCount | count: 'image' }}</p>
+				<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'settings']">
+					<ng-icon name="lucideSettings" aria-hidden="true" />
+					Settings
+				</a>
+			</div>
 		</div>
 		@if (library.unreadableCount > 0) {
 			<kura-unreadable-files [library]="library" />

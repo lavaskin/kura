@@ -1,0 +1,67 @@
+@if (library(); as library) {
+	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+		<div class="flex flex-col items-start gap-2">
+			<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id]">
+				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
+				{{ library.name }}
+			</a>
+			<h1 class="text-title font-semibold">Settings</h1>
+		</div>
+		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="snapshots-heading">
+			<div class="flex flex-col gap-1">
+				<h2 id="snapshots-heading" class="text-sm font-semibold">Snapshots</h2>
+				<p class="text-sm text-muted-foreground">
+					Copies of this library's database. kura makes one each day it runs, keeping the last 14, and one before an
+					upgrade changes the database, keeping the last 3. To restore one, stop kura and follow "Restoring a snapshot"
+					in docs/setup.md.
+				</p>
+			</div>
+			@if (snapshots.hasValue()) {
+				@let list = snapshots.value();
+				@if (list.snapshots.length === 0) {
+					<kura-empty-state
+						icon="lucideDatabaseBackup"
+						title="No snapshots yet"
+						description="kura makes one each day the library is open."
+						[level]="2"
+					/>
+				} @else {
+					<ul class="flex flex-col divide-y">
+						@for (snapshot of list.snapshots; track snapshot.fileName) {
+							<li class="flex items-center gap-4 py-2 text-sm">
+								<span class="w-48 shrink-0">{{ snapshot.madeAt | date: 'medium' }}</span>
+								<span class="w-36 shrink-0 text-muted-foreground">{{ snapshot.kind === 'daily' ? 'Daily' : 'Before an upgrade' }}</span>
+								<span class="min-w-0 flex-1 truncate text-muted-foreground">{{ snapshot.fileName }}</span>
+								<span class="shrink-0 text-muted-foreground">{{ snapshot.size | bytes }}</span>
+							</li>
+						}
+					</ul>
+				}
+				<p class="truncate text-xs text-muted-foreground">In {{ list.folder }}</p>
+			} @else if (snapshots.error()) {
+				<kura-load-error title="Couldn't load the snapshots" [error]="snapshots.error()" [level]="2" (retry)="snapshots.reload()" />
+			} @else {
+				<div class="flex flex-col gap-2">
+					<hlm-skeleton class="h-5 w-full" />
+					<hlm-skeleton class="h-5 w-full" />
+					<hlm-skeleton class="h-5 w-2/3" />
+				</div>
+			}
+		</section>
+	</div>
+} @else if (libraries.hasValue()) {
+	<kura-empty-state
+		icon="lucideFolderX"
+		title="Library not found"
+		description="There's no library at this address. It may have been removed from kura."
+	>
+		<a hlmBtn variant="outline" routerLink="/">Go to libraries</a>
+	</kura-empty-state>
+} @else if (libraries.error()) {
+	<kura-load-error title="Couldn't load the library" [error]="libraries.error()" (retry)="libraries.reload()" />
+} @else {
+	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+		<hlm-skeleton class="h-8 w-40" />
+		<hlm-skeleton class="h-48 w-full" />
+	</div>
+}
