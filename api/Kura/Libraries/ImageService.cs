@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Kura.Http;
+using Kura.Indexing;
 using Kura.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -60,11 +61,12 @@ public sealed partial class ImageService(LibraryService libraries)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
-		return await db.Files
+		var files = await db.Files
 			.Where(f => f.Problem != null)
 			.OrderBy(f => f.Path)
-			.Select(f => new UnreadableFileResponse(f.Path, f.Problem!))
+			.Select(f => new { f.Path, Problem = f.Problem!.Value })
 			.ToListAsync(cancellation);
+		return [.. files.Select(f => new UnreadableFileResponse(f.Path, f.Problem.Reason()))];
 	}
 
 	[GeneratedRegex("^[0-9a-f]{64}$")]

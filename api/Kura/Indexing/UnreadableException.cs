@@ -1,12 +1,10 @@
+using Kura.Data;
+
 namespace Kura.Indexing;
 
-public sealed class UnreadableException(string reason, bool inFile, string? detail = null) : Exception(detail ?? reason)
+public sealed class UnreadableException(FileProblem problem, string? detail = null) : Exception(detail ?? problem.Reason())
 {
-	public const string CutOffOrCorrupt = "The file is cut off or corrupt.";
+	public FileProblem Problem { get; } = problem;
 
-	public string Reason { get; } = reason;
-
-	public bool InFile { get; } = inFile;
-
-	public static UnreadableException Corrupt(string? detail = null) => new(CutOffOrCorrupt, inFile: true, detail);
+	public static UnreadableException Corrupt(string? detail = null) => new(FileProblem.CutOffOrCorrupt, detail);
 }

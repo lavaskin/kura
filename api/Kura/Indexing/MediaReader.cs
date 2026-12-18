@@ -5,15 +5,11 @@ namespace Kura.Indexing;
 
 public sealed record MediaInfo(int Width, int Height, MediaType MediaType, double? DurationSeconds);
 
-public sealed record FileReading(DiskFile File, FileHashes? Hashes, MediaInfo? Media, string? Problem, bool ProblemInFile = false);
+public sealed record FileReading(DiskFile File, FileHashes? Hashes, MediaInfo? Media, FileProblem? Problem);
 
 public sealed class MediaReader
 {
 	private const double VideoThumbnailAt = 0.1;
-	private const string Empty = "The file is empty.";
-	private const string NotAllowed = "kura isn't allowed to read the file.";
-	private const string DiskError = "The file couldn't be read from the disk.";
-	private const string Unexpected = "Something went wrong in kura while reading the file.";
 
 	private readonly Ffmpeg _ffmpeg;
 	private readonly ILogger<MediaReader> _logger;
@@ -39,7 +35,7 @@ public sealed class MediaReader
 		{
 			if (file.Size == 0)
 			{
-				return Unreadable(file, Empty, inFile: true);
+				return Unreadable(file, FileProblem.Empty);
 			}
 
 			var hashes = Hashes.Of(path);
@@ -59,30 +55,30 @@ public sealed class MediaReader
 		catch (UnreadableException e)
 		{
 			_logger.LogInformation("Couldn't read {Path}: {Detail}", path, e.Message);
-			return Unreadable(file, e.Reason, e.InFile);
+			return Unreadable(file, e.Problem);
 		}
 		catch (VipsException e)
 		{
 			_logger.LogInformation("Couldn't read {Path}: {Detail}", path, e.Message.Trim());
-			return Unreadable(file, UnreadableException.CutOffOrCorrupt, inFile: true);
+			return Unreadable(file, FileProblem.CutOffOrCorrupt);
 		}
 		catch (UnauthorizedAccessException)
 		{
-			return Unreadable(file, NotAllowed, inFile: false);
+			return Unreadable(file, FileProblem.NotAllowed);
 		}
 		catch (IOException e)
 		{
 			_logger.LogInformation("Couldn't read {Path}: {Detail}", path, e.Message);
-			return Unreadable(file, DiskError, inFile: false);
+			return Unreadable(file, FileProblem.DiskError);
 		}
 		catch (Exception e)
 		{
 			_logger.LogError(e, "Couldn't read {Path}", path);
-			return Unreadable(file, Unexpected, inFile: false);
+			return Unreadable(file, FileProblem.Unexpected);
 		}
 	}
 
-	private static FileReading Unreadable(DiskFile file, string reason, bool inFile) => new(file, null, null, reason, inFile);
+	private static FileReading Unreadable(DiskFile file, FileProblem problem) => new(file, null, null, problem);
 
 	private static MediaInfo ReadImage(string path, string sha256, Thumbnails thumbnails)
 	{

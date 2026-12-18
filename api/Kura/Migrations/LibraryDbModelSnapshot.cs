@@ -80,10 +80,7 @@ namespace Kura.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Problem")
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("ProblemInFile")
+                    b.Property<int?>("Problem")
                         .HasColumnType("INTEGER");
 
                     b.Property<long>("Size")

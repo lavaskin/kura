@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
+using Kura.Data;
 
 namespace Kura.Indexing;
 
@@ -8,8 +9,6 @@ public sealed record VideoInfo(int Width, int Height, double? DurationSeconds);
 
 public sealed class Ffmpeg
 {
-	private const string Missing = "kura needs ffmpeg to read this kind of file, and it isn't installed.";
-	private const string NoVideo = "The file has no video in it.";
 	private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
 
 	public VideoInfo Probe(string path)
@@ -22,7 +21,7 @@ public sealed class Ffmpeg
 		using var json = JsonDocument.Parse(output);
 		if (!json.RootElement.TryGetProperty("streams", out var streams) || streams.GetArrayLength() == 0)
 		{
-			throw new UnreadableException(NoVideo, inFile: true);
+			throw new UnreadableException(FileProblem.NoVideo);
 		}
 
 		var stream = streams[0];
@@ -30,7 +29,7 @@ public sealed class Ffmpeg
 		int height = stream.TryGetProperty("height", out var h) ? h.GetInt32() : 0;
 		if (width <= 0 || height <= 0)
 		{
-			throw new UnreadableException(NoVideo, inFile: true);
+			throw new UnreadableException(FileProblem.NoVideo);
 		}
 
 		bool turned = Math.Abs(Rotation(stream)) % 180 == 90;
@@ -88,12 +87,12 @@ public sealed class Ffmpeg
 		}
 		catch (Win32Exception)
 		{
-			throw new UnreadableException(Missing, inFile: false);
+			throw new UnreadableException(FileProblem.NoFfmpeg);
 		}
 
 		if (result is null)
 		{
-			throw new UnreadableException("ffmpeg took too long to read the file.", inFile: false);
+			throw new UnreadableException(FileProblem.FfmpegTookTooLong);
 		}
 
 		return result.ExitCode == 0
