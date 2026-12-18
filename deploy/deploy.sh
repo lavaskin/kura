@@ -20,19 +20,19 @@ main() {
 }
 
 load_settings() {
-	local installed config="${XDG_CONFIG_HOME:-$HOME/.config}/kura/deploy.env"
-	installed=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-	if [[ -f "$installed/install.env" ]]; then
-		source "$installed/install.env"
-	else
-		installed=""
-	fi
+	local installed_data config="${XDG_CONFIG_HOME:-$HOME/.config}/kura/deploy.env"
+	installed_data=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+	[[ -f "$installed_data/install.env" ]] || installed_data=""
 	if [[ -f "$config" ]]; then
 		set -a
 		source "$config"
 		set +a
 	fi
-	DATA="${installed:-${KURA_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/kura}}"
+	DATA="${installed_data:-${KURA_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/kura}}"
+	[[ "$DATA" =~ ^/[A-Za-z0-9._/-]+$ ]] || fail "The data folder must be a full path of letters, digits and . _ - /, since kura's systemd units name it: $DATA"
+	if [[ -f "$DATA/install.env" ]]; then
+		source "$DATA/install.env"
+	fi
 	REPO="${KURA_REPO:-https://github.com/lavaskin/kura.git}"
 	BRANCH="${KURA_BRANCH:-${installed_branch:-main}}"
 	PORT="${KURA_PORT:-${installed_port:-5080}}"
@@ -45,13 +45,12 @@ load_settings() {
 	LOGS="$DATA/logs"
 	HELD="$DATA/held"
 
-	[[ "$DATA" =~ ^/[A-Za-z0-9._/-]+$ ]] || fail "The data folder must be a full path of letters, digits and . _ - /, since kura's systemd units name it: $DATA"
 	[[ "$PORT" =~ ^[0-9]+$ ]] || fail "KURA_PORT must be a port number: $PORT"
 	[[ "$START_TIMEOUT" =~ ^[0-9]+$ ]] || fail "KURA_START_TIMEOUT must be a number of seconds: $START_TIMEOUT"
 }
 
 install() {
-	local path tool
+	local path tool script
 	path=$(systemctl --user show-environment | sed -n 's/^PATH=//p')
 	[[ -n "$path" ]] || fail "systemd gives user services no PATH, so kura's deploys couldn't find their tools."
 	PATH=$path
@@ -59,17 +58,19 @@ install() {
 		command -v "$tool" > /dev/null || fail "kura's deploys need $tool, on the PATH systemd gives user services: $PATH"
 	done
 	(( $(node -p 'process.versions.node.split(".")[0]') >= 24 )) || fail "kura needs Node 24 or later."
-	dotnet --list-sdks | grep -qE '^(1[0-9]|[2-9][0-9])\.' || fail "kura needs the .NET 10 SDK or later."
+	grep -qE '^(1[0-9]|[2-9][0-9])\.' <<< "$(dotnet --list-sdks)" || fail "kura needs the .NET 10 SDK or later."
 
 	mkdir -p "$DATA"
 	if [[ ! -d "$SRC/.git" ]]; then
 		git clone --quiet --branch "$BRANCH" "$REPO" "$SRC"
 	fi
 	printf 'installed_branch=%q\ninstalled_port=%q\n' "$BRANCH" "$PORT" > "$DATA/install.env"
-	chrt --idle 0 ionice -c 3 "$SRC/deploy/deploy.sh" deploy
+	script="$SRC/deploy/deploy.sh"
+	[[ ! -x "$CURRENT/deploy/deploy.sh" ]] || script="$CURRENT/deploy/deploy.sh"
+	chrt --idle 0 ionice -c 3 "$script" deploy
 	[[ -L "$CURRENT" ]] || fail "kura isn't installed yet: run install again once the reason above is gone."
-	systemctl --user enable kura.service kura-deploy.timer
-	systemctl --user start kura-deploy.timer
+	systemctl --user enable --now kura.service kura-deploy.timer
+	wait_until_up || fail "kura isn't answering on http://127.0.0.1:$PORT. Check: journalctl --user -u kura"
 	echo "kura is running on http://127.0.0.1:$PORT, and checks $BRANCH for a new commit every 5 minutes."
 }
 
@@ -132,18 +133,16 @@ deploy() {
 		echo "kura is running $(basename "$release")."
 		return 0
 	fi
-	if [[ -z "$running" ]]; then
-		hold "$target" "${target:0:7} didn't start, and there's no earlier release to go back to."
-		exit 1
-	fi
+	local back=", and there's no earlier release to go back to"
+	[[ -z "$running" ]] || back=", so kura is back on $(basename "$running")"
 	if paused; then
 		go_back_to "$running"
-		echo "${target:0:7} didn't start while the pause command said to wait, so kura is back on $(basename "$running"), and tries it again at a check once it doesn't."
+		echo "${target:0:7} didn't start while the pause command said to wait$back. It's tried again once the command doesn't say to wait."
 		exit 1
 	fi
 	go_back_to "$running"
 	rm -rf "$release"
-	hold "$target" "${target:0:7} didn't start, so kura is back on $(basename "$running")."
+	hold "$target" "${target:0:7} didn't start$back."
 	exit 1
 }
 
@@ -191,8 +190,13 @@ switch_to() {
 }
 
 go_back_to() {
-	switch_to "$1"
-	wait_until_up || true
+	if [[ -n "$1" ]]; then
+		switch_to "$1"
+		wait_until_up || true
+	else
+		systemctl --user stop kura.service
+		rm -f "$CURRENT"
+	fi
 }
 
 install_units() {

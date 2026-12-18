@@ -51,6 +51,14 @@ log_count() { find "$KURA_DATA/logs" -name 'deploy-*.log' | wc -l; }
 held() { cat "$KURA_DATA/held" 2> /dev/null || true; }
 fails() { ! "$@" > /dev/null 2>&1; }
 
+fails_saying() {
+	local output
+	if output=$("${@:2}" 2>&1); then
+		return 1
+	fi
+	[[ "$output" == *"$1"* ]] || { echo "  expected it to say '$1', got: $output" >&2; return 1; }
+}
+
 commit() {
 	local version="$1" build="${2:-exit 0}"
 	echo "$version" > "$ORIGIN/version"
@@ -66,17 +74,26 @@ make_fakes() {
 #!/usr/bin/env bash
 set -euo pipefail
 echo "$*" >> "$KURA_TEST_WORK/systemctl.log"
+pidfile="$KURA_TEST_WORK/kura.pid"
+
+stop_kura() {
+	if [[ -f "$pidfile" ]]; then
+		pid=$(< "$pidfile")
+		kill "$pid" 2> /dev/null || true
+		while kill -0 "$pid" 2> /dev/null; do sleep 0.1; done
+		rm "$pidfile"
+	fi
+}
+
 case "$*" in
 	"--user show-environment")
-		echo "PATH=$PATH"
+		echo "PATH=${KURA_TEST_SYSTEMD_PATH:-$PATH}"
+		;;
+	"--user stop kura.service")
+		stop_kura
 		;;
 	"--user restart kura.service")
-		pidfile="$KURA_TEST_WORK/kura.pid"
-		if [[ -f "$pidfile" ]]; then
-			pid=$(< "$pidfile")
-			kill "$pid" 2> /dev/null || true
-			while kill -0 "$pid" 2> /dev/null; do sleep 0.1; done
-		fi
+		stop_kura
 		unit="$KURA_TEST_WORK/share/systemd/user/kura.service"
 		directory=$(sed -n 's/^WorkingDirectory=//p' "$unit")
 		read -r -a command <<< "$(sed -n 's/^ExecStart=//p' "$unit")"
@@ -145,16 +162,32 @@ EOF
 }
 
 make_fakes
+check "install looks for its tools on the PATH systemd gives user services" \
+	fails_saying "kura's deploys need git" env KURA_TEST_SYSTEMD_PATH="$WORK/nowhere" "$ROOT/deploy/deploy.sh" install
+
 commit 0 'exit 1'
 check "install fails when the first build does" fails "$ROOT/deploy/deploy.sh" install
-check "install run again fails too, rather than saying kura is running while its commit is held" fails "$ROOT/deploy/deploy.sh" install
+check "install run again fails too while its commit is held (regression: it said kura was running)" fails "$ROOT/deploy/deploy.sh" install
+
+commit broken
+check "install fails when the first release doesn't start" fails "$ROOT/deploy/deploy.sh" install
+check "a first release that doesn't start is deleted and held, and leaves nothing installed" \
+	equal "$(release_count) $(held) $(readlink "$KURA_DATA/current" || true)" "0 $(head_of_origin) "
+check "install run again fails too (regression: it said kura was running, since current still pointed at the release that didn't start)" \
+	fails_saying "kura isn't installed yet" "$ROOT/deploy/deploy.sh" install
 
 commit 1
 "$ROOT/deploy/deploy.sh" install > /dev/null
 check "install clones the branch, deploys it and starts kura" equal "$(running)" 1
-check "install enables kura and the deploy timer" grep -q 'enable kura.service kura-deploy.timer' "$WORK/systemctl.log"
+check "install enables kura and the deploy timer" grep -q 'enable --now kura.service kura-deploy.timer' "$WORK/systemctl.log"
 check "the units point at the data folder and the port" grep -qx "ExecStart=$KURA_DATA/current/Kura --urls http://127.0.0.1:$KURA_PORT" "$UNITS/kura.service"
 check "the deploy service runs the running release's own deploy script" grep -qx "ExecStart=$KURA_DATA/current/deploy/deploy.sh deploy" "$UNITS/kura-deploy.service"
+
+KURA_PORT=$((KURA_PORT + 1)) "$ROOT/deploy/deploy.sh" install > /dev/null
+check "install run again applies a changed setting" equal "$(running "$((KURA_PORT + 1))")" 1
+env -u KURA_PORT "$ROOT/deploy/deploy.sh" install > /dev/null
+check "install run again without it keeps the setting it was installed with" equal "$(running "$((KURA_PORT + 1))")" 1
+"$ROOT/deploy/deploy.sh" install > /dev/null
 
 logs=$(log_count)
 "$DEPLOY" > /dev/null
@@ -180,8 +213,9 @@ check "a commit after a held one deploys, though the held one broke its own depl
 
 sed -i 's/^Description=.*/Description=broken/' "$ORIGIN/deploy/units/kura.service"
 commit broken
+releases=$(release_count)
 check "a release that doesn't start fails the deploy" fails "$DEPLOY"
-check "a release that doesn't start is rolled back" equal "$(running)" 4
+check "a release that doesn't start is rolled back and deleted" equal "$(running) $(release_count)" "4 $releases"
 check "a release that doesn't start holds its commit" equal "$(held)" "$(head_of_origin)"
 check "going back to a release brings back its own units" fails grep -q '^Description=broken' "$UNITS/kura.service"
 cp "$ROOT/deploy/units/kura.service" "$ORIGIN/deploy/units/kura.service"
