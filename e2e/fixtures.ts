@@ -12,8 +12,11 @@ const LISTENING = /Now listening on: (http:\/\/127\.0\.0\.1:\d+)/;
 
 export interface Kura {
 	readonly url: string;
+	readonly trash: string;
 	folder(relativePath: string): Promise<string>;
-	image(folder: string, relativePath: string, colour: string): Promise<string>;
+	image(folder: string, relativePath: string, colour: string, size?: string): Promise<string>;
+	animation(folder: string, relativePath: string): Promise<string>;
+	video(folder: string, relativePath: string, seconds: number): Promise<string>;
 	stop(): Promise<void>;
 	start(): Promise<void>;
 }
@@ -22,11 +25,16 @@ class KuraProcess implements Kura {
 	url = '';
 	private app: ChildProcess | undefined;
 
-	constructor(readonly work: string) {}
+	readonly trash: string;
+
+	constructor(readonly work: string) {
+		this.trash = path.join(work, 'trash');
+	}
 
 	async start(): Promise<void> {
 		const port = this.url ? new URL(this.url).port : '0';
-		const app = spawn('./Kura', ['--urls', `http://127.0.0.1:${port}`, '--Kura:ConfigFolder', path.join(this.work, 'config')], {
+		const settings = ['--Kura:ConfigFolder', path.join(this.work, 'config'), '--Kura:TrashFolder', this.trash];
+		const app = spawn('./Kura', ['--urls', `http://127.0.0.1:${port}`, ...settings], {
 			cwd: APP,
 			stdio: ['ignore', 'pipe', 'inherit'],
 		});
@@ -61,10 +69,25 @@ class KuraProcess implements Kura {
 		return folder;
 	}
 
-	async image(folder: string, relativePath: string, colour: string): Promise<string> {
+	image(folder: string, relativePath: string, colour: string, size = '96x64'): Promise<string> {
+		return this.ffmpeg(folder, relativePath, ['-f', 'lavfi', '-i', `color=c=${colour}:s=${size}`, '-frames:v', '1']);
+	}
+
+	animation(folder: string, relativePath: string): Promise<string> {
+		return this.ffmpeg(folder, relativePath, ['-f', 'lavfi', '-i', 'testsrc=duration=0.6:size=96x64:rate=5']);
+	}
+
+	video(folder: string, relativePath: string, seconds: number): Promise<string> {
+		return this.ffmpeg(folder, relativePath, [
+			'-f', 'lavfi', '-i', `testsrc=duration=${seconds}:size=96x64:rate=10`,
+			'-c:v', 'libaom-av1', '-cpu-used', '8', '-pix_fmt', 'yuv420p',
+		]);
+	}
+
+	private async ffmpeg(folder: string, relativePath: string, input: string[]): Promise<string> {
 		const file = path.join(folder, relativePath);
 		await mkdir(path.dirname(file), { recursive: true });
-		execFileSync('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-f', 'lavfi', '-i', `color=c=${colour}:s=96x64`, '-frames:v', '1', file]);
+		execFileSync('ffmpeg', ['-v', 'error', '-nostdin', '-y', ...input, file]);
 		return file;
 	}
 }

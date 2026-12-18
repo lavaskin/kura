@@ -11,7 +11,7 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 	imports: [RouterOutlet, RouterLink, IndexingProgress, LibrarySwitcher, HlmSkeletonImports],
 	templateUrl: './app.html',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { class: 'flex min-h-dvh flex-col' },
+	host: { class: 'flex h-dvh flex-col' },
 })
 export class App {
 	protected readonly status = inject(StatusService).status;

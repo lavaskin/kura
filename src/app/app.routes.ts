@@ -11,6 +11,12 @@ export const routes: Routes = [
 		path: 'libraries/:id',
 		title: libraryTitle,
 		loadComponent: () => import('./pages/library/library.page').then((m) => m.LibraryPage),
+		children: [
+			{
+				path: 'images/:imageId',
+				loadComponent: () => import('./pages/image/image.page').then((m) => m.ImagePage),
+			},
+		],
 	},
 	{
 		path: '**',
