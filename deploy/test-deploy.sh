@@ -270,7 +270,7 @@ printf 'KURA_PAUSE_COMMAND=%q\n' 'pgrep -x "game" || test -e 100%\done' > "$XDG_
 logs=$(log_count)
 "$DEPLOY" > /dev/null
 check "a changed pause command restarts kura with it, quoted for systemd, so its indexing pauses too" \
-	equal "$(grep '^Environment=' "$UNITS/kura.service") $(log_count)" 'Environment="Kura__PauseCommand=pgrep -x \"game\" || test -e 100%%\\done" '"$((logs + 1))"
+	equal "$(grep '^Environment="Kura__PauseCommand=' "$UNITS/kura.service") $(log_count)" 'Environment="Kura__PauseCommand=pgrep -x \"game\" || test -e 100%%\\done" '"$((logs + 1))"
 rm "$XDG_CONFIG_HOME/kura/deploy.env"
 "$DEPLOY" > /dev/null
 
