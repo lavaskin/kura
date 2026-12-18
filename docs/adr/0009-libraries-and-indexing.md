@@ -1,10 +1,20 @@
 # 0009: Libraries and indexing
 
-A library is a folder of images whose database, thumbnails and (later) snapshots live in a `.kura/` folder inside it, so the folder carries its own tags wherever it goes. kura keeps the list of libraries, opens each when it starts, indexes it, and keeps the index up to date while it runs. How it's laid out is in [architecture.md](../architecture.md#libraries).
+A library is a folder of images whose database, thumbnails and snapshots live in a `.kura/` folder inside it, so the folder carries its own tags wherever it goes. kura keeps the list of libraries, opens each when it starts, indexes it, and keeps the index up to date while it runs. How it's laid out is in [architecture.md](../architecture.md#libraries).
 
 ## Each library opens its own database, upgraded by migrations when it opens
 
 There's one SQLite database per library, `.kura/library.db`, rather than one for everything, so a folder moved to another machine or disk keeps its tags, and removing a library from kura's list leaves its `.kura/` as it was: adding the folder again picks the database up. Since there's nobody to run `dotnet ef database update` on each library by hand, kura applies the migrations itself when it opens one (`Database.MigrateAsync`). The `DbContext` isn't registered with dependency injection: each library opens its own (`LibraryDb.Open`), with a design-time factory so `dotnet ef migrations add` can build the model. The database runs in WAL mode, so the grid reads while the indexer writes, and the indexer's connection uses `synchronous=NORMAL`, which in WAL mode doesn't wait on the disk for every row: a crash can lose the last rows written, which the next pass writes again. `api/Kura/Data/LibraryDb.cs`, `api/Kura/Libraries/Library.cs` (`OpenAsync`), `api/Kura/Indexing/Indexer.cs` (`PassAsync`)
+
+## Snapshots are copies made with VACUUM INTO, each day and before a migration
+
+Nothing else backs up a library's tags, so kura keeps snapshots of its database in `.kura/backups/`. They're made with SQLite's `VACUUM INTO`, which writes a consistent copy while the indexer and the grid are using the database: copying `library.db` as a file would miss whatever is still in its WAL, or catch it half-written. Each is written to a `.partial` name and renamed into place, so a crash never leaves half a snapshot under a real name (SQLite syncs the copy to disk itself, since the connection's `synchronous` is `NORMAL` or `FULL`); a `.partial` left by a crash is deleted before the next snapshot. A library's snapshots are made one at a time.
+
+- **Daily:** when a library opens, before it's watched and indexed, kura makes `library-YYYY-MM-DD.db` for the local date if there isn't one, and the library's two-second check that it's still there also checks whether the date has changed. It checks the date rather than waiting until midnight, because a timer doesn't count the time the machine spends asleep: one set for midnight before a suspend would fire hours late after it. Each day is tried once: one that fails is logged, not retried every two seconds.
+- **Before a migration:** when a library's existing database has migrations to apply, kura snapshots it first as `library-before-<the first of them>.db`. If that snapshot fails, the library is unavailable, saying so, and the database isn't upgraded: a migration is the riskiest thing that happens to it, and the snapshot is there for when one goes wrong. A database kura has only just made has nothing to lose and isn't snapshotted.
+- **Keeping them:** after each snapshot, the snapshots of its kind beyond the newest 14 daily or 3 before a migration, by name, are deleted. Names sort by date, and migration ids start with the time they were made, so the name gives the order even when the files' times don't (a folder copied without keeping them).
+
+Restoring one is by hand with kura stopped ([setup.md](../setup.md#restoring-a-snapshot)), since swapping a database kura has open would need every connection to it closed first. `api/Kura/Libraries/Snapshots.cs`, `api/Kura/Libraries/Library.cs` (`OpenDatabaseAsync`, `SnapshotIfDue`)
 
 ## The list of libraries is a file in the config folder, with an id made from the folder's name
 

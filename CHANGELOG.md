@@ -12,6 +12,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - A library whose folder or disk has gone says so, and opens again once it's back (#3).
 - A library's page shows its images newest first, and the top bar switches between libraries and shows indexing progress (#3).
 - Indexing waits while `KURA_PAUSE_COMMAND` says to, like deploys (#3).
+- kura snapshots each library's database every day, keeping the last 14, and before an upgrade changes it, keeping the last 3 (#5).
+- A library's settings page lists its snapshots, with their dates and sizes (#5).
 
 ### Changed
 
