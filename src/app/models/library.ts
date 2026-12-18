@@ -18,6 +18,10 @@ export interface Library {
 	newestImageId: number;
 }
 
+export interface ChosenFolder {
+	path: string | null;
+}
+
 export interface UnreadableFile {
 	path: string;
 	reason: string;
