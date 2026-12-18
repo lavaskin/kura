@@ -1,6 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = Number(process.env['E2E_PORT']) || 4800;
 const isCi = !!process.env['CI'];
 
 export default defineConfig({
@@ -11,7 +10,6 @@ export default defineConfig({
 	failOnFlakyTests: isCi,
 	reporter: isCi ? [['github'], ['html', { open: 'never' }]] : [['list'], ['html', { open: 'never' }]],
 	use: {
-		baseURL: `http://127.0.0.1:${PORT}`,
 		locale: 'en-US',
 		timezoneId: 'America/New_York',
 		trace: 'retain-on-failure',
@@ -23,10 +21,4 @@ export default defineConfig({
 			use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
 		},
 	],
-	webServer: {
-		command: `./Kura --urls http://127.0.0.1:${PORT}`,
-		cwd: 'artifacts/kura',
-		url: `http://127.0.0.1:${PORT}/api/status`,
-		reuseExistingServer: !isCi,
-	},
 });
