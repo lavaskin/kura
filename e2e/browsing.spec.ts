@@ -1,8 +1,12 @@
-import { type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from './fixtures';
+
+function imageTiles(page: Page): Locator {
+	return page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
+}
 
 async function addLibrary(page: Page, folder: string, images: number): Promise<void> {
 	const added = await page.request.post('/api/libraries', { data: { path: folder } });
@@ -24,7 +28,7 @@ test('sorting and filtering the grid keeps the choice in its address', async ({ 
 	await kura.video(folder, 'clip.webm', 1);
 	await addLibrary(page, folder, 4);
 	await page.goto('/libraries/mixed');
-	const tiles = page.getByRole('main').getByRole('link');
+	const tiles = imageTiles(page);
 	await expect(tiles).toHaveCount(4);
 
 	await page.getByRole('button', { name: 'Newest added' }).click();
@@ -87,7 +91,7 @@ test('the viewer steps through the grid in its order, plays a video, archives fr
 	await expect(page.getByRole('link', { name: 'photo-40.png' })).toContainText('Archived');
 	await expect(page.getByRole('link', { name: 'photo-01.png' })).not.toBeInViewport();
 	await page.getByRole('button', { name: 'Archived' }).click();
-	await expect(page.getByRole('main').getByRole('link')).toHaveCount(1);
+	await expect(imageTiles(page)).toHaveCount(1);
 });
 
 test("going back from an image opened from its address scrolls the grid to it, loading the pages it hadn't loaded", async ({ page, kura }) => {
