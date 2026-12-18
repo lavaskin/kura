@@ -45,7 +45,7 @@ The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_
 | `GET /api/libraries` | Every library, with its state, image count, unreadable files and indexing progress |
 | `GET /api/libraries/{id}` | One library, as in the list (the site's page titles use it) |
 | `POST /api/libraries` | Adds a folder as a library (`{ "path": "~/Pictures" }`) |
-| `POST /api/folders/choose` | Opens the desktop's folder picker, starting in `{ "from": "~/Pictures" }` when that's a folder, and returns the folder chosen once the person chooses (`{ "path": "/home/…/Pictures" }`), or `{ "path": null }` when the picker's cancelled. A request that goes away closes the picker |
+| `POST /api/folders/choose` | Opens the desktop's folder picker, starting in `{ "from": "~/Pictures" }` when that's a folder, and returns the folder chosen once the person chooses (`{ "path": "/home/…/Pictures" }`), or `{ "path": null }` when the picker's cancelled. A request that goes away, or kura stopping, closes the picker |
 | `DELETE /api/libraries/{id}` | Takes a library off the list, leaving its `.kura/` |
 | `GET /api/libraries/{id}/images` | Its images a page at a time: `?sort=` `newest` (the default), `oldest`, `modified`, `size`, `resolution` or `random` (with `&seed=`), `&media=` any of `image`, `animation` and `video`, `&archived=` `true` or `false`, `&cursor=` the last page's `next` for the next one, and `&after=` an id for only the images added since |
 | `GET /api/libraries/{id}/images/{imageId}` | One image, with its files and its previous and next images in the order and filters given as above |
