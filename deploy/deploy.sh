@@ -20,20 +20,25 @@ main() {
 }
 
 load_settings() {
-	local config="${XDG_CONFIG_HOME:-$HOME/.config}/kura/deploy.env"
+	local installed config="${XDG_CONFIG_HOME:-$HOME/.config}/kura/deploy.env"
+	installed=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+	if [[ -f "$installed/install.env" ]]; then
+		source "$installed/install.env"
+	else
+		installed=""
+	fi
 	if [[ -f "$config" ]]; then
 		set -a
 		source "$config"
 		set +a
 	fi
-	DATA="${KURA_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/kura}"
+	DATA="${installed:-${KURA_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/kura}}"
 	REPO="${KURA_REPO:-https://github.com/lavaskin/kura.git}"
-	BRANCH="${KURA_BRANCH:-main}"
-	PORT="${KURA_PORT:-5080}"
+	BRANCH="${KURA_BRANCH:-${installed_branch:-main}}"
+	PORT="${KURA_PORT:-${installed_port:-5080}}"
 	START_TIMEOUT="${KURA_START_TIMEOUT:-60}"
 	PAUSE_COMMAND="${KURA_PAUSE_COMMAND:-}"
-	UNITS="${KURA_UNITS:-${XDG_DATA_HOME:-$HOME/.local/share}/systemd/user}"
-	read -r -a SYSTEMCTL <<< "${KURA_SYSTEMCTL:-systemctl --user}"
+	UNITS="${XDG_DATA_HOME:-$HOME/.local/share}/systemd/user"
 	SRC="$DATA/src"
 	RELEASES="$DATA/releases"
 	CURRENT="$DATA/current"
@@ -42,9 +47,12 @@ load_settings() {
 }
 
 install() {
-	local tool
+	local path tool
+	path=$(systemctl --user show-environment | sed -n 's/^PATH=//p')
+	[[ -n "$path" ]] || fail "systemd gives user services no PATH, so kura's deploys couldn't find their tools."
+	PATH=$path
 	for tool in git node npm dotnet curl flock; do
-		command -v "$tool" > /dev/null || fail "kura needs $tool to build its releases."
+		command -v "$tool" > /dev/null || fail "kura's deploys need $tool, on the PATH systemd gives user services: $PATH"
 	done
 	(( $(node -p 'process.versions.node.split(".")[0]') >= 24 )) || fail "kura needs Node 24 or later."
 	dotnet --list-sdks | grep -qE '^(1[0-9]|[2-9][0-9])\.' || fail "kura needs the .NET 10 SDK or later."
@@ -53,9 +61,10 @@ install() {
 	if [[ ! -d "$SRC/.git" ]]; then
 		git clone --quiet --branch "$BRANCH" "$REPO" "$SRC"
 	fi
+	printf 'installed_branch=%q\ninstalled_port=%q\n' "$BRANCH" "$PORT" > "$DATA/install.env"
 	"$SRC/deploy/deploy.sh" deploy
-	"${SYSTEMCTL[@]}" enable kura.service kura-deploy.timer
-	"${SYSTEMCTL[@]}" start kura-deploy.timer
+	systemctl --user enable kura.service kura-deploy.timer
+	systemctl --user start kura-deploy.timer
 	echo "kura is running on http://127.0.0.1:$PORT, and deploys each new commit on $BRANCH within 5 minutes."
 }
 
@@ -69,9 +78,15 @@ holding_lock() {
 
 deploy() {
 	git -C "$SRC" fetch --quiet origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
-	local target
+	local target running
 	target=$(git -C "$SRC" rev-parse "origin/$BRANCH")
+	running=$(release_of "$CURRENT")
 
+	if [[ -n "$running" ]] && ! units_match "$running"; then
+		echo "kura's settings changed, so it's restarting with them."
+		switch_to "$running"
+		wait_until_up || fail "kura didn't start with the new settings. Check: journalctl --user -u kura"
+	fi
 	[[ "$(commit_of "$CURRENT")" == "$target" ]] && return 0
 	[[ -f "$HELD" && "$(< "$HELD")" == "$target" ]] && return 0
 	if [[ -n "$PAUSE_COMMAND" ]] && sh -c "$PAUSE_COMMAND" > /dev/null 2>&1; then
@@ -84,26 +99,23 @@ deploy() {
 	git -C "$SRC" checkout --quiet --force --detach "$target"
 	git -C "$SRC" clean --quiet --force -d
 
-	local release previous
+	local release
 	release="$RELEASES/$(date +%Y%m%d-%H%M%S)-${target:0:7}"
-	previous=$(release_of "$CURRENT")
-	if ! build "$release"; then
+	if ! build "$release" "$target"; then
 		hold "$target" "The build failed, so nothing changed."
 		exit 1
 	fi
-	echo "$target" > "$release/COMMIT"
 
-	install_units
 	switch_to "$release"
 	if ! wait_until_up; then
-		if [[ -z "$previous" ]]; then
+		if [[ -z "$running" ]]; then
 			hold "$target" "${target:0:7} didn't start, and there's no earlier release to go back to."
 			exit 1
 		fi
-		switch_to "$previous"
+		switch_to "$running"
 		rm -rf "$release"
 		wait_until_up || true
-		hold "$target" "${target:0:7} didn't start, so kura is back on $(basename "$previous")."
+		hold "$target" "${target:0:7} didn't start, so kura is back on $(basename "$running")."
 		exit 1
 	fi
 
@@ -126,9 +138,9 @@ rollback() {
 }
 
 uninstall() {
-	"${SYSTEMCTL[@]}" disable --now kura-deploy.timer kura.service || true
+	systemctl --user disable --now kura-deploy.timer kura.service || true
 	rm -f "$UNITS/kura.service" "$UNITS/kura-deploy.service" "$UNITS/kura-deploy.timer"
-	"${SYSTEMCTL[@]}" daemon-reload
+	systemctl --user daemon-reload
 	echo "kura's services are gone. Its releases, logs and clone are still in $DATA; delete it to remove them. Libraries keep their .kura folders."
 }
 
@@ -138,24 +150,38 @@ build() {
 			rm -rf artifacts/kura &&
 			npm ci --no-fund --no-audit &&
 			npm run build &&
-			npm run publish
+			npm run publish &&
+			mkdir artifacts/kura/deploy &&
+			cp -r deploy/deploy.sh deploy/units artifacts/kura/deploy/ &&
+			echo "$2" > artifacts/kura/COMMIT
 	) && mkdir -p "$RELEASES" && mv "$SRC/artifacts/kura" "$1"
 }
 
-install_units() {
-	mkdir -p "$UNITS"
-	local template
-	for template in "$SRC"/deploy/units/*; do
-		sed -e "s#@DATA@#$DATA#g" -e "s#@BRANCH@#$BRANCH#g" -e "s#@PORT@#$PORT#g" -e "s#@UNITS@#$UNITS#g" \
-			"$template" > "$UNITS/$(basename "$template")"
-	done
-	"${SYSTEMCTL[@]}" daemon-reload
-}
-
 switch_to() {
+	install_units "$1"
 	ln -sfn "$1" "$CURRENT.next"
 	mv -Tf "$CURRENT.next" "$CURRENT"
-	"${SYSTEMCTL[@]}" restart kura.service
+	systemctl --user restart kura.service
+}
+
+install_units() {
+	local template
+	mkdir -p "$UNITS"
+	for template in "$1"/deploy/units/*; do
+		render_unit "$template" > "$UNITS/$(basename "$template")"
+	done
+	systemctl --user daemon-reload
+}
+
+units_match() {
+	local template
+	for template in "$1"/deploy/units/*; do
+		cmp -s <(render_unit "$template") "$UNITS/$(basename "$template")" || return 1
+	done
+}
+
+render_unit() {
+	sed -e "s#@DATA@#$DATA#g" -e "s#@PORT@#$PORT#g" "$1"
 }
 
 wait_until_up() {
