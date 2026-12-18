@@ -25,7 +25,7 @@ Settings are in `api/Kura/appsettings.json` (the published app's address in `app
 
 ## What kura needs on the machine
 
-ffmpeg (`ffmpeg` and `ffprobe` on the PATH), to read videos and BMPs: without it, they're listed as files kura couldn't read, saying why. Everything else, libvips included, comes inside the published app.
+ffmpeg (`ffmpeg` and `ffprobe` on the PATH), to read videos, BMPs and AVIFs that move: without it, they're listed as files kura couldn't read, saying why. Everything else, libvips included, comes inside the published app.
 
 ## Installing it
 

@@ -41,6 +41,7 @@ The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_
 | Endpoint | What |
 |---|---|
 | `GET /api/libraries` | Every library, with its state, image count, unreadable files and indexing progress |
+| `GET /api/libraries/{id}` | One library, as in the list (the site's page titles use it) |
 | `POST /api/libraries` | Adds a folder as a library (`{ "path": "~/Pictures" }`) |
 | `DELETE /api/libraries/{id}` | Takes a library off the list, leaving its `.kura/` |
 | `GET /api/libraries/{id}/images` | Its images, newest first, a page at a time (`?before=` the last id for older ones, `?after=` the first for newer) |

@@ -79,8 +79,8 @@ Colour only where it means something.
 - **Use helm components as they come:** a `variant` and `size` from their own inputs, never classes that restyle them one by one. A change to how one looks everywhere is a change to its file in `src/app/ui/`.
 - **The rules on this page are for kura's own templates.** `src/app/ui/` is spartan's code, with its own bracket values and selectors, and the checks skip it.
 - **Shared components** (`src/app/components/`), used rather than a hand-built copy:
-  - `EmptyState`: an icon, a title and a description in the middle of the page, with any actions projected under them. Every empty page and "nothing here" state uses it.
-  - `LoadError`: an `EmptyState` saying what couldn't load, with the API's message and a Try again button. Every load that can fail shows it, with `(retry)` loading again.
+  - `EmptyState`: an icon, a title and a description in the middle of the page, with any actions projected under them. Every empty page and "nothing here" state uses it. Its title is the page's `h1`, or an `h2` (`[level]="2"`) when it's part of a page that has its own title.
+  - `LoadError`: an `EmptyState` saying what couldn't load, with the API's message and a Try again button. Every load that can fail shows it, with `(retry)` loading again, and takes the same `[level]`.
 - **Icons are Lucide,** through `@ng-icons/lucide`, provided by the component that shows them (`providers: [provideIcons({ … })]`). An icon next to text is `aria-hidden`.
 
 ## Focus
@@ -92,7 +92,7 @@ Everything you can click or type in shows a focus ring when it's reached by the 
 - **Loading is placeholders** (`hlm-skeleton`, the size of what it stands in for), never a spinner or "Loading…".
 - **Nothing to show** is an `EmptyState`, saying what would be here and how to get it.
 - **A load that failed** is a `LoadError`.
-- **Work in the background** shows its progress as a count and a progress bar in the top bar (`IndexingProgress`): "Indexing 1,234 of 5,000 files".
+- **Work in the background** shows its progress as a count and a progress bar (`IndexingProgress`): "Indexing 1,234 of 5,000 files". The top bar shows it on every page, across every library that's indexing, and the libraries page shows each library's own beside it.
 
 ## Wording
 
