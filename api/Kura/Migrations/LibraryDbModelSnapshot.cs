@@ -17,6 +17,20 @@ namespace Kura.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("Kura.Data.DeletedImage", b =>
+                {
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DateDeleted")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Sha256");
+
+                    b.ToTable("deleted_image", (string)null);
+                });
+
             modelBuilder.Entity("Kura.Data.Image", b =>
                 {
                     b.Property<int>("ImageId")
@@ -28,6 +42,9 @@ namespace Kura.Migrations
 
                     b.Property<DateTime>("DateAdded")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("DeletedBefore")
+                        .HasColumnType("INTEGER");
 
                     b.Property<double?>("DurationSeconds")
                         .HasColumnType("REAL");
@@ -47,6 +64,9 @@ namespace Kura.Migrations
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("Width")
                         .HasColumnType("INTEGER");

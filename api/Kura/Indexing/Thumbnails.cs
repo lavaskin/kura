@@ -12,6 +12,8 @@ public sealed class Thumbnails(string folder)
 
 	public bool Exists(string sha256) => File.Exists(PathOf(sha256));
 
+	public void Delete(string sha256) => File.Delete(PathOf(sha256));
+
 	public void Save(string sha256, NetVips.Image thumbnail)
 	{
 		string path = PathOf(sha256);

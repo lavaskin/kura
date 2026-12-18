@@ -1,3 +1,3 @@
 namespace Kura.Models;
 
-public sealed record ImagePageResponse(IReadOnlyList<ImageResponse> Images, bool More);
+public sealed record ImagePageResponse(IReadOnlyList<ImageResponse> Images, string? Next);

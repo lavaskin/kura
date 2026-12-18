@@ -8,6 +8,8 @@ public sealed class Image
 
 	public required string Md5 { get; set; }
 
+	public long Size { get; set; }
+
 	public int Width { get; set; }
 
 	public int Height { get; set; }
@@ -17,6 +19,8 @@ public sealed class Image
 	public double? DurationSeconds { get; set; }
 
 	public bool Archived { get; set; }
+
+	public bool DeletedBefore { get; set; }
 
 	public DateTime DateAdded { get; set; }
 

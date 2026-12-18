@@ -8,15 +8,21 @@ public sealed class KuraOptions
 
 	public string? PauseCommand { get; set; }
 
+	public string? TrashFolder { get; set; }
+
 	public string ConfigFolderOrDefault() => string.IsNullOrWhiteSpace(ConfigFolder)
-		? Path.Combine(XdgConfigHome(), "kura")
+		? Path.Combine(XdgFolder("XDG_CONFIG_HOME", ".config"), "kura")
 		: FolderPaths.ExpandHome(ConfigFolder, FolderPaths.Home);
 
-	private static string XdgConfigHome()
+	public string TrashFolderOrDefault() => string.IsNullOrWhiteSpace(TrashFolder)
+		? Path.Combine(XdgFolder("XDG_DATA_HOME", ".local/share"), "Trash")
+		: FolderPaths.ExpandHome(TrashFolder, FolderPaths.Home);
+
+	private static string XdgFolder(string variable, string fallback)
 	{
-		string? configured = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+		string? configured = Environment.GetEnvironmentVariable(variable);
 		return !string.IsNullOrWhiteSpace(configured) && Path.IsPathRooted(configured)
 			? configured
-			: Path.Combine(FolderPaths.Home, ".config");
+			: Path.Combine(FolderPaths.Home, fallback);
 	}
 }

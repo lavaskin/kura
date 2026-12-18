@@ -1,3 +1,4 @@
+using Kura.Desktop;
 using Kura.Indexing;
 
 namespace Kura.Libraries;
@@ -15,6 +16,8 @@ public static class LibrarySetup
 		services.AddSingleton<MediaReader>();
 		services.AddSingleton<LibraryService>();
 		services.AddHostedService(provider => provider.GetRequiredService<LibraryService>());
+		services.AddSingleton<Trash>();
+		services.AddSingleton<FileManager>();
 		services.AddSingleton<ImageService>();
 		return services;
 	}
