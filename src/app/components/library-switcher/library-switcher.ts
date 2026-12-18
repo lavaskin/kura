@@ -12,40 +12,7 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 	imports: [RouterLink, NgIcon, HlmButtonImports, HlmDropdownMenuImports],
 	providers: [provideIcons({ lucideCheck, lucideChevronsUpDown, lucideFolderPlus, lucideLibrary })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	template: `
-		<button hlmBtn variant="ghost" type="button" [hlmDropdownMenuTrigger]="menu" align="start">
-			{{ open()?.name ?? 'Libraries' }}
-			<ng-icon name="lucideChevronsUpDown" aria-hidden="true" />
-		</button>
-		<ng-template #menu>
-			<hlm-dropdown-menu class="w-64">
-				@if (libraries().length > 0) {
-					<hlm-dropdown-menu-label>Libraries</hlm-dropdown-menu-label>
-					@for (library of libraries(); track library.id) {
-						<a
-							hlmDropdownMenuItem
-							[routerLink]="['/libraries', library.id]"
-							[attr.aria-current]="library.id === open()?.id ? 'page' : null"
-						>
-							<span class="truncate">{{ library.name }}</span>
-							@if (library.id === open()?.id) {
-								<ng-icon name="lucideCheck" class="ml-auto" aria-hidden="true" />
-							}
-						</a>
-					}
-					<hlm-dropdown-menu-separator />
-				}
-				<button hlmDropdownMenuItem type="button" (triggered)="add()">
-					<ng-icon name="lucideFolderPlus" aria-hidden="true" />
-					Add a library…
-				</button>
-				<a hlmDropdownMenuItem routerLink="/">
-					<ng-icon name="lucideLibrary" aria-hidden="true" />
-					All libraries
-				</a>
-			</hlm-dropdown-menu>
-		</ng-template>
-	`,
+	templateUrl: './library-switcher.html',
 })
 export class LibrarySwitcher {
 	private readonly service = inject(LibrariesService);

@@ -13,37 +13,7 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 	imports: [HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
-	template: `
-		<hlm-dialog-header>
-			<h2 hlmDialogTitle>Add a library</h2>
-			<p hlmDialogDescription>
-				A library is a folder of images. kura indexes everything in it, and keeps its database and thumbnails in a .kura folder inside.
-			</p>
-		</hlm-dialog-header>
-		<form class="flex flex-col gap-6" (submit)="add($event)">
-			<div class="flex flex-col gap-2">
-				<label hlmLabel for="library-folder">Folder</label>
-				<input
-					hlmInput
-					id="library-folder"
-					autocomplete="off"
-					spellcheck="false"
-					placeholder="~/Pictures"
-					[value]="path()"
-					[forceInvalid]="!!error()"
-					[attr.aria-describedby]="error() ? 'library-folder-error' : null"
-					(input)="edit($event)"
-				/>
-				@if (error()) {
-					<p id="library-folder-error" class="text-sm text-destructive">{{ error() }}</p>
-				}
-			</div>
-			<hlm-dialog-footer>
-				<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
-				<button hlmBtn type="submit" [disabled]="adding()">Add library</button>
-			</hlm-dialog-footer>
-		</form>
-	`,
+	templateUrl: './add-library-dialog.html',
 })
 export class AddLibraryDialog {
 	protected readonly dialog = inject(BrnDialogRef);

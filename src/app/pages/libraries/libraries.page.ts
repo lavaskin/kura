@@ -18,67 +18,7 @@ import { LibrarySummary } from './library-summary';
 	providers: [provideIcons({ lucideFolderPlus, lucideImages })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
-	template: `
-		@if (libraries.hasValue()) {
-			@if (libraries.value().length === 0) {
-				<kura-empty-state
-					icon="lucideImages"
-					title="No libraries yet"
-					description="A library is a folder of images. Add one, and kura indexes everything in it."
-				>
-					<button hlmBtn type="button" (click)="add()">
-						<ng-icon name="lucideFolderPlus" aria-hidden="true" />
-						Add a library
-					</button>
-				</kura-empty-state>
-			} @else {
-				<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
-					<div class="flex items-center justify-between gap-4">
-						<h1 class="text-title font-semibold">Libraries</h1>
-						<button hlmBtn type="button" (click)="add()">
-							<ng-icon name="lucideFolderPlus" aria-hidden="true" />
-							Add a library
-						</button>
-					</div>
-					@if (removeError()) {
-						<p class="text-sm text-destructive">{{ removeError() }}</p>
-					}
-					<ul class="flex flex-col gap-2">
-						@for (library of libraries.value(); track library.id) {
-							<li class="flex items-center gap-4 rounded-lg border bg-card p-4">
-								<a
-									class="flex min-w-0 flex-1 flex-col gap-1 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-									[routerLink]="['/libraries', library.id]"
-								>
-									<span class="truncate text-sm font-semibold">{{ library.name }}</span>
-									<span class="truncate text-xs text-muted-foreground">{{ library.path }}</span>
-								</a>
-								<kura-library-summary [library]="library" />
-								<button
-									hlmBtn
-									variant="ghost"
-									size="sm"
-									type="button"
-									[attr.aria-label]="'Remove ' + library.name + ' from kura'"
-									(click)="remove(library)"
-								>
-									Remove
-								</button>
-							</li>
-						}
-					</ul>
-				</div>
-			}
-		} @else if (libraries.error()) {
-			<kura-load-error title="Couldn't load the libraries" [error]="libraries.error()" (retry)="libraries.reload()" />
-		} @else {
-			<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
-				<hlm-skeleton class="h-8 w-40" />
-				<hlm-skeleton class="h-18 w-full" />
-				<hlm-skeleton class="h-18 w-full" />
-			</div>
-		}
-	`,
+	templateUrl: './libraries.page.html',
 })
 export class LibrariesPage {
 	private readonly service = inject(LibrariesService);

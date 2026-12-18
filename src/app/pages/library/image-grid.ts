@@ -17,38 +17,7 @@ const PLACEHOLDERS = Array.from({ length: 30 }, (_, i) => i);
 	providers: [provideIcons({ lucideImages })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
-	template: `
-		@if (error()) {
-			<kura-load-error title="Couldn't load the images" [error]="error()" [level]="2" (retry)="reload()" />
-		} @else if (!loaded()) {
-			<ul class="grid grid-cols-6 gap-2 xl:grid-cols-8 2xl:grid-cols-10">
-				@for (tile of placeholders; track tile) {
-					<li><hlm-skeleton class="aspect-square w-full" /></li>
-				}
-			</ul>
-		} @else if (images().length === 0) {
-			<kura-empty-state
-				icon="lucideImages"
-				title="No images yet"
-				[level]="2"
-				[description]="library().indexing ? 'kura is indexing this library. Images show here as it finds them.' : 'Images you put in ' + library().path + ' show here.'"
-			/>
-		} @else {
-			<ul class="grid grid-cols-6 gap-2 xl:grid-cols-8 2xl:grid-cols-10">
-				@for (image of images(); track image.id) {
-					<li class="aspect-square overflow-hidden rounded-md bg-card">
-						<img class="size-full object-contain" loading="lazy" decoding="async" [src]="thumbnail(image)" [alt]="image.fileName" />
-					</li>
-				}
-				@if (loadingMore()) {
-					@for (tile of placeholders; track tile) {
-						<li><hlm-skeleton class="aspect-square w-full" /></li>
-					}
-				}
-			</ul>
-			<div kuraInView class="h-px"></div>
-		}
-	`,
+	templateUrl: './image-grid.html',
 })
 export class ImageGrid {
 	readonly library = input.required<Library>();

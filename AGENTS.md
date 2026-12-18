@@ -9,6 +9,7 @@ kura is a local booru: point it at a folder of images and tag, search and sort t
 - **The API's error bodies are `{ "error": "..." }`,** written for the person using kura: the site shows them as they are.
 - **Controllers bind requests and call services, which do the work.** Requests and responses are records in `api/Kura/Models/`, never the database's entities.
 - **The clock is the injected `TimeProvider`,** never `DateTime.Now` or `DateTimeOffset.UtcNow`, so tests can set it.
+- **A template longer than about 20 lines goes in its own `.html` file** beside its component (`templateUrl`), pages above all; only short ones stay inline (`template`).
 - **Every route has a `title`** (`app.routes.ts`); a spec fails on one without. The title strategy adds "| kura".
 - **Never change the version** (`package.json`'s `version`, which the API reads too): it's bumped by hand when releasing (`CONTRIBUTING.md`). Do add `CHANGELOG.md` entries under `[Unreleased]` for anything someone using kura would notice.
 - **Update all `@angular/*` packages together:** the framework's and `@angular/cdk` to the same version, and `@angular/cli` and `@angular/build`, which have patch releases of their own, to the newest of the same minor.
