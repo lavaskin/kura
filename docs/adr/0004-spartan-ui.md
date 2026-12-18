@@ -1,0 +1,30 @@
+# 0004: spartan/ui
+
+kura's components come from spartan/ui: accessible behaviour from its brain primitives (`@spartan-ng/brain`, on npm), and their styles from its helm components, copied into the repo.
+
+## spartan/ui, not PrimeNG
+
+PrimeNG 22 and later, and the `@primeuix` packages and `primeicons` past their last MIT versions, need a paid licence, so a new project on PrimeNG would start pinned to a version that only gets security fixes. spartan/ui is MIT, built on Tailwind and Angular's CDK, and its styles are plain Tailwind classes in files kura owns, which fit a design system built on Tailwind's theme. It's also the first library the owner's other apps are trying as their way off PrimeNG. Angular Material is ruled out by the owner.
+
+## Helm components live in `src/app/ui/` and come from the CLI
+
+`components.json` tells spartan's CLI to put helm components in `src/app/ui/<name>/`, importable as `@spartan-ng/helm/<name>` (paths in `tsconfig.json`), in its `vega` style. To add one:
+
+```sh
+npm install --no-save @spartan-ng/cli
+npx ng g @spartan-ng/cli:ui <name>
+```
+
+then delete the comments it came with ([0001](0001-no-code-comments.md)), and the `.nx/` folder it leaves. The CLI isn't a dev dependency, since it brings Nx and much else with it for something run once per component. It adds a path to `tsconfig.json`; it also adds `src/app/ui/**` to `tsconfig.app.json`'s `include`, which `src/**/*.ts` already covers, so take that out. `components.json`, `tsconfig.json`
+
+## Helm components are spartan's code, not kura's templates
+
+They're full of bracket values and selectors (`rounded-[min(var(--radius-md),10px)]`, `[&_ng-icon]:shrink-0`), which kura's templates may not use. They're kept as spartan writes them, so updating one is copying it again, and the design system checks skip `src/app/ui/`. A change to how a component looks everywhere is made in its file there, not with classes on each use.
+
+## `cn`, not clsx and tailwind-merge
+
+The helm components merge classes with `cn`, a single compiled package that replaces clsx and tailwind-merge, so neither is a dependency. `src/app/ui/utils/src/lib/hlm.ts`
+
+## `provideSpartanHlm()` is in the app's providers
+
+Angular's CDK draws overlays in the browser's top layer (`usePopover`), which puts dialogs and menus above any fixed element, toasts included. spartan's `provideSpartanHlm()` turns that off, as its helm components expect. `src/app/app.config.ts`

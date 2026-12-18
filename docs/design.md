@@ -1,0 +1,114 @@
+# Design
+
+kura is a tool for looking at a lot of images fast, so the UI stays out of their way: dark, quiet, and built from the same few pieces everywhere, saying each thing one way. Keep new UI and its words to these rules. Why the theme is built the way it is: [ADR 0003](adr/0003-design-system-and-theme.md); why spartan/ui: [ADR 0004](adr/0004-spartan-ui.md).
+
+- [Tailwind first](#tailwind-first)
+- [The theme](#the-theme)
+- [Type](#type)
+- [Spacing and layout](#spacing-and-layout)
+- [Colour](#colour)
+- [Components](#components)
+- [Focus](#focus)
+- [Empty states and loading](#empty-states-and-loading)
+- [Wording](#wording)
+- [What CI checks](#what-ci-checks)
+
+## Tailwind first
+
+Custom CSS only where Tailwind has no way to say it. An element's layout and look are utilities in its template, not a rule in a stylesheet, so one file says how it's laid out.
+
+- **Counts as Tailwind:** named utilities, the [theme's](#the-theme) colours and sizes, Tailwind's own variants (`sm:`, `hover:`, `focus-visible:`, `group-hover:`, `data-open:` and the rest), and the short form for a CSS variable (`w-(--thumb-size)`).
+- **Doesn't count:** bracket values (`w-[0.6rem]`, `grid-cols-[1fr_8rem]`) and bracket selectors (`[&_img]:rounded-md`, `data-[state=open]:`). Anything that needs one goes in the component's stylesheet, as a rule.
+- **A host's utilities** go in its `host: { class: '…' }`, and ones that follow an input in `'[class]'`.
+- **Repeats:** write the utilities out each time within a template. Where the same markup and styles repeat across components, make a component. No `@apply`.
+- **A stylesheet rule that has to stay** although it's only plain layout and text says why in a comment over it: `/* Not Tailwind: <why> */`.
+- **No `style` attributes.** A value that changes is a `[style.x]` binding.
+
+## The theme
+
+The theme is `src/theme.css` (sizes) and the tokens in `src/styles.css` (colours), mapped to Tailwind by spartan's preset. **Tailwind's own colour palette and text sizes are taken out of the theme,** so `bg-red-500` or `text-2xl` makes nothing at all, and `npm run check:css` fails on them.
+
+| Token | Utility | For |
+|---|---|---|
+| `--background` | `bg-background` | The page |
+| `--foreground` | `text-foreground` | Text |
+| `--card` | `bg-card` | Panels and cards, a step lighter than the page |
+| `--popover` | `bg-popover` | Menus, popovers and dialogs, a step lighter than a card |
+| `--muted` | `bg-muted` | Quiet surfaces: a placeholder, a chip, an icon's tile |
+| `--muted-foreground` | `text-muted-foreground` | Secondary text: hints, counts, the version |
+| `--primary` | `bg-primary`, `text-primary` | kura's pink: see [Colour](#colour) |
+| `--secondary`, `--accent` | `bg-secondary`, `bg-accent` | spartan's own: a secondary button, a hovered row |
+| `--destructive` | `text-destructive`, `bg-destructive` | Errors and deleting |
+| `--border` | `border` (any side) | Every border and divider |
+| `--input` | `border-input`, `bg-input` | Form fields |
+| `--ring` | `ring-ring` | Focus rings |
+| `--radius` | `rounded-sm` to `rounded-4xl` | Corners, each a step of `--radius` |
+
+`text-*-foreground` goes with its `bg-*` (`bg-primary text-primary-foreground`).
+
+## Type
+
+| Size | For |
+|---|---|
+| `text-xs` (0.75rem) | Counts, metadata, the version, keyboard hints |
+| `text-sm` (0.875rem) | Most UI: buttons, fields, menus, lists, descriptions |
+| `text-base` (1rem) | Reading text: a dialog's message, a long description |
+| `text-lg` (1.125rem) | The wordmark, and empty states' and dialogs' titles |
+| `text-title` (1.5rem) | A page's title |
+
+No other sizes, and no bracket ones. Weights: 400 for text, 500 for spartan's titles and buttons, 600 for emphasis and the wordmark.
+
+## Spacing and layout
+
+- **The top bar** is `h-14`, with `px-4` and a bottom border, on every page.
+- **Spacing is Tailwind's scale** (`gap-2`, `p-4`): no bracket sizes. Between blocks on a page, `gap-6`; inside a panel, `gap-4`; between a label and its field, `gap-2`.
+- **kura is a desktop tool:** it's built for a window 1,280px wide and up, and nothing scrolls sideways at that width. A phone layout comes with using kura from other devices.
+
+## Colour
+
+Colour only where it means something.
+
+- **Primary (pink) is for what you can click as the main action and what's selected or in progress:** the main button on a page or dialog, a selected image or tag, a progress bar, the focus ring.
+- **Destructive (red) is the only status colour:** errors, and actions that delete.
+- **Everything else is the surfaces and text above.** No decorative tints, gradients or per-card colours. Tag categories get colours of their own when tags arrive, listed here.
+
+## Components
+
+- **spartan/ui** gives the components: its brain primitives from npm, and its helm components (their styles) copied into `src/app/ui/`, one folder each, imported as `@spartan-ng/helm/<name>`. Add one with its CLI (`docs/adr/0004-spartan-ui.md` says how), then delete any comments it came with.
+- **Use helm components as they come:** a `variant` and `size` from their own inputs, never classes that restyle them one by one. A change to how one looks everywhere is a change to its file in `src/app/ui/`.
+- **The rules on this page are for kura's own templates.** `src/app/ui/` is spartan's code, with its own bracket values and selectors, and the checks skip it.
+- **Shared components** (`src/app/components/`), used rather than a hand-built copy:
+  - `EmptyState`: an icon, a title and a description in the middle of the page, with any actions projected under them. Every empty page and "nothing here" state uses it.
+- **Icons are Lucide,** through `@ng-icons/lucide`, provided by the component that shows them (`providers: [provideIcons({ … })]`). An icon next to text is `aria-hidden`.
+
+## Focus
+
+Everything you can click or type in shows a focus ring when it's reached by the keyboard: `outline-none focus-visible:ring-3 focus-visible:ring-ring/50`, as spartan's own components do. Never remove one without that.
+
+## Empty states and loading
+
+- **Loading is placeholders** (`hlm-skeleton`, the size of what it stands in for), never a spinner or "Loading…".
+- **Nothing to show** is an `EmptyState`, saying what would be here and how to get it.
+
+## Wording
+
+- **Sentence case** everywhere: titles, buttons, menus.
+- **One word for each thing:**
+
+  | Word | Means | Not |
+  |---|---|---|
+  | library | a folder kura manages, with its `.kura/` | collection, folder (when it means the library) |
+  | image | one picture, animation or video, told apart by its contents | post, item, media |
+  | file | a copy of an image on disk | |
+  | tag | a name an image is tagged with | label, keyword |
+
+- **Errors** say what couldn't happen: "Couldn't …". The API's error bodies are written for the person using kura and shown as they are.
+- **"…" not three dots.**
+- **The app's name is "kura",** in lowercase, everywhere.
+
+## What CI checks
+
+`npm run check:css` runs two checks over `src/`, skipping `src/app/ui/` (both read their files from `scripts/site-files.mjs`):
+
+- `scripts/check-plain-css.mjs`: a stylesheet rule, in a file or a component's `styles`, that's a lone class (or `:host`) with only layout and text a utility already says.
+- `scripts/check-classes.mjs`: in templates and `host` classes (`class`, `[class]`, `[class.x]`, `[ngClass]` and a host's `'[class]'`), a bracket value or selector, a colour from Tailwind's palette, a text size off the [scale](#type) and a `style` attribute; in any stylesheet, `@apply`, and a hex colour outside the theme's own files.
