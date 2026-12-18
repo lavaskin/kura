@@ -10,12 +10,13 @@ import { TagsService } from '@app/services/tags.service';
 import { CountPipe } from '@app/shared/count-pipe';
 import { CATEGORY_LABELS, TAG_CATEGORIES } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowDownUp, lucideArrowLeft, lucideFolderX, lucideTags } from '@ng-icons/lucide';
+import { lucideArrowDownUp, lucideArrowLeft, lucideFolderX, lucidePlus, lucideTags } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
+import { injectNewTag } from './new-tag-dialog';
 
 const PAGE_SIZE = 200;
 const SEARCH_AFTER_MS = 150;
@@ -52,7 +53,7 @@ function tagQueryFrom(params: ParamMap): TagQuery {
 		HlmSkeletonImports,
 		HlmToggleGroupImports,
 	],
-	providers: [provideIcons({ lucideArrowDownUp, lucideArrowLeft, lucideFolderX, lucideTags })],
+	providers: [provideIcons({ lucideArrowDownUp, lucideArrowLeft, lucideFolderX, lucidePlus, lucideTags })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './tags.page.html',
@@ -65,6 +66,7 @@ export class TagsPage {
 	private readonly router = inject(Router);
 	private readonly route = inject(ActivatedRoute);
 	private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
+	private readonly newTag = injectNewTag();
 
 	protected readonly list = this.libraries.libraries;
 	protected readonly library = computed(() =>
@@ -124,6 +126,12 @@ export class TagsPage {
 		} finally {
 			if (generation === this.generation) this.loadingMore.set(false);
 		}
+	}
+
+	protected addTag(): void {
+		const libraryId = this.library()?.id;
+		const categories = this.query().categories;
+		if (libraryId !== undefined) this.newTag(libraryId, categories.length === 1 ? categories[0] : 'general');
 	}
 
 	protected search(event: Event): void {

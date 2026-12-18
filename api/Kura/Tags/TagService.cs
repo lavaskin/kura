@@ -86,6 +86,36 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		return await tags.Responses(db.Tags.Where(t => t.TagId == tag.TagId)).SingleAsync(cancellation);
 	}
 
+	public async Task<TagResponse> CreateAsync(string libraryId, CreateTagRequest request, CancellationToken cancellation)
+	{
+		const string Refusal = "Couldn't make the tag";
+		var (name, typedCategory) = TagNames.Parse(request.Name);
+		if (TagNames.WhyNot(name) is { } why)
+		{
+			throw new RefusedException(StatusCodes.Status400BadRequest, $"{Refusal}: {why}");
+		}
+
+		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		await using var db = library.OpenDb();
+		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+		if (await new LibraryTags(db, time).FindAsync(name, cancellation) is { } taken)
+		{
+			throw RefusedException.Conflict(taken.Name == name
+				? $"{Refusal}: there's already a tag called {name}."
+				: $"{Refusal}: {name} is an alias of {taken.Name}.");
+		}
+
+		var tag = db.Tags.Add(new Tag
+		{
+			Name = name,
+			Category = typedCategory ?? request.Category ?? TagCategory.General,
+			DateAdded = time.GetUtcNow().UtcDateTime,
+		}).Entity;
+		await db.SaveChangesAsync(cancellation);
+		await transaction.CommitAsync(cancellation);
+		return new TagResponse(tag.TagId, tag.Name, tag.Category, 0);
+	}
+
 	public async Task<TagDetailsResponse> DetailsAsync(string libraryId, int tagId, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);

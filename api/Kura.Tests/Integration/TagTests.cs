@@ -103,6 +103,35 @@ public sealed class TagTests : LibraryFolderTest
 	}
 
 	[Fact]
+	public async Task Making_a_tag_puts_it_in_the_category_chosen_or_typed_and_refuses_a_name_already_taken()
+	{
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		string tags = $"/api/libraries/{library.Id}/tags";
+
+		var made = await KuraApp.Succeeded<TagResponse>(
+			await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest("Raiden Shogun", TagCategory.Character), KuraApp.Json));
+		var typed = await KuraApp.Succeeded<TagResponse>(
+			await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest("series:genshin_impact", TagCategory.General), KuraApp.Json));
+		await kura.Client.PostAsJsonAsync($"{tags}/{made.Id}/aliases", new AddAliasRequest("ei"), KuraApp.Json);
+
+		Assert.Equal(("raiden_shogun", TagCategory.Character, 0), (made.Name, made.Category, made.Count));
+		Assert.Equal(("genshin_impact", TagCategory.Series), (typed.Name, typed.Category));
+		Assert.Equal(made.Id, (await kura.Tag(library.Id, (await kura.Images(library.Id)).Single().Id, "raiden_shogun")).TagId);
+		Assert.Equal(
+			"Couldn't make the tag: there's already a tag called raiden_shogun.",
+			await KuraApp.Refused(await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest("raiden_shogun", null), KuraApp.Json), HttpStatusCode.Conflict));
+		Assert.Equal(
+			"Couldn't make the tag: ei is an alias of raiden_shogun.",
+			await KuraApp.Refused(await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest("ei", null), KuraApp.Json), HttpStatusCode.Conflict));
+		Assert.Contains(
+			"start with ~",
+			await KuraApp.Refused(await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest("~ei", null), KuraApp.Json), HttpStatusCode.BadRequest));
+	}
+
+	[Fact]
 	public async Task Deleting_a_tag_takes_it_and_what_it_implied_off_its_images()
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);

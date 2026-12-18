@@ -12,6 +12,13 @@ public sealed class TagsController(TagService tags) : ControllerBase
 	public Task<TagListResponse> List(string libraryId, [FromQuery] TagListRequest request, CancellationToken cancellation) =>
 		tags.ListAsync(libraryId, request, cancellation);
 
+	[HttpPost("tags")]
+	public async Task<ActionResult<TagResponse>> Create(string libraryId, CreateTagRequest request, CancellationToken cancellation)
+	{
+		var tag = await tags.CreateAsync(libraryId, request, cancellation);
+		return Created($"/api/libraries/{Uri.EscapeDataString(libraryId)}/tags/{tag.Id}", tag);
+	}
+
 	[HttpGet("tags/autocomplete")]
 	public Task<IReadOnlyList<TagCompletionResponse>> Autocomplete(string libraryId, string? q, CancellationToken cancellation) =>
 		tags.AutocompleteAsync(libraryId, q, cancellation);

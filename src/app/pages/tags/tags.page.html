@@ -7,9 +7,15 @@
 			</a>
 			<div class="flex w-full items-end justify-between gap-4">
 				<h1 class="text-title font-semibold">Tags</h1>
-				@if (loaded()) {
-					<p class="text-sm text-muted-foreground">{{ total() | count: 'tag' }}</p>
-				}
+				<div class="flex items-center gap-4">
+					@if (loaded()) {
+						<p class="text-sm text-muted-foreground">{{ total() | count: 'tag' }}</p>
+					}
+					<button hlmBtn type="button" (click)="addTag()">
+						<ng-icon name="lucidePlus" aria-hidden="true" />
+						New tag
+					</button>
+				</div>
 			</div>
 		</div>
 		<div class="flex items-center gap-4">
@@ -62,7 +68,7 @@
 					icon="lucideTags"
 					title="No tags yet"
 					[level]="2"
-					description="Tags you add to images in the viewer show here."
+					description="Tags you add to images in the viewer, or make here with New tag, show here."
 				/>
 			}
 		} @else {

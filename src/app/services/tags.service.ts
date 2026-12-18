@@ -29,6 +29,10 @@ export class TagsService {
 		return firstValueFrom(this.http.get<TagList>(`${libraryUrl(libraryId)}/tags`, { params }));
 	}
 
+	create(libraryId: string, name: string, category: TagCategory): Promise<Tag> {
+		return firstValueFrom(this.http.post<Tag>(`${libraryUrl(libraryId)}/tags`, { name, category }));
+	}
+
 	autocomplete(libraryId: string, typed: string): Promise<TagCompletion[]> {
 		return firstValueFrom(
 			this.http.get<TagCompletion[]>(`${libraryUrl(libraryId)}/tags/autocomplete`, { params: { q: typed } }),

@@ -1,0 +1,48 @@
+<hlm-dialog-header>
+	<h2 hlmDialogTitle>New tag</h2>
+	<p hlmDialogDescription>
+		Make a tag in the category it belongs in before tagging anything with it. Its page comes next, for its aliases and
+		implications.
+	</p>
+</hlm-dialog-header>
+<form class="flex flex-col gap-6" (submit)="add($event)">
+	<div class="flex flex-col gap-2">
+		<label hlmLabel for="new-tag-name">Name</label>
+		<input
+			hlmInput
+			id="new-tag-name"
+			autocomplete="off"
+			spellcheck="false"
+			placeholder="raiden_shogun"
+			[value]="name()"
+			[forceInvalid]="!!error()"
+			[attr.aria-describedby]="error() ? 'new-tag-error' : null"
+			(input)="edit($event)"
+		/>
+		@if (error()) {
+			<p id="new-tag-error" class="text-sm text-destructive">{{ error() }}</p>
+		}
+	</div>
+	<div class="flex flex-col gap-2">
+		<span hlmLabel id="new-tag-category">Category</span>
+		<hlm-toggle-group
+			type="single"
+			variant="outline"
+			size="sm"
+			aria-labelledby="new-tag-category"
+			[nullable]="false"
+			[value]="category()"
+			(valueChange)="choose($event)"
+		>
+			@for (choice of categories; track choice.value) {
+				<button hlmToggleGroupItem type="button" [value]="choice.value">
+					<span [class]="colours[choice.value]">{{ choice.label }}</span>
+				</button>
+			}
+		</hlm-toggle-group>
+	</div>
+	<hlm-dialog-footer>
+		<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
+		<button hlmBtn type="submit" [disabled]="adding() || !name().trim()">Add tag</button>
+	</hlm-dialog-footer>
+</form>

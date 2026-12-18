@@ -11,6 +11,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Tag an image from the viewer's panel as you type, with suggestions, and give it a rating, from the keys too: `T` for the tag field, `1`–`4` and `0` for the rating, and `Ctrl+Z` to undo (#6).
 - A library's tags page lists its tags with how many images have each, and a tag's page renames it, changes its category, description, aliases and implications, shows its newest images, and deletes it (#6).
 - Renaming a tag to one that already exists merges the two, after asking (#6).
+- Make a tag from the tags page, in the category it belongs in, before tagging anything with it (#6).
 
 ### Changed
 

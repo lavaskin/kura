@@ -58,6 +58,7 @@ The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_
 | `POST /api/libraries/{id}/files/{fileId}/show-in-folder` | Asks the desktop's file manager to show a file in its folder |
 | `GET /api/libraries/{id}/unreadable` | The files kura couldn't read, and why |
 | `GET /api/libraries/{id}/tags` | Its tags a page at a time, each with how many of its images on disk have it: `?search=` in names and aliases, `&category=` any of `artist`, `series`, `character`, `general` and `meta`, `&sort=` `count` (the default) or `name`, `&offset=` and `&limit=` |
+| `POST /api/libraries/{id}/tags` | Makes a tag (`{ "name": "raiden_shogun", "category": "character" }`), a category typed before the name winning over the one given. A name that's already a tag or an alias is refused |
 | `GET /api/libraries/{id}/tags/autocomplete` | Up to 10 tags whose name or an alias starts with `?q=`, or has a word that does, with the alias each matched |
 | `GET /api/libraries/{id}/tags/find` | The tag `?name=` is the name or an alias of |
 | `GET /api/libraries/{id}/tags/{tagId}` | One tag, with its description, aliases, parents and children |
@@ -80,7 +81,7 @@ A library's page is a grid of its images, sorted and filtered by its address's q
 
 ### Tags
 
-A tag is a lowercase name in one category, with aliases that stand for it and implications that bring other tags with it. An image's tags are each given (by hand, and later by a folder rule or an accepted suggestion) or implied by one that's given, or both, and the implied ones are stored with the image, recomputed whenever its tags or an implication change, so searching and counting read one table (ADR 0011). A library's tags are at `/libraries/{id}/tags`, each at `/libraries/{id}/tags/{tagId}`, and an image's are in the viewer's panel.
+A tag is a lowercase name in one category, with aliases that stand for it and implications that bring other tags with it. An image's tags are each given (by hand, and later by a folder rule or an accepted suggestion) or implied by one that's given, or both, and the implied ones are stored with the image, recomputed whenever its tags or an implication change, so searching and counting read one table (ADR 0011). A library's tags are at `/libraries/{id}/tags`, where New tag makes one in the category chosen, each at `/libraries/{id}/tags/{tagId}`, and an image's are in the viewer's panel.
 
 ### Changing a library's database
 
