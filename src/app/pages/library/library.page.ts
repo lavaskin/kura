@@ -1,9 +1,9 @@
-import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LoadError } from '@app/components/load-error/load-error';
 import { LibrariesService } from '@app/services/libraries.service';
+import { CountPipe } from '@app/shared/count-pipe';
 import { provideIcons } from '@ng-icons/core';
 import { lucideFolderX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -13,7 +13,7 @@ import { UnreadableFiles } from './unreadable-files';
 
 @Component({
 	selector: 'kura-library-page',
-	imports: [DecimalPipe, RouterLink, EmptyState, LoadError, ImageGrid, UnreadableFiles, HlmButtonImports, HlmSkeletonImports],
+	imports: [CountPipe, RouterLink, EmptyState, LoadError, ImageGrid, UnreadableFiles, HlmButtonImports, HlmSkeletonImports],
 	providers: [provideIcons({ lucideFolderX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
@@ -25,9 +25,7 @@ import { UnreadableFiles } from './unreadable-files';
 						<h1 class="truncate text-title font-semibold">{{ library.name }}</h1>
 						<p class="truncate text-sm text-muted-foreground">{{ library.path }}</p>
 					</div>
-					<p class="shrink-0 text-sm text-muted-foreground">
-						{{ library.imageCount | number }} {{ library.imageCount === 1 ? 'image' : 'images' }}
-					</p>
+					<p class="shrink-0 text-sm text-muted-foreground">{{ library.imageCount | count: 'image' }}</p>
 				</div>
 				@if (library.unreadableCount > 0) {
 					<kura-unreadable-files [library]="library" />

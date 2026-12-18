@@ -1,9 +1,6 @@
 import { afterNextRender, DestroyRef, Directive, ElementRef, inject, signal } from '@angular/core';
 
-@Directive({
-	selector: '[kuraInView]',
-	exportAs: 'kuraInView',
-})
+@Directive({ selector: '[kuraInView]' })
 export class InView {
 	readonly visible = signal(false);
 

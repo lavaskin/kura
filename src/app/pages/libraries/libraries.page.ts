@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { injectAddLibrary } from '@app/components/add-library-dialog/add-library-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
-import { LibrarySummary } from '@app/components/library-summary/library-summary';
 import { LoadError } from '@app/components/load-error/load-error';
 import { Library } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
@@ -11,6 +10,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFolderPlus, lucideImages } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { LibrarySummary } from './library-summary';
 
 @Component({
 	selector: 'kura-libraries-page',

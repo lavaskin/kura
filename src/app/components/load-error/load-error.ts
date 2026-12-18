@@ -22,8 +22,5 @@ export class LoadError {
 	readonly error = input.required<unknown>();
 	readonly retry = output<void>();
 
-	protected readonly message = computed(() => {
-		const error = this.error();
-		return typeof error === 'string' ? error : apiErrorMessage(error);
-	});
+	protected readonly message = computed(() => apiErrorMessage(this.error()));
 }
