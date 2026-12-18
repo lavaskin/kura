@@ -24,6 +24,10 @@ cd artifacts/kura && ./Kura   # serves both on http://127.0.0.1:5080
 
 The published app runs from its own folder, since it finds the site in `wwwroot/` beside it.
 
+## Installing it
+
+`deploy/deploy.sh install` installs kura as a systemd user service on `http://127.0.0.1:5080`, which deploys each new commit on `main` by itself: [docs/setup.md](docs/setup.md#installing-it).
+
 ## Docs
 
 - [docs/architecture.md](docs/architecture.md): how the site and the API fit together

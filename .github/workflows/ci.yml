@@ -80,6 +80,12 @@ jobs:
             test-results/
           retention-days: 14
 
+      - name: Deploy script test
+        if: ${{ !cancelled() }}
+        env:
+          KURA_TEST_PORT: 4830
+        run: bash deploy/test-deploy.sh
+
       - name: Check the design system
         if: ${{ !cancelled() }}
         run: npm run check:css

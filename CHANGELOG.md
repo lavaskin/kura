@@ -7,5 +7,6 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 ### Added
 
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
+- `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
 [Unreleased]: https://github.com/lavaskin/kura/commits/dev
