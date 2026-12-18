@@ -22,9 +22,9 @@ browser ──► 127.0.0.1:5080 (Kura)
 
 ## How a request is served
 
-- **`/api/…`** goes to a controller. An `/api/` address with no controller is a 404 with an `{ "error": "..." }` body, never the site, so a typo in the site's API calls fails loudly (`api/Kura/Http/Site.cs`).
+- **`/api/…`** goes to a controller. Every error under `/api` has an `{ "error": "..." }` body (`api/Kura/Http/ApiErrors.cs`, ADR 0007): an address with no controller is a 404, never the site, so a typo in the site's API calls fails loudly, and a wrong method is a 405.
 - **A file the site's build made** (`main-….js`, `styles-….css`) is served from `wwwroot/`. Their names change with their contents, so browsers can keep them.
-- **Any other address** gets `index.html`, so the site's own routes open on a reload or from a link. `index.html` is sent with `Cache-Control: no-cache`, so a new release reaches an open tab on its next load.
+- **Any other page address** (a `GET` with no file extension) gets `index.html`, so the site's own routes open on a reload or from a link (`api/Kura/Http/Site.cs`). `index.html` is sent with `Cache-Control: no-cache`, so a new release reaches an open tab on its next load.
 
 ## One version
 

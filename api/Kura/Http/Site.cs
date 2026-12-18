@@ -1,31 +1,29 @@
-using Kura.Models;
 using Microsoft.Net.Http.Headers;
 
 namespace Kura.Http;
 
 public static class Site
 {
-	private const string ApiPrefix = "/api";
-
 	private const string IndexFile = "index.html";
 
 	public static WebApplication UseSite(this WebApplication app)
 	{
 		app.UseStaticFiles(SiteFiles());
+		app.UseWhen(IsPageAddress, page => page
+			.Use((context, next) =>
+			{
+				context.Request.Path = $"/{IndexFile}";
+				return next(context);
+			})
+			.UseStaticFiles(SiteFiles()));
 		return app;
 	}
 
-	public static WebApplication MapUnknownApiPaths(this WebApplication app)
-	{
-		app.Map($"{ApiPrefix}/{{**path}}", () => Results.NotFound(new ErrorResponse("There's nothing at that address.")));
-		return app;
-	}
-
-	public static WebApplication MapSiteFallback(this WebApplication app)
-	{
-		app.MapFallbackToFile(IndexFile, SiteFiles());
-		return app;
-	}
+	private static bool IsPageAddress(HttpContext context) =>
+		context.GetEndpoint() is null
+		&& (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
+		&& !context.Request.Path.StartsWithSegments(ApiErrors.ApiPrefix)
+		&& !Path.HasExtension(context.Request.Path.Value);
 
 	private static StaticFileOptions SiteFiles() => new()
 	{

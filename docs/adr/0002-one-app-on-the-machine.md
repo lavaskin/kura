@@ -6,9 +6,9 @@ kura reads and moves files in folders on one machine, for one person, so it runs
 
 There's one process to install, start and update, and the site and the API can never be out of step, since they ship in the same published folder. The site is built first and copied into the published app's `wwwroot/` (`api/Kura/Kura.csproj`, the `None` item with `LinkBase="wwwroot"`). It's a `None` item rather than `Content` so the Web SDK copies the files as they are, rather than treating them as static web assets and compressing each one at every publish. Publishing fails if the site isn't built (`RequireBuiltSite`), since an app with no pages would otherwise publish without complaint. `api/Kura/Kura.csproj`, `api/Kura/Http/Site.cs`
 
-## Unknown `/api` addresses are 404s, before the site's fallback
+## The site's pages are a middleware branch, not a fallback endpoint
 
-The site's fallback sends `index.html` for any address nothing else answers, so its routes open on a reload. Without a catch-all for `/api/{**path}` ahead of it, a mistyped API call would get the site's HTML with a 200, and fail far from the cause. `api/Kura/Http/Site.cs` (`MapUnknownApiPaths`, `MapSiteFallback`)
+The site sends `index.html` for a page address, so its routes open on a reload: a `GET` or `HEAD` that no endpoint answered, outside `/api`, whose last segment has no file extension. A missing built file (`main-….js` from an older release) is then a 404 rather than HTML. It's middleware that runs after routing, rather than ASP.NET's `MapFallbackToFile`, because a fallback endpoint matches `/api` addresses too, and routing filters by method before it checks constraints: with a fallback there, a mistyped API call gets the site's HTML with a 200, a wrong method on a real API address gets a 404, or an unknown API address called with `POST` gets a 405, depending on how the fallback is limited. With no endpoint matching `/api` but the controllers', routing answers an unknown address with its 404 and a wrong method with its 405, and ADR 0007 gives both their error body. `api/Kura/Http/Site.cs` (`UseSite`, `IsPageAddress`)
 
 ## `index.html` is never cached
 

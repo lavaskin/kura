@@ -30,6 +30,14 @@ public sealed class SiteTests(KuraFactory factory) : IClassFixture<KuraFactory>
 	}
 
 	[Fact]
+	public async Task A_missing_file_is_a_404_not_the_site_so_an_old_tab_asking_for_a_replaced_script_doesnt_get_html()
+	{
+		var response = await _client.GetAsync("/main-ABCDEF12.js");
+
+		Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+	}
+
+	[Fact]
 	public async Task Index_html_asked_for_by_name_is_never_cached_either_so_a_tab_picks_up_a_new_release()
 	{
 		var response = await _client.GetAsync("/index.html");
@@ -39,11 +47,13 @@ public sealed class SiteTests(KuraFactory factory) : IClassFixture<KuraFactory>
 	}
 
 	[Theory]
-	[InlineData("/api/nothing-here")]
-	[InlineData("/api/status/extra")]
-	public async Task An_unknown_api_address_is_a_404_with_an_error_body_not_the_site(string path)
+	[InlineData("GET", "/api")]
+	[InlineData("GET", "/api/nothing-here")]
+	[InlineData("GET", "/api/status/extra")]
+	[InlineData("POST", "/api/nothing-here")]
+	public async Task An_unknown_api_address_is_a_404_with_an_error_body_not_the_site(string method, string path)
 	{
-		var response = await _client.GetAsync(path);
+		var response = await _client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
 
 		Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 		var body = await response.Content.ReadFromJsonAsync<ErrorResponse>();
