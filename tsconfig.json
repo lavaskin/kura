@@ -51,6 +51,18 @@
       ],
       "@spartan-ng/helm/badge": [
         "./src/app/ui/badge/src/index.ts"
+      ],
+      "@spartan-ng/helm/autocomplete": [
+        "./src/app/ui/autocomplete/src/index.ts"
+      ],
+      "@spartan-ng/helm/popover": [
+        "./src/app/ui/popover/src/index.ts"
+      ],
+      "@spartan-ng/helm/input-group": [
+        "./src/app/ui/input-group/src/index.ts"
+      ],
+      "@spartan-ng/helm/textarea": [
+        "./src/app/ui/textarea/src/index.ts"
       ]
     }
   },
