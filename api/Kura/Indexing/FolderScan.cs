@@ -46,7 +46,7 @@ public static class FolderScan
 	}
 
 	public static bool InScope(string path, IReadOnlyCollection<string> scopes) =>
-		scopes.Any(scope => path == scope || (path.StartsWith(scope, StringComparison.Ordinal) && path.Length > scope.Length && path[scope.Length] == '/'));
+		scopes.Any(scope => FolderPaths.IsWithin(path, scope));
 
 	private static void AddFolder(string root, string folder, Dictionary<string, DiskFile> found)
 	{

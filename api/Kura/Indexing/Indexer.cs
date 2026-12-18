@@ -192,7 +192,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			long refreshedAt = time.GetTimestamp();
 			await foreach (var read in Task.WhenEach(reads).WithCancellation(cancellation))
 			{
-				await ApplyAsync(db, root, await read, knownHashes, cancellation);
+				await ApplyAsync(db, await read, knownHashes, cancellation);
 				library.SetProgress(new IndexingProgress(++done, files.Count));
 				if (time.GetElapsedTime(refreshedAt) >= RefreshEvery)
 				{
@@ -209,14 +209,9 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		}
 	}
 
-	private async Task ApplyAsync(LibraryDb db, string root, FileReading reading, ConcurrentDictionary<string, bool> knownHashes, CancellationToken cancellation)
+	private async Task ApplyAsync(LibraryDb db, FileReading reading, ConcurrentDictionary<string, bool> knownHashes, CancellationToken cancellation)
 	{
 		db.ChangeTracker.Clear();
-		if (reading is { Hashes: { } known, Media: null } && !await db.Images.AnyAsync(i => i.Sha256 == known.Sha256, cancellation))
-		{
-			reading = await work.Run(() => reader.Read(root, reading.File, library.Thumbnails, _ => false), cancellation);
-		}
-
 		var file = await db.Files.SingleOrDefaultAsync(f => f.Path == reading.File.Path, cancellation);
 		if (reading.Hashes is not { } hashes)
 		{
@@ -252,13 +247,16 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			file.Image = image;
 			file.Problem = null;
 			file.ProblemInFile = false;
-			knownHashes.TryAdd(hashes.Sha256, true);
 		}
 
 		file.Size = reading.File.Size;
 		file.DateModified = reading.File.Modified;
 		file.Missing = false;
 		await db.SaveChangesAsync(cancellation);
+		if (reading.Hashes is { } saved)
+		{
+			knownHashes.TryAdd(saved.Sha256, true);
+		}
 	}
 
 	private async Task RequestLaterAsync(IReadOnlyCollection<string> paths, CancellationToken cancellation)

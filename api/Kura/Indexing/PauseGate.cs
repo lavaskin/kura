@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.Extensions.Options;
 
 namespace Kura.Indexing;
@@ -56,32 +55,15 @@ public sealed class PauseGate(IOptions<KuraOptions> options, TimeProvider time, 
 
 	private bool CommandSaysWait(string command)
 	{
-		var start = new ProcessStartInfo("sh")
-		{
-			RedirectStandardOutput = true,
-			RedirectStandardError = true,
-			UseShellExecute = false,
-		};
-		start.ArgumentList.Add("-c");
-		start.ArgumentList.Add(command);
 		try
 		{
-			using var process = Process.Start(start);
-			if (process is null)
+			if (Processes.Run("sh", ["-c", command], CommandTimeout) is not { } result)
 			{
-				return false;
-			}
-
-			_ = process.StandardOutput.ReadToEndAsync();
-			_ = process.StandardError.ReadToEndAsync();
-			if (!process.WaitForExit(CommandTimeout))
-			{
-				process.Kill(entireProcessTree: true);
 				logger.LogWarning("The pause command took longer than {Timeout} to answer, so indexing carries on.", CommandTimeout);
 				return false;
 			}
 
-			return process.ExitCode == 0;
+			return result.ExitCode == 0;
 		}
 		catch (Exception e)
 		{

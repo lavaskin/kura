@@ -10,17 +10,13 @@ public sealed class KuraOptions
 
 	public string ConfigFolderOrDefault() => string.IsNullOrWhiteSpace(ConfigFolder)
 		? Path.Combine(XdgConfigHome(), "kura")
-		: ConfigFolder.StartsWith("~/", StringComparison.Ordinal)
-			? Path.Join(Home(), ConfigFolder[1..])
-			: ConfigFolder;
+		: FolderPaths.ExpandHome(ConfigFolder, FolderPaths.Home);
 
 	private static string XdgConfigHome()
 	{
 		string? configured = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
 		return !string.IsNullOrWhiteSpace(configured) && Path.IsPathRooted(configured)
 			? configured
-			: Path.Combine(Home(), ".config");
+			: Path.Combine(FolderPaths.Home, ".config");
 	}
-
-	private static string Home() => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 }

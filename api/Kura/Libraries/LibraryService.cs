@@ -51,9 +51,9 @@ public sealed class LibraryService(
 	public async Task<Library> FindOpenAsync(string id, CancellationToken cancellation)
 	{
 		var library = Find(id);
-		if (library.Status.State != LibraryState.Ready && await library.OpenAsync(cancellation) is { } reason)
+		if (library.Status.State != LibraryState.Ready && (await library.OpenAsync(cancellation)).Error is { } error)
 		{
-			throw RefusedException.Conflict($"Couldn't open the library: {reason}");
+			throw RefusedException.Conflict(error);
 		}
 
 		return library;
@@ -82,12 +82,12 @@ public sealed class LibraryService(
 					throw Refused($"{folder} is already a library.", StatusCodes.Status409Conflict);
 				}
 
-				if (IsInside(folder, other.Root))
+				if (FolderPaths.Contains(other.Root, folder))
 				{
 					throw Refused($"{folder} is inside the library {other.Entry.Name}.", StatusCodes.Status409Conflict);
 				}
 
-				if (IsInside(other.Root, folder))
+				if (FolderPaths.Contains(folder, other.Root))
 				{
 					throw Refused($"{folder} holds the library {other.Entry.Name}.", StatusCodes.Status409Conflict);
 				}
@@ -100,7 +100,7 @@ public sealed class LibraryService(
 
 			string name = Path.GetFileName(folder) is { Length: > 0 } last ? last : folder;
 			var library = Create(new LibraryEntry(Slug.Unique(name, _open.Select(l => l.Entry.Id)), name, folder));
-			if (await library.OpenAsync(cancellation) is { } reason)
+			if ((await library.OpenAsync(cancellation)).Reason is { } reason)
 			{
 				await library.DisposeAsync();
 				throw Refused(reason);
@@ -197,11 +197,7 @@ public sealed class LibraryService(
 			throw Refused("choose a folder.");
 		}
 
-		if (folder == "~" || folder.StartsWith("~/", StringComparison.Ordinal))
-		{
-			folder = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), folder[1..]);
-		}
-
+		folder = FolderPaths.ExpandHome(folder, FolderPaths.Home);
 		if (!Path.IsPathFullyQualified(folder))
 		{
 			throw Refused("give the folder's full path, starting with / or ~.");
@@ -209,9 +205,6 @@ public sealed class LibraryService(
 
 		return Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
 	}
-
-	private static bool IsInside(string folder, string other) =>
-		folder.StartsWith(other.EndsWith('/') ? other : $"{other}/", StringComparison.Ordinal);
 
 	private static bool CanWrite(string folder)
 	{

@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 
@@ -82,45 +81,23 @@ public sealed class Ffmpeg
 
 	private static byte[] Run(string tool, IEnumerable<string> arguments)
 	{
-		var start = new ProcessStartInfo(tool)
-		{
-			RedirectStandardOutput = true,
-			RedirectStandardError = true,
-			UseShellExecute = false,
-		};
-		foreach (string argument in arguments)
-		{
-			start.ArgumentList.Add(argument);
-		}
-
-		Process process;
+		ProcessResult? result;
 		try
 		{
-			process = Process.Start(start) ?? throw new UnreadableException(Missing, inFile: false);
+			result = Processes.Run(tool, arguments, Timeout);
 		}
 		catch (Win32Exception)
 		{
 			throw new UnreadableException(Missing, inFile: false);
 		}
 
-		using (process)
+		if (result is null)
 		{
-			using var output = new MemoryStream();
-			var copying = process.StandardOutput.BaseStream.CopyToAsync(output);
-			var errors = process.StandardError.ReadToEndAsync();
-			if (!process.WaitForExit(Timeout))
-			{
-				process.Kill(entireProcessTree: true);
-				throw new UnreadableException("ffmpeg took too long to read the file.", inFile: false);
-			}
-
-			copying.Wait();
-			if (process.ExitCode != 0)
-			{
-				throw UnreadableException.Corrupt($"{tool} exited with {process.ExitCode}: {errors.Result.Trim()}");
-			}
-
-			return output.ToArray();
+			throw new UnreadableException("ffmpeg took too long to read the file.", inFile: false);
 		}
+
+		return result.ExitCode == 0
+			? result.Output
+			: throw UnreadableException.Corrupt($"{tool} exited with {result.ExitCode}: {result.Errors.Trim()}");
 	}
 }

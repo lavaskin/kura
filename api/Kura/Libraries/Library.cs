@@ -55,17 +55,17 @@ public sealed class Library : IAsyncDisposable
 
 	public LibraryDb OpenDb() => LibraryDb.Open(DatabasePath);
 
-	public async Task<string?> OpenAsync(CancellationToken cancellation)
+	public async Task<LibraryStatus> OpenAsync(CancellationToken cancellation)
 	{
 		await _opening.WaitAsync(cancellation);
 		try
 		{
 			if (Status.State == LibraryState.Ready)
 			{
-				return null;
+				return Status;
 			}
 
-			Update(status => status with { State = LibraryState.Opening, Error = null });
+			Update(status => status with { State = LibraryState.Opening, Reason = null });
 			if (!Directory.Exists(Root))
 			{
 				return Unavailable($"there's no folder at {Root} any more.");
@@ -81,7 +81,7 @@ public sealed class Library : IAsyncDisposable
 
 			if (Volatile.Read(ref _disposed) == 1)
 			{
-				return null;
+				return Status;
 			}
 
 			_watcher?.Dispose();
@@ -90,7 +90,7 @@ public sealed class Library : IAsyncDisposable
 			_indexer.Start();
 			Update(status => status with { State = LibraryState.Ready });
 			_indexer.RequestFullPass();
-			return null;
+			return Status;
 		}
 		catch (Exception e) when (e is not OperationCanceledException)
 		{
@@ -105,10 +105,10 @@ public sealed class Library : IAsyncDisposable
 		}
 	}
 
-	public string? MarkUnavailable(string reason)
+	public void MarkUnavailable(string reason)
 	{
 		_logger.LogWarning("The library at {Root} is unavailable: {Reason}", Root, reason);
-		return Unavailable(reason);
+		Unavailable(reason);
 	}
 
 	public void SetProgress(IndexingProgress? progress) => Update(status => status with { Indexing = progress });
@@ -134,19 +134,18 @@ public sealed class Library : IAsyncDisposable
 		SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(DatabasePath)));
 	}
 
-	private string Unavailable(string reason)
-	{
-		Update(status => status with { State = LibraryState.Unavailable, Error = $"Couldn't open the library: {reason}", Indexing = null });
-		return reason;
-	}
+	private LibraryStatus Unavailable(string reason) =>
+		Update(status => status with { State = LibraryState.Unavailable, Reason = reason, Indexing = null });
 
-	private void Update(Func<LibraryStatus, LibraryStatus> change)
+	private LibraryStatus Update(Func<LibraryStatus, LibraryStatus> change)
 	{
+		LibraryStatus updated;
 		lock (_statusLock)
 		{
-			_status = change(_status);
+			updated = _status = change(_status);
 		}
 
 		_changes.Notify();
+		return updated;
 	}
 }
