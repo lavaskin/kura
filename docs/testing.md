@@ -23,6 +23,7 @@ What the API does, through its HTTP endpoints, in `api/Kura.Tests/Integration/`:
 
 - **`KuraApp`** runs one app with its own config folder (or a given one, to start kura again on the same libraries) and its own trash (`TrashFolder`), and has the calls tests make: adding a library, its images across pages in any sort and filters, an image's details, and `Eventually` for what happens in the background, like a file the watcher picks up. Wait for what you expect, never for a fixed time.
 - **`TestMedia`** makes images, animations, BMPs, videos and broken files at test time, so each test's folder holds exactly what it's about. It needs ffmpeg, built with libaom for the AVIF that moves.
+- **`SessionBus`** runs a D-Bus bus of the test's own, and **`StandInPortal`** answers for the desktop's portal on it, choosing what its `Answer` says, for the folder picker: pass the bus's address to `KuraApp` (`sessionBus:`). Every other app gets no session bus, so no test opens a picker on the desktop.
 - **`LibraryFolderTest`** is the base for a class whose tests each get a library folder and config folder of their own (`Start()` runs kura on them, `StopAsync` stops it to start again). xUnit runs test classes side by side but a class's tests one after another, and tests that wait on the watcher take a second or more each, so keep a class to a few of them, grouped by topic.
 
 What the deploy script does, in `deploy/test-deploy.sh`: it runs `deploy/deploy.sh` and the real units against a git repo it makes, with a stand-in app and `systemctl` ([ADR 0008](adr/0008-deploying.md)). A change to what the script does gets a check there, and a check guarding a bug that really happened ends its name with `(regression: <what went wrong>)`.
@@ -59,7 +60,7 @@ npx tsc -p e2e                                                   # type-check th
 bash deploy/test-deploy.sh                                       # the deploy script, against a throwaway repo
 ```
 
-Each end-to-end test starts `artifacts/kura/Kura` for itself, on a free port with its own config folder (the `kura` fixture in `e2e/fixtures.ts`), so tests never see each other's libraries: publish again after changing the app. Every test runs at desktop width (1,440×900): kura is a desktop tool. The API's tests and the end-to-end tests need ffmpeg, to make their videos and images.
+Each end-to-end test starts `artifacts/kura/Kura` for itself, on a free port with its own config folder (the `kura` fixture in `e2e/fixtures.ts`), so tests never see each other's libraries: publish again after changing the app. Every test runs at desktop width (1,440×900): kura is a desktop tool. The API's tests and the end-to-end tests need ffmpeg, to make their videos and images, and the API's need `dbus-daemon` (from `dbus`), for the folder picker's bus.
 
 ## Writing an end-to-end test
 

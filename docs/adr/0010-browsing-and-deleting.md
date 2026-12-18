@@ -40,7 +40,7 @@ The viewer loads an image's file from `/api/libraries/{id}/originals/{sha256}`, 
 
 ## Show in folder asks the desktop's file manager over D-Bus
 
-kura calls `org.freedesktop.FileManager1.ShowItems` on the session bus, which Dolphin, Nautilus, Nemo and Thunar answer by opening the folder with the file selected, rather than starting one file manager itself. It goes through `dbus-send`, so kura needs no D-Bus library; commas in the file's address are escaped, since `dbus-send` splits an array argument on them. `api/Kura/Desktop/FileManager.cs`
+kura calls `org.freedesktop.FileManager1.ShowItems` on the session bus, which Dolphin, Nautilus, Nemo and Thunar answer by opening the folder with the file selected, rather than starting one file manager itself. It's one method call with nothing to wait for, so it goes through `dbus-send` (the folder picker, which waits for the person to choose, talks to the bus itself: [0009](0009-libraries-and-indexing.md)); commas in the file's address are escaped, since `dbus-send` splits an array argument on them. `api/Kura/Desktop/FileManager.cs`
 
 ## An aspect ratio is exact only when it's short
 

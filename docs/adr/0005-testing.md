@@ -4,7 +4,7 @@ kura's tests run the real thing wherever they can: end-to-end tests drive the pu
 
 ## End-to-end tests run the published app, not a mocked API
 
-The owner's other web apps test their sites end to end against a mocked API, because their APIs need SQL Server and outside services. kura needs neither: SQLite and a temporary folder are all a library needs, so a test can run the real app cheaply. And kura's risks are exactly what a mock would hide: reading and moving files, thumbnails, the database, and search. So the end-to-end tests run `artifacts/kura/Kura`, the same published app that's installed, and test the site and API together. `e2e/fixtures.ts`
+The owner's other web apps test their sites end to end against a mocked API, because their APIs need SQL Server and outside services. kura needs neither: SQLite and a temporary folder are all a library needs, so a test can run the real app cheaply. And kura's risks are exactly what a mock would hide: reading and moving files, thumbnails, the database, and search. So the end-to-end tests run `artifacts/kura/Kura`, the same published app that's installed, and test the site and API together. The one endpoint a test answers itself (`page.route`) is the folder picker's, since a real picker waits for a person at the desktop; the API's integration tests run it against a stand-in portal instead ([0009](0009-libraries-and-indexing.md)). `e2e/fixtures.ts`, `e2e/libraries.spec.ts`
 
 ## Each end-to-end test starts its own app
 

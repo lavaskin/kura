@@ -30,6 +30,8 @@ ffmpeg (`ffmpeg` and `ffprobe` on the PATH), to read videos, BMPs and AVIFs that
 
 Show in folder needs `dbus-send` (from `dbus`) and a file manager that answers `org.freedesktop.FileManager1` on the session bus, as Dolphin, Nautilus, Nemo and Thunar do. Without them, it says why it couldn't.
 
+Choose…, beside the add library dialog's Folder field, needs a desktop portal on the session bus that `DBUS_SESSION_BUS_ADDRESS` names: `xdg-desktop-portal` and the backend for the desktop (`xdg-desktop-portal-kde`, `-gnome`, `-gtk` and the rest), which shows the desktop's own folder picker. Without one, it says why it couldn't, and the folder can still be typed.
+
 ## Installing it
 
 kura is installed on the machine that holds the images, for the account that owns them, as a systemd user service that deploys each new commit on `main` by itself (ADR 0008). The machine needs `git`, Node 24 or later, the .NET 10 SDK or later, `curl`, `flock`, `chrt` and `ionice`, on the PATH systemd gives user services (`systemctl --user show-environment`), since that's where the deploys look for them, and kura itself needs ffmpeg ([above](#what-kura-needs-on-the-machine)).
