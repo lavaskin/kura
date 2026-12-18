@@ -59,7 +59,7 @@ The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_
 | `GET /api/libraries/{id}/unreadable` | The files kura couldn't read, and why |
 | `GET /api/libraries/{id}/tags` | Its tags a page at a time, each with how many of its images on disk have it: `?search=` in names and aliases, `&category=` any of `artist`, `series`, `character`, `general` and `meta`, `&sort=` `count` (the default) or `name`, `&offset=` and `&limit=` |
 | `POST /api/libraries/{id}/tags` | Makes a tag (`{ "name": "raiden_shogun", "category": "character" }`), a category typed before the name winning over the one given. A name that's already a tag or an alias is refused |
-| `GET /api/libraries/{id}/tags/autocomplete` | Up to 10 tags whose name or an alias starts with `?q=`, or has a word that does, with the alias each matched |
+| `GET /api/libraries/{id}/tags/autocomplete` | Up to 10 tags whose name or an alias starts with `?q=`, or has a word that does, with the alias each matched: an exact match first, then ones that start with it, names before aliases, and the most used first among the rest |
 | `GET /api/libraries/{id}/tags/find` | The tag `?name=` is the name or an alias of |
 | `GET /api/libraries/{id}/tags/{tagId}` | One tag, with its description, aliases, parents and children |
 | `PATCH /api/libraries/{id}/tags/{tagId}` | Renames a tag, or changes its category or description (`{ "name": "hu_tao", "category": "character", "description": "…" }`). Renaming onto another tag's name or alias merges the two, only with `"merge": true` |
