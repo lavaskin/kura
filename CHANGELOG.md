@@ -4,6 +4,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+
+- kura's mark is now the kanji 蔵, shown in the top bar and the browser tab, and its colour is a pastel red instead of pink (#23).
+
 ## [0.1.0] - 2026-12-17
 
 ### Added
