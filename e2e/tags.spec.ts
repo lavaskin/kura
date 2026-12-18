@@ -71,7 +71,7 @@ test('tagging an image in the viewer: a new tag in a category, one completed as 
 	await expect(viewer.getByRole('link', { name: 'hu_tao' })).toHaveCount(0);
 });
 
-test('on the tags page, an implication gives images the tag it implies, renaming onto another tag merges them, and deleting takes a tag off its images', async ({ page, kura }) => {
+test('on the tags page, an implication gives images the tag it implies, renaming onto another tag merges them, deleting takes a tag off its images, and a new tag goes in the category chosen', async ({ page, kura }) => {
 	const folder = await kura.folder('teyvat');
 	await kura.image(folder, 'first.png', 'maroon', '300x200');
 	await kura.image(folder, 'second.png', 'olive', '200x200');
@@ -129,4 +129,34 @@ test('on the tags page, an implication gives images the tag it implies, renaming
 	await expect(tags).toHaveCount(1);
 	await expect(tags.first()).toContainText('genshin_impact');
 	await expect(tags.first()).toContainText('0 images');
+	await page.getByRole('button', { name: 'New tag' }).click();
+	const adding = page.getByRole('dialog');
+	await adding.getByLabel('Name').fill('Raiden Shogun');
+	await adding.getByRole('button', { name: 'Character' }).click();
+	await adding.getByRole('button', { name: 'Add tag' }).click();
+
+	await expect(page).toHaveTitle('raiden_shogun | kura');
+	await expect(page.getByRole('main')).toContainText('Character · 0 images');
+});
+
+test("a tag's unsaved changes stay while its aliases and implications change (regression: adding a parent before saving put the category back to general)", async ({ page, kura }) => {
+	const folder = await kura.folder('archive');
+	await kura.image(folder, 'asuna.png', 'navy');
+	const libraryId = await addLibrary(page, folder, 1);
+	const images = await imageIds(page, libraryId);
+	const tagged = await page.request.post(`/api/libraries/${libraryId}/images/${images['asuna.png']}/tags`, { data: { name: 'asuna' } });
+	const { tagId } = (await tagged.json()) as { tagId: number };
+	await page.goto(`/libraries/archive/tags/${tagId}`);
+
+	await page.getByLabel('Name').fill('ichinose_asuna');
+	await page.getByRole('button', { name: 'Category General' }).click();
+	await page.getByRole('menuitemradio', { name: 'Character' }).click();
+	await page.getByRole('combobox', { name: 'Add a parent' }).click();
+	await page.keyboard.type('series:blue_archive');
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('region', { name: 'Parents' }).getByRole('link', { name: 'blue_archive' })).toBeVisible();
+	await page.getByRole('button', { name: 'Save' }).click();
+
+	await expect(page).toHaveTitle('ichinose_asuna | kura');
+	await expect(page.getByRole('main')).toContainText('Character · 1 image');
 });

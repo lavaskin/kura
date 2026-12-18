@@ -104,9 +104,9 @@ export class TagPage {
 		loader: ({ params }) => this.images.tagged(params.libraryId, params.tagId, PREVIEW),
 	});
 
-	protected readonly name = linkedSignal(() => this.current()?.tag.name ?? '');
-	protected readonly category = linkedSignal<TagCategory>(() => this.current()?.tag.category ?? 'general');
-	protected readonly description = linkedSignal(() => this.current()?.description ?? '');
+	protected readonly name = linkedSignal(this.saved((details) => details.tag.name, ''));
+	protected readonly category = linkedSignal<TagCategory>(this.saved((details) => details.tag.category, 'general'));
+	protected readonly description = linkedSignal(this.saved((details) => details.description, ''));
 	protected readonly changed = computed(() => {
 		const details = this.current();
 		return (
@@ -226,6 +226,17 @@ export class TagPage {
 		const result = await this.deleteTag(libraryId, details.tag);
 		if (result && 'error' in result) this.actionError.set(result.error);
 		if (result && 'deleted' in result) await this.router.navigate(['/libraries', libraryId, 'tags'], { replaceUrl: true });
+	}
+
+	private saved<T>(read: (details: TagDetails) => T, fallback: T): () => T {
+		const saved = computed(
+			() => {
+				const details = this.current();
+				return { tagId: details?.tag.id, value: details ? read(details) : fallback };
+			},
+			{ equal: (a, b) => a.tagId === b.tagId && a.value === b.value },
+		);
+		return () => saved().value;
 	}
 
 	private async existing(libraryId: string, name: string): Promise<Tag | null> {
