@@ -182,19 +182,31 @@ commit 6
 "$DEPLOY" > /dev/null
 "$DEPLOY" rollback > /dev/null
 check "rollback goes back to the release before" equal "$(running)" 4
-check "rollback holds the commit it left" equal "$(held)" "$(head_of_origin)"
+check "rollback holds the branch's commit" equal "$(held)" "$(head_of_origin)"
 "$DEPLOY" > /dev/null
 check "a deploy after a rollback doesn't bring the commit back" equal "$(running)" 4
+"$DEPLOY" rollback > /dev/null
+"$DEPLOY" > /dev/null
+check "rolling back twice doesn't bring the branch's commit back either" equal "$(running) $(held)" "2 $(head_of_origin)"
 
 echo 'KURA_PAUSE_COMMAND=true' > "$WORK/pause.env"
 mkdir -p "$XDG_CONFIG_HOME/kura"
 cp "$WORK/pause.env" "$XDG_CONFIG_HOME/kura/deploy.env"
 commit 7
 "$DEPLOY" > /dev/null
-check "while the pause command says so, nothing deploys" equal "$(running)" 4
+check "while the pause command says so, nothing deploys" equal "$(running)" 2
 rm "$XDG_CONFIG_HOME/kura/deploy.env"
 "$DEPLOY" > /dev/null
 check "once it doesn't, the commit deploys" equal "$(running)" 7
+
+"$DEPLOY" rollback > /dev/null
+check "rollback skips releases it has gone back from before" equal "$(running)" 2
+commit 7b 'exit 1'
+"$DEPLOY" > /dev/null 2>&1 || true
+logs=$(log_count)
+"$DEPLOY" rollback > /dev/null
+"$DEPLOY" > /dev/null
+check "rolling back while the branch's commit is held keeps it held" equal "$(running) $(held) $(log_count)" "1 $(head_of_origin) $logs"
 
 commit 8
 read -r -a unit_command <<< "$(sed -n 's/^ExecStart=//p' "$UNITS/kura-deploy.service")"

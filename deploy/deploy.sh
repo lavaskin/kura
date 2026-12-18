@@ -125,13 +125,14 @@ deploy() {
 }
 
 rollback() {
-	local current previous
-	current=$(release_of "$CURRENT")
-	[[ -n "$current" ]] || fail "kura isn't deployed yet."
-	previous=$(releases | awk -v current="$current" '$0 == current { print before; exit } { before = $0 }')
-	[[ -n "$previous" ]] || fail "There's no release older than $(basename "$current") to go back to."
+	local running previous
+	running=$(release_of "$CURRENT")
+	[[ -n "$running" ]] || fail "kura isn't deployed yet."
+	previous=$(release_before "$running")
+	[[ -n "$previous" ]] || fail "There's no release older than $(basename "$running") to go back to."
 
-	hold "$(commit_of "$current")" "Going back to $(basename "$previous")."
+	touch "$running/ROLLED_BACK"
+	hold "$(git -C "$SRC" rev-parse "origin/$BRANCH")" "Going back to $(basename "$previous")."
 	switch_to "$previous"
 	wait_until_up || fail "$(basename "$previous") didn't start either. Check: journalctl --user -u kura"
 	echo "kura is back on $(basename "$previous")."
@@ -212,6 +213,15 @@ hold() {
 releases() {
 	[[ -d "$RELEASES" ]] && find "$RELEASES" -mindepth 1 -maxdepth 1 -type d | sort
 	return 0
+}
+
+release_before() {
+	local release before=""
+	while read -r release; do
+		[[ "$release" != "$1" ]] || break
+		[[ -f "$release/ROLLED_BACK" ]] || before=$release
+	done < <(releases)
+	echo "$before"
 }
 
 release_of() {
