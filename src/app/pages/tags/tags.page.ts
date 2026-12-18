@@ -124,7 +124,7 @@ export class TagsPage {
 		}
 	}
 
-	protected addTag(): void {
+	protected makeTag(): void {
 		const libraryId = this.library()?.id;
 		const categories = this.query().categories;
 		if (libraryId !== undefined) this.newTag(libraryId, categories.length === 1 ? categories[0] : 'general');

@@ -11,7 +11,7 @@
 					@if (loaded()) {
 						<p class="text-sm text-muted-foreground">{{ total() | count: 'tag' }}</p>
 					}
-					<button hlmBtn type="button" (click)="addTag()">
+					<button hlmBtn type="button" (click)="makeTag()">
 						<ng-icon name="lucidePlus" aria-hidden="true" />
 						New tag
 					</button>

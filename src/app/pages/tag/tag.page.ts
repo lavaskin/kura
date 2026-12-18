@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
+import { CategoryPicker } from '@app/components/category-picker/category-picker';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
@@ -26,12 +27,11 @@ import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
-import { CATEGORY_COLOURS, CATEGORY_LABELS, TAG_CATEGORIES } from '@app/shared/tags';
+import { CATEGORY_COLOURS, CATEGORY_LABELS } from '@app/shared/tags';
 import { pageTitle } from '@app/shared/title-strategy';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideChevronsUpDown, lucideImages, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideImages, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
@@ -47,19 +47,19 @@ const PREVIEW = 24;
 		CountPipe,
 		RouterLink,
 		NgIcon,
+		CategoryPicker,
 		EmptyState,
 		LibraryFallback,
 		LoadError,
 		TagField,
 		TagLink,
 		HlmButtonImports,
-		HlmDropdownMenuImports,
 		HlmInputImports,
 		HlmLabelImports,
 		HlmSkeletonImports,
 		HlmTextareaImports,
 	],
-	providers: [provideIcons({ lucideArrowLeft, lucideChevronsUpDown, lucideImages, lucideTag, lucideTrash2, lucideX })],
+	providers: [provideIcons({ lucideArrowLeft, lucideImages, lucideTag, lucideTrash2, lucideX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './tag.page.html',
@@ -119,7 +119,6 @@ export class TagPage {
 	protected readonly parentError = signal<string | null>(null);
 	protected readonly childError = signal<string | null>(null);
 
-	protected readonly categories = TAG_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] }));
 	protected readonly categoryLabels = CATEGORY_LABELS;
 	protected readonly colours = CATEGORY_COLOURS;
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;

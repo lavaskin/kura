@@ -40,20 +40,8 @@
 							/>
 						</div>
 						<div class="flex flex-col gap-2">
-							<span hlmLabel id="tag-category-label">Category</span>
-							<button
-								hlmBtn
-								class="justify-between"
-								variant="outline"
-								type="button"
-								aria-labelledby="tag-category-label tag-category"
-								id="tag-category"
-								[hlmDropdownMenuTrigger]="categoryMenu"
-								align="start"
-							>
-								<span [class]="colours[category()]">{{ categoryLabels[category()] }}</span>
-								<ng-icon name="lucideChevronsUpDown" aria-hidden="true" />
-							</button>
+							<span hlmLabel id="tag-category">Category</span>
+							<kura-category-picker labelledBy="tag-category" [(category)]="category" />
 						</div>
 					</div>
 					<div class="flex flex-col gap-2">
@@ -219,15 +207,3 @@
 } @else {
 	<kura-library-fallback />
 }
-<ng-template #categoryMenu>
-	<hlm-dropdown-menu class="w-44">
-		<hlm-dropdown-menu-group>
-			@for (choice of categories; track choice.value) {
-				<button hlmDropdownMenuRadio type="button" keepOpen="false" [checked]="category() === choice.value" (triggered)="category.set(choice.value)">
-					<hlm-dropdown-menu-radio-indicator />
-					<span [class]="colours[choice.value]">{{ choice.label }}</span>
-				</button>
-			}
-		</hlm-dropdown-menu-group>
-	</hlm-dropdown-menu>
-</ng-template>

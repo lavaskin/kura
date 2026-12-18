@@ -5,7 +5,7 @@
 		implications.
 	</p>
 </hlm-dialog-header>
-<form class="flex flex-col gap-6" (submit)="add($event)">
+<form class="flex flex-col gap-6" (submit)="make($event)">
 	<div class="flex flex-col gap-2">
 		<label hlmLabel for="new-tag-name">Name</label>
 		<input
@@ -25,24 +25,10 @@
 	</div>
 	<div class="flex flex-col gap-2">
 		<span hlmLabel id="new-tag-category">Category</span>
-		<hlm-toggle-group
-			type="single"
-			variant="outline"
-			size="sm"
-			aria-labelledby="new-tag-category"
-			[nullable]="false"
-			[value]="category()"
-			(valueChange)="choose($event)"
-		>
-			@for (choice of categories; track choice.value) {
-				<button hlmToggleGroupItem type="button" [value]="choice.value">
-					<span [class]="colours[choice.value]">{{ choice.label }}</span>
-				</button>
-			}
-		</hlm-toggle-group>
+		<kura-category-picker labelledBy="new-tag-category" [(category)]="category" />
 	</div>
 	<hlm-dialog-footer>
 		<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
-		<button hlmBtn type="submit" [disabled]="adding() || !name().trim()">Add tag</button>
+		<button hlmBtn type="submit" [disabled]="making() || !name().trim()">Make tag</button>
 	</hlm-dialog-footer>
 </form>
