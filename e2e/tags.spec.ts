@@ -1,18 +1,5 @@
 import { type Page } from '@playwright/test';
-import { expect, test } from './fixtures';
-
-async function addLibrary(page: Page, folder: string, images: number): Promise<string> {
-	const added = await page.request.post('/api/libraries', { data: { path: folder } });
-	expect(added.status()).toBe(201);
-	const { id } = (await added.json()) as { id: string };
-	await expect
-		.poll(async () => {
-			const library = (await (await page.request.get(`/api/libraries/${id}`)).json()) as { imageCount: number; indexing: unknown };
-			return library.indexing === null ? library.imageCount : -1;
-		})
-		.toBe(images);
-	return id;
-}
+import { addLibrary, expect, test } from './fixtures';
 
 async function imageIds(page: Page, libraryId: string): Promise<Record<string, number>> {
 	const listed = (await (await page.request.get(`/api/libraries/${libraryId}/images`)).json()) as { images: { id: number; fileName: string }[] };

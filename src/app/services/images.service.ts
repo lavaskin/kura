@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ImageDetails, ImagePage, Rating } from '@app/models/library-image';
 import { ImageTags } from '@app/models/tag';
-import { API } from '@app/shared/api';
+import { libraryUrl } from '@app/shared/api';
 import { browseApiParams, BrowseQuery } from '@app/shared/browse-query';
 import { firstValueFrom } from 'rxjs';
 
@@ -10,10 +10,6 @@ export interface PageRequest {
 	cursor?: string;
 	after?: number;
 	limit?: number;
-}
-
-function libraryUrl(libraryId: string): string {
-	return `${API}/libraries/${encodeURIComponent(libraryId)}`;
 }
 
 @Injectable({ providedIn: 'root' })

@@ -95,6 +95,7 @@ Colour only where it means something.
   - `LoadError`: an `EmptyState` saying what couldn't load, with the API's message and a Try again button. Every load that can fail shows it, with `(retry)` loading again, and takes the same `[level]`.
   - `TagLink`: a tag's name in its category's colour, linking to its page. Every tag listed is one.
   - `TagField`: a field that adds a tag as you type, with suggestions from the library's tags and their aliases. Every place a tag is typed uses it.
+  - `LibraryFallback`: what a library's page shows while its library isn't there: placeholders while the list of libraries loads, then "Library not found" or a `LoadError`. Every page under `/libraries/{id}` uses it in the branch where its library is missing (`grid` for the library's own page, whose placeholders are its grid's).
 - **Icons are Lucide,** through `@ng-icons/lucide`, provided by the component that shows them (`providers: [provideIcons({ … })]`). An icon next to text is `aria-hidden`.
 
 ## Focus

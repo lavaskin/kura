@@ -136,7 +136,7 @@ export class ImagePage {
 	}
 
 	protected close(): void {
-		if ((this.location.getState() as ViewerState | null)?.fromGrid) {
+		if ((this.location.getState() as ViewerState | null)?.closeGoesBack) {
 			this.location.back();
 		} else {
 			void this.router.navigate(['/libraries', this.id()], { queryParamsHandling: 'preserve' });
@@ -151,7 +151,7 @@ export class ImagePage {
 		void this.router.navigate(['/libraries', this.id(), 'images', imageId], {
 			queryParamsHandling: 'preserve',
 			replaceUrl: true,
-			state: { fromGrid: (this.location.getState() as ViewerState | null)?.fromGrid ?? false },
+			state: { closeGoesBack: (this.location.getState() as ViewerState | null)?.closeGoesBack ?? false },
 		});
 	}
 

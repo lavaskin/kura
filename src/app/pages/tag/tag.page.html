@@ -183,7 +183,7 @@
 									<a
 										class="block aspect-square overflow-hidden rounded-md bg-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 										[routerLink]="['/libraries', library.id, 'images', image.id]"
-										[state]="fromGrid"
+										[state]="closeGoesBack"
 									>
 										<img class="size-full object-contain" loading="lazy" decoding="async" [src]="thumbnail(image.sha256)" [alt]="image.fileName" />
 									</a>
@@ -216,21 +216,8 @@
 			<hlm-skeleton class="h-64 w-full" />
 		}
 	</div>
-} @else if (list.hasValue()) {
-	<kura-empty-state
-		icon="lucideFolderX"
-		title="Library not found"
-		description="There's no library at this address. It may have been removed from kura."
-	>
-		<a hlmBtn variant="outline" routerLink="/">Go to libraries</a>
-	</kura-empty-state>
-} @else if (list.error()) {
-	<kura-load-error title="Couldn't load the library" [error]="list.error()" (retry)="list.reload()" />
 } @else {
-	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
-		<hlm-skeleton class="h-8 w-40" />
-		<hlm-skeleton class="h-48 w-full" />
-	</div>
+	<kura-library-fallback />
 }
 <ng-template #categoryMenu>
 	<hlm-dropdown-menu class="w-44">

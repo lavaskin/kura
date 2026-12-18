@@ -3,7 +3,6 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
-	DestroyRef,
 	effect,
 	inject,
 	input,
@@ -16,20 +15,21 @@ import {
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
+import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { TagField } from '@app/components/tag-field/tag-field';
 import { TagLink } from '@app/components/tag-link/tag-link';
 import { Tag, TagCategory, TagDetails } from '@app/models/tag';
-import { FROM_GRID } from '@app/pages/image/viewer-state';
+import { CLOSE_GOES_BACK } from '@app/pages/image/viewer-state';
 import { ImagesService } from '@app/services/images.service';
-import { LibrariesService } from '@app/services/libraries.service';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
+import { injectOpenLibrary } from '@app/shared/open-library';
 import { CATEGORY_COLOURS, CATEGORY_LABELS, TAG_CATEGORIES } from '@app/shared/tags';
 import { pageTitle } from '@app/shared/title-strategy';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideChevronsUpDown, lucideFolderX, lucideImages, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideChevronsUpDown, lucideImages, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -48,6 +48,7 @@ const PREVIEW = 24;
 		RouterLink,
 		NgIcon,
 		EmptyState,
+		LibraryFallback,
 		LoadError,
 		TagField,
 		TagLink,
@@ -58,9 +59,7 @@ const PREVIEW = 24;
 		HlmSkeletonImports,
 		HlmTextareaImports,
 	],
-	providers: [
-		provideIcons({ lucideArrowLeft, lucideChevronsUpDown, lucideFolderX, lucideImages, lucideTag, lucideTrash2, lucideX }),
-	],
+	providers: [provideIcons({ lucideArrowLeft, lucideChevronsUpDown, lucideImages, lucideTag, lucideTrash2, lucideX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './tag.page.html',
@@ -69,7 +68,6 @@ export class TagPage {
 	readonly id = input.required<string>();
 	readonly tagId = input.required<number, unknown>({ transform: numberAttribute });
 
-	private readonly libraries = inject(LibrariesService);
 	private readonly tags = inject(TagsService);
 	private readonly images = inject(ImagesService);
 	private readonly router = inject(Router);
@@ -77,10 +75,7 @@ export class TagPage {
 	private readonly mergeTags = injectMergeTags();
 	private readonly deleteTag = injectDeleteTag();
 
-	protected readonly list = this.libraries.libraries;
-	protected readonly library = computed(() =>
-		this.list.hasValue() ? this.list.value().find((library) => library.id === this.id()) : undefined,
-	);
+	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
 
 	protected readonly details = resource({
@@ -127,13 +122,11 @@ export class TagPage {
 	protected readonly categories = TAG_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] }));
 	protected readonly categoryLabels = CATEGORY_LABELS;
 	protected readonly colours = CATEGORY_COLOURS;
-	protected readonly fromGrid = FROM_GRID;
+	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 	protected readonly previewSize = PREVIEW;
 	protected readonly previewPlaceholders = Array.from({ length: 8 }, (_, i) => i);
 
 	constructor() {
-		effect(() => this.libraries.openId.set(this.id()));
-		inject(DestroyRef).onDestroy(() => this.libraries.openId.set(null));
 		effect(() => {
 			this.tagId();
 			this.saveError.set(null);

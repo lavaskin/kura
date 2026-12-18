@@ -1,16 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
+import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { TagLink } from '@app/components/tag-link/tag-link';
 import { Tag, TagCategory, TagSort } from '@app/models/tag';
-import { LibrariesService } from '@app/services/libraries.service';
 import { TagsService } from '@app/services/tags.service';
 import { CountPipe } from '@app/shared/count-pipe';
-import { CATEGORY_LABELS, TAG_CATEGORIES } from '@app/shared/tags';
+import { injectOpenLibrary } from '@app/shared/open-library';
+import { CATEGORY_CHOICES, CATEGORY_LABELS, TAG_CATEGORIES } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowDownUp, lucideArrowLeft, lucideFolderX, lucidePlus, lucideTags } from '@ng-icons/lucide';
+import { lucideArrowDownUp, lucideArrowLeft, lucidePlus, lucideTags } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -45,6 +46,7 @@ function tagQueryFrom(params: ParamMap): TagQuery {
 		RouterLink,
 		NgIcon,
 		EmptyState,
+		LibraryFallback,
 		LoadError,
 		TagLink,
 		HlmButtonImports,
@@ -53,7 +55,7 @@ function tagQueryFrom(params: ParamMap): TagQuery {
 		HlmSkeletonImports,
 		HlmToggleGroupImports,
 	],
-	providers: [provideIcons({ lucideArrowDownUp, lucideArrowLeft, lucideFolderX, lucidePlus, lucideTags })],
+	providers: [provideIcons({ lucideArrowDownUp, lucideArrowLeft, lucidePlus, lucideTags })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './tags.page.html',
@@ -61,21 +63,17 @@ function tagQueryFrom(params: ParamMap): TagQuery {
 export class TagsPage {
 	readonly id = input.required<string>();
 
-	private readonly libraries = inject(LibrariesService);
 	private readonly tagsService = inject(TagsService);
 	private readonly router = inject(Router);
 	private readonly route = inject(ActivatedRoute);
 	private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
 	private readonly newTag = injectNewTag();
 
-	protected readonly list = this.libraries.libraries;
-	protected readonly library = computed(() =>
-		this.list.hasValue() ? this.list.value().find((library) => library.id === this.id()) : undefined,
-	);
+	protected readonly library = injectOpenLibrary(this.id);
 	protected readonly query = computed(() => tagQueryFrom(this.queryParams()), {
 		equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
 	});
-	protected readonly categories = TAG_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] }));
+	protected readonly categories = CATEGORY_CHOICES;
 	protected readonly categoryLabels = CATEGORY_LABELS;
 	protected readonly sorts = (Object.keys(SORT_LABELS) as TagSort[]).map((value) => ({ value, label: SORT_LABELS[value] }));
 	protected readonly sortLabel = computed(() => SORT_LABELS[this.query().sort]);
@@ -92,8 +90,6 @@ export class TagsPage {
 	private generation = 0;
 
 	constructor() {
-		effect(() => this.libraries.openId.set(this.id()));
-		inject(DestroyRef).onDestroy(() => this.libraries.openId.set(null));
 		let first = true;
 		effect((onCleanup) => {
 			const libraryId = this.library()?.id;

@@ -26,21 +26,6 @@
 		</div>
 	</div>
 	<router-outlet (activate)="list.viewerOpen.set(true)" (deactivate)="list.viewerOpen.set(false)" />
-} @else if (libraries.hasValue()) {
-	<kura-empty-state
-		icon="lucideFolderX"
-		title="Library not found"
-		description="There's no library at this address. It may have been removed from kura."
-	>
-		<a hlmBtn variant="outline" routerLink="/">Go to libraries</a>
-	</kura-empty-state>
-} @else if (libraries.error()) {
-	<kura-load-error title="Couldn't load the library" [error]="libraries.error()" (retry)="libraries.reload()" />
 } @else {
-	<div class="flex flex-1 flex-col gap-6 p-6">
-		<div class="flex flex-col gap-1">
-			<hlm-skeleton class="h-8 w-48" />
-			<hlm-skeleton class="h-5 w-80" />
-		</div>
-	</div>
+	<kura-library-fallback grid />
 }

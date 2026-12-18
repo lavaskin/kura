@@ -1,5 +1,5 @@
 export interface ViewerState {
-	fromGrid?: boolean;
+	closeGoesBack?: boolean;
 }
 
-export const FROM_GRID: ViewerState = { fromGrid: true };
+export const CLOSE_GOES_BACK: ViewerState = { closeGoesBack: true };

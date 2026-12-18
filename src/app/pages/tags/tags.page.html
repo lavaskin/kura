@@ -88,21 +88,8 @@
 			}
 		}
 	</div>
-} @else if (list.hasValue()) {
-	<kura-empty-state
-		icon="lucideFolderX"
-		title="Library not found"
-		description="There's no library at this address. It may have been removed from kura."
-	>
-		<a hlmBtn variant="outline" routerLink="/">Go to libraries</a>
-	</kura-empty-state>
-} @else if (list.error()) {
-	<kura-load-error title="Couldn't load the library" [error]="list.error()" (retry)="list.reload()" />
 } @else {
-	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
-		<hlm-skeleton class="h-8 w-40" />
-		<hlm-skeleton class="h-48 w-full" />
-	</div>
+	<kura-library-fallback />
 }
 <ng-template #sortMenu>
 	<hlm-dropdown-menu class="w-44">

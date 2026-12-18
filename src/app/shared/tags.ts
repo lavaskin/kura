@@ -11,6 +11,8 @@ export const CATEGORY_LABELS: Record<TagCategory, string> = {
 	meta: 'Meta',
 };
 
+export const CATEGORY_CHOICES = TAG_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] }));
+
 export const CATEGORY_COLOURS: Record<TagCategory, string> = {
 	artist: 'text-tag-artist',
 	series: 'text-tag-series',

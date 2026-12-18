@@ -1,4 +1,4 @@
-import { expect, test as base } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -126,3 +126,16 @@ export const test = base.extend<{ kura: Kura; pageErrors: void }>({
 		{ auto: true },
 	],
 });
+
+export async function addLibrary(page: Page, folder: string, images: number): Promise<string> {
+	const added = await page.request.post('/api/libraries', { data: { path: folder } });
+	expect(added.status()).toBe(201);
+	const { id } = (await added.json()) as { id: string };
+	await expect
+		.poll(async () => {
+			const library = (await (await page.request.get(`/api/libraries/${id}`)).json()) as { imageCount: number; indexing: unknown };
+			return library.indexing === null ? library.imageCount : -1;
+		})
+		.toBe(images);
+	return id;
+}

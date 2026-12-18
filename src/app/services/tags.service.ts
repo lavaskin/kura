@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Tag, TagCategory, TagChange, TagCompletion, TagDetails, TagList, TagSort } from '@app/models/tag';
-import { API } from '@app/shared/api';
+import { libraryUrl } from '@app/shared/api';
 import { firstValueFrom } from 'rxjs';
 
 export interface TagListRequest {
@@ -10,10 +10,6 @@ export interface TagListRequest {
 	sort: TagSort;
 	offset?: number;
 	limit?: number;
-}
-
-function libraryUrl(libraryId: string): string {
-	return `${API}/libraries/${encodeURIComponent(libraryId)}`;
 }
 
 @Injectable({ providedIn: 'root' })
