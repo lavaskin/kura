@@ -137,14 +137,12 @@ deploy() {
 		exit 1
 	fi
 	if paused; then
-		switch_to "$running"
-		wait_until_up || true
+		go_back_to "$running"
 		echo "${target:0:7} didn't start while the pause command said to wait, so kura is back on $(basename "$running"), and tries it again at a check once it doesn't."
 		exit 1
 	fi
-	switch_to "$running"
+	go_back_to "$running"
 	rm -rf "$release"
-	wait_until_up || true
 	hold "$target" "${target:0:7} didn't start, so kura is back on $(basename "$running")."
 	exit 1
 }
@@ -190,6 +188,11 @@ switch_to() {
 	ln -sfn "$1" "$CURRENT.next"
 	mv -Tf "$CURRENT.next" "$CURRENT"
 	systemctl --user restart kura.service
+}
+
+go_back_to() {
+	switch_to "$1"
+	wait_until_up || true
 }
 
 install_units() {
