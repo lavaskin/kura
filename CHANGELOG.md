@@ -4,6 +4,13 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Add a folder as a library, and kura indexes every image, animation and video in it, keeping its database and thumbnails inside the folder in `.kura/` (#3).
+- kura watches each library while it runs and catches up on what changed while it wasn't, keeping a moved or renamed file's image and listing the files it can't read (#3).
+- A library's page shows its images newest first, and the top bar switches between libraries and shows indexing progress (#3).
+- Indexing runs at low priority and waits while `KURA_PAUSE_COMMAND` says to, like deploys (#3).
+
 ### Changed
 
 - kura's mark is now the kanji 蔵, shown in the top bar and the browser tab, and its colour is a pastel red instead of pink (#23).

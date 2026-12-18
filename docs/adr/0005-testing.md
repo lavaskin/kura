@@ -4,15 +4,19 @@ kura's tests run the real thing wherever they can: end-to-end tests drive the pu
 
 ## End-to-end tests run the published app, not a mocked API
 
-The owner's other web apps test their sites end to end against a mocked API, because their APIs need SQL Server and outside services. kura needs neither: SQLite and a temporary folder are all a library needs, so a test can run the real app cheaply. And kura's risks are exactly what a mock would hide: reading and moving files, thumbnails, the database, and search. So Playwright starts `artifacts/kura/Kura`, the same published app that's installed, and tests the site and API together. `playwright.config.ts`
+The owner's other web apps test their sites end to end against a mocked API, because their APIs need SQL Server and outside services. kura needs neither: SQLite and a temporary folder are all a library needs, so a test can run the real app cheaply. And kura's risks are exactly what a mock would hide: reading and moving files, thumbnails, the database, and search. So the end-to-end tests run `artifacts/kura/Kura`, the same published app that's installed, and test the site and API together. `e2e/fixtures.ts`
+
+## Each end-to-end test starts its own app
+
+The `kura` fixture starts the published app for each test, on a port the system picks (`--urls http://127.0.0.1:0`, read back from the app's "Now listening on" line), with its own config folder in a temporary directory, and points the test's `baseURL` at it. Tests run in parallel, and the list of libraries is the app's own, so with one shared app a test adding a library would break another expecting none. A fixed port would also collide with an app left running, or another run on the same machine, which is why there's no port to configure. The app starts in well under a second. The fixture can stop and start it again on the same port, for what happens across a restart, and makes images with ffmpeg, which kura needs anyway. `e2e/fixtures.ts`
 
 ## The end-to-end tests run what's published, so publish before running them
 
-`npm run e2e` doesn't build or publish anything itself, like the other apps' tests against `dist/`: building in the test command would hide which step failed in CI, and locally it would rebuild on every run. Locally, an app already on the port is reused, so remember to stop one that's out of date. `playwright.config.ts` (`reuseExistingServer`)
+`npm run e2e` doesn't build or publish anything itself, like the other apps' tests against `dist/`: building in the test command would hide which step failed in CI, and locally it would rebuild on every run. The fixture fails with that reminder when there's nothing published. `e2e/fixtures.ts`
 
 ## Integration tests use real SQLite files and folders
 
-`WebApplicationFactory` runs the app in memory with a temporary web root and, once libraries arrive, temporary library folders. No in-memory database or fake file system: the code under test is the code that runs. `api/Kura.Tests/Integration/KuraFactory.cs`, `api/Kura.Tests/TempFolder.cs`
+`WebApplicationFactory` runs the app in memory with a temporary web root and config folder, and tests add libraries from temporary folders, with images and videos made at test time (`TestMedia`: libvips for still images, ffmpeg for animations, BMPs and videos). No in-memory database or fake file system: the code under test is the code that runs, watcher included, so a test waits for what it expects (`KuraApp.Eventually`) rather than for a fixed time. A test that restarts kura starts a second app on the same config folder. `api/Kura.Tests/Integration/KuraFactory.cs`, `api/Kura.Tests/Integration/KuraApp.cs`, `api/Kura.Tests/TestMedia.cs`, `api/Kura.Tests/TempFolder.cs`
 
 ## Desktop only
 

@@ -20,7 +20,7 @@ Before any change to the UI or its words, read `docs/design.md`: every rule for 
 - **Tailwind first:** custom CSS only where Tailwind has no way to say it (bracket values and selectors don't count), so an element's look is in its template.
 - **Colours and sizes only from the theme** (`bg-background`, `bg-card`, `text-muted-foreground`, `text-primary`, `border`, `text-sm`, `text-title`), never Tailwind's palette, hex values or bracket values. The theme doesn't have Tailwind's palette at all, and `npm run check:css` fails on a palette colour, a bracket value, a text size off the scale, a hex colour, `@apply` or a `style` attribute anywhere in `src/` but spartan's `src/app/ui/`.
 - **spartan/ui for components:** its helm components live in `src/app/ui/` and are added with its CLI, never hand-written or restyled one by one (`docs/design.md`, Components).
-- **The shared components,** not a hand-built copy: `EmptyState`.
+- **The shared components,** not a hand-built copy: `EmptyState` and `LoadError`.
 - **Loading is placeholders** (spartan's skeleton), never a spinner or "Loading…".
 - **Words:** sentence case, and one word for each thing (an image, a file, a library: `docs/design.md`, Wording).
 
@@ -47,7 +47,8 @@ The code has no comments. A decision behind it (why it's this way when the obvio
 | API tests | `npm run test:api` |
 | Build the site | `npm run build` |
 | Publish the app | `npm run publish`, after `npm run build` (into `artifacts/kura/`, with the site inside) |
-| End-to-end tests | `npm run e2e`, after `npm run publish` (they run the published app on port 4800) |
+| End-to-end tests | `npm run e2e`, after `npm run publish` (each test starts the published app on a free port) |
+| Add a migration | `dotnet tool restore`, then `dotnet ef migrations add <Name> --project api/Kura` (`docs/architecture.md`, Changing a library's database) |
 | Design system check | `npm run check:css` |
 | Comment check | `npm run check:comments` |
 | Deploy script test | `bash deploy/test-deploy.sh` (needs `python3`, and what `install` checks for: `git`, Node 24 or later, `npm`, the .NET 10 SDK or later, `curl`, `flock`, `chrt` and `ionice`) |
@@ -55,6 +56,6 @@ The code has no comments. A decision behind it (why it's this way when the obvio
 
 ## CI
 
-**Every workflow runs on self-hosted runners** (`runs-on: [self-hosted, linux, x64]`), which use none of the account's GitHub Actions minutes. A runner's machine needs `gh` and `jq` (the Link ticket and Release workflows use them), `python3`, `curl`, `flock`, `chrt` and `ionice` (the deploy script's test) and Chromium's system libraries (`npx playwright install-deps chromium`); the jobs fetch Node, the .NET SDK and Chromium themselves and keep them between runs. With no runner online, jobs wait in the queue until one is.
+**Every workflow runs on self-hosted runners** (`runs-on: [self-hosted, linux, x64]`), which use none of the account's GitHub Actions minutes. A runner's machine needs `gh` and `jq` (the Link ticket and Release workflows use them), `python3`, `curl`, `flock`, `chrt` and `ionice` (the deploy script's test), ffmpeg (the API's and end-to-end tests make videos and images with it, and kura reads videos with it) and Chromium's system libraries (`npx playwright install-deps chromium`); the jobs fetch Node, the .NET SDK and Chromium themselves and keep them between runs. With no runner online, jobs wait in the queue until one is.
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`, as one check, **CI**: install, Chromium, type-check the end-to-end tests, build the site, the site's unit tests, the API's tests, publish the app, the end-to-end tests against it, the deploy script's test, the design system check, both comment checks, and both audits. A step runs even when an earlier one failed, unless it needs that one's output, so one run reports every failure: open the run to see which step it was. A failed end-to-end run uploads its report as the `playwright-report` artifact (`npx playwright show-report <folder>`). Why it's set up this way: ADR 0006.
