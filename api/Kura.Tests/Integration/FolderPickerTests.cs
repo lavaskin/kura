@@ -90,7 +90,7 @@ public sealed class FolderPickerTests : LibraryFolderTest, IDisposable
 	}
 
 	[Fact]
-	public async Task Losing_the_session_bus_while_choosing_is_refused()
+	public async Task Losing_the_session_bus_while_choosing_is_refused_regression_the_picker_waited_forever_when_the_bus_went_after_it_opened()
 	{
 		using var portal = await StandInPortal.StartAsync(_bus);
 		var choosing = Choose(Start(sessionBus: _bus.Address));
