@@ -265,6 +265,15 @@ rm "$XDG_CONFIG_HOME/kura/deploy.env"
 "$DEPLOY" > /dev/null
 check "and so does changing it back" equal "$(running)" 8
 
+check "kura's service gets no pause command when none is set" grep -qx 'Environment="Kura__PauseCommand="' "$UNITS/kura.service"
+printf 'KURA_PAUSE_COMMAND=%q\n' 'pgrep -x "game" || test -e 100%\done' > "$XDG_CONFIG_HOME/kura/deploy.env"
+logs=$(log_count)
+"$DEPLOY" > /dev/null
+check "a changed pause command restarts kura with it, quoted for systemd, so its indexing pauses too" \
+	equal "$(grep '^Environment=' "$UNITS/kura.service") $(log_count)" 'Environment="Kura__PauseCommand=pgrep -x \"game\" || test -e 100%%\\done" '"$((logs + 1))"
+rm "$XDG_CONFIG_HOME/kura/deploy.env"
+"$DEPLOY" > /dev/null
+
 printf 'KURA_PAUSE_COMMAND=%q\n' "test -f $WORK/game" > "$XDG_CONFIG_HOME/kura/deploy.env"
 commit 9 "touch $WORK/game"
 "$DEPLOY" > /dev/null

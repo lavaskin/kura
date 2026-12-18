@@ -4,6 +4,7 @@ Description=kura, a local booru
 [Service]
 WorkingDirectory=@DATA@/current
 ExecStart=@DATA@/current/Kura --urls http://127.0.0.1:@PORT@
+Environment="Kura__PauseCommand=@PAUSE_COMMAND@"
 Restart=always
 RestartSec=5
 Nice=19
