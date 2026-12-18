@@ -1,0 +1,23 @@
+<hlm-autocomplete [(search)]="text" [itemToString]="nameOf" (valueChange)="pick($event)">
+	<hlm-autocomplete-input [inputId]="inputId()" [placeholder]="placeholder()" [showSearch]="false" (keydown)="keydown($event)" />
+	<hlm-autocomplete-content *hlmAutocompletePortal>
+		<hlm-autocomplete-empty>
+			@if (loading()) {
+				<hlm-skeleton class="mx-2 h-5 w-full" />
+			} @else {
+				No tags match. Enter makes a new one.
+			}
+		</hlm-autocomplete-empty>
+		<div hlmAutocompleteList>
+			@for (completion of completions(); track completion.id) {
+				<hlm-autocomplete-item [value]="completion">
+					<span class="truncate" [class]="colours[completion.category]">{{ completion.name }}</span>
+					@if (completion.alias) {
+						<span class="truncate text-muted-foreground">{{ completion.alias }}</span>
+					}
+					<span class="ml-auto text-xs text-muted-foreground">{{ completion.count | number }}</span>
+				</hlm-autocomplete-item>
+			}
+		</div>
+	</hlm-autocomplete-content>
+</hlm-autocomplete>

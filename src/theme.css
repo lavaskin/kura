@@ -15,3 +15,11 @@
 	--text-title: 1.5rem;
 	--text-title--line-height: calc(2 / 1.5);
 }
+
+@theme inline {
+	--color-tag-artist: var(--tag-artist);
+	--color-tag-series: var(--tag-series);
+	--color-tag-character: var(--tag-character);
+	--color-tag-general: var(--tag-general);
+	--color-tag-meta: var(--tag-meta);
+}
