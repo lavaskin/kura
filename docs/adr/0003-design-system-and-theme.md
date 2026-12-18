@@ -8,11 +8,15 @@ kura's look is held in place by the theme itself as much as by rules: what the d
 
 ## spartan's token names are the theme's names
 
-spartan's helm components are written against shadcn's tokens (`--background`, `--primary`, `--muted-foreground`). kura's colours are those tokens, set in `src/styles.css`, rather than tokens of its own mapped onto them, so there's one name for each colour, and a helm component and kura's own templates use the same utilities. The cost is spartan's naming: `primary` is kura's pink, and `accent` is spartan's hover surface, not an accent colour. `src/styles.css`
+spartan's helm components are written against shadcn's tokens (`--background`, `--primary`, `--muted-foreground`). kura's colours are those tokens, set in `src/styles.css`, rather than tokens of its own mapped onto them, so there's one name for each colour, and a helm component and kura's own templates use the same utilities. The cost is spartan's naming: `primary` is kura's pastel red, and `accent` is spartan's hover surface, not an accent colour. `src/styles.css`
 
 ## Dark only
 
 kura is for looking at images, which read best on a dark page. The tokens are set once on `:root`, and `<html>` has the `dark` class so helm components' `dark:` variants apply. `src/styles.css`, `src/index.html`
+
+## The mark is 蔵 drawn as a path
+
+kura's mark, the kanji 蔵, is an outline in `public/favicon.svg`, not text in a font: as text it would depend on a Japanese font being installed, and look different in each browser or not show at all. It's traced from Noto Sans CJK JP Bold (SIL Open Font License 1.1), heavy enough to still read as one shape at 16px in a browser tab, where lighter weights and a serif's thin horizontals blur away. One file is both the tab's icon and the top bar's mark, so the two can't drift apart. An SVG shown as an image can't read the page's CSS variables, so its two colours are primary's and `primary-foreground`'s values written in hex: they change when those tokens do. `public/favicon.svg`, `src/app/app.html`, `src/styles.css`
 
 ## Tailwind only scans `src/`
 
