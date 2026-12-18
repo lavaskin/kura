@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Kura.Indexing;
+namespace Kura;
 
 public sealed record ProcessResult(int ExitCode, byte[] Output, string Errors);
 

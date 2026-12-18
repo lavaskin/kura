@@ -60,6 +60,11 @@ public sealed class Library : IAsyncDisposable
 
 	public LibraryDb OpenDb() => LibraryDb.Open(DatabasePath);
 
+	public string PathOf(string relativePath) => Path.Combine(Root, relativePath);
+
+	public string? FileOnDisk(string? relativePath) =>
+		relativePath is not null && PathOf(relativePath) is var path && File.Exists(path) ? path : null;
+
 	public string? WhyNotThere() =>
 		!Directory.Exists(Root) ? $"there's no folder at {Root} any more."
 		: !File.Exists(DatabasePath) ? $"there's no {KuraFolderName} folder in {Root} any more."

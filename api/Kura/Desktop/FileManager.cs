@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using Kura.Http;
-using Kura.Indexing;
 
 namespace Kura.Desktop;
 

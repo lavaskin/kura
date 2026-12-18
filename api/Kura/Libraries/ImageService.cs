@@ -4,11 +4,12 @@ using Kura.Desktop;
 using Kura.Http;
 using Kura.Indexing;
 using Kura.Models;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Libraries;
 
-public sealed record Original(string Path, string Name);
+public sealed record Original(string Path, string ContentType);
 
 public sealed partial class ImageService(
 	LibraryService libraries,
@@ -17,39 +18,33 @@ public sealed partial class ImageService(
 	TimeProvider time,
 	ILogger<ImageService> logger)
 {
-	public const int PageSize = 100;
+	private const int PageSize = 100;
 	private const int LargestPage = 500;
 
-	public async Task<ImagePageResponse> PageAsync(
-		string libraryId,
-		ImageListRequest list,
-		string? cursor,
-		int? after,
-		int? limit,
-		CancellationToken cancellation)
+	private static readonly FileExtensionContentTypeProvider ContentTypes = new();
+
+	public async Task<ImagePageResponse> PageAsync(string libraryId, ImageListRequest list, ImagePageRequest paging, CancellationToken cancellation)
 	{
 		var query = new ImageQuery(list);
-		var from = cursor is null ? null : ImagePosition.Parse(cursor) ?? throw Unreadable("cursor");
+		var from = paging.Cursor is null ? null : ImagePosition.Parse(paging.Cursor) ?? throw RefusedException.Unreadable("cursor");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		int take = Math.Clamp(limit ?? PageSize, 1, LargestPage);
+		int take = Math.Clamp(paging.Limit ?? PageSize, 1, LargestPage);
 		await using var db = library.OpenDb();
 
-		var images = query.Shown(db.Images);
-		if (after is { } afterId)
+		var shown = query.Shown(db.Images);
+		if (paging.After is { } after)
 		{
-			images = images.Where(i => i.ImageId > afterId);
+			shown = shown.Where(i => i.ImageId > after);
 		}
 
 		if (from is not null)
 		{
-			images = query.Past(images, from);
+			shown = query.Past(shown, from);
 		}
 
-		var rows = await query.InOrder(images).Take(take + 1).Select(ImageRow.FromImage).ToListAsync(cancellation);
-		var page = rows.Take(take).ToList();
-		return new ImagePageResponse(
-			[.. page.Select(r => r.ToResponse())],
-			rows.Count > take ? query.PositionOf(page[^1]).Token : null);
+		var images = await query.InOrder(shown).Take(take + 1).Select(ImageQuery.Response).ToListAsync(cancellation);
+		var page = images.Take(take).ToList();
+		return new ImagePageResponse(page, images.Count > take ? query.PositionOf(page[^1]).Token : null);
 	}
 
 	public async Task<ImageDetailsResponse> DetailsAsync(string libraryId, int imageId, ImageListRequest list, CancellationToken cancellation)
@@ -60,7 +55,7 @@ public sealed partial class ImageService(
 
 		var image = await db.Images
 			.Where(i => i.ImageId == imageId && i.Files.Any(f => !f.Missing))
-			.Select(ImageRow.FromImage)
+			.Select(ImageQuery.Response)
 			.SingleOrDefaultAsync(cancellation) ?? throw RefusedException.NotFound("Couldn't find that image.");
 		var files = await db.Files
 			.Where(f => f.ImageId == imageId)
@@ -72,12 +67,12 @@ public sealed partial class ImageService(
 		var position = query.PositionOf(image);
 		var shown = query.Shown(db.Images);
 		var next = await query.InOrder(query.Past(shown, position))
-			.Select(ImageRow.FromImage)
+			.Select(ImageQuery.Response)
 			.FirstOrDefaultAsync(cancellation);
 		var previous = await query.InOrder(query.Past(shown, position, backwards: true), backwards: true)
-			.Select(ImageRow.FromImage)
+			.Select(ImageQuery.Response)
 			.FirstOrDefaultAsync(cancellation);
-		return new ImageDetailsResponse(image.ToResponse(), files, previous?.ToResponse(), next?.ToResponse());
+		return new ImageDetailsResponse(image, files, previous, next);
 	}
 
 	public async Task<Original> OriginalAsync(string libraryId, string sha256, CancellationToken cancellation)
@@ -91,10 +86,8 @@ public sealed partial class ImageService(
 				.Select(f => f.Path)
 				.FirstOrDefaultAsync(cancellation)
 			: null;
-		string? full = path is null ? null : Path.Combine(library.Root, path);
-		return full is not null && File.Exists(full)
-			? new Original(full, Path.GetFileName(full))
-			: throw RefusedException.NotFound("Couldn't find that image's file.");
+		string full = library.FileOnDisk(path) ?? throw RefusedException.NotFound("Couldn't find that image's file.");
+		return new Original(full, ContentTypes.TryGetContentType(full, out string? known) ? known : "application/octet-stream");
 	}
 
 	public string ThumbnailPath(string libraryId, string sha256)
@@ -168,7 +161,7 @@ public sealed partial class ImageService(
 
 		if (kept > 0)
 		{
-			throw new RefusedException(StatusCodes.Status409Conflict, CouldntDelete(kept, images.Count, problems));
+			throw RefusedException.Conflict(CouldntDelete(kept, images.Count, problems));
 		}
 	}
 
@@ -180,12 +173,7 @@ public sealed partial class ImageService(
 			.Where(f => f.FileId == fileId && f.ImageId != null && !f.Missing)
 			.Select(f => f.Path)
 			.SingleOrDefaultAsync(cancellation);
-		string? full = path is null ? null : Path.Combine(library.Root, path);
-		if (full is null || !File.Exists(full))
-		{
-			throw RefusedException.NotFound("Couldn't find that file.");
-		}
-
+		string full = library.FileOnDisk(path) ?? throw RefusedException.NotFound("Couldn't find that file.");
 		await fileManager.ShowAsync(full);
 	}
 
@@ -208,7 +196,7 @@ public sealed partial class ImageService(
 		{
 			try
 			{
-				string trashed = trash.Send(Path.Combine(library.Root, file.Path));
+				string trashed = trash.Send(library.PathOf(file.Path));
 				logger.LogInformation("Moved {Path} in the library at {Root} to {Trashed}", file.Path, library.Root, trashed);
 				file.Missing = true;
 			}
@@ -254,9 +242,6 @@ public sealed partial class ImageService(
 
 	private static List<int> Chosen(IReadOnlyList<int>? ids, string action) =>
 		ids is { Count: > 0 } ? [.. ids.Distinct()] : throw new RefusedException(StatusCodes.Status400BadRequest, $"Couldn't {action} the images: choose some first.");
-
-	private static RefusedException Unreadable(string field) =>
-		new(StatusCodes.Status400BadRequest, $"The request couldn't be read ({field}).");
 
 	[GeneratedRegex("^[0-9a-f]{64}$")]
 	private static partial Regex Sha256();

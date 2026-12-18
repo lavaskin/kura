@@ -13,8 +13,6 @@ public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 {
 	private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
-	public string HomeTrash => options.Value.TrashFolderOrDefault();
-
 	public string Send(string path)
 	{
 		if (OperatingSystem.IsWindows())
@@ -28,7 +26,7 @@ public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 			throw new FileNotFoundException($"There's no file at {file}.", file);
 		}
 
-		string home = HomeTrash;
+		string home = options.Value.TrashFolderOrDefault();
 		Prepare(home);
 		string? mountPoint = Mounts.MountPointOf(Path.GetDirectoryName(file)!);
 		if (mountPoint is null || mountPoint == Mounts.MountPointOf(home))

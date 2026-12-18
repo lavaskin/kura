@@ -1,7 +1,6 @@
 using Kura.Libraries;
 using Kura.Models;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Net.Http.Headers;
 
 namespace Kura.Controllers;
@@ -12,17 +11,13 @@ public sealed class ImagesController(ImageService images) : ControllerBase
 {
 	private const string Immutable = "private, max-age=31536000, immutable";
 
-	private static readonly FileExtensionContentTypeProvider ContentTypes = new();
-
 	[HttpGet("images")]
 	public Task<ImagePageResponse> Page(
 		string libraryId,
 		[FromQuery] ImageListRequest list,
-		string? cursor,
-		int? after,
-		int? limit,
+		[FromQuery] ImagePageRequest paging,
 		CancellationToken cancellation) =>
-		images.PageAsync(libraryId, list, cursor, after, limit, cancellation);
+		images.PageAsync(libraryId, list, paging, cancellation);
 
 	[HttpGet("images/{imageId:int}")]
 	public Task<ImageDetailsResponse> Details(string libraryId, int imageId, [FromQuery] ImageListRequest list, CancellationToken cancellation) =>
@@ -47,8 +42,7 @@ public sealed class ImagesController(ImageService images) : ControllerBase
 	{
 		var original = await images.OriginalAsync(libraryId, sha256, cancellation);
 		Response.Headers[HeaderNames.CacheControl] = Immutable;
-		string contentType = ContentTypes.TryGetContentType(original.Name, out string? known) ? known : "application/octet-stream";
-		return PhysicalFile(original.Path, contentType, enableRangeProcessing: true);
+		return PhysicalFile(original.Path, original.ContentType, enableRangeProcessing: true);
 	}
 
 	[HttpGet("thumbnails/{sha256}")]
