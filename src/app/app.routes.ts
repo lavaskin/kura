@@ -1,6 +1,5 @@
 import { Routes } from '@angular/router';
-import { librarySettingsTitle } from './pages/library-settings/library-settings-title';
-import { libraryTitle } from './pages/library/library-title';
+import { librarySettingsTitle, libraryTitle } from './pages/library/library-title';
 
 export const routes: Routes = [
 	{
