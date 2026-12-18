@@ -69,8 +69,9 @@ public sealed class TaggingTests : LibraryFolderTest
 		int second = images["second.png"];
 		int huTao = (await kura.Tag(library.Id, first, "character:hu_tao")).TagId;
 
-		await kura.Imply(library.Id, "hu_tao", "series:genshin_impact");
-		await kura.Imply(library.Id, "genshin_impact", "mihoyo");
+		await kura.Imply(library.Id, huTao, "series:genshin_impact");
+		int genshinImpact = (await kura.FindTag(library.Id, "genshin_impact")).Id;
+		await kura.Imply(library.Id, genshinImpact, "mihoyo");
 		await kura.Tag(library.Id, second, "genshin_impact");
 
 		var tags = (await kura.Details(library.Id, first)).Tags;
@@ -78,7 +79,6 @@ public sealed class TaggingTests : LibraryFolderTest
 			[("genshin_impact", (TagSource?)null, "hu_tao"), ("hu_tao", TagSource.Hand, ""), ("mihoyo", null, "hu_tao")],
 			tags.Select(t => (t.Name, t.Source, string.Join(",", t.ImpliedBy))));
 		int mihoyo = tags.Single(t => t.Name == "mihoyo").Id;
-		int genshinImpact = tags.Single(t => t.Name == "genshin_impact").Id;
 		Assert.Equal(["genshin_impact", "mihoyo"], (await kura.Details(library.Id, second)).Tags.Select(t => t.Name));
 
 		string refusal = await KuraApp.Refused(
@@ -93,9 +93,9 @@ public sealed class TaggingTests : LibraryFolderTest
 
 		Assert.Equal(
 			"Couldn't add the implication: mihoyo → hu_tao → genshin_impact → mihoyo would make a loop.",
-			await KuraApp.Refused(await kura.AddImplication(library.Id, "mihoyo", "hu_tao"), HttpStatusCode.Conflict));
+			await KuraApp.Refused(await kura.AddParent(library.Id, mihoyo, "hu_tao"), HttpStatusCode.Conflict));
 
-		var removed = await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/implications/{genshinImpact}/{mihoyo}");
+		var removed = await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/tags/{genshinImpact}/parents/{mihoyo}");
 		Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
 		Assert.Equal(["genshin_impact", "hu_tao"], (await kura.Details(library.Id, first)).Tags.Select(t => t.Name));
 

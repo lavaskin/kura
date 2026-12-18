@@ -197,16 +197,37 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await db.TagAliases.Where(a => a.TagId == tagId && a.Name == alias).ExecuteDeleteAsync(cancellation);
 	}
 
-	public async Task AddImplicationAsync(string libraryId, AddImplicationRequest request, CancellationToken cancellation)
+	public Task AddParentAsync(string libraryId, int tagId, AddImplicationRequest request, CancellationToken cancellation) =>
+		AddImplicationAsync(libraryId, tagId, request.Name, (tag, parent) => new Implication(tag, parent), cancellation);
+
+	public Task AddChildAsync(string libraryId, int tagId, AddImplicationRequest request, CancellationToken cancellation) =>
+		AddImplicationAsync(libraryId, tagId, request.Name, (tag, child) => new Implication(child, tag), cancellation);
+
+	public Task RemoveParentAsync(string libraryId, int tagId, int parentId, CancellationToken cancellation) =>
+		RemoveImplicationAsync(libraryId, new Implication(tagId, parentId), cancellation);
+
+	public Task RemoveChildAsync(string libraryId, int tagId, int childId, CancellationToken cancellation) =>
+		RemoveImplicationAsync(libraryId, new Implication(childId, tagId), cancellation);
+
+	private async Task AddImplicationAsync(
+		string libraryId,
+		int tagId,
+		string? name,
+		Func<int, int, Implication> between,
+		CancellationToken cancellation)
 	{
 		const string Refusal = "Couldn't add the implication";
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tags = new LibraryTags(db, time);
-		var tag = await tags.FindOrCreateAsync(request.Tag, Refusal, cancellation);
-		var implies = await tags.FindOrCreateAsync(request.Implies, Refusal, cancellation);
-		var implication = new Implication(tag.TagId, implies.TagId);
+		if (!await db.Tags.AnyAsync(t => t.TagId == tagId, cancellation))
+		{
+			throw NotFound();
+		}
+
+		var other = await tags.FindOrCreateAsync(name, Refusal, cancellation);
+		var implication = between(tagId, other.TagId);
 		var graph = await tags.GraphAsync(cancellation);
 		if (graph.Has(implication))
 		{
@@ -219,27 +240,26 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 			throw RefusedException.Conflict($"{Refusal}: {await PathAsync(db, loop, cancellation)} would make a loop.");
 		}
 
-		var affected = await tags.ImagesGivenAsync(graph.AndImplying(tag.TagId), cancellation);
-		db.TagImplications.Add(new TagImplication { TagId = tag.TagId, ImpliedTagId = implies.TagId });
+		var affected = await tags.ImagesGivenAsync(graph.AndImplying(implication.Tag), cancellation);
+		db.TagImplications.Add(new TagImplication { TagId = implication.Tag, ImpliedTagId = implication.Implies });
 		await db.SaveChangesAsync(cancellation);
 		graph.Add(implication);
 		await tags.RecomputeImpliedAsync(graph, affected, cancellation);
 		await transaction.CommitAsync(cancellation);
 	}
 
-	public async Task RemoveImplicationAsync(string libraryId, int tagId, int impliedTagId, CancellationToken cancellation)
+	private async Task RemoveImplicationAsync(string libraryId, Implication implication, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tags = new LibraryTags(db, time);
-		var implication = new Implication(tagId, impliedTagId);
 		var graph = await tags.GraphAsync(cancellation);
 		if (graph.Has(implication))
 		{
-			var affected = await tags.ImagesGivenAsync(graph.AndImplying(tagId), cancellation);
+			var affected = await tags.ImagesGivenAsync(graph.AndImplying(implication.Tag), cancellation);
 			await db.TagImplications
-				.Where(i => i.TagId == tagId && i.ImpliedTagId == impliedTagId)
+				.Where(i => i.TagId == implication.Tag && i.ImpliedTagId == implication.Implies)
 				.ExecuteDeleteAsync(cancellation);
 			graph.Remove(implication);
 			await tags.RecomputeImpliedAsync(graph, affected, cancellation);

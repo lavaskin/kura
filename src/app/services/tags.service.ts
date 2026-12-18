@@ -63,11 +63,19 @@ export class TagsService {
 		await firstValueFrom(this.http.delete(`${libraryUrl(libraryId)}/tags/${tagId}/aliases`, { params: { name } }));
 	}
 
-	async addImplication(libraryId: string, tag: string, implies: string): Promise<void> {
-		await firstValueFrom(this.http.post(`${libraryUrl(libraryId)}/implications`, { tag, implies }));
+	async addParent(libraryId: string, tagId: number, name: string): Promise<void> {
+		await firstValueFrom(this.http.post(`${libraryUrl(libraryId)}/tags/${tagId}/parents`, { name }));
 	}
 
-	async removeImplication(libraryId: string, tagId: number, impliedTagId: number): Promise<void> {
-		await firstValueFrom(this.http.delete(`${libraryUrl(libraryId)}/implications/${tagId}/${impliedTagId}`));
+	async removeParent(libraryId: string, tagId: number, parentId: number): Promise<void> {
+		await firstValueFrom(this.http.delete(`${libraryUrl(libraryId)}/tags/${tagId}/parents/${parentId}`));
+	}
+
+	async addChild(libraryId: string, tagId: number, name: string): Promise<void> {
+		await firstValueFrom(this.http.post(`${libraryUrl(libraryId)}/tags/${tagId}/children`, { name }));
+	}
+
+	async removeChild(libraryId: string, tagId: number, childId: number): Promise<void> {
+		await firstValueFrom(this.http.delete(`${libraryUrl(libraryId)}/tags/${tagId}/children/${childId}`));
 	}
 }

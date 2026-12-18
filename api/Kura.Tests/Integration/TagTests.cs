@@ -75,8 +75,8 @@ public sealed class TagTests : LibraryFolderTest
 		int huTao = (await kura.Tag(library.Id, images["b.png"], "character:hu_tao")).TagId;
 		await kura.Tag(library.Id, images["c.png"], "hu_tao");
 		await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags/{hutao}/aliases", new AddAliasRequest("walnut"), KuraApp.Json);
-		await kura.Imply(library.Id, "hutao", "genshin_impact");
-		await kura.Imply(library.Id, "hutao_(cosplay)", "hutao");
+		await kura.Imply(library.Id, hutao, "genshin_impact");
+		Assert.Equal(HttpStatusCode.NoContent, (await kura.AddChild(library.Id, hutao, "hutao_(cosplay)")).StatusCode);
 
 		Assert.Equal(
 			"Couldn't rename hutao: there's already a tag called hu_tao.",
@@ -140,7 +140,7 @@ public sealed class TagTests : LibraryFolderTest
 		await kura.Indexed(library.Id, 1);
 		int image = (await kura.Images(library.Id)).Single().Id;
 		int huTao = (await kura.Tag(library.Id, image, "hu_tao")).TagId;
-		await kura.Imply(library.Id, "hu_tao", "genshin_impact");
+		await kura.Imply(library.Id, huTao, "genshin_impact");
 		await kura.Tag(library.Id, image, "smile");
 
 		var deleted = await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/tags/{huTao}");

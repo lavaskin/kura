@@ -66,8 +66,10 @@ The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_
 | `DELETE /api/libraries/{id}/tags/{tagId}` | Deletes a tag, taking it off its images |
 | `POST /api/libraries/{id}/tags/{tagId}/aliases` | Adds an alias (`{ "name": "hutao" }`) |
 | `DELETE /api/libraries/{id}/tags/{tagId}/aliases?name=` | Removes an alias |
-| `POST /api/libraries/{id}/implications` | Makes one tag imply another, making either if it's new (`{ "tag": "hu_tao", "implies": "genshin_impact" }`). One that would make a loop is refused, naming it |
-| `DELETE /api/libraries/{id}/implications/{tagId}/{impliedTagId}` | Removes an implication |
+| `POST /api/libraries/{id}/tags/{tagId}/parents` | Makes the tag imply another (`{ "name": "series:genshin_impact" }`), making that one if it's new. One that would make a loop is refused, naming it |
+| `DELETE /api/libraries/{id}/tags/{tagId}/parents/{parentId}` | Stops the tag implying a parent |
+| `POST /api/libraries/{id}/tags/{tagId}/children` | Makes another tag imply this one (`{ "name": "hu_tao" }`), making that one if it's new, refusing a loop the same way |
+| `DELETE /api/libraries/{id}/tags/{tagId}/children/{childId}` | Stops a child implying the tag |
 | `GET /api/libraries/{id}/snapshots` | Its snapshots' folder, how many of each kind are kept, the day the last daily snapshot failed and why (until a later one is made), and each snapshot's file name, kind, time made and size, newest first. It doesn't open the library, so an unavailable library's are listed too |
 | `GET /api/events` | A server-sent events stream of every library's status whenever it changes, which the site keeps its list of libraries from |
 

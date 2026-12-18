@@ -102,12 +102,15 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<ImageTagsResponse> Untag(string libraryId, int imageId, int tagId) =>
 		await Succeeded<ImageTagsResponse>(await Client.DeleteAsync($"/api/libraries/{libraryId}/images/{imageId}/tags/{tagId}"));
 
-	public Task<HttpResponseMessage> AddImplication(string libraryId, string tag, string implies) =>
-		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/implications", new AddImplicationRequest(tag, implies), Json);
+	public Task<HttpResponseMessage> AddParent(string libraryId, int tagId, string name) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}/parents", new AddImplicationRequest(name), Json);
 
-	public async Task Imply(string libraryId, string tag, string implies)
+	public Task<HttpResponseMessage> AddChild(string libraryId, int tagId, string name) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}/children", new AddImplicationRequest(name), Json);
+
+	public async Task Imply(string libraryId, int tagId, string parent)
 	{
-		var response = await AddImplication(libraryId, tag, implies);
+		var response = await AddParent(libraryId, tagId, parent);
 		Assert.True(response.StatusCode == HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
 	}
 

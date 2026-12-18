@@ -203,19 +203,19 @@ export class TagPage {
 	}
 
 	protected addParent(name: string): Promise<void> {
-		return this.act(this.parentError, (libraryId, tag) => this.tags.addImplication(libraryId, tag.name, name));
+		return this.act(this.parentError, (libraryId, tag) => this.tags.addParent(libraryId, tag.id, name));
 	}
 
 	protected removeParent(parent: Tag): Promise<void> {
-		return this.act(this.parentError, (libraryId, tag) => this.tags.removeImplication(libraryId, tag.id, parent.id));
+		return this.act(this.parentError, (libraryId, tag) => this.tags.removeParent(libraryId, tag.id, parent.id));
 	}
 
 	protected addChild(name: string): Promise<void> {
-		return this.act(this.childError, (libraryId, tag) => this.tags.addImplication(libraryId, name, tag.name));
+		return this.act(this.childError, (libraryId, tag) => this.tags.addChild(libraryId, tag.id, name));
 	}
 
 	protected removeChild(child: Tag): Promise<void> {
-		return this.act(this.childError, (libraryId, tag) => this.tags.removeImplication(libraryId, child.id, tag.id));
+		return this.act(this.childError, (libraryId, tag) => this.tags.removeChild(libraryId, tag.id, child.id));
 	}
 
 	protected async delete(): Promise<void> {
