@@ -106,6 +106,7 @@ Everything you can click or type in shows a focus ring when it's reached by the 
   | file | a copy of an image on disk | |
   | inbox | where new images land until they're sorted; the rest are archived | |
   | tag | a name an image is tagged with | label, keyword |
+  | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
 
 - **Errors** say what couldn't happen: "Couldn't …". The API's error bodies are written for the person using kura and shown as they are.
 - **"…" not three dots.**
