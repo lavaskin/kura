@@ -1,1 +1,15 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
 export const API = '/api';
+
+const UNREACHABLE = "Couldn't reach kura. Check that it's still running.";
+const UNEXPECTED = "Couldn't do that: something went wrong in kura.";
+
+export function apiErrorMessage(error: unknown): string {
+	if (!(error instanceof HttpErrorResponse)) return UNEXPECTED;
+	const body: unknown = error.error;
+	if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') {
+		return body.error;
+	}
+	return error.status === 0 ? UNREACHABLE : UNEXPECTED;
+}
