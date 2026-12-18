@@ -22,7 +22,11 @@ public sealed class Image
 
 	public bool DeletedBefore { get; set; }
 
+	public Rating Rating { get; set; }
+
 	public DateTime DateAdded { get; set; }
 
 	public List<LibraryFile> Files { get; } = [];
+
+	public List<ImageTag> Tags { get; } = [];
 }

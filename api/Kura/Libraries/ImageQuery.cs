@@ -33,6 +33,7 @@ public sealed class ImageQuery
 		i.DurationSeconds,
 		i.Archived,
 		i.DeletedBefore,
+		i.Rating,
 		DateTime.SpecifyKind(i.DateAdded, DateTimeKind.Utc),
 		DateTime.SpecifyKind(i.Files.Where(f => !f.Missing).Max(f => (DateTime?)f.DateModified) ?? default, DateTimeKind.Utc),
 		Path.GetFileName(i.Files.Where(f => !f.Missing).OrderBy(f => f.FileId).Select(f => f.Path).First()),

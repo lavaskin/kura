@@ -3,5 +3,6 @@ namespace Kura.Models;
 public sealed record ImageDetailsResponse(
 	ImageResponse Image,
 	IReadOnlyList<ImageFileResponse> Files,
+	IReadOnlyList<ImageTagResponse> Tags,
 	ImageResponse? Previous,
 	ImageResponse? Next);

@@ -64,7 +64,7 @@ public sealed class BrowsingTests : LibraryFolderTest
 
 		var archiving = await kura.Client.PatchAsJsonAsync(
 			$"/api/libraries/{library.Id}/images",
-			new ChangeImagesRequest([images["still.png"].Id, images["clip.mp4"].Id], Archived: true));
+			new ChangeImagesRequest([images["still.png"].Id, images["clip.mp4"].Id], Archived: true, Rating: null));
 
 		Assert.Equal(HttpStatusCode.NoContent, archiving.StatusCode);
 		Assert.Equal(["clip.mp4"], Names(await kura.Images(library.Id, "&media=video")));
@@ -73,7 +73,7 @@ public sealed class BrowsingTests : LibraryFolderTest
 		Assert.Equal(["clip.mp4", "still.png"], Names(await kura.Images(library.Id, "&archived=true")));
 		Assert.Equal(["still.png"], Names(await kura.Images(library.Id, "&archived=true&media=image")));
 
-		var nothingChosen = await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}/images", new ChangeImagesRequest([], Archived: true));
+		var nothingChosen = await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}/images", new ChangeImagesRequest([], Archived: true, Rating: null));
 		Assert.Equal(HttpStatusCode.BadRequest, nothingChosen.StatusCode);
 		Assert.False(string.IsNullOrWhiteSpace((await nothingChosen.Content.ReadFromJsonAsync<ErrorResponse>())?.Error));
 		var unknownSort = await kura.Client.GetAsync($"/api/libraries/{library.Id}/images?sort=sideways");
