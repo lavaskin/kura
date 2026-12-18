@@ -7,7 +7,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 ### Added
 
 - Add a folder as a library, and kura indexes every image, animation and video in it (#3).
-- Remove a library from kura without losing what kura knows about it: adding the folder again picks it up (#3).
+- Remove a library from kura, after confirming, without losing what kura knows about it: adding the folder again picks it up (#3, #32).
 - kura keeps each library up to date as files are added, moved or deleted, and lists the files it can't read (#3).
 - A library whose folder or disk has gone says so, and opens again once it's back (#3).
 - A library's page shows its images newest first, and the top bar switches between libraries and shows indexing progress (#3).

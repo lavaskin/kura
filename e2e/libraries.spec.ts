@@ -59,13 +59,19 @@ test('an open page keeps up with the library after kura restarts, though the eve
 	await expect(page.getByRole('img', { name: 'after-restart.png' })).toBeVisible({ timeout: 20_000 });
 });
 
-test('removing a library takes it off kura and leaves its .kura folder in place', async ({ page, kura }) => {
+test('removing a library asks first, then takes it off kura and leaves its .kura folder in place', async ({ page, kura }) => {
 	const folder = await kura.folder('scans');
 	await kura.image(folder, 'receipt.png', 'white');
 	expect((await page.request.post('/api/libraries', { data: { path: folder } })).status()).toBe(201);
 	await page.goto('/');
 
 	await page.getByRole('button', { name: 'Remove scans from kura' }).click();
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+	await expect(page.getByRole('alertdialog')).toHaveCount(0);
+	await expect(page.getByRole('link', { name: /scans/ })).toBeVisible();
+
+	await page.getByRole('button', { name: 'Remove scans from kura' }).click();
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
 
 	await expect(page.getByRole('heading', { name: 'No libraries yet' })).toBeVisible();
 	await page.getByRole('banner').getByRole('button', { name: 'Libraries' }).click();
