@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Kura.Migrations
 {
     [DbContext(typeof(LibraryDb))]
-    [Migration("20261218050358_ImagesAndFiles")]
+    [Migration("20261218055906_ImagesAndFiles")]
     partial class ImagesAndFiles
     {
         /// <inheritdoc />
@@ -85,6 +85,9 @@ namespace Kura.Migrations
 
                     b.Property<string>("Problem")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("ProblemInFile")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long>("Size")
                         .HasColumnType("INTEGER");

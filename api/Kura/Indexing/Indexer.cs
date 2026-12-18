@@ -116,7 +116,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		await db.Database.ExecuteSqlRawAsync("PRAGMA synchronous=NORMAL;", cancellation);
 
 		var known = await db.Files.AsNoTracking()
-			.Select(f => new KnownFile(f.FileId, f.Path, f.Size, f.DateModified, f.Missing, f.Problem, f.Image == null ? null : f.Image.Sha256))
+			.Select(f => new KnownFile(f.FileId, f.Path, f.Size, f.DateModified, f.Missing, f.Problem, f.ProblemInFile, f.Image == null ? null : f.Image.Sha256))
 			.ToDictionaryAsync(f => f.Path, StringComparer.Ordinal, cancellation);
 		var onDisk = full ? FolderScan.All(root) : FolderScan.Paths(root, paths);
 
@@ -166,7 +166,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		|| known.Missing
 		|| known.Size != file.Size
 		|| known.DateModified != file.Modified
-		|| (full && known.Problem is not null)
+		|| (full && known.Problem is not null && !known.ProblemInFile)
 		|| (full && known.Sha256 is not null && !library.Thumbnails.Exists(known.Sha256));
 
 	private static async Task MarkGoneAsync(LibraryDb db, List<int> gone, CancellationToken cancellation)
@@ -223,6 +223,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			file ??= db.Files.Add(new LibraryFile { Path = reading.File.Path }).Entity;
 			file.ImageId = null;
 			file.Problem = reading.Problem;
+			file.ProblemInFile = reading.ProblemInFile;
 		}
 		else
 		{
@@ -250,6 +251,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			file.Path = reading.File.Path;
 			file.Image = image;
 			file.Problem = null;
+			file.ProblemInFile = false;
 			knownHashes.TryAdd(hashes.Sha256, true);
 		}
 
@@ -271,5 +273,5 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		}
 	}
 
-	private sealed record KnownFile(int FileId, string Path, long Size, DateTime DateModified, bool Missing, string? Problem, string? Sha256);
+	private sealed record KnownFile(int FileId, string Path, long Size, DateTime DateModified, bool Missing, string? Problem, bool ProblemInFile, string? Sha256);
 }

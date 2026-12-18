@@ -5,7 +5,7 @@ namespace Kura.Indexing;
 
 public sealed record MediaInfo(int Width, int Height, MediaType MediaType, double? DurationSeconds);
 
-public sealed record FileReading(DiskFile File, FileHashes? Hashes, MediaInfo? Media, string? Problem);
+public sealed record FileReading(DiskFile File, FileHashes? Hashes, MediaInfo? Media, string? Problem, bool ProblemInFile = false);
 
 public sealed class MediaReader
 {
@@ -39,7 +39,7 @@ public sealed class MediaReader
 		{
 			if (file.Size == 0)
 			{
-				return Unreadable(file, Empty);
+				return Unreadable(file, Empty, inFile: true);
 			}
 
 			var hashes = Hashes.Of(path);
@@ -59,30 +59,30 @@ public sealed class MediaReader
 		catch (UnreadableException e)
 		{
 			_logger.LogInformation("Couldn't read {Path}: {Detail}", path, e.Message);
-			return Unreadable(file, e.Reason);
+			return Unreadable(file, e.Reason, e.InFile);
 		}
 		catch (VipsException e)
 		{
 			_logger.LogInformation("Couldn't read {Path}: {Detail}", path, e.Message.Trim());
-			return Unreadable(file, UnreadableException.CutOffOrCorrupt);
+			return Unreadable(file, UnreadableException.CutOffOrCorrupt, inFile: true);
 		}
 		catch (UnauthorizedAccessException)
 		{
-			return Unreadable(file, NotAllowed);
+			return Unreadable(file, NotAllowed, inFile: false);
 		}
 		catch (IOException e)
 		{
 			_logger.LogInformation("Couldn't read {Path}: {Detail}", path, e.Message);
-			return Unreadable(file, DiskError);
+			return Unreadable(file, DiskError, inFile: false);
 		}
 		catch (Exception e)
 		{
 			_logger.LogError(e, "Couldn't read {Path}", path);
-			return Unreadable(file, Unexpected);
+			return Unreadable(file, Unexpected, inFile: false);
 		}
 	}
 
-	private static FileReading Unreadable(DiskFile file, string reason) => new(file, null, null, reason);
+	private static FileReading Unreadable(DiskFile file, string reason, bool inFile) => new(file, null, null, reason, inFile);
 
 	private static MediaInfo ReadImage(string path, string sha256, Thumbnails thumbnails)
 	{

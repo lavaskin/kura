@@ -23,7 +23,7 @@ public sealed class Ffmpeg
 		using var json = JsonDocument.Parse(output);
 		if (!json.RootElement.TryGetProperty("streams", out var streams) || streams.GetArrayLength() == 0)
 		{
-			throw new UnreadableException(NoVideo);
+			throw new UnreadableException(NoVideo, inFile: true);
 		}
 
 		var stream = streams[0];
@@ -31,7 +31,7 @@ public sealed class Ffmpeg
 		int height = stream.TryGetProperty("height", out var h) ? h.GetInt32() : 0;
 		if (width <= 0 || height <= 0)
 		{
-			throw new UnreadableException(NoVideo);
+			throw new UnreadableException(NoVideo, inFile: true);
 		}
 
 		bool turned = Math.Abs(Rotation(stream)) % 180 == 90;
@@ -46,7 +46,7 @@ public sealed class Ffmpeg
 			frame = Run("ffmpeg", FrameArguments(path, 0));
 		}
 
-		return frame.Length > 0 ? frame : throw new UnreadableException(UnreadableException.CutOffOrCorrupt, $"ffmpeg found no frame in {path}");
+		return frame.Length > 0 ? frame : throw UnreadableException.Corrupt($"ffmpeg found no frame in {path}");
 	}
 
 	private static string[] FrameArguments(string path, double atSeconds) =>
@@ -96,11 +96,11 @@ public sealed class Ffmpeg
 		Process process;
 		try
 		{
-			process = Process.Start(start) ?? throw new UnreadableException(Missing);
+			process = Process.Start(start) ?? throw new UnreadableException(Missing, inFile: false);
 		}
 		catch (Win32Exception)
 		{
-			throw new UnreadableException(Missing);
+			throw new UnreadableException(Missing, inFile: false);
 		}
 
 		using (process)
@@ -111,13 +111,13 @@ public sealed class Ffmpeg
 			if (!process.WaitForExit(Timeout))
 			{
 				process.Kill(entireProcessTree: true);
-				throw new UnreadableException("ffmpeg took too long to read the file.");
+				throw new UnreadableException("ffmpeg took too long to read the file.", inFile: false);
 			}
 
 			copying.Wait();
 			if (process.ExitCode != 0)
 			{
-				throw new UnreadableException(UnreadableException.CutOffOrCorrupt, $"{tool} exited with {process.ExitCode}: {errors.Result.Trim()}");
+				throw UnreadableException.Corrupt($"{tool} exited with {process.ExitCode}: {errors.Result.Trim()}");
 			}
 
 			return output.ToArray();

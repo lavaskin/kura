@@ -10,7 +10,7 @@ import { HlmProgressImports } from '@spartan-ng/helm/progress';
 	host: { class: 'flex items-center gap-3' },
 	template: `
 		<span class="text-xs text-muted-foreground">
-			{{ indexing().paused ? 'Paused at' : 'Indexing' }} {{ indexing().done | number }} of {{ indexing().found | number }} files
+			{{ indexing().paused ? 'Indexing paused at' : 'Indexing' }} {{ indexing().done | number }} of {{ indexing().found | number }} files
 		</span>
 		<hlm-progress class="w-32" [value]="indexing().done" [max]="indexing().found" aria-label="Indexing">
 			<hlm-progress-indicator />

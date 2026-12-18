@@ -23,4 +23,21 @@ public sealed class UnreadableFileTests : LibraryFolderTest
 		Assert.Equal(["empty.webp", "garbage.jpg"], (await kura.Unreadable(library.Id)).Select(f => f.Path));
 		Assert.True(File.Exists(cutOff));
 	}
+
+	[Fact]
+	public async Task A_cut_off_or_corrupt_file_is_read_again_only_when_it_changes_regression_a_corrupt_file_showed_as_indexing_every_time_kura_started()
+	{
+		TestMedia.Garbage(LibraryFolder, "garbage.jpg");
+		var first = Start();
+		var library = await first.AddLibrary(LibraryFolder);
+		await KuraApp.Eventually(() => first.Library(library.Id), l => l is { Indexing: null, UnreadableCount: 1 }, "the unreadable file");
+		await StopAsync(first);
+		string added = TestMedia.Image(LibraryFolder, "added.png", 1);
+		File.SetLastWriteTimeUtc(added, File.GetLastWriteTimeUtc(added).AddMinutes(-1));
+		var second = Start(pauseCommand: "true");
+
+		var waiting = await KuraApp.Eventually(() => second.Library(library.Id), l => l.Indexing?.Paused == true, "indexing to pause");
+
+		Assert.Equal(1, waiting.Indexing!.Found);
+	}
 }

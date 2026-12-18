@@ -42,7 +42,8 @@ namespace Kura.Migrations
                     Size = table.Column<long>(type: "INTEGER", nullable: false),
                     DateModified = table.Column<DateTime>(type: "TEXT", nullable: false),
                     Missing = table.Column<bool>(type: "INTEGER", nullable: false),
-                    Problem = table.Column<string>(type: "TEXT", nullable: true)
+                    Problem = table.Column<string>(type: "TEXT", nullable: true),
+                    ProblemInFile = table.Column<bool>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
