@@ -36,7 +36,7 @@ The theme is `src/theme.css` (sizes) and the tokens in `src/styles.css` (colours
 | `--popover` | `bg-popover` | Menus, popovers and dialogs, a step lighter than a card |
 | `--muted` | `bg-muted` | Quiet surfaces: a placeholder, a chip, an icon's tile |
 | `--muted-foreground` | `text-muted-foreground` | Secondary text: hints, counts, the version |
-| `--primary` | `bg-primary`, `text-primary` | kura's pink: see [Colour](#colour) |
+| `--primary` | `bg-primary`, `text-primary` | kura's pastel red: see [Colour](#colour) |
 | `--secondary`, `--accent` | `bg-secondary`, `bg-accent` | spartan's own: a secondary button, a hovered row |
 | `--destructive` | `text-destructive`, `bg-destructive` | Errors and deleting |
 | `--border` | `border` (any side) | Every border and divider |
@@ -53,14 +53,14 @@ The theme is `src/theme.css` (sizes) and the tokens in `src/styles.css` (colours
 | `text-xs` (0.75rem) | Counts, metadata, the version, keyboard hints |
 | `text-sm` (0.875rem) | Most UI: buttons, fields, menus, lists, descriptions |
 | `text-base` (1rem) | Reading text: a dialog's message, a long description |
-| `text-lg` (1.125rem) | The wordmark, and empty states' and dialogs' titles |
+| `text-lg` (1.125rem) | Empty states' and dialogs' titles |
 | `text-title` (1.5rem) | A page's title |
 
-No other sizes, and no bracket ones. Weights: 400 for text, 500 for spartan's titles and buttons, 600 for emphasis and the wordmark.
+No other sizes, and no bracket ones. Weights: 400 for text, 500 for spartan's titles and buttons, 600 for emphasis. kura has no wordmark: the top bar shows its mark instead ([Spacing and layout](#spacing-and-layout)).
 
 ## Spacing and layout
 
-- **The top bar** is `h-14`, with `px-4` and a bottom border, on every page.
+- **The top bar** is `h-14`, with `px-4` and a bottom border, on every page. At its left is kura's mark as the link home: the kanji 蔵 (kura, a storehouse) in dark red on a pastel red tile, `public/favicon.svg` (the tab's icon too) at `size-8`, with `alt="kura"`.
 - **Spacing is Tailwind's scale** (`gap-2`, `p-4`): no bracket sizes. Between blocks on a page, `gap-6`; inside a panel, `gap-4`; between a label and its field, `gap-2`.
 - **kura is a desktop tool:** it's built for a window 1,280px wide and up, and nothing scrolls sideways at that width. A phone layout comes with using kura from other devices.
 
@@ -68,9 +68,10 @@ No other sizes, and no bracket ones. Weights: 400 for text, 500 for spartan's ti
 
 Colour only where it means something.
 
-- **Primary (pink) is for what you can click as the main action and what's selected or in progress:** the main button on a page or dialog, a selected image or tag, a progress bar, the focus ring.
-- **Destructive (red) is the only status colour:** errors, and actions that delete.
-- **Everything else is the surfaces and text above.** No decorative tints, gradients or per-card colours. Tag categories get colours of their own when tags arrive, listed here.
+- **Primary (pastel red) is for what you can click as the main action and what's selected or in progress:** the main button on a page or dialog, a selected image or tag, a progress bar, the focus ring.
+- **Destructive (a strong red) is the only status colour:** errors, and actions that delete. It's deeper and more saturated than primary, so a main button and a delete button are told apart at a glance.
+- **Everything else is the surfaces and text above,** greys with primary's hue at a very low chroma, so they read as a warm charcoal beside it rather than a blue-grey. No decorative tints, gradients or per-card colours. Tag categories get colours of their own when tags arrive, listed here.
+- **Contrast:** text in primary or destructive keeps at least 4.5:1 on the page and on a card, and so does `primary-foreground` on primary. Check a new value for any of them against both.
 
 ## Components
 
