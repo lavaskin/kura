@@ -41,12 +41,14 @@ public sealed class ImageQuery
 
 	private readonly MediaType[] _media;
 	private readonly bool? _archived;
+	private readonly int? _tag;
 	private readonly SortKey _key;
 
 	public ImageQuery(ImageListRequest request)
 	{
 		_media = request.Media?.Distinct().ToArray() ?? [];
 		_archived = request.Archived;
+		_tag = request.Tag;
 		int seed = request.Seed ?? 0;
 		_key = (request.Sort ?? ImageSort.Newest) switch
 		{
@@ -83,6 +85,11 @@ public sealed class ImageQuery
 		if (_archived is { } archived)
 		{
 			shown = shown.Where(i => i.Archived == archived);
+		}
+
+		if (_tag is { } tag)
+		{
+			shown = shown.Where(i => i.Tags.Any(t => t.TagId == tag));
 		}
 
 		return shown;

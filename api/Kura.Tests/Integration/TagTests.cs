@@ -34,6 +34,8 @@ public sealed class TagTests : LibraryFolderTest
 		Assert.Equal(["hu_tao", "long_hair", "minah"], (await kura.Tags(library.Id, "sort=name")).Tags.Select(t => t.Name));
 		Assert.Equal(["minah"], (await kura.Tags(library.Id, "category=artist")).Tags.Select(t => t.Name));
 		Assert.Equal(["hu_tao"], (await kura.Tags(library.Id, "search=UTA")).Tags.Select(t => t.Name));
+		var longHair = await kura.FindTag(library.Id, "long_hair");
+		Assert.Equal(["1.png", "2.png"], (await kura.Images(library.Id, $"&tag={longHair.Id}")).Select(i => i.FileName).Order());
 		var page = await kura.Tags(library.Id, "offset=1&limit=1");
 		Assert.Equal(["long_hair"], page.Tags.Select(t => t.Name));
 		Assert.Equal(3, page.Total);
