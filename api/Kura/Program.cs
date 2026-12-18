@@ -1,4 +1,5 @@
 using Kura.Http;
+using Kura.Models;
 using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);

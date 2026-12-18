@@ -1,3 +1,4 @@
+using Kura.Models;
 using Microsoft.Net.Http.Headers;
 
 namespace Kura.Http;
@@ -10,16 +11,7 @@ public static class Site
 
 	public static WebApplication UseSite(this WebApplication app)
 	{
-		app.UseStaticFiles(new StaticFileOptions
-		{
-			OnPrepareResponse = context =>
-			{
-				if (context.File.Name == IndexFile)
-				{
-					context.Context.Response.Headers[HeaderNames.CacheControl] = "no-cache";
-				}
-			},
-		});
+		app.UseStaticFiles(SiteFiles());
 		return app;
 	}
 
@@ -31,10 +23,18 @@ public static class Site
 
 	public static WebApplication MapSiteFallback(this WebApplication app)
 	{
-		app.MapFallbackToFile(IndexFile, new StaticFileOptions
-		{
-			OnPrepareResponse = context => context.Context.Response.Headers[HeaderNames.CacheControl] = "no-cache",
-		});
+		app.MapFallbackToFile(IndexFile, SiteFiles());
 		return app;
 	}
+
+	private static StaticFileOptions SiteFiles() => new()
+	{
+		OnPrepareResponse = context =>
+		{
+			if (context.File.Name == IndexFile)
+			{
+				context.Context.Response.Headers[HeaderNames.CacheControl] = "no-cache";
+			}
+		},
+	};
 }

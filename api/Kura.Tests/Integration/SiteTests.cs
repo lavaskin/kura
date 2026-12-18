@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Kura.Http;
 using Kura.Models;
 
 namespace Kura.Tests.Integration;
@@ -27,6 +26,15 @@ public sealed class SiteTests(KuraFactory factory) : IClassFixture<KuraFactory>
 
 		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 		Assert.Contains(KuraFactory.IndexMarker, await response.Content.ReadAsStringAsync());
+		Assert.True(response.Headers.CacheControl?.NoCache);
+	}
+
+	[Fact]
+	public async Task Index_html_asked_for_by_name_is_never_cached_either_so_a_tab_picks_up_a_new_release()
+	{
+		var response = await _client.GetAsync("/index.html");
+
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 		Assert.True(response.Headers.CacheControl?.NoCache);
 	}
 
