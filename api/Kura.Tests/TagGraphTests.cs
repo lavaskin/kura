@@ -22,6 +22,18 @@ public sealed class TagGraphTests
 	}
 
 	[Fact]
+	public void Each_implied_tag_knows_which_of_the_given_tags_imply_it()
+	{
+		var graph = new TagGraph([new(HuTao, GenshinImpact), new(GenshinImpact, Mihoyo), new(Hutao, GenshinImpact), new(Bikini, Swimsuit)]);
+
+		var implying = graph.Implying([HuTao, Hutao, Mihoyo]);
+
+		Assert.Equal([HuTao, Hutao], implying[GenshinImpact].Order());
+		Assert.Equal([HuTao, Hutao], implying[Mihoyo].Order());
+		Assert.Empty(implying[Swimsuit]);
+	}
+
+	[Fact]
 	public void The_tags_a_change_reaches_are_the_tag_and_everything_implying_it() =>
 		Assert.Equal(
 			[HuTao, GenshinImpact, Hutao],

@@ -1,5 +1,4 @@
 using Kura.Data;
-using Kura.Http;
 using Kura.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,23 +36,16 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		await db.Tags.SingleOrDefaultAsync(t => t.Name == name, cancellation)
 		?? await db.TagAliases.Where(a => a.Name == name).Select(a => a.Tag).SingleOrDefaultAsync(cancellation);
 
+	public Tag Add(string name, TagCategory category) =>
+		db.Tags.Add(new Tag { Name = name, Category = category, DateAdded = time.GetUtcNow().UtcDateTime }).Entity;
+
 	public async Task<Tag> FindOrCreateAsync(string? typed, string refusal, CancellationToken cancellation)
 	{
 		var (name, category) = TagNames.Parse(typed);
-		if (TagNames.WhyNot(name) is { } why)
-		{
-			throw new RefusedException(StatusCodes.Status400BadRequest, $"{refusal}: {why}");
-		}
-
-		var tag = await FindAsync(name, cancellation);
+		var tag = await FindAsync(TagNames.Required(name, refusal), cancellation);
 		if (tag is null)
 		{
-			tag = db.Tags.Add(new Tag
-			{
-				Name = name,
-				Category = category ?? TagCategory.General,
-				DateAdded = time.GetUtcNow().UtcDateTime,
-			}).Entity;
+			tag = Add(name, category ?? TagCategory.General);
 			await db.SaveChangesAsync(cancellation);
 		}
 
@@ -127,38 +119,25 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 	{
 		var rows = await db.ImageTags
 			.Where(t => t.ImageId == imageId)
-			.Select(t => new
-			{
-				t.TagId,
-				t.Tag!.Name,
-				t.Tag.Category,
-				t.Source,
-				t.Implied,
-				Count = db.ImageTags.Count(shown => shown.TagId == t.TagId && shown.Image!.Files.Any(f => !f.Missing)),
-			})
+			.Select(t => new { t.TagId, t.Source, t.Implied })
 			.ToListAsync(cancellation);
-		var graph = rows.Any(r => r.Implied) ? await GraphAsync(cancellation) : null;
-		var given = rows.Where(r => r.Source != null).Select(r => new GivenTag(r.TagId, r.Name)).ToList();
+		var ids = rows.Select(r => r.TagId).ToList();
+		var tags = await Responses(db.Tags.Where(t => ids.Contains(t.TagId))).ToDictionaryAsync(t => t.Id, cancellation);
+		var graph = rows.Any(r => r.Implied) ? await GraphAsync(cancellation) : new TagGraph([]);
+		var implying = graph.Implying(rows.Where(r => r.Source != null).Select(r => r.TagId));
 		return
 		[
 			.. rows
-				.OrderBy(r => r.Category)
-				.ThenBy(r => r.Name, StringComparer.Ordinal)
-				.Select(r => new ImageTagResponse(
-					r.TagId,
-					r.Name,
-					r.Category,
-					r.Count,
-					r.Source,
-					r.Implied && graph is not null ? Implying(graph, given, r.TagId) : [])),
+				.Select(r => (Row: r, Tag: tags[r.TagId]))
+				.OrderBy(t => t.Tag.Category)
+				.ThenBy(t => t.Tag.Name, StringComparer.Ordinal)
+				.Select(t => new ImageTagResponse(
+					t.Tag.Id,
+					t.Tag.Name,
+					t.Tag.Category,
+					t.Tag.Count,
+					t.Row.Source,
+					t.Row.Implied ? [.. implying[t.Tag.Id].Select(id => tags[id].Name).Order(StringComparer.Ordinal)] : [])),
 		];
 	}
-
-	public static IReadOnlyList<string> Implying(TagGraph graph, IEnumerable<GivenTag> given, int tag) =>
-		[.. given.Where(g => graph.ImpliedBy([g.TagId]).Contains(tag)).Select(g => g.Name).Order(StringComparer.Ordinal)];
-
-	public static string Listed(IReadOnlyList<string> names) =>
-		names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 }
-
-public sealed record GivenTag(int TagId, string Name);

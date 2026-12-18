@@ -90,27 +90,18 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 	{
 		const string Refusal = "Couldn't make the tag";
 		var (name, typedCategory) = TagNames.Parse(request.Name);
-		if (TagNames.WhyNot(name) is { } why)
-		{
-			throw new RefusedException(StatusCodes.Status400BadRequest, $"{Refusal}: {why}");
-		}
+		TagNames.Required(name, Refusal);
 
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-		if (await new LibraryTags(db, time).FindAsync(name, cancellation) is { } taken)
+		var tags = new LibraryTags(db, time);
+		if (await tags.FindAsync(name, cancellation) is { } taken)
 		{
-			throw RefusedException.Conflict(taken.Name == name
-				? $"{Refusal}: there's already a tag called {name}."
-				: $"{Refusal}: {name} is an alias of {taken.Name}.");
+			throw RefusedException.Conflict($"{Refusal}: {Taken(name, taken)}");
 		}
 
-		var tag = db.Tags.Add(new Tag
-		{
-			Name = name,
-			Category = typedCategory ?? request.Category ?? TagCategory.General,
-			DateAdded = time.GetUtcNow().UtcDateTime,
-		}).Entity;
+		var tag = tags.Add(name, typedCategory ?? request.Category ?? TagCategory.General);
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
 		return new TagResponse(tag.TagId, tag.Name, tag.Category, 0);
@@ -173,10 +164,10 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tag = await db.Tags.SingleOrDefaultAsync(t => t.TagId == tagId, cancellation) ?? throw NotFound();
 		const string Refusal = "Couldn't add the alias";
-		string name = TagNames.Normalise(request.Name);
-		if ((TagNames.WhyNot(name) ?? (name == tag.Name ? $"{name} is the tag's own name." : null)) is { } why)
+		string name = TagNames.Required(TagNames.Normalise(request.Name), Refusal);
+		if (name == tag.Name)
 		{
-			throw new RefusedException(StatusCodes.Status400BadRequest, $"{Refusal}: {why}");
+			throw RefusedException.BadRequest($"{Refusal}: {name} is the tag's own name.");
 		}
 
 		if (await db.Tags.AnyAsync(t => t.Name == name, cancellation))
@@ -260,11 +251,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 	private async Task<Tag> RenameAsync(LibraryDb db, LibraryTags tags, Tag tag, string name, bool merge, CancellationToken cancellation)
 	{
 		string refusal = $"Couldn't rename {tag.Name}";
-		if (TagNames.WhyNot(name) is { } why)
-		{
-			throw new RefusedException(StatusCodes.Status400BadRequest, $"{refusal}: {why}");
-		}
-
+		TagNames.Required(name, refusal);
 		if (name == tag.Name)
 		{
 			return tag;
@@ -280,9 +267,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 
 		if (!merge)
 		{
-			throw RefusedException.Conflict(other.Name == name
-				? $"{refusal}: there's already a tag called {name}."
-				: $"{refusal}: {name} is an alias of {other.Name}.");
+			throw RefusedException.Conflict($"{refusal}: {Taken(name, other)}");
 		}
 
 		await MergeAsync(db, tags, tag, other, cancellation);
@@ -327,6 +312,9 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await db.SaveChangesAsync(cancellation);
 		await tags.RecomputeImpliedAsync(merging.Graph, affected, cancellation);
 	}
+
+	private static string Taken(string name, Tag taken) =>
+		taken.Name == name ? $"there's already a tag called {name}." : $"{name} is an alias of {taken.Name}.";
 
 	private static TagSource? Stronger(TagSource? kept, TagSource? moved) =>
 		kept == TagSource.Hand || moved == TagSource.Hand ? TagSource.Hand : kept ?? moved;

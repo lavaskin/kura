@@ -39,7 +39,7 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 			if (row.Source is null && await ImplyingAsync(db, graph, imageId, tagId, cancellation) is { Count: > 0 } implying)
 			{
 				throw RefusedException.Conflict(
-					$"Couldn't remove {row.Tag!.Name}: {LibraryTags.Listed(implying)} {(implying.Count == 1 ? "implies" : "imply")} it.");
+					$"Couldn't remove {row.Tag!.Name}: {Listed(implying)} {(implying.Count == 1 ? "implies" : "imply")} it.");
 			}
 
 			row.Source = null;
@@ -60,10 +60,14 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 	{
 		var given = await db.ImageTags
 			.Where(t => t.ImageId == imageId && t.Source != null)
-			.Select(t => new GivenTag(t.TagId, t.Tag!.Name))
+			.Select(t => new { t.TagId, t.Tag!.Name })
 			.ToListAsync(cancellation);
-		return LibraryTags.Implying(graph, given, tagId);
+		var implying = graph.Implying(given.Select(g => g.TagId))[tagId].ToHashSet();
+		return [.. given.Where(g => implying.Contains(g.TagId)).Select(g => g.Name).Order(StringComparer.Ordinal)];
 	}
+
+	private static string Listed(IReadOnlyList<string> names) =>
+		names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
 	private static async Task RefuseUnlessImageAsync(LibraryDb db, int imageId, CancellationToken cancellation)
 	{

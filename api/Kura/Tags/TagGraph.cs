@@ -50,6 +50,11 @@ public sealed class TagGraph
 
 	public HashSet<int> ImpliedBy(IEnumerable<int> tags) => Reachable(_parents, tags);
 
+	public ILookup<int, int> Implying(IEnumerable<int> given) =>
+		given
+			.SelectMany(tag => ImpliedBy([tag]).Select(implied => (Implied: implied, By: tag)))
+			.ToLookup(pair => pair.Implied, pair => pair.By);
+
 	public HashSet<int> AndImplying(int tag)
 	{
 		var tags = Reachable(_children, [tag]);

@@ -250,7 +250,7 @@ public sealed partial class ImageService(
 	}
 
 	private static List<int> Chosen(IReadOnlyList<int>? ids, string action) =>
-		ids is { Count: > 0 } ? [.. ids.Distinct()] : throw new RefusedException(StatusCodes.Status400BadRequest, $"Couldn't {action} the images: choose some first.");
+		ids is { Count: > 0 } ? [.. ids.Distinct()] : throw RefusedException.BadRequest($"Couldn't {action} the images: choose some first.");
 
 	[GeneratedRegex("^[0-9a-f]{64}$")]
 	private static partial Regex Sha256();

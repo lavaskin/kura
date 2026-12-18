@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Kura.Data;
+using Kura.Http;
 
 namespace Kura.Tags;
 
@@ -31,6 +32,9 @@ public static partial class TagNames
 			? new TypedTag(Normalise(text[(colon + 1)..]), category)
 			: new TypedTag(Normalise(text), null);
 	}
+
+	public static string Required(string name, string refusal) =>
+		WhyNot(name) is { } why ? throw RefusedException.BadRequest($"{refusal}: {why}") : name;
 
 	public static string? WhyNot(string name) =>
 		name.Length == 0 ? "a tag needs a name."
