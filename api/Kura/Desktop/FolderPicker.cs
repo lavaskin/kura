@@ -11,7 +11,6 @@ public sealed class FolderPicker(IConfiguration configuration, ILogger<FolderPic
 	private const string Portal = "org.freedesktop.portal.Desktop";
 	private const string PortalPath = "/org/freedesktop/portal/desktop";
 	private const string RequestInterface = "org.freedesktop.portal.Request";
-	private const string LocalFile = "file://";
 	private const uint Chosen = 0;
 	private const uint Cancelled = 1;
 
@@ -88,11 +87,8 @@ public sealed class FolderPicker(IConfiguration configuration, ILogger<FolderPic
 		};
 	}
 
-	private static string? StartIn(string? from)
-	{
-		string folder = FolderPaths.ExpandHome(from?.Trim() ?? "", FolderPaths.Home);
-		return Path.IsPathFullyQualified(folder) && Directory.Exists(folder) ? folder : null;
-	}
+	private static string? StartIn(string? from) =>
+		FolderPaths.FromTyped(from ?? "") is { } folder && Directory.Exists(folder) ? folder : null;
 
 	private static MessageBuffer OpenFile(DBusConnection connection, string token, string? startIn)
 	{
@@ -147,9 +143,8 @@ public sealed class FolderPicker(IConfiguration configuration, ILogger<FolderPic
 		return writer.CreateMessage();
 	}
 
-	private static string PathFrom(string uri) => uri.StartsWith($"{LocalFile}/", StringComparison.Ordinal)
-		? Uri.UnescapeDataString(uri[LocalFile.Length..])
-		: throw Refused($"Couldn't use that folder: kura can only add a folder on this machine, not {uri}.");
+	private static string PathFrom(string uri) => FolderPaths.FromFileUri(uri)
+		?? throw Refused($"Couldn't use that folder: kura can only add a folder on this machine, not {uri}.");
 
 	private static RefusedException CouldntOpen(string reason) => Refused($"Couldn't open a folder picker: {reason}");
 

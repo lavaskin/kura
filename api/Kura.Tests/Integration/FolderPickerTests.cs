@@ -4,26 +4,13 @@ using Kura.Models;
 
 namespace Kura.Tests.Integration;
 
-public sealed class FolderPickerTests : IAsyncLifetime
+public sealed class FolderPickerTests : LibraryFolderTest, IDisposable
 {
 	private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
 	private readonly SessionBus _bus = new();
-	private readonly TempFolder _folders = new();
-	private readonly List<KuraApp> _apps = [];
 
-	public Task InitializeAsync() => Task.CompletedTask;
-
-	public async Task DisposeAsync()
-	{
-		foreach (var app in _apps)
-		{
-			await app.DisposeAsync();
-		}
-
-		_bus.Dispose();
-		_folders.Dispose();
-	}
+	public void Dispose() => _bus.Dispose();
 
 	[Fact]
 	public async Task A_folder_chosen_comes_back_as_its_path_and_the_picker_starts_in_the_folder_given()
@@ -31,9 +18,9 @@ public sealed class FolderPickerTests : IAsyncLifetime
 		string from = Folder("Pictures");
 		string chosen = Folder("Pictures/My #1 pics? 蔵");
 		using var portal = await StandInPortal.StartAsync(_bus);
-		portal.Answer = new PickerAnswer(0, FileUri(chosen));
+		portal.Answer = new PickerAnswer(0, $"{FolderPaths.FileUri(from)}/My%20%231%20pics%3F%20%E8%94%B5");
 
-		var response = await Choose(Start(_bus.Address), from);
+		var response = await Choose(Start(sessionBus: _bus.Address), from);
 
 		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 		Assert.Equal(chosen, (await response.Content.ReadFromJsonAsync<ChosenFolderResponse>(KuraApp.Json))!.Path);
@@ -46,7 +33,7 @@ public sealed class FolderPickerTests : IAsyncLifetime
 		using var portal = await StandInPortal.StartAsync(_bus);
 		portal.Answer = new PickerAnswer(1);
 
-		var response = await Choose(Start(_bus.Address), Path.Combine(_folders.Path, "nothing-here"));
+		var response = await Choose(Start(sessionBus: _bus.Address), Path.Combine(LibraryFolder, "nothing-here"));
 
 		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 		Assert.Null((await response.Content.ReadFromJsonAsync<ChosenFolderResponse>(KuraApp.Json))!.Path);
@@ -58,7 +45,7 @@ public sealed class FolderPickerTests : IAsyncLifetime
 	{
 		using var portal = await StandInPortal.StartAsync(_bus);
 		using var leaving = new CancellationTokenSource();
-		var choosing = Start(_bus.Address).Client.PostAsJsonAsync("/api/folders/choose", new ChooseFolderRequest(null), leaving.Token);
+		var choosing = Start(sessionBus: _bus.Address).Client.PostAsJsonAsync("/api/folders/choose", new ChooseFolderRequest(null), leaving.Token);
 
 		await portal.Opened.WaitAsync(Patience);
 		await leaving.CancelAsync();
@@ -70,13 +57,13 @@ public sealed class FolderPickerTests : IAsyncLifetime
 	[Fact]
 	public async Task Choosing_is_refused_saying_why_when_the_desktop_cant_give_a_folder()
 	{
-		await AssertRefused(Start(""), "isn't running in a desktop session");
-		await AssertRefused(Start($"unix:path={Path.Combine(_folders.Path, "no-bus")}"), "couldn't reach the desktop's session bus");
-		await AssertRefused(Start(_bus.Address), "no desktop portal answered");
+		await AssertRefused(Start(sessionBus: ""), "isn't running in a desktop session");
+		await AssertRefused(Start(sessionBus: $"unix:path={Path.Combine(LibraryFolder, "no-bus")}"), "couldn't reach the desktop's session bus");
+		await AssertRefused(Start(sessionBus: _bus.Address), "no desktop portal answered");
 
 		using var portal = await StandInPortal.StartAsync(_bus);
 		portal.Answer = new PickerAnswer(2);
-		await AssertRefused(Start(_bus.Address), "the desktop closed the folder picker");
+		await AssertRefused(Start(sessionBus: _bus.Address), "the desktop closed the folder picker");
 	}
 
 	[Fact]
@@ -85,14 +72,7 @@ public sealed class FolderPickerTests : IAsyncLifetime
 		using var portal = await StandInPortal.StartAsync(_bus);
 		portal.Answer = new PickerAnswer(0, "smb://nas/pictures");
 
-		await AssertRefused(Start(_bus.Address), "kura can only add a folder on this machine, not smb://nas/pictures");
-	}
-
-	private KuraApp Start(string sessionBus)
-	{
-		var app = new KuraApp(sessionBus: sessionBus);
-		_apps.Add(app);
-		return app;
+		await AssertRefused(Start(sessionBus: _bus.Address), "kura can only add a folder on this machine, not smb://nas/pictures");
 	}
 
 	private static Task<HttpResponseMessage> Choose(KuraApp kura, string? from = null) =>
@@ -106,7 +86,5 @@ public sealed class FolderPickerTests : IAsyncLifetime
 		Assert.Contains(reason, (await response.Content.ReadFromJsonAsync<ErrorResponse>())!.Error);
 	}
 
-	private string Folder(string relativePath) => Directory.CreateDirectory(Path.Combine(_folders.Path, relativePath)).FullName;
-
-	private static string FileUri(string path) => "file://" + string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
+	private string Folder(string relativePath) => Directory.CreateDirectory(Path.Combine(LibraryFolder, relativePath)).FullName;
 }

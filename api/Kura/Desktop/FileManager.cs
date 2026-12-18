@@ -9,7 +9,7 @@ public sealed class FileManager(ILogger<FileManager> logger)
 
 	public async Task ShowAsync(string path)
 	{
-		string uri = "file://" + string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
+		string uri = FolderPaths.FileUri(path);
 		ProcessResult? result;
 		try
 		{
