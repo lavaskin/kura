@@ -88,22 +88,23 @@ deploy() {
 	release="$RELEASES/$(date +%Y%m%d-%H%M%S)-${target:0:7}"
 	previous=$(release_of "$CURRENT")
 	if ! build "$release"; then
-		echo "$target" > "$HELD"
-		fail "The build failed, so nothing changed. ${target:0:7} won't be tried again until $BRANCH moves on."
+		hold "$target" "The build failed, so nothing changed."
+		exit 1
 	fi
 	echo "$target" > "$release/COMMIT"
 
 	install_units
 	switch_to "$release"
 	if ! wait_until_up; then
-		echo "$target" > "$HELD"
-		if [[ -n "$previous" ]]; then
-			switch_to "$previous"
-			rm -rf "$release"
-			wait_until_up || true
-			fail "${target:0:7} didn't start, so kura is back on $(basename "$previous"). ${target:0:7} won't be tried again until $BRANCH moves on."
+		if [[ -z "$previous" ]]; then
+			hold "$target" "${target:0:7} didn't start, and there's no earlier release to go back to."
+			exit 1
 		fi
-		fail "${target:0:7} didn't start, and there's no earlier release to go back to."
+		switch_to "$previous"
+		rm -rf "$release"
+		wait_until_up || true
+		hold "$target" "${target:0:7} didn't start, so kura is back on $(basename "$previous")."
+		exit 1
 	fi
 
 	rm -f "$HELD"
@@ -118,10 +119,10 @@ rollback() {
 	previous=$(releases | awk -v current="$current" '$0 == current { print before; exit } { before = $0 }')
 	[[ -n "$previous" ]] || fail "There's no release older than $(basename "$current") to go back to."
 
-	commit_of "$current" > "$HELD"
+	hold "$(commit_of "$current")" "Going back to $(basename "$previous")."
 	switch_to "$previous"
 	wait_until_up || fail "$(basename "$previous") didn't start either. Check: journalctl --user -u kura"
-	echo "kura is back on $(basename "$previous"). $(basename "$current") won't be deployed again until $BRANCH moves on (or delete $HELD)."
+	echo "kura is back on $(basename "$previous")."
 }
 
 uninstall() {
@@ -175,6 +176,11 @@ prune() {
 	find "$LOGS" -maxdepth 1 -name 'deploy-*.log' | sort -r | tail -n "+$((KEEP_LOGS + 1))" | while read -r log; do
 		rm -f "$log"
 	done
+}
+
+hold() {
+	echo "$1" > "$HELD"
+	echo "$2 ${1:0:7} won't be deployed until $BRANCH moves on to another commit, or $HELD is deleted."
 }
 
 releases() {

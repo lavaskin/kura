@@ -42,8 +42,8 @@ equal() { [[ "$1" == "$2" ]] || { echo "  expected '$2', got '$1'" >&2; return 1
 running() { curl -fsS --max-time 2 "http://127.0.0.1:$KURA_PORT/api/status" 2> /dev/null | sed -E 's/.*"version":"([^"]*)".*/\1/'; }
 deployed() { cat "$KURA_DATA/current/COMMIT"; }
 head_of_origin() { git -C "$ORIGIN" rev-parse HEAD; }
-releases() { find "$KURA_DATA/releases" -mindepth 1 -maxdepth 1 -type d | wc -l; }
-logs() { find "$KURA_DATA/logs" -name 'deploy-*.log' | wc -l; }
+release_count() { find "$KURA_DATA/releases" -mindepth 1 -maxdepth 1 -type d | wc -l; }
+log_count() { find "$KURA_DATA/logs" -name 'deploy-*.log' | wc -l; }
 held() { cat "$KURA_DATA/held" 2> /dev/null || true; }
 fails() { ! "$@" > /dev/null 2>&1; }
 
@@ -145,7 +145,7 @@ check "the units point at the data folder and the port" grep -qx "ExecStart=$KUR
 check "the deploy service runs the clone's own deploy script" grep -qx "ExecStart=$KURA_DATA/src/deploy/deploy.sh deploy" "$KURA_UNITS/kura-deploy.service"
 
 "$DEPLOY" > /dev/null
-check "with nothing new on the branch, a deploy does nothing" equal "$(releases) $(logs)" "1 1"
+check "with nothing new on the branch, a deploy does nothing" equal "$(release_count) $(log_count)" "1 1"
 
 commit 2
 "$DEPLOY" > /dev/null
@@ -156,7 +156,7 @@ check "a failed build fails the deploy" fails "$DEPLOY"
 check "a failed build leaves the running release alone" equal "$(running)" 2
 check "a failed build holds its commit" equal "$(held)" "$(head_of_origin)"
 "$DEPLOY" > /dev/null
-check "a held commit isn't built again" equal "$(logs)" 3
+check "a held commit isn't built again" equal "$(log_count)" 3
 
 commit 4
 "$DEPLOY" > /dev/null
@@ -196,7 +196,7 @@ for version in 9 10 11 12 13; do
 	commit "$version"
 	"$DEPLOY" > /dev/null
 done
-check "only the last 5 releases are kept" equal "$(releases) $(running)" "5 13"
+check "only the last 5 releases are kept" equal "$(release_count) $(running)" "5 13"
 
 "$DEPLOY" uninstall > /dev/null
 check "uninstall removes the units" equal "$(find "$KURA_UNITS" -type f | wc -l)" 0
