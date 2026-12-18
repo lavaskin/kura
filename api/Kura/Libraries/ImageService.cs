@@ -208,7 +208,8 @@ public sealed partial class ImageService(
 		{
 			try
 			{
-				trash.Send(Path.Combine(library.Root, file.Path));
+				string trashed = trash.Send(Path.Combine(library.Root, file.Path));
+				logger.LogInformation("Moved {Path} in the library at {Root} to {Trashed}", file.Path, library.Root, trashed);
 				file.Missing = true;
 			}
 			catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
