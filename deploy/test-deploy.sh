@@ -6,9 +6,12 @@ WORK=$(mktemp -d)
 ORIGIN="$WORK/origin"
 
 cleanup() {
-	if [[ -f "$WORK/kura.pid" ]]; then
-		kill "$(< "$WORK/kura.pid")" 2> /dev/null || true
-	fi
+	local pidfile
+	for pidfile in "$WORK/kura.pid" "$WORK/straggler.pid"; do
+		if [[ -f "$pidfile" ]]; then
+			kill "$(< "$pidfile")" 2> /dev/null || true
+		fi
+	done
 	rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -142,16 +145,20 @@ EOF
 }
 
 make_fakes
-commit 1
+commit 0 'exit 1'
+check "install fails when the first build does" fails "$ROOT/deploy/deploy.sh" install
+check "install run again fails too, rather than saying kura is running while its commit is held" fails "$ROOT/deploy/deploy.sh" install
 
+commit 1
 "$ROOT/deploy/deploy.sh" install > /dev/null
 check "install clones the branch, deploys it and starts kura" equal "$(running)" 1
 check "install enables kura and the deploy timer" grep -q 'enable kura.service kura-deploy.timer' "$WORK/systemctl.log"
 check "the units point at the data folder and the port" grep -qx "ExecStart=$KURA_DATA/current/Kura --urls http://127.0.0.1:$KURA_PORT" "$UNITS/kura.service"
 check "the deploy service runs the running release's own deploy script" grep -qx "ExecStart=$KURA_DATA/current/deploy/deploy.sh deploy" "$UNITS/kura-deploy.service"
 
+logs=$(log_count)
 "$DEPLOY" > /dev/null
-check "with nothing new on the branch, a deploy does nothing" equal "$(release_count) $(log_count)" "1 1"
+check "with nothing new on the branch, a deploy does nothing" equal "$(release_count) $(log_count)" "1 $logs"
 
 commit 2
 "$DEPLOY" > /dev/null
@@ -159,11 +166,12 @@ check "a new commit is built and deployed" equal "$(running) $(deployed)" "2 $(h
 
 echo 'exit 1' > "$ORIGIN/deploy/deploy.sh"
 commit 3 'exit 1'
-check "a failed build fails the deploy" fails "$DEPLOY"
+check "a failed build fails the deploy (regression: a failed build step didn't stop the build)" fails "$DEPLOY"
 check "a failed build leaves the running release alone" equal "$(running)" 2
 check "a failed build holds its commit" equal "$(held)" "$(head_of_origin)"
+logs=$(log_count)
 "$DEPLOY" > /dev/null
-check "a held commit isn't built again" equal "$(log_count)" 3
+check "a held commit isn't built again" equal "$(log_count)" "$logs"
 
 cp "$ROOT/deploy/deploy.sh" "$ORIGIN/deploy/deploy.sh"
 commit 4
@@ -181,7 +189,7 @@ cp "$ROOT/deploy/units/kura.service" "$ORIGIN/deploy/units/kura.service"
 commit 6
 "$DEPLOY" > /dev/null
 "$DEPLOY" rollback > /dev/null
-check "rollback goes back to the release before" equal "$(running)" 4
+check "rollback goes back to the release before (regression: it went back to a release that had failed to start)" equal "$(running)" 4
 check "rollback holds the branch's commit" equal "$(held)" "$(head_of_origin)"
 "$DEPLOY" > /dev/null
 check "a deploy after a rollback doesn't bring the commit back" equal "$(running)" 4
@@ -235,11 +243,17 @@ commit starved
 check "a release that doesn't start while the pause command says to wait is rolled back, but not held" equal "$(running) $(held)" "9 "
 rm "$XDG_CONFIG_HOME/kura/deploy.env"
 
-for version in 10 11 12 13 14; do
+commit 10 "sleep 30 > /dev/null 2>&1 & echo \$! > $WORK/straggler.pid"
+"$DEPLOY" > /dev/null
+commit 11
+"$DEPLOY" > /dev/null 2>&1 || true
+check "a process the build leaves running doesn't keep the next deploy out (regression: .NET's build servers held the deploy lock)" equal "$(running)" 11
+
+for version in 12 13 14 15 16; do
 	commit "$version"
 	"$DEPLOY" > /dev/null
 done
-check "only the last 5 releases are kept" equal "$(release_count) $(running)" "5 14"
+check "only the last 5 releases are kept" equal "$(release_count) $(running)" "5 16"
 
 "$DEPLOY" uninstall > /dev/null
 check "uninstall removes the units" equal "$(find "$UNITS" -type f | wc -l)" 0

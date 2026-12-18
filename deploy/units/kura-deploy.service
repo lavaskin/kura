@@ -4,6 +4,7 @@ Description=Deploy kura's newest commit
 [Service]
 Type=oneshot
 ExecStart=@DATA@/current/deploy/deploy.sh deploy
+TimeoutStartSec=1h
 Nice=19
 CPUSchedulingPolicy=idle
 IOSchedulingClass=idle

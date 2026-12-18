@@ -44,6 +44,10 @@ load_settings() {
 	CURRENT="$DATA/current"
 	LOGS="$DATA/logs"
 	HELD="$DATA/held"
+
+	[[ "$DATA" =~ ^/[A-Za-z0-9._/-]+$ ]] || fail "The data folder must be a full path of letters, digits and . _ - /, since kura's systemd units name it: $DATA"
+	[[ "$PORT" =~ ^[0-9]+$ ]] || fail "KURA_PORT must be a port number: $PORT"
+	[[ "$START_TIMEOUT" =~ ^[0-9]+$ ]] || fail "KURA_START_TIMEOUT must be a number of seconds: $START_TIMEOUT"
 }
 
 install() {
@@ -51,7 +55,7 @@ install() {
 	path=$(systemctl --user show-environment | sed -n 's/^PATH=//p')
 	[[ -n "$path" ]] || fail "systemd gives user services no PATH, so kura's deploys couldn't find their tools."
 	PATH=$path
-	for tool in git node npm dotnet curl flock; do
+	for tool in git node npm dotnet curl flock chrt ionice; do
 		command -v "$tool" > /dev/null || fail "kura's deploys need $tool, on the PATH systemd gives user services: $PATH"
 	done
 	(( $(node -p 'process.versions.node.split(".")[0]') >= 24 )) || fail "kura needs Node 24 or later."
@@ -62,10 +66,11 @@ install() {
 		git clone --quiet --branch "$BRANCH" "$REPO" "$SRC"
 	fi
 	printf 'installed_branch=%q\ninstalled_port=%q\n' "$BRANCH" "$PORT" > "$DATA/install.env"
-	"$SRC/deploy/deploy.sh" deploy
+	chrt --idle 0 ionice -c 3 "$SRC/deploy/deploy.sh" deploy
+	[[ -L "$CURRENT" ]] || fail "kura isn't installed yet: run install again once the reason above is gone."
 	systemctl --user enable kura.service kura-deploy.timer
 	systemctl --user start kura-deploy.timer
-	echo "kura is running on http://127.0.0.1:$PORT, and deploys each new commit on $BRANCH within 5 minutes."
+	echo "kura is running on http://127.0.0.1:$PORT, and checks $BRANCH for a new commit every 5 minutes."
 }
 
 holding_lock() {
@@ -87,8 +92,14 @@ deploy() {
 		switch_to "$running"
 		wait_until_up || fail "kura didn't start with the new settings. Check: journalctl --user -u kura"
 	fi
-	[[ "$(commit_of "$CURRENT")" == "$target" ]] && return 0
-	[[ -f "$HELD" && "$(< "$HELD")" == "$target" ]] && return 0
+	if [[ "$(commit_of "$running")" == "$target" ]]; then
+		echo "Nothing to deploy: kura is running ${target:0:7}, the newest commit on $BRANCH."
+		return 0
+	fi
+	if [[ -f "$HELD" && "$(< "$HELD")" == "$target" ]]; then
+		echo "Not deploying ${target:0:7}: it's held, since it failed to build or start, or kura was rolled back from it. Deleting $HELD lets it deploy."
+		return 0
+	fi
 	if paused; then
 		echo "Not deploying ${target:0:7} yet: the pause command says to wait."
 		return 0
@@ -103,7 +114,7 @@ deploy() {
 		echo "Deploying ${target:0:7} from $BRANCH."
 		git -C "$SRC" checkout --quiet --force --detach "$target"
 		git -C "$SRC" clean --quiet --force -d
-		release="$RELEASES/$(date +%Y%m%d-%H%M%S)-${target:0:7}"
+		release="$RELEASES/$(date -u +%Y%m%d-%H%M%S)-${target:0:7}"
 		if ! build "$release" "$target"; then
 			hold "$target" "The build failed, so nothing changed."
 			exit 1
@@ -154,6 +165,7 @@ rollback() {
 
 uninstall() {
 	systemctl --user disable --now kura-deploy.timer kura.service || true
+	systemctl --user stop kura-deploy.service || true
 	rm -f "$UNITS/kura.service" "$UNITS/kura-deploy.service" "$UNITS/kura-deploy.timer"
 	systemctl --user daemon-reload
 	echo "kura's services are gone. Its releases, logs and clone are still in $DATA; delete it to remove them. Libraries keep their .kura folders."
@@ -264,7 +276,7 @@ commit_of() {
 
 start_log() {
 	mkdir -p "$LOGS"
-	exec > >(tee -a "$LOGS/deploy-$(date +%Y%m%d-%H%M%S).log") 2>&1
+	exec > >(tee -a "$LOGS/deploy-$(date -u +%Y%m%d-%H%M%S).log") 2>&1
 }
 
 fail() {
