@@ -89,39 +89,53 @@ deploy() {
 	fi
 	[[ "$(commit_of "$CURRENT")" == "$target" ]] && return 0
 	[[ -f "$HELD" && "$(< "$HELD")" == "$target" ]] && return 0
-	if [[ -n "$PAUSE_COMMAND" ]] && sh -c "$PAUSE_COMMAND" > /dev/null 2>&1; then
+	if paused; then
 		echo "Not deploying ${target:0:7} yet: the pause command says to wait."
 		return 0
 	fi
 
 	start_log
-	echo "Deploying ${target:0:7} from $BRANCH."
-	git -C "$SRC" checkout --quiet --force --detach "$target"
-	git -C "$SRC" clean --quiet --force -d
-
 	local release
-	release="$RELEASES/$(date +%Y%m%d-%H%M%S)-${target:0:7}"
-	if ! build "$release" "$target"; then
-		hold "$target" "The build failed, so nothing changed."
-		exit 1
+	release=$(built_release "$target")
+	if [[ -n "$release" ]]; then
+		echo "Deploying ${target:0:7} from $BRANCH, already built as $(basename "$release")."
+	else
+		echo "Deploying ${target:0:7} from $BRANCH."
+		git -C "$SRC" checkout --quiet --force --detach "$target"
+		git -C "$SRC" clean --quiet --force -d
+		release="$RELEASES/$(date +%Y%m%d-%H%M%S)-${target:0:7}"
+		if ! build "$release" "$target"; then
+			hold "$target" "The build failed, so nothing changed."
+			exit 1
+		fi
+		if paused; then
+			echo "Built $(basename "$release"), but the pause command now says to wait, so kura switches to it at a check once it doesn't."
+			return 0
+		fi
 	fi
 
 	switch_to "$release"
-	if ! wait_until_up; then
-		if [[ -z "$running" ]]; then
-			hold "$target" "${target:0:7} didn't start, and there's no earlier release to go back to."
-			exit 1
-		fi
-		switch_to "$running"
-		rm -rf "$release"
-		wait_until_up || true
-		hold "$target" "${target:0:7} didn't start, so kura is back on $(basename "$running")."
+	if wait_until_up; then
+		rm -f "$HELD"
+		prune
+		echo "kura is running $(basename "$release")."
+		return 0
+	fi
+	if [[ -z "$running" ]]; then
+		hold "$target" "${target:0:7} didn't start, and there's no earlier release to go back to."
 		exit 1
 	fi
-
-	rm -f "$HELD"
-	prune
-	echo "kura is running $(basename "$release")."
+	if paused; then
+		switch_to "$running"
+		wait_until_up || true
+		echo "${target:0:7} didn't start while the pause command said to wait, so kura is back on $(basename "$running"), and tries it again at a check once it doesn't."
+		exit 1
+	fi
+	switch_to "$running"
+	rm -rf "$release"
+	wait_until_up || true
+	hold "$target" "${target:0:7} didn't start, so kura is back on $(basename "$running")."
+	exit 1
 }
 
 rollback() {
@@ -160,6 +174,7 @@ build() {
 
 switch_to() {
 	install_units "$1"
+	rm -f "$1/ROLLED_BACK"
 	ln -sfn "$1" "$CURRENT.next"
 	mv -Tf "$CURRENT.next" "$CURRENT"
 	systemctl --user restart kura.service
@@ -205,6 +220,10 @@ prune() {
 	done
 }
 
+paused() {
+	[[ -n "$PAUSE_COMMAND" ]] && sh -c "$PAUSE_COMMAND" > /dev/null 2>&1
+}
+
 hold() {
 	echo "$1" > "$HELD"
 	echo "$2 ${1:0:7} won't be deployed until $BRANCH moves on to another commit, or $HELD is deleted."
@@ -213,6 +232,15 @@ hold() {
 releases() {
 	[[ -d "$RELEASES" ]] && find "$RELEASES" -mindepth 1 -maxdepth 1 -type d | sort
 	return 0
+}
+
+built_release() {
+	local release
+	while read -r release; do
+		if [[ "$(commit_of "$release")" == "$1" ]]; then
+			echo "$release"
+		fi
+	done < <(releases) | tail -n 1
 }
 
 release_before() {

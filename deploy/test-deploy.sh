@@ -121,7 +121,7 @@ import sys
 
 port = int(sys.argv[sys.argv.index('--urls') + 1].rsplit(':', 1)[1])
 version = open('version').read().strip()
-if version == 'broken':
+if version in ('broken', 'starved'):
     sys.exit(1)
 
 
@@ -221,11 +221,25 @@ rm "$XDG_CONFIG_HOME/kura/deploy.env"
 "$DEPLOY" > /dev/null
 check "and so does changing it back" equal "$(running)" 8
 
-for version in 9 10 11 12 13; do
+printf 'KURA_PAUSE_COMMAND=%q\n' "test -f $WORK/game" > "$XDG_CONFIG_HOME/kura/deploy.env"
+commit 9 "touch $WORK/game"
+"$DEPLOY" > /dev/null
+check "a game starting during the build holds off the switch" equal "$(running)" 8
+rm "$WORK/game"
+"$DEPLOY" > /dev/null
+check "once it ends, kura switches to the release already built" equal "$(running)" 9
+
+printf 'KURA_PAUSE_COMMAND=%q\n' "grep -qx starved $KURA_DATA/current/version" > "$XDG_CONFIG_HOME/kura/deploy.env"
+commit starved
+"$DEPLOY" > /dev/null 2>&1 || true
+check "a release that doesn't start while the pause command says to wait is rolled back, but not held" equal "$(running) $(held)" "9 "
+rm "$XDG_CONFIG_HOME/kura/deploy.env"
+
+for version in 10 11 12 13 14; do
 	commit "$version"
 	"$DEPLOY" > /dev/null
 done
-check "only the last 5 releases are kept" equal "$(release_count) $(running)" "5 13"
+check "only the last 5 releases are kept" equal "$(release_count) $(running)" "5 14"
 
 "$DEPLOY" uninstall > /dev/null
 check "uninstall removes the units" equal "$(find "$UNITS" -type f | wc -l)" 0
