@@ -114,7 +114,8 @@ test('on the tags page, an implication gives images the tag it implies, renaming
 	await page.getByRole('button', { name: 'New tag' }).click();
 	const adding = page.getByRole('dialog');
 	await adding.getByLabel('Name').fill('Raiden Shogun');
-	await adding.getByRole('button', { name: 'Character' }).click();
+	await adding.getByRole('button', { name: 'Category' }).click();
+	await page.getByRole('menuitemradio', { name: 'Character' }).click();
 	await adding.getByRole('button', { name: 'Make tag' }).click();
 
 	await expect(page).toHaveTitle('raiden_shogun | kura');
@@ -137,7 +138,8 @@ test("a tag's unsaved changes stay while its aliases and implications change, an
 	await expect(page.getByLabel('Name')).toHaveValue('asuna');
 	await expect(save).toBeDisabled();
 	await page.getByLabel('Name').fill('ichinose_asuna');
-	await page.getByRole('region', { name: 'Tag', exact: true }).getByRole('button', { name: 'Character' }).click();
+	await page.getByRole('region', { name: 'Tag', exact: true }).getByRole('button', { name: 'Category' }).click();
+	await page.getByRole('menuitemradio', { name: 'Character' }).click();
 	await page.getByRole('combobox', { name: 'Add a parent' }).click();
 	await page.keyboard.type('series:blue_archive');
 	await page.keyboard.press('Enter');

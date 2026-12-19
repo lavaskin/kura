@@ -10,14 +10,13 @@ import { CategoriesService } from '@app/services/categories.service';
 import { TagsService } from '@app/services/tags.service';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
-import { categoryLabel } from '@app/shared/tags';
+import { categoryLabel, COLOUR_TEXT } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowDownUp, lucideArrowLeft, lucidePlus, lucideTags } from '@ng-icons/lucide';
+import { lucideArrowDownUp, lucideArrowLeft, lucideListFilter, lucidePlus, lucideTags } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { injectNewTag } from './new-tag-dialog';
 
 const PAGE_SIZE = 200;
@@ -57,9 +56,8 @@ function tagQueryFrom(params: ParamMap): TagQuery {
 		HlmDropdownMenuImports,
 		HlmInputImports,
 		HlmSkeletonImports,
-		HlmToggleGroupImports,
 	],
-	providers: [provideIcons({ lucideArrowDownUp, lucideArrowLeft, lucidePlus, lucideTags })],
+	providers: [provideIcons({ lucideArrowDownUp, lucideArrowLeft, lucideListFilter, lucidePlus, lucideTags })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './tags.page.html',
@@ -80,6 +78,13 @@ export class TagsPage {
 	});
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
 	protected readonly label = categoryLabel;
+	protected readonly colours = COLOUR_TEXT;
+	protected readonly categoryFilter = computed(() => {
+		const chosen = this.query().categories;
+		if (chosen.length === 0) return 'All categories';
+		const only = chosen.length === 1 ? this.categories().byId().get(chosen[0]) : undefined;
+		return only ? categoryLabel(only.name) : `${chosen.length} categories`;
+	});
 	protected readonly sorts = (Object.keys(SORT_LABELS) as TagSort[]).map((value) => ({ value, label: SORT_LABELS[value] }));
 	protected readonly sortLabel = computed(() => SORT_LABELS[this.query().sort]);
 	protected readonly filtered = computed(() => this.query().search.trim() !== '' || this.query().categories.length > 0);
@@ -139,9 +144,14 @@ export class TagsPage {
 		this.change({ search: (event.target as HTMLInputElement).value });
 	}
 
-	protected showCategories(chosen: number | number[] | null | undefined): void {
-		const ids = Array.isArray(chosen) ? chosen : chosen === null || chosen === undefined ? [] : [chosen];
+	protected toggleCategory(categoryId: number): void {
+		const chosen = this.query().categories;
+		const ids = chosen.includes(categoryId) ? chosen.filter((id) => id !== categoryId) : [...chosen, categoryId];
 		this.change({ categories: this.categories().list().map((category) => category.id).filter((id) => ids.includes(id)) });
+	}
+
+	protected showAllCategories(): void {
+		this.change({ categories: [] });
 	}
 
 	protected sortBy(sort: TagSort): void {

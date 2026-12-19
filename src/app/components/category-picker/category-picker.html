@@ -1,0 +1,32 @@
+<button
+	hlmBtn
+	variant="outline"
+	type="button"
+	align="start"
+	[id]="id"
+	[attr.aria-labelledby]="labelledBy() + ' ' + id"
+	[hlmDropdownMenuTrigger]="menu"
+>
+	@if (chosen(); as category) {
+		<span [class]="colours[category.colour]">{{ label(category.name) }}</span>
+	}
+	<ng-icon name="lucideChevronDown" aria-hidden="true" />
+</button>
+<ng-template #menu>
+	<hlm-dropdown-menu class="min-w-44">
+		<hlm-dropdown-menu-group>
+			@for (category of categories(); track category.id) {
+				<button
+					hlmDropdownMenuRadio
+					type="button"
+					keepOpen="false"
+					[checked]="category.id === categoryId()"
+					(triggered)="categoryId.set(category.id)"
+				>
+					<hlm-dropdown-menu-radio-indicator />
+					<span [class]="colours[category.colour]">{{ label(category.name) }}</span>
+				</button>
+			}
+		</hlm-dropdown-menu-group>
+	</hlm-dropdown-menu>
+</ng-template>

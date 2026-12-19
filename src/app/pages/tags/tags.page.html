@@ -30,19 +30,10 @@
 				[value]="query().search"
 				(input)="search($event)"
 			/>
-			<hlm-toggle-group
-				class="flex-wrap"
-				type="multiple"
-				variant="outline"
-				size="sm"
-				aria-label="Categories"
-				[value]="query().categories"
-				(valueChange)="showCategories($event)"
-			>
-				@for (category of categories().list(); track category.id) {
-					<button hlmToggleGroupItem type="button" [value]="category.id">{{ label(category.name) }}</button>
-				}
-			</hlm-toggle-group>
+			<button hlmBtn variant="outline" size="sm" type="button" [hlmDropdownMenuTrigger]="categoryMenu" align="start">
+				<ng-icon name="lucideListFilter" aria-hidden="true" />
+				{{ categoryFilter() }}
+			</button>
 			<button hlmBtn class="ml-auto" variant="outline" size="sm" type="button" [hlmDropdownMenuTrigger]="sortMenu" align="end">
 				<ng-icon name="lucideArrowDownUp" aria-hidden="true" />
 				{{ sortLabel() }}
@@ -92,6 +83,22 @@
 } @else {
 	<kura-library-fallback />
 }
+<ng-template #categoryMenu>
+	<hlm-dropdown-menu class="min-w-48">
+		<hlm-dropdown-menu-group>
+			@for (category of categories().list(); track category.id) {
+				<button hlmDropdownMenuCheckbox type="button" [checked]="query().categories.includes(category.id)" (triggered)="toggleCategory(category.id)">
+					<hlm-dropdown-menu-checkbox-indicator />
+					<span [class]="colours[category.colour]">{{ label(category.name) }}</span>
+				</button>
+			}
+		</hlm-dropdown-menu-group>
+		@if (query().categories.length > 0) {
+			<hlm-dropdown-menu-separator />
+			<button hlmDropdownMenuItem type="button" (triggered)="showAllCategories()">Show all categories</button>
+		}
+	</hlm-dropdown-menu>
+</ng-template>
 <ng-template #sortMenu>
 	<hlm-dropdown-menu class="w-44">
 		<hlm-dropdown-menu-group>

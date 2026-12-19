@@ -32,7 +32,7 @@ test("a library's categories changed to make, model and general, an image tagged
 	await deleting.getByRole('button', { name: 'Delete' }).click();
 	await categories.getByRole('button', { name: 'Delete Meta' }).click();
 	await expect(deleting).toContainText('Its tag moves to the category chosen here');
-	await expect(deleting.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
+	await expect(deleting.getByRole('button', { name: 'Move its tags to General' })).toBeVisible();
 	await deleting.getByRole('button', { name: 'Delete' }).click();
 
 	const names = categories.getByRole('textbox', { name: /^Name of / });
