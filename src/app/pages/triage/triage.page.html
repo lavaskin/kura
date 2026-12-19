@@ -100,45 +100,18 @@
 				</aside>
 			}
 		</div>
-		<footer class="flex h-14 shrink-0 items-center gap-2 border-t px-4">
-			<h2 class="sr-only">Presets</h2>
-			@if (presetsError()) {
-				<p class="min-w-0 truncate text-sm text-destructive">Couldn't load the presets.</p>
-				<button hlmBtn variant="ghost" size="sm" type="button" (click)="loadPresets(id())">Try again</button>
-			} @else if (!presetsLoaded()) {
-				<hlm-skeleton class="h-8 w-24" />
-				<hlm-skeleton class="h-8 w-24" />
-				<hlm-skeleton class="h-8 w-24" />
-			} @else {
-				<ul class="flex min-w-0 items-center gap-2">
-					@for (preset of presets(); track preset.key) {
-						@let on = given().has(preset.tag.id);
-						<li class="min-w-0 max-w-48">
-							<button
-								hlmBtn
-								class="max-w-full"
-								variant="outline"
-								size="sm"
-								type="button"
-								[attr.aria-pressed]="on"
-								[disabled]="!image()"
-								(click)="togglePreset(preset.key)"
-							>
-								<span class="text-xs text-muted-foreground">{{ preset.key }}</span>
-								<span class="truncate" [class]="categories().colour(preset.tag.categoryId)">{{ preset.tag.name }}</span>
-								<ng-icon class="text-primary" name="lucideCheck" aria-hidden="true" [class.invisible]="!on" />
-							</button>
-						</li>
-					} @empty {
-						<li class="text-sm text-muted-foreground">No presets yet: put tags on the number keys to toggle them with one key.</li>
-					}
-				</ul>
-			}
-			<button hlmBtn class="ml-auto" variant="ghost" size="sm" type="button" (click)="showPresets()">
-				<ng-icon name="lucidePencil" aria-hidden="true" />
-				Edit presets
-			</button>
-		</footer>
+		<footer
+			kura-presets-bar
+			[libraryId]="id()"
+			[presets]="presets()"
+			[loaded]="presetsLoaded()"
+			[error]="presetsError()"
+			[given]="given()"
+			[disabled]="!image()"
+			(toggled)="togglePreset($event)"
+			(edit)="showPresets()"
+			(retry)="loadPresets(id())"
+		></footer>
 	</div>
 } @else {
 	<kura-library-fallback />

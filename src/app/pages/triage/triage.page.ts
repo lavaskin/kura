@@ -38,14 +38,13 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
 	lucideArchive,
 	lucideArrowLeft,
-	lucideCheck,
 	lucideCircleCheck,
 	lucideInbox,
-	lucidePencil,
 	lucideTrash2,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { PresetsBar } from './presets-bar';
 import { injectPresetsDialog } from './presets-dialog';
 import { RATING_HINT, TRIAGE_KEYS, triageAction } from './triage-keys';
 
@@ -69,6 +68,7 @@ interface Ended {
 		KeyList,
 		LibraryFallback,
 		LoadError,
+		PresetsBar,
 		TagEditor,
 		HlmButtonImports,
 		HlmSkeletonImports,
@@ -78,10 +78,8 @@ interface Ended {
 		provideIcons({
 			lucideArchive,
 			lucideArrowLeft,
-			lucideCheck,
 			lucideCircleCheck,
 			lucideInbox,
-			lucidePencil,
 			lucideTrash2,
 		}),
 	],
