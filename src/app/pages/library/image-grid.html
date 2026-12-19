@@ -61,7 +61,9 @@
 						</span>
 					}
 					@if (image.deletedBefore) {
-						<span class="absolute top-1.5 left-1.5"><span hlmBadge variant="secondary">Deleted before</span></span>
+						<span class="absolute top-1.5 left-1.5">
+							<span hlmBadge variant="secondary" hlmTooltip="Deleted before" aria-label="Deleted before"><ng-icon name="lucideHistory" aria-hidden="true" /></span>
+						</span>
 					}
 					<span class="absolute bottom-1.5 left-1.5 flex gap-1">
 						@if (image.mediaType === 'video') {
@@ -73,7 +75,7 @@
 							<span hlmBadge variant="secondary"><ng-icon name="lucideFilm" aria-hidden="true" />Animation</span>
 						}
 						@if (image.archived && list.query().show === 'all') {
-							<span hlmBadge variant="secondary"><ng-icon name="lucideArchive" aria-hidden="true" />Archived</span>
+							<span hlmBadge variant="secondary" hlmTooltip="Archived" aria-label="Archived"><ng-icon name="lucideArchive" aria-hidden="true" /></span>
 						}
 					</span>
 				</a>

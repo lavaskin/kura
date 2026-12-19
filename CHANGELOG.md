@@ -14,6 +14,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 ### Changed
 
 - The viewer's implied tags take one line each, with an icon in place of the × that says what implies them when hovered or reached with Tab (#51).
+- The grid marks an image that's archived or was deleted before with an icon, saying which in a tooltip, rather than words over the image (#52).
 
 ### Fixed
 

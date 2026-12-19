@@ -25,10 +25,11 @@ import { CountPipe } from '@app/shared/count-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
 import { onShortcut } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideImages, lucidePlay, lucideSearchX } from '@ng-icons/lucide';
+import { lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucidePlay, lucideSearchX } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { ImageList } from './image-list';
 import { THUMBNAIL_PIXELS, ThumbnailSizes } from './thumbnail-size';
 
@@ -54,8 +55,9 @@ interface GridRow {
 		HlmBadgeImports,
 		HlmButtonImports,
 		HlmSkeletonImports,
+		HlmTooltipImports,
 	],
-	providers: [provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideImages, lucidePlay, lucideSearchX })],
+	providers: [provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucidePlay, lucideSearchX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'relative flex min-h-0 flex-1 flex-col' },
 	templateUrl: './image-grid.html',

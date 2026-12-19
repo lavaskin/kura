@@ -106,6 +106,7 @@ Colour only where it means something.
   - `RemovableChip`: a bordered chip (`li[kura-removable-chip]`) with what's projected into it and an × that removes it, labelled with `[removeLabel]`. Every list of short things removed one at a time (a tag's aliases, a category's prefixes, a folder's tags in the import's review) uses it.
 - **Icons are Lucide,** through `@ng-icons/lucide`, provided by the component that shows them (`providers: [provideIcons({ … })]`). An icon next to text is `aria-hidden`.
 - **Tooltips are spartan's** (`hlmTooltip`), for an icon that has no words beside it, and say the same as the icon's label (`aria-label`). One on an icon that isn't a button makes it reachable with Tab (`tabindex="0"`, `role="img"`) with the [focus ring](#focus), so the keyboard opens it too. A tooltip holds a few words, never something to click.
+- **A grid tile's status marks are icons,** each in a secondary badge with its words in a tooltip, so a small tile keeps its image in view: archived (`lucideArchive`), deleted before (`lucideHistory`), and any mark added later, such as a set's or a duplicate's. They're the exception to a tooltip's icon being reached with Tab: they're inside the tile's link, which can't hold another control, so their labels are part of the link's name instead, and the viewer's info panel, which has the room, says every mark in full. A video's length and Animation keep their words.
 
 ## Focus
 
