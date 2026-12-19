@@ -93,6 +93,17 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<List<UnreadableFileResponse>> Unreadable(string libraryId) =>
 		(await Client.GetFromJsonAsync<List<UnreadableFileResponse>>($"/api/libraries/{libraryId}/unreadable", Json))!;
 
+	public static (int Unreadable, int Ignored) UnreadableCounts(LibraryResponse library) => (library.UnreadableCount, library.IgnoredCount);
+
+	public Task<HttpResponseMessage> IgnoreUnreadable(string libraryId, IReadOnlyList<int>? ids, bool ignored = true) =>
+		Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/unreadable", new ChangeUnreadableFilesRequest(ids, ignored), Json);
+
+	public Task<HttpResponseMessage> DeleteUnreadable(string libraryId, IReadOnlyList<int>? ids) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/unreadable/delete", new DeleteUnreadableFilesRequest(ids), Json);
+
+	public Task<HttpResponseMessage> RetryUnreadable(string libraryId, IReadOnlyList<int>? ids) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/unreadable/retry", new RetryUnreadableFilesRequest(ids), Json);
+
 	public Task<HttpResponseMessage> AddTag(string libraryId, int imageId, string name) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/tags", new AddImageTagRequest(name), Json);
 

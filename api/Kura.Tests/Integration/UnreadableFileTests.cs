@@ -1,3 +1,4 @@
+using System.Net;
 using System.Runtime.Versioning;
 
 namespace Kura.Tests.Integration;
@@ -9,16 +10,25 @@ public sealed class UnreadableFileTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "fine.png", 1);
 		string cutOff = TestMedia.Truncated(LibraryFolder, "cut-off.png", 2);
-		TestMedia.Garbage(LibraryFolder, "garbage.jpg");
-		File.WriteAllBytes(Path.Combine(LibraryFolder, "empty.webp"), []);
+		string garbage = TestMedia.Garbage(LibraryFolder, "garbage.jpg");
+		string empty = Path.Combine(LibraryFolder, "empty.webp");
+		File.WriteAllBytes(empty, []);
 		var kura = Start();
 
 		var library = await kura.AddLibrary(LibraryFolder);
 		await KuraApp.Eventually(() => kura.Library(library.Id), l => l is { Indexing: null, ImageCount: 1, UnreadableCount: 3 }, "one image and three unreadable files");
 
 		var unreadable = await kura.Unreadable(library.Id);
-		Assert.Equal(["cut-off.png", "empty.webp", "garbage.jpg"], unreadable.Select(f => f.Path));
+		Assert.Equal(
+			[
+				("cut-off.png", new FileInfo(cutOff).Length, File.GetLastWriteTimeUtc(cutOff)),
+				("empty.webp", 0L, File.GetLastWriteTimeUtc(empty)),
+				("garbage.jpg", new FileInfo(garbage).Length, File.GetLastWriteTimeUtc(garbage)),
+			],
+			unreadable.Select(f => (f.Path, f.Size, f.Modified)));
 		Assert.All(unreadable, file => Assert.False(string.IsNullOrWhiteSpace(file.Reason)));
+		Assert.All(unreadable, file => Assert.False(file.Ignored || file.Retryable));
+		Assert.Equal(3, unreadable.Select(f => f.Id).Distinct().Count());
 
 		TestMedia.Image(LibraryFolder, "cut-off.png", 2, 256, 256);
 		await kura.ImagesWhen(library.Id, images => images.Count == 2, "the mended file");
@@ -59,5 +69,33 @@ public sealed class UnreadableFileTests : LibraryFolderTest
 
 		await second.Indexed(library.Id, 1);
 		Assert.Empty(await second.Unreadable(library.Id));
+	}
+
+	[Fact]
+	public async Task An_ignored_file_leaves_the_count_across_restarts_until_it_changes_and_is_still_unreadable()
+	{
+		string ignored = TestMedia.Garbage(LibraryFolder, "a.jpg");
+		TestMedia.Garbage(LibraryFolder, "b.jpg");
+		var first = Start();
+		var library = await first.AddLibrary(LibraryFolder);
+		await KuraApp.Eventually(() => first.Library(library.Id), l => l is { Indexing: null, UnreadableCount: 2 }, "two unreadable files");
+		int a = (await first.Unreadable(library.Id)).Single(f => f.Path == "a.jpg").Id;
+
+		Assert.Equal(HttpStatusCode.NoContent, (await first.IgnoreUnreadable(library.Id, [a])).StatusCode);
+
+		Assert.Equal((1, 1), KuraApp.UnreadableCounts(await first.Library(library.Id)));
+		Assert.Equal([("b.jpg", false), ("a.jpg", true)], (await first.Unreadable(library.Id)).Select(f => (f.Path, f.Ignored)));
+		Assert.Equal(HttpStatusCode.NoContent, (await first.IgnoreUnreadable(library.Id, [a], ignored: false)).StatusCode);
+		Assert.Equal((2, 0), KuraApp.UnreadableCounts(await first.Library(library.Id)));
+		await first.IgnoreUnreadable(library.Id, [a]);
+		await StopAsync(first);
+
+		var second = Start();
+
+		await KuraApp.Eventually(() => second.Library(library.Id), l => l.Indexing is null && KuraApp.UnreadableCounts(l) == (1, 1), "the file still ignored");
+		Assert.Equal([("b.jpg", false), ("a.jpg", true)], (await second.Unreadable(library.Id)).Select(f => (f.Path, f.Ignored)));
+		File.WriteAllBytes(ignored, [0xFF, 0xD8, 0xFF]);
+		await KuraApp.Eventually(() => second.Library(library.Id), l => l.Indexing is null && KuraApp.UnreadableCounts(l) == (2, 0), "the changed file counted again");
+		Assert.Equal([("a.jpg", false), ("b.jpg", false)], (await second.Unreadable(library.Id)).Select(f => (f.Path, f.Ignored)));
 	}
 }
