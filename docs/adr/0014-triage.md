@@ -4,7 +4,7 @@ Triage goes through a search one image at a time from the keyboard: Enter archiv
 
 ## Triage is a page of its own, not the viewer over the grid
 
-Triage is its own route rather than a child of the library's page like the viewer ([0010](0010-browsing-and-deleting.md)), since its search isn't the grid's: with none, it's the inbox oldest first, and a child route shares the grid's address, so the grid underneath would load that search too and still be showing it once triage closed. The Triage button passes on the grid's search and filters as they are, and Esc goes back in the history when triage was opened from the grid (as the viewer does), so the grid comes back with its own. The grid's page is made again on the way back, so it loads what triage changed rather than being kept up to date while hidden. `src/app/pages/triage/triage.page.ts` (`query`, `close`), `src/app/pages/library/grid-toolbar.html`
+Triage is its own route rather than a child of the library's page like the viewer ([0010](0010-browsing-and-deleting.md)), since its search isn't the grid's: with none, it's the inbox oldest first, and a child route shares the grid's address, so the grid underneath would load that search too and still be showing it once triage closed. The Triage button passes on the grid's search and filters as they are, and Esc goes back in the history when triage was opened from the grid (as the viewer does), so the grid comes back with its own. The grid's page is made again on the way back, so it loads what triage changed rather than being kept up to date while hidden. What triage has in common with the viewer is the viewer's own pieces rather than copies: the image area with its zoom and its previous and next (`ImageStage`), the tag editor, the undo, and the list of keys at the bottom of the side panel (`KeyList`). `src/app/pages/triage/triage.page.ts` (`query`, `close`), `src/app/pages/library/grid-toolbar.html`, `src/app/pages/image/image-stage.ts`
 
 ## What's left is counted from the image shown, and the end offers the top again
 
@@ -16,7 +16,7 @@ Triage is its own route rather than a child of the library's page like the viewe
 
 ## The number keys are read by the key pressed, so Shift rates whatever it types
 
-Presets are on 1 to 9 and ratings on Shift with 1 to 4 (0 for unrated), and a number key is read by which key it is (`code`, `Digit4`) before what it types (`key`): Shift+4 types `$` on a US keyboard, `4` on a French one, where the unshifted key types `'`. Reading `key` alone would make Shift+4 toggle preset 4 on one layout and do nothing on another. A key that types `/` or `?` is taken as that first, wherever its layout puts it. `src/app/pages/triage/triage-keys.ts` (`triageAction`)
+Presets are on 1 to 9 and ratings on Shift with 1 to 4 (0 for unrated), and a number key is read by which key it is (`code`, `Digit4`) rather than what it types (`key`): Shift+4 types `$` on a US keyboard, `4` on a French one, where the unshifted key types `'`. Reading `key` alone would make Shift+4 toggle preset 4 on one layout and do nothing on another. A number key that means nothing as pressed (Shift with 5 to 9) is taken as what it types, so `/` still adds a tag where the layout puts it on Shift+7. `src/app/pages/triage/triage-keys.ts` (`triageAction`)
 
 ## Keys pressed while the next image loads are dropped
 
