@@ -243,10 +243,10 @@ export class TriagePage {
 		if (last) await this.removeTag(last);
 	}
 
-	protected async rate(rating: Rating): Promise<void> {
+	protected async rate(rating: Rating, toggles = false): Promise<void> {
 		const image = this.image();
 		if (!image || this.moving()) return;
-		this.apply(await this.edits.rate(this.id(), image.id, rating, () => this.copiedOf(image.id)?.rating ?? image.rating));
+		this.apply(await this.edits.rate(this.id(), image.id, rating, () => this.copiedOf(image.id)?.rating ?? image.rating, toggles));
 	}
 
 	protected async togglePreset(key: number): Promise<void> {
@@ -400,7 +400,7 @@ export class TriagePage {
 				void this.togglePreset(action.key);
 				return true;
 			case 'rate':
-				if (this.ratings()) void this.rate(action.rating);
+				if (this.ratings()) void this.rate(action.rating, true);
 				return true;
 			default:
 				return false;

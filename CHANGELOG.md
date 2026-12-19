@@ -11,6 +11,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Triage copies the previous image's tags and rating with one key, and shows the tags typed recently to add with a click (#9).
 - Undo in triage takes back an archive or a delete too, bringing a deleted image back from the trash with its tags and rating (#9).
 
+### Changed
+
+- Pressing the key for an image's rating again in the viewer clears it, as clicking the rating does (#9).
+
 ### Fixed
 
 - An image opened from a tag's page steps through the tag's images, rather than the whole library's (#59).

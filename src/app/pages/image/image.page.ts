@@ -198,10 +198,10 @@ export class ImagePage {
 		if (last) await this.removeTag(last);
 	}
 
-	protected async rate(rating: Rating): Promise<void> {
+	protected async rate(rating: Rating, toggles = false): Promise<void> {
 		const image = this.image();
 		if (!image) return;
-		this.apply(await this.edits.rate(this.id(), image.id, rating, () => this.ratingOf(image)));
+		this.apply(await this.edits.rate(this.id(), image.id, rating, () => this.ratingOf(image), toggles));
 	}
 
 	protected async undo(): Promise<void> {
@@ -311,7 +311,7 @@ export class ImagePage {
 				return true;
 			default:
 				if (key in RATING_KEYS && this.ratings()) {
-					void this.rate(RATING_KEYS[key]);
+					void this.rate(RATING_KEYS[key], true);
 					return true;
 				}
 				return false;

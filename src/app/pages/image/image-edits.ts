@@ -65,13 +65,14 @@ export class ImageEdits {
 		return undefined;
 	}
 
-	rate(libraryId: string, imageId: number, rating: Rating, current: () => Rating): Promise<EditResult | undefined> {
+	rate(libraryId: string, imageId: number, rating: Rating, current: () => Rating, toggles = false): Promise<EditResult | undefined> {
 		return this.run(async () => {
 			const previous = current();
-			if (rating === previous) return undefined;
-			await this.rated(libraryId, imageId, rating);
+			const next = toggles && rating === previous ? 'unrated' : rating;
+			if (next === previous) return undefined;
+			await this.rated(libraryId, imageId, next);
 			this.history.push({ kind: 'rated', imageId, rating: previous });
-			return { imageId, rating };
+			return { imageId, rating: next };
 		});
 	}
 

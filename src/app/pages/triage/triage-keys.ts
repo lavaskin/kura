@@ -24,7 +24,7 @@ const KEYS: Readonly<Record<string, TriageAction>> = {
 	Escape: { kind: 'close' },
 };
 
-export const RATING_HINT: KeyHint = { keys: 'Shift+1–4 0', does: 'Rate general to explicit, or unrated' };
+export const RATING_HINT: KeyHint = { keys: 'Shift+1–4 0', does: 'Rate general to explicit, or unrated: the same again clears it' };
 
 export const TRIAGE_KEYS: readonly KeyHint[] = [
 	{ keys: 'Enter', does: 'Archive and go to the next' },

@@ -12,7 +12,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 
 const MEDIA_TYPE_LABELS: Record<MediaType, string> = { image: 'Picture', animation: 'Animation', video: 'Video' };
 
-const RATING_KEYS: KeyHint = { keys: '1–4 0', does: 'Rate general to explicit, or unrated' };
+const RATING_KEYS: KeyHint = { keys: '1–4 0', does: 'Rate general to explicit, or unrated: the same again clears it' };
 
 const KEYS: readonly KeyHint[] = [
 	{ keys: '← →', does: 'Previous and next' },

@@ -43,6 +43,10 @@ test('triaging an inbox from the keyboard: presets, a typed tag, a rating, copyi
 	await page.keyboard.press('Escape');
 	await page.keyboard.press('Shift+Digit2');
 	await expect(triage.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
+	await page.keyboard.press('Shift+Digit2');
+	await expect(triage.getByRole('button', { name: 'Sensitive', pressed: false })).toBeVisible();
+	await page.keyboard.press('Shift+Digit2');
+	await expect(triage.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
 	await page.keyboard.press('Enter');
 
 	await expect(triage.getByRole('img', { name: 'b.png' })).toBeVisible();
