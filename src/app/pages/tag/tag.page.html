@@ -66,11 +66,8 @@
 				@if (details.aliases.length > 0) {
 					<ul class="flex flex-wrap gap-2">
 						@for (alias of details.aliases; track alias) {
-							<li class="flex items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-2 text-sm">
+							<li kura-removable-chip [removeLabel]="'Remove the alias ' + alias" (removed)="removeAlias(alias)">
 								<span class="break-all">{{ alias }}</span>
-								<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove the alias ' + alias" (click)="removeAlias(alias)">
-									<ng-icon name="lucideX" aria-hidden="true" />
-								</button>
 							</li>
 						}
 					</ul>

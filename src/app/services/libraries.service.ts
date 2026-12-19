@@ -19,8 +19,8 @@ export class LibrariesService {
 		return this.libraries.hasValue() ? (this.libraries.value().find((library) => library.id === id) ?? null) : null;
 	});
 	private readonly all = computed(() => (this.libraries.hasValue() ? this.libraries.value() : []));
-	readonly indexing = computed(() => indexingWork(this.all().flatMap((library) => library.indexing ?? [])));
-	readonly importing = computed(() => importingWork(this.all().flatMap((library) => library.importing ?? [])));
+	readonly indexing = computed(() => indexingWork(this.all()));
+	readonly importing = computed(() => importingWork(this.all()));
 
 	constructor() {
 		let events: EventSource | undefined;

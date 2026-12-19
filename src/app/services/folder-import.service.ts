@@ -1,20 +1,20 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { FolderGives, ImportChoices, ImportReview } from '@app/models/folder';
+import { FolderGives, FolderGivesRequest, ImportChoices, ImportRequest, ImportReview } from '@app/models/folder';
 import { TagsService } from '@app/services/tags.service';
 import { libraryUrl } from '@app/shared/api';
 import { firstValueFrom } from 'rxjs';
 
 const LAST_IMPORTS_CHOICES: ImportChoices = { levels: null, nested: null, names: null, folders: null, implications: false };
 
-function givesRequest(gives: FolderGives | null): object | null {
-	return gives && { tags: gives.tags.map((tag) => ({ name: tag.name, categoryId: tag.categoryId })), ratings: gives.ratings, inbox: gives.inbox };
+function givesRequest(gives: FolderGives): FolderGivesRequest {
+	return { tags: gives.tags.map((tag) => ({ name: tag.name, categoryId: tag.categoryId })), ratings: gives.ratings, inbox: gives.inbox };
 }
 
-function choicesRequest(choices: ImportChoices): object {
+function choicesRequest(choices: ImportChoices): ImportRequest {
 	return {
 		...choices,
-		names: choices.names?.map((name) => ({ ...name, gives: givesRequest(name.gives) })) ?? null,
+		names: choices.names?.map((name) => ({ ...name, gives: name.gives && givesRequest(name.gives) })) ?? null,
 		folders: choices.folders?.map((folder) => ({ ...folder, gives: givesRequest(folder.gives) })) ?? null,
 	};
 }

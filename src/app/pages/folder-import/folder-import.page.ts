@@ -118,46 +118,24 @@ export class FolderImportPage {
 		void this.load(libraryId);
 	}
 
-	protected editName(libraryId: string, ratingsOn: boolean, name: ImportName): void {
-		this.openDialog({
-			libraryId,
-			title: `Every folder named ${name.name}`,
-			description: `The ${name.folders} folders named ${name.name}, and the folders inside them, give their images these tags and rating.`,
-			inboxHint: 'Their images, and those in the folders inside them, wait in the inbox to be sorted.',
-			gives: name.decided ? name.gives : name.suggested,
-			ratingsOn,
-			corrected: (this.names()?.get(name.name)?.gives ?? null) !== null,
-			save: (gives) => {
-				this.names.update((names) => new Map(names).set(name.name, { same: true, gives }));
-				void this.load(libraryId);
-			},
-		});
+	protected async editName(libraryId: string, ratingsOn: boolean, name: ImportName): Promise<void> {
+		const corrected = (this.names()?.get(name.name)?.gives ?? null) !== null;
+		const gives = await this.openDialog({ libraryId, ratingsOn, target: { name }, corrected });
+		if (gives === undefined) return;
+		this.names.update((names) => new Map(names).set(name.name, { same: true, gives }));
+		void this.load(libraryId);
 	}
 
-	protected editFolder(libraryId: string, ratingsOn: boolean, folder: ImportFolder): void {
-		const own = folder.path === '';
-		this.openDialog({
-			libraryId,
-			title: own ? folder.name : folder.path,
-			description: own
-				? "Every image in the library gets this folder's tags and rating."
-				: 'Images in this folder, and in the folders inside it, get these tags and rating.',
-			inboxHint: own
-				? 'The files loose in it wait in the inbox to be sorted.'
-				: 'Its images, and those in the folders inside it, wait in the inbox to be sorted.',
-			gives: folder.gives,
-			ratingsOn,
-			corrected: folder.origin === 'corrected',
-			save: (gives) => {
-				this.corrections.update((corrections) => {
-					const next = new Map(corrections);
-					if (gives) next.set(folder.path, gives);
-					else next.delete(folder.path);
-					return next;
-				});
-				void this.load(libraryId);
-			},
+	protected async editFolder(libraryId: string, ratingsOn: boolean, folder: ImportFolder): Promise<void> {
+		const gives = await this.openDialog({ libraryId, ratingsOn, target: { folder }, corrected: folder.origin === 'corrected' });
+		if (gives === undefined) return;
+		this.corrections.update((corrections) => {
+			const next = new Map(corrections);
+			if (gives) next.set(folder.path, gives);
+			else next.delete(folder.path);
+			return next;
 		});
+		void this.load(libraryId);
 	}
 
 	protected async import(libraryId: string): Promise<void> {

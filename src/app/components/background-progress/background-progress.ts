@@ -10,7 +10,7 @@ import { HlmProgressImports } from '@spartan-ng/helm/progress';
 	host: { class: 'flex items-center gap-3' },
 	template: `
 		@let current = work();
-		<span class="text-xs text-muted-foreground">{{ current.doing }} {{ current.done | number }} of {{ current.total | number }} {{ current.things }}</span>
+		<span class="text-xs text-muted-foreground">{{ current.status }} {{ current.done | number }} of {{ current.total | number }} {{ current.unit }}</span>
 		<hlm-progress class="w-32" [value]="current.done" [max]="current.total" [attr.aria-label]="current.name">
 			<hlm-progress-indicator />
 		</hlm-progress>

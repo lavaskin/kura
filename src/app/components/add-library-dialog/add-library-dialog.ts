@@ -60,9 +60,9 @@ export class AddLibraryDialog {
 		this.adding.set(true);
 		try {
 			const library = await this.libraries.add(this.path());
-			const importing = await this.imports.offered(library.id).catch(() => false);
+			const offer = await this.imports.offered(library.id).catch(() => false);
 			this.dialog.close(library);
-			await this.router.navigate(importing ? ['/libraries', library.id, 'import'] : ['/libraries', library.id]);
+			await this.router.navigate(offer ? ['/libraries', library.id, 'import'] : ['/libraries', library.id]);
 		} catch (error) {
 			this.error.set(apiErrorMessage(error));
 		} finally {

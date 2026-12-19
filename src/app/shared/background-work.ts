@@ -1,31 +1,33 @@
-import { Importing, Indexing } from '@app/models/library';
+import { Library } from '@app/models/library';
 
 export interface BackgroundWork {
 	name: string;
-	doing: string;
+	status: string;
 	done: number;
 	total: number;
-	things: string;
+	unit: string;
 }
 
-export function indexingWork(busy: readonly Indexing[]): BackgroundWork | null {
+export function indexingWork(libraries: readonly Library[]): BackgroundWork | null {
+	const busy = libraries.flatMap((library) => library.indexing ?? []);
 	if (busy.length === 0) return null;
 	return {
 		name: 'Indexing',
-		doing: busy.some((indexing) => indexing.paused) ? 'Indexing paused at' : 'Indexing',
+		status: busy.some((indexing) => indexing.paused) ? 'Indexing paused at' : 'Indexing',
 		done: busy.reduce((total, indexing) => total + indexing.done, 0),
 		total: busy.reduce((total, indexing) => total + indexing.found, 0),
-		things: 'files',
+		unit: 'files',
 	};
 }
 
-export function importingWork(busy: readonly Importing[]): BackgroundWork | null {
+export function importingWork(libraries: readonly Library[]): BackgroundWork | null {
+	const busy = libraries.flatMap((library) => library.importing ?? []);
 	if (busy.length === 0) return null;
 	return {
 		name: 'Importing from folders',
-		doing: 'Importing from folders:',
+		status: 'Importing from folders:',
 		done: busy.reduce((total, importing) => total + importing.done, 0),
 		total: busy.reduce((total, importing) => total + importing.images, 0),
-		things: 'images',
+		unit: 'images',
 	};
 }

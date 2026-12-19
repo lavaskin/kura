@@ -30,6 +30,6 @@ import { CountPipe } from '@app/shared/count-pipe';
 export class LibrarySummary {
 	readonly library = input.required<Library>();
 
-	protected readonly indexing = computed(() => indexingWork([this.library().indexing ?? []].flat()));
-	protected readonly importing = computed(() => importingWork([this.library().importing ?? []].flat()));
+	protected readonly indexing = computed(() => indexingWork([this.library()]));
+	protected readonly importing = computed(() => importingWork([this.library()]));
 }

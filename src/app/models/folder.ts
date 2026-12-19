@@ -46,3 +46,17 @@ export interface ImportChoices {
 	folders: { path: string; gives: FolderGives }[] | null;
 	implications: boolean;
 }
+
+export interface FolderGivesRequest {
+	tags: { name: string; categoryId: number | null }[];
+	ratings: Rating[];
+	inbox: boolean;
+}
+
+export interface ImportRequest {
+	levels: number[] | null;
+	nested: boolean | null;
+	names: { name: string; same: boolean; gives: FolderGivesRequest | null }[] | null;
+	folders: { path: string; gives: FolderGivesRequest }[] | null;
+	implications: boolean;
+}

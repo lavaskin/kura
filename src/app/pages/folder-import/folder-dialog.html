@@ -1,6 +1,6 @@
 <hlm-dialog-header>
-	<h2 hlmDialogTitle class="break-all">{{ context.title }}</h2>
-	<p hlmDialogDescription>{{ context.description }}</p>
+	<h2 hlmDialogTitle class="break-all">{{ words.title }}</h2>
+	<p hlmDialogDescription>{{ words.description }}</p>
 </hlm-dialog-header>
 <form class="flex flex-col gap-6" (submit)="save($event)">
 	<div class="flex flex-col gap-2">
@@ -8,11 +8,8 @@
 		@if (tags().length > 0) {
 			<ul class="flex flex-wrap gap-2" aria-label="Its tags">
 				@for (tag of tags(); track tag.name) {
-					<li class="flex items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-2 text-sm">
+					<li kura-removable-chip [removeLabel]="'Remove ' + tag.name" (removed)="remove(tag)">
 						<kura-typed-tag-name [libraryId]="context.libraryId" [tag]="tag" />
-						<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove ' + tag.name" (click)="remove(tag)">
-							<ng-icon name="lucideX" aria-hidden="true" />
-						</button>
 					</li>
 				}
 			</ul>
@@ -43,7 +40,7 @@
 	<div class="flex items-start justify-between gap-6">
 		<div class="flex flex-col gap-1">
 			<span hlmLabel id="folder-dialog-inbox">Inbox folder</span>
-			<p id="folder-dialog-inbox-hint" class="text-sm text-muted-foreground">{{ context.inboxHint }}</p>
+			<p id="folder-dialog-inbox-hint" class="text-sm text-muted-foreground">{{ words.inboxHint }}</p>
 		</div>
 		<hlm-switch aria-labelledby="folder-dialog-inbox" aria-describedby="folder-dialog-inbox-hint" [checked]="inbox()" (checkedChange)="inbox.set($event)" />
 	</div>

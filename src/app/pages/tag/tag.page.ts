@@ -18,6 +18,7 @@ import { CategoryPicker } from '@app/components/category-picker/category-picker'
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
+import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { TagField } from '@app/components/tag-field/tag-field';
 import { TagLink } from '@app/components/tag-link/tag-link';
 import { Tag, TagDetails } from '@app/models/tag';
@@ -53,6 +54,7 @@ const PREVIEW = 24;
 		EmptyState,
 		LibraryFallback,
 		LoadError,
+		RemovableChip,
 		TagField,
 		TagLink,
 		HlmButtonImports,
