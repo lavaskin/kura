@@ -16,6 +16,7 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 import { TagCompletion } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
+import { enterTakesArrowedSuggestion } from '@app/shared/arrowed-suggestion';
 import { browseQueryParams, withSearch } from '@app/shared/browse-query';
 import { replaceWord, searchTermFor, wordAt } from '@app/shared/search';
 import { isTerm, termCompletions, termHint } from '@app/shared/search-terms';
@@ -113,6 +114,7 @@ export class SearchBox {
 	protected readonly suggestionText = (suggestion: Suggestion): string => suggestion.result;
 
 	constructor() {
+		enterTakesArrowedSuggestion(this.autocomplete);
 		effect(() => {
 			if (this.suggestions().length === 0 && this.hint() === null && !this.loading()) untracked(() => this.autocomplete()?.close());
 		});

@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { TagCompletion } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
+import { enterTakesArrowedSuggestion } from '@app/shared/arrowed-suggestion';
 import { injectTagCompletions } from '@app/shared/tag-completions';
 import { categoryWords } from '@app/shared/tags';
 import { BrnAutocomplete } from '@spartan-ng/brain/autocomplete';
@@ -58,6 +59,7 @@ export class TagField {
 	});
 
 	constructor() {
+		enterTakesArrowedSuggestion(this.autocomplete);
 		effect(() => {
 			if (this.text().trim() === '') untracked(() => this.autocomplete()?.close());
 		});
