@@ -1,5 +1,5 @@
 import { A11yModule } from '@angular/cdk/a11y';
-import { DecimalPipe, Location } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
@@ -14,7 +14,7 @@ import {
 	viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { KeyList } from '@app/components/key-list/key-list';
@@ -22,10 +22,10 @@ import { LoadError } from '@app/components/load-error/load-error';
 import { ImageDetails, LibraryImage, Rating } from '@app/models/library-image';
 import { Preset } from '@app/models/preset';
 import { ImageTag, Tag } from '@app/models/tag';
-import { Copied, EditResult, ImageEdits } from '@app/pages/image/image-edits';
+import { injectImageEdits, TagsAndRating } from '@app/pages/image/image-edits';
 import { ImageStage } from '@app/pages/image/image-stage';
 import { TagEditor } from '@app/pages/image/tag-editor';
-import { ViewerState } from '@app/pages/image/viewer-state';
+import { injectBackToGrid } from '@app/pages/image/viewer-state';
 import { CategoriesService } from '@app/services/categories.service';
 import { ImagesService } from '@app/services/images.service';
 import { PresetsService } from '@app/services/presets.service';
@@ -75,7 +75,6 @@ interface Ended {
 		HlmSkeletonImports,
 	],
 	providers: [
-		ImageEdits,
 		provideIcons({
 			lucideArchive,
 			lucideArrowLeft,
@@ -102,15 +101,12 @@ export class TriagePage {
 	private readonly presetsService = inject(PresetsService);
 	private readonly categoriesService = inject(CategoriesService);
 	private readonly safeMode = inject(SafeMode);
-	private readonly router = inject(Router);
-	private readonly location = inject(Location);
 	private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 	private readonly editPresets = injectPresetsDialog();
 	private readonly tagEditor = viewChild(TagEditor);
 	private readonly stage = viewChild(ImageStage);
 
 	protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-	protected readonly edits = inject(ImageEdits);
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
 	protected readonly ready = computed(() => this.library() !== undefined);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
@@ -124,6 +120,8 @@ export class TriagePage {
 	);
 
 	protected readonly details = signal<ImageDetails | null>(null);
+	protected readonly edits = injectImageEdits(this.id, this.details);
+	protected readonly close = injectBackToGrid(this.id);
 	protected readonly error = signal<unknown>(null);
 	protected readonly ended = signal<Ended | null>(null);
 	protected readonly moving = signal(false);
@@ -142,7 +140,7 @@ export class TriagePage {
 	);
 
 	private generation = 0;
-	private previous: Copied | null = null;
+	private previous: TagsAndRating | null = null;
 	private lastShown: number | null = null;
 	private lastLoad: () => Promise<ImageDetails | Ended> = () => Promise.resolve({ left: false });
 
@@ -158,14 +156,6 @@ export class TriagePage {
 			untracked(() => void this.loadPresets(id));
 		});
 		onShortcut((event) => this.shortcut(event));
-	}
-
-	protected close(): void {
-		if ((this.location.getState() as ViewerState | null)?.closeGoesBack) {
-			this.location.back();
-		} else {
-			void this.router.navigate(['/libraries', this.id()], { queryParamsHandling: 'preserve' });
-		}
 	}
 
 	protected start(): Promise<void> {
@@ -190,8 +180,7 @@ export class TriagePage {
 		const details = this.details();
 		if (!details || this.moving()) return;
 		this.moving.set(true);
-		const result = await this.edits.archive(this.id(), details.image.id, () => this.details()?.image.archived ?? details.image.archived);
-		if (result) {
+		if (await this.edits.archive()) {
 			this.done.update((done) => done + 1);
 			await this.moveOn(details);
 		}
@@ -202,8 +191,7 @@ export class TriagePage {
 		const details = this.details();
 		if (!details || this.moving()) return;
 		this.moving.set(true);
-		const result = await this.edits.delete(this.id(), details.image.id);
-		if (result) {
+		if (await this.edits.delete()) {
 			this.done.update((done) => done + 1);
 			await this.moveOn(details);
 		}
@@ -211,41 +199,31 @@ export class TriagePage {
 	}
 
 	protected async undo(): Promise<void> {
-		const result = await this.edits.undo(this.id());
-		if (!result) return;
-		if (result.archived !== undefined || result.restored) this.done.update((done) => Math.max(0, done - 1));
-		if (result.imageId === this.details()?.image.id) {
-			this.apply(result);
-		} else {
-			await this.show(result.imageId);
-		}
+		const undone = await this.edits.undo();
+		if (!undone) return;
+		if (undone.kind === 'archived' || undone.kind === 'deleted') this.done.update((done) => Math.max(0, done - 1));
+		if (undone.imageId !== this.image()?.id) await this.show(undone.imageId);
 	}
 
 	protected async addTag(tag: string | number, remember = false): Promise<void> {
-		const image = this.image();
-		if (!image || this.moving()) return;
-		const result = await this.edits.tag(this.id(), image.id, tag, () => this.tagsOf(image.id));
-		this.apply(result);
-		const added = result?.tags?.find((had) => had.id === result.tagId);
+		if (!this.image() || this.moving()) return;
+		const added = await this.edits.tag(tag);
 		if (remember && added) this.remember(added);
 	}
 
 	protected async removeTag(tag: ImageTag): Promise<void> {
-		const image = this.image();
-		if (!image || this.moving()) return;
-		this.apply(await this.edits.untag(this.id(), image.id, tag));
+		if (!this.image() || this.moving()) return;
+		await this.edits.untag(tag);
 	}
 
 	protected async removeLastTag(): Promise<void> {
-		const image = this.image();
-		const last = image ? this.edits.lastAdded(image.id, this.tagsOf(image.id)) : undefined;
-		if (last) await this.removeTag(last);
+		if (!this.image() || this.moving()) return;
+		await this.edits.untagLast();
 	}
 
 	protected async rate(rating: Rating, toggles = false): Promise<void> {
-		const image = this.image();
-		if (!image || this.moving()) return;
-		this.apply(await this.edits.rate(this.id(), image.id, rating, () => this.copiedOf(image.id)?.rating ?? image.rating, toggles));
+		if (!this.image() || this.moving()) return;
+		await this.edits.rate(rating, toggles);
 	}
 
 	protected async togglePreset(key: number): Promise<void> {
@@ -256,15 +234,9 @@ export class TriagePage {
 	}
 
 	protected async copyPrevious(): Promise<void> {
-		const image = this.image();
 		const from = this.previous;
-		if (!image || !from || this.moving()) return;
-		const result = await this.edits.copy(this.id(), image.id, from, this.ratings(), () => this.copiedOf(image.id) ?? from);
-		if (result) {
-			this.apply(result);
-		} else {
-			await this.show(image.id);
-		}
+		if (!this.image() || !from || this.moving()) return;
+		await this.edits.copy(from, this.ratings());
 	}
 
 	protected showPresets(): void {
@@ -330,33 +302,9 @@ export class TriagePage {
 		this.lastShown = image.image.id;
 	}
 
-	private apply(result: EditResult | undefined): void {
-		const details = this.details();
-		if (!result || details?.image.id !== result.imageId) return;
-		this.details.set({
-			...details,
-			tags: result.tags ?? details.tags,
-			image: {
-				...details.image,
-				rating: result.rating ?? details.image.rating,
-				archived: result.archived ?? details.image.archived,
-			},
-		});
-	}
-
 	private remember(tag: Tag): void {
 		const { id, name, categoryId, count } = tag;
 		this.recent.update((recent) => [{ id, name, categoryId, count }, ...recent.filter((had) => had.id !== id)].slice(0, RECENT_TAGS));
-	}
-
-	private tagsOf(imageId: number): readonly ImageTag[] {
-		const details = this.details();
-		return details?.image.id === imageId ? details.tags : [];
-	}
-
-	private copiedOf(imageId: number): Copied | undefined {
-		const details = this.details();
-		return details?.image.id === imageId ? { tags: details.tags, rating: details.image.rating } : undefined;
 	}
 
 	private shortcut(event: KeyboardEvent): boolean {

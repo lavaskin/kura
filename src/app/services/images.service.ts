@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { ImageDetails, ImagePage, Rating } from '@app/models/library-image';
+import { ImageDetails, ImagePage, Rating, Restored } from '@app/models/library-image';
 import { ImageTags } from '@app/models/tag';
 import { libraryUrl } from '@app/shared/api';
 import { browseApiParams, BrowseQuery, DEFAULT_QUERY } from '@app/shared/browse-query';
@@ -56,8 +56,8 @@ export class ImagesService {
 		await firstValueFrom(this.http.post(`${libraryUrl(libraryId)}/images/delete`, { ids }));
 	}
 
-	async restore(libraryId: string, ids: number[]): Promise<void> {
-		await firstValueFrom(this.http.post(`${libraryUrl(libraryId)}/images/restore`, { ids }));
+	restore(libraryId: string, ids: number[]): Promise<Restored> {
+		return firstValueFrom(this.http.post<Restored>(`${libraryUrl(libraryId)}/images/restore`, { ids }));
 	}
 
 	async showInFolder(libraryId: string, fileId: number): Promise<void> {

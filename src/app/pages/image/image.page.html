@@ -52,12 +52,12 @@
 					[rating]="details.image.rating"
 					[ratings]="ratings()"
 					[error]="edits.error()"
-					(added)="addTag($event)"
-					(removed)="removeTag($event)"
-					(removeLast)="removeLastTag()"
+					(added)="edits.tag($event)"
+					(removed)="edits.untag($event)"
+					(removeLast)="edits.untagLast()"
 					(undo)="undo()"
 					(left)="host.focus()"
-					(rated)="rate($event)"
+					(rated)="edits.rate($event)"
 				/>
 				<kura-image-info [details]="details" [ratings]="ratings()" (showInFolder)="showInFolder($event)" />
 			</aside>

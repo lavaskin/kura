@@ -1,5 +1,5 @@
-import { inject, Injectable, signal } from '@angular/core';
-import { Rating } from '@app/models/library-image';
+import { inject, signal, WritableSignal } from '@angular/core';
+import { ImageDetails, Rating } from '@app/models/library-image';
 import { ImageTag } from '@app/models/tag';
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
@@ -13,119 +13,129 @@ type Edit =
 	| { kind: 'deleted'; imageId: number }
 	| { kind: 'copied'; imageId: number; edits: Edit[] };
 
-export interface EditResult {
+export interface Undone {
+	kind: Edit['kind'];
 	imageId: number;
-	tagId?: number;
-	tags?: ImageTag[];
-	rating?: Rating;
-	archived?: boolean;
-	deleted?: boolean;
-	restored?: boolean;
+	warning?: string;
 }
 
-export interface Copied {
+export interface TagsAndRating {
 	tags: readonly ImageTag[];
 	rating: Rating;
 }
 
-@Injectable()
+interface Change {
+	tags?: ImageTag[];
+	rating?: Rating;
+	archived?: boolean;
+}
+
 export class ImageEdits {
-	private readonly service = inject(ImagesService);
-	private readonly list = inject(ImageList, { optional: true });
 	private readonly history: Edit[] = [];
 	private readonly added = new Map<number, number[]>();
 	private queue: Promise<unknown> = Promise.resolve();
 
 	readonly error = signal<string | null>(null);
 
-	tag(libraryId: string, imageId: number, tag: string | number, current: () => readonly ImageTag[]): Promise<EditResult | undefined> {
-		return this.run(async () => {
-			const result = await this.service.addTag(libraryId, imageId, tag);
-			const edit = this.tagged(imageId, result.tagId, current());
-			if (edit) this.history.push(edit);
-			return { imageId, tagId: result.tagId, tags: result.tags };
-		});
+	constructor(
+		private readonly service: ImagesService,
+		private readonly list: ImageList | null,
+		private readonly libraryId: () => string,
+		private readonly details: WritableSignal<ImageDetails | null>,
+	) {}
+
+	async tag(tag: string | number): Promise<ImageTag | undefined> {
+		const at = this.details();
+		if (!at) return undefined;
+		return this.run(() => this.tagged(at.image.id, tag, this.shown(at).tags));
 	}
 
-	untag(libraryId: string, imageId: number, tag: ImageTag): Promise<EditResult | undefined> {
-		return this.run(async () => {
-			const result = await this.service.removeTag(libraryId, imageId, tag.id);
-			if (tag.source !== null) this.history.push({ kind: 'untagged', imageId, name: tag.name });
-			this.forget(imageId, tag.id);
-			return { imageId, tags: result.tags };
-		});
+	async untag(tag: ImageTag): Promise<void> {
+		const at = this.details();
+		if (at) await this.run(() => this.untagged(at.image.id, tag));
 	}
 
-	lastAdded(imageId: number, current: readonly ImageTag[]): ImageTag | undefined {
-		const added = this.added.get(imageId) ?? [];
+	async untagLast(): Promise<void> {
+		const at = this.details();
+		const added = at ? (this.added.get(at.image.id) ?? []) : [];
 		for (let i = added.length - 1; i >= 0; i--) {
-			const tag = current.find((candidate) => candidate.id === added[i] && candidate.source !== null);
-			if (tag) return tag;
+			const tag = at?.tags.find((candidate) => candidate.id === added[i] && candidate.source !== null);
+			if (tag) return this.untag(tag);
 		}
-		return undefined;
 	}
 
-	rate(libraryId: string, imageId: number, rating: Rating, current: () => Rating, toggles = false): Promise<EditResult | undefined> {
-		return this.run(async () => {
-			const previous = current();
+	async rate(rating: Rating, toggles = false): Promise<void> {
+		const at = this.details();
+		if (!at) return;
+		await this.run(async () => {
+			const previous = this.shown(at).image.rating;
 			const next = toggles && rating === previous ? 'unrated' : rating;
-			if (next === previous) return undefined;
-			await this.rated(libraryId, imageId, next);
-			this.history.push({ kind: 'rated', imageId, rating: previous });
-			return { imageId, rating: next };
+			if (next === previous) return;
+			await this.rated(at.image.id, next);
+			this.history.push({ kind: 'rated', imageId: at.image.id, rating: previous });
+			this.apply(at.image.id, { rating: next });
 		});
 	}
 
-	archive(libraryId: string, imageId: number, current: () => boolean): Promise<EditResult | undefined> {
-		return this.run(async () => {
-			const previous = current();
-			if (!previous) await this.archived(libraryId, imageId, true);
-			this.history.push({ kind: 'archived', imageId, archived: previous });
-			return { imageId, archived: true };
+	async archive(): Promise<boolean> {
+		const at = this.details();
+		if (!at) return false;
+		const archived = await this.run(async () => {
+			const previous = this.shown(at).image.archived;
+			if (!previous) await this.archived(at.image.id, true);
+			this.history.push({ kind: 'archived', imageId: at.image.id, archived: previous });
+			this.apply(at.image.id, { archived: true });
+			return true;
 		});
+		return archived ?? false;
 	}
 
-	delete(libraryId: string, imageId: number): Promise<EditResult | undefined> {
-		return this.run(async () => {
-			await this.service.delete(libraryId, [imageId]);
-			this.list?.removed([imageId]);
-			this.history.push({ kind: 'deleted', imageId });
-			return { imageId, deleted: true };
+	async delete(): Promise<boolean> {
+		const at = this.details();
+		if (!at) return false;
+		const deleted = await this.run(async () => {
+			await this.service.delete(this.libraryId(), [at.image.id]);
+			this.list?.removed([at.image.id]);
+			this.history.push({ kind: 'deleted', imageId: at.image.id });
+			return true;
 		});
+		return deleted ?? false;
 	}
 
-	copy(libraryId: string, imageId: number, from: Copied, ratings: boolean, current: () => Copied): Promise<EditResult | undefined> {
-		return this.run(async () => {
+	async copy(from: TagsAndRating, ratings: boolean): Promise<void> {
+		const at = this.details();
+		if (!at) return;
+		const imageId = at.image.id;
+		await this.run(async () => {
 			const copied: Edit = { kind: 'copied', imageId, edits: [] };
-			const result: EditResult = { imageId };
+			let tags = this.shown(at).tags;
 			try {
 				for (const tag of from.tags.filter((tag) => tag.source !== null)) {
-					const tags = result.tags ?? current().tags;
 					if (tags.some((had) => had.id === tag.id && had.source !== null)) continue;
-					const added = await this.service.addTag(libraryId, imageId, tag.id);
-					const edit = this.tagged(imageId, added.tagId, tags);
+					const added = await this.service.addTag(this.libraryId(), imageId, tag.id);
+					const edit = this.remembered(imageId, added.tagId, tags);
 					if (edit) copied.edits.push(edit);
-					result.tags = added.tags;
+					tags = added.tags;
+					this.apply(imageId, { tags });
 				}
-				const previous = current().rating;
+				const previous = this.shown(at).image.rating;
 				if (ratings && from.rating !== 'unrated' && from.rating !== previous) {
-					await this.rated(libraryId, imageId, from.rating);
+					await this.rated(imageId, from.rating);
 					copied.edits.push({ kind: 'rated', imageId, rating: previous });
-					result.rating = from.rating;
+					this.apply(imageId, { rating: from.rating });
 				}
 			} finally {
 				if (copied.edits.length > 0) this.history.push(copied);
 			}
-			return result;
 		});
 	}
 
-	undo(libraryId: string): Promise<EditResult | undefined> {
+	undo(): Promise<Undone | undefined> {
 		return this.run(async () => {
 			const edit = this.history.pop();
 			if (!edit) return undefined;
 			try {
-				return await this.revert(libraryId, edit);
+				return { kind: edit.kind, imageId: edit.imageId, warning: await this.revert(edit) };
 			} catch (error) {
 				this.history.push(edit);
 				throw error;
@@ -133,42 +143,79 @@ export class ImageEdits {
 		});
 	}
 
-	private async revert(libraryId: string, edit: Edit): Promise<EditResult> {
+	private async revert(edit: Edit): Promise<string | undefined> {
 		switch (edit.kind) {
 			case 'tagged':
 				this.forget(edit.imageId, edit.tagId);
-				return { imageId: edit.imageId, tags: (await this.service.removeTag(libraryId, edit.imageId, edit.tagId)).tags };
+				this.apply(edit.imageId, { tags: (await this.service.removeTag(this.libraryId(), edit.imageId, edit.tagId)).tags });
+				return undefined;
 			case 'untagged':
-				return { imageId: edit.imageId, tags: (await this.service.addTag(libraryId, edit.imageId, edit.name)).tags };
+				this.apply(edit.imageId, { tags: (await this.service.addTag(this.libraryId(), edit.imageId, edit.name)).tags });
+				return undefined;
 			case 'rated':
-				await this.rated(libraryId, edit.imageId, edit.rating);
-				return { imageId: edit.imageId, rating: edit.rating };
+				await this.rated(edit.imageId, edit.rating);
+				this.apply(edit.imageId, { rating: edit.rating });
+				return undefined;
 			case 'archived':
-				if (!edit.archived) await this.archived(libraryId, edit.imageId, false);
-				return { imageId: edit.imageId, archived: edit.archived };
+				if (!edit.archived) await this.archived(edit.imageId, false);
+				this.apply(edit.imageId, { archived: edit.archived });
+				return undefined;
 			case 'deleted':
-				await this.service.restore(libraryId, [edit.imageId]);
-				return { imageId: edit.imageId, restored: true };
-			case 'copied': {
-				const result: EditResult = { imageId: edit.imageId };
-				for (const part of [...edit.edits].reverse()) Object.assign(result, await this.revert(libraryId, part));
-				return result;
-			}
+				return (await this.service.restore(this.libraryId(), [edit.imageId])).warning ?? undefined;
+			case 'copied':
+				for (const part of [...edit.edits].reverse()) await this.revert(part);
+				return undefined;
 		}
 	}
 
-	private tagged(imageId: number, tagId: number, had: readonly ImageTag[]): Edit | undefined {
+	private async tagged(imageId: number, tag: string | number, had: readonly ImageTag[]): Promise<ImageTag | undefined> {
+		const result = await this.service.addTag(this.libraryId(), imageId, tag);
+		const edit = this.remembered(imageId, result.tagId, had);
+		if (edit) this.history.push(edit);
+		this.apply(imageId, { tags: result.tags });
+		return result.tags.find((added) => added.id === result.tagId);
+	}
+
+	private async untagged(imageId: number, tag: ImageTag): Promise<void> {
+		const result = await this.service.removeTag(this.libraryId(), imageId, tag.id);
+		if (tag.source !== null) this.history.push({ kind: 'untagged', imageId, name: tag.name });
+		this.forget(imageId, tag.id);
+		this.apply(imageId, { tags: result.tags });
+	}
+
+	private remembered(imageId: number, tagId: number, had: readonly ImageTag[]): Edit | undefined {
 		if (had.some((tag) => tag.id === tagId && tag.source !== null)) return undefined;
 		this.added.set(imageId, [...(this.added.get(imageId) ?? []), tagId]);
 		return { kind: 'tagged', imageId, tagId };
 	}
 
-	private rated(libraryId: string, imageId: number, rating: Rating): Promise<void> {
-		return this.list ? this.list.rate([imageId], rating) : this.service.rate(libraryId, [imageId], rating);
+	private shown(at: ImageDetails): ImageDetails {
+		const details = this.details();
+		return details?.image.id === at.image.id ? details : at;
 	}
 
-	private archived(libraryId: string, imageId: number, archived: boolean): Promise<void> {
-		return this.list ? this.list.archive([imageId], archived) : this.service.archive(libraryId, [imageId], archived);
+	private apply(imageId: number, change: Change): void {
+		this.details.update((details) =>
+			details?.image.id === imageId
+				? {
+						...details,
+						tags: change.tags ?? details.tags,
+						image: {
+							...details.image,
+							rating: change.rating ?? details.image.rating,
+							archived: change.archived ?? details.image.archived,
+						},
+					}
+				: details,
+		);
+	}
+
+	private rated(imageId: number, rating: Rating): Promise<void> {
+		return this.list ? this.list.rate([imageId], rating) : this.service.rate(this.libraryId(), [imageId], rating);
+	}
+
+	private archived(imageId: number, archived: boolean): Promise<void> {
+		return this.list ? this.list.archive([imageId], archived) : this.service.archive(this.libraryId(), [imageId], archived);
 	}
 
 	private forget(imageId: number, tagId: number): void {
@@ -189,4 +236,8 @@ export class ImageEdits {
 		this.queue = next;
 		return next;
 	}
+}
+
+export function injectImageEdits(libraryId: () => string, details: WritableSignal<ImageDetails | null>): ImageEdits {
+	return new ImageEdits(inject(ImagesService), inject(ImageList, { optional: true }), libraryId, details);
 }

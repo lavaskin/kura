@@ -18,8 +18,7 @@ import {
 import { Router } from '@angular/router';
 import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-images-dialog';
 import { LoadError } from '@app/components/load-error/load-error';
-import { ImageDetails, ImageFile, LibraryImage, Rating } from '@app/models/library-image';
-import { ImageTag } from '@app/models/tag';
+import { ImageDetails, ImageFile, LibraryImage } from '@app/models/library-image';
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
@@ -38,11 +37,11 @@ import {
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { EditResult, ImageEdits } from './image-edits';
+import { injectImageEdits } from './image-edits';
 import { ImageInfo } from './image-info';
 import { ImageStage } from './image-stage';
 import { TagEditor } from './tag-editor';
-import { ViewerState } from './viewer-state';
+import { injectBackToGrid, ViewerState } from './viewer-state';
 
 const INFO_KEY = 'kura.viewerInfo';
 
@@ -50,7 +49,6 @@ const INFO_KEY = 'kura.viewerInfo';
 	selector: 'kura-image-page',
 	imports: [A11yModule, NgIcon, LoadError, ImageInfo, ImageStage, TagEditor, HlmButtonImports, HlmSkeletonImports],
 	providers: [
-		ImageEdits,
 		provideIcons({
 			lucideArchive,
 			lucideArrowLeft,
@@ -84,8 +82,9 @@ export class ImagePage {
 	private readonly tagEditor = viewChild(TagEditor);
 	private readonly stage = viewChild.required(ImageStage);
 
-	protected readonly edits = inject(ImageEdits);
 	protected readonly details = signal<ImageDetails | null>(null);
+	protected readonly edits = injectImageEdits(this.id, this.details);
+	protected readonly close = injectBackToGrid(this.id);
 	protected readonly error = signal<unknown>(null);
 	protected readonly actionError = signal<string | null>(null);
 	protected readonly acting = signal(false);
@@ -116,7 +115,7 @@ export class ImagePage {
 			if (event.ctrlKey || event.metaKey || event.altKey) return false;
 			const rating = ratingKey(event);
 			if (rating) {
-				if (this.ratings()) void this.rate(rating, true);
+				if (this.ratings()) void this.edits.rate(rating, true);
 				return true;
 			}
 			return this.shortcut(event.key);
@@ -125,14 +124,6 @@ export class ImagePage {
 
 	protected reload(): void {
 		void this.load(this.id(), this.imageId(), this.query());
-	}
-
-	protected close(): void {
-		if ((this.location.getState() as ViewerState | null)?.closeGoesBack) {
-			this.location.back();
-		} else {
-			void this.router.navigate(['/libraries', this.id()], { queryParamsHandling: 'preserve' });
-		}
 	}
 
 	protected step(to: LibraryImage | null | undefined): void {
@@ -186,38 +177,9 @@ export class ImagePage {
 		}
 	}
 
-	protected async addTag(name: string): Promise<void> {
-		const image = this.image();
-		if (!image) return;
-		this.apply(await this.edits.tag(this.id(), image.id, name, () => this.tagsOf(image.id)));
-	}
-
-	protected async removeTag(tag: ImageTag): Promise<void> {
-		const image = this.image();
-		if (!image) return;
-		this.apply(await this.edits.untag(this.id(), image.id, tag));
-	}
-
-	protected async removeLastTag(): Promise<void> {
-		const image = this.image();
-		const last = image ? this.edits.lastAdded(image.id, this.tagsOf(image.id)) : undefined;
-		if (last) await this.removeTag(last);
-	}
-
-	protected async rate(rating: Rating, toggles = false): Promise<void> {
-		const image = this.image();
-		if (!image) return;
-		this.apply(await this.edits.rate(this.id(), image.id, rating, () => this.ratingOf(image), toggles));
-	}
-
 	protected async undo(): Promise<void> {
-		const result = await this.edits.undo(this.id());
-		if (!result) return;
-		if (result.imageId === this.image()?.id) {
-			this.apply(result);
-		} else {
-			this.goTo(result.imageId);
-		}
+		const undone = await this.edits.undo();
+		if (undone && undone.imageId !== this.image()?.id) this.goTo(undone.imageId);
 	}
 
 	protected async showInFolder(file: ImageFile | null): Promise<void> {
@@ -228,26 +190,6 @@ export class ImagePage {
 		} catch (error) {
 			this.actionError.set(apiErrorMessage(error));
 		}
-	}
-
-	private tagsOf(imageId: number): readonly ImageTag[] {
-		const details = this.details();
-		return details?.image.id === imageId ? details.tags : [];
-	}
-
-	private ratingOf(image: LibraryImage): Rating {
-		const details = this.details();
-		return details?.image.id === image.id ? details.image.rating : image.rating;
-	}
-
-	private apply(result: EditResult | undefined): void {
-		const details = this.details();
-		if (!result || details?.image.id !== result.imageId) return;
-		this.details.set({
-			...details,
-			tags: result.tags ?? details.tags,
-			image: { ...details.image, rating: result.rating ?? details.image.rating },
-		});
 	}
 
 	private focusTagField(): void {

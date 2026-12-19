@@ -41,3 +41,7 @@ export interface ImageDetails {
 	next: LibraryImage | null;
 	remaining: number | null;
 }
+
+export interface Restored {
+	warning: string | null;
+}
