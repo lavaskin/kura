@@ -15,6 +15,7 @@ Why the code is the way it is, wherever the obvious way would be wrong: library 
 | [0009](0009-libraries-and-indexing.md) | Libraries and their `.kura` folders, snapshots of their databases, the list of libraries, choosing a folder in the desktop's picker, indexing and the watcher, thumbnails, unreadable files, ignoring them, trying them again and deleting them, background threads and the pause command, memory, and the events stream |
 | [0010](0010-browsing-and-deleting.md) | The grid's sorting, cursor and random order, its address, the viewer over it, virtualising it, new images joining it, deleting to the trash, deleted images remembered, serving originals, showing a file in its folder, and the info panel's aspect ratio |
 | [0011](0011-tags.md) | Implied tags stored on each image and recomputed, refusing to remove an implied tag, no loops, tag names, each library's categories and their prefixes, the site keeping a library's categories, turning ratings off, merging, counts, transactions, addressing tags by id, the viewer's undo, and the tag field clearing itself |
+| [0012](0012-search.md) | The API reading searches, refusing terms that name nothing, tags, aliases and wildcards, names searches reserve, folders, `order:` and the sort menu, searches in the history, safe mode, recent searches, and the search box's autocomplete |
 
 ## Writing one
 

@@ -98,7 +98,7 @@ Colour only where it means something.
 - **Shared components** (`src/app/components/`), used rather than a hand-built copy:
   - `EmptyState`: an icon, a title and a description in the middle of the page, with any actions projected under them. Every empty page and "nothing here" state uses it. Its title is the page's `h1`, or an `h2` (`[level]="2"`) when it's part of a page that has its own title.
   - `LoadError`: an `EmptyState` saying what couldn't load, with the API's message and a Try again button. Every load that can fail shows it, with `(retry)` loading again, and takes the same `[level]`.
-  - `TagLink`: a tag's name in its category's colour, linking to its page. Every tag listed is one.
+  - `TagLink`: a tag's name in its category's colour, linking to a search of its library for it, and a pencil linking to its page. Every tag listed is one.
   - `TagField`: a field that adds a tag as you type, with suggestions from the library's tags and their aliases. Every place a tag is typed uses it.
   - `CategoryPicker`: a button showing the category chosen, in its colour, that opens a menu of the library's categories, each in its colour. Every place a tag's category is chosen uses it. Categories are chosen from menus, the tags page's filter too (a menu of checkboxes), never a toggle group: a library can have any number of them, and a toggle group's joined buttons break apart when they wrap onto a second line.
   - `LibraryFallback`: what a library's page shows while its library isn't there: placeholders while the list of libraries loads, then "Library not found" or a `LoadError`. Every page under `/libraries/{id}` uses it in the branch where its library is missing (`grid` for the library's own page, whose placeholders are its grid's).
@@ -138,6 +138,9 @@ Everything you can click or type in shows a focus ring when it's reached by the 
   | parent, child | a tag's parents are the tags it implies, its children the tags that imply it | |
   | implied | a tag an image has because another of its tags implies it | inherited |
   | rating | general, sensitive, questionable or explicit, or unrated, in a library with ratings on | |
+  | search | what's typed in a library's search box, and finding the images it matches | query |
+  | term | one word of a search: a tag, or one of kura's own like `rating:e` or `order:random` | metatag, keyword |
+  | safe mode | hiding questionable and explicit images everywhere, the switch in the top bar | NSFW filter |
   | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
   | trash | the desktop's trash, where deleting sends files | bin, recycle bin |
 
