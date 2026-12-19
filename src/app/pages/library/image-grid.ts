@@ -150,6 +150,9 @@ export class ImageGrid {
 		effect(() => {
 			if (this.newerWaiting() && this.atTop() && !this.list.viewerOpen()) untracked(() => void this.list.showNewer());
 		});
+		effect(() => {
+			if (this.list.importedWaiting() && this.atTop() && !this.list.viewerOpen()) untracked(() => void this.list.showImported());
+		});
 		let shape: { columns: number; rowHeight: number } | null = null;
 		effect(() => {
 			const next = { columns: this.columns(), rowHeight: this.rowHeight() };

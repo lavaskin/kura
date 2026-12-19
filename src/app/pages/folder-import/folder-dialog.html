@@ -49,7 +49,7 @@
 	}
 	<hlm-dialog-footer>
 		@if (context.corrected) {
-			<button hlmBtn class="mr-auto" variant="ghost" type="button" (click)="reset()">Use the suggestion</button>
+			<button hlmBtn class="mr-auto" variant="ghost" type="button" (click)="reset()">{{ words.reset }}</button>
 		}
 		<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
 		<button hlmBtn type="submit">Save</button>

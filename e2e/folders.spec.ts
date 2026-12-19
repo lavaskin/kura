@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 
-test("adding a library imports its folders as tags after a review with a name decided once and a correction, a file saved later into a folder whose images share tags gets them, and the review opened again starts from the import's choices", async ({ page, kura }) => {
+test("adding a library imports its folders as tags after a review with a name decided once and a correction, a file saved later into a folder whose images share tags gets them, and importing again from the review opened in settings starts from the import's choices and tags a folder added since", async ({ page, kura }) => {
 	const folder = await kura.folder('anime');
 	await kura.image(folder, 'genshin/hutao/hu-tao.png', 'maroon', '300x200');
 	await kura.image(folder, 'genshin/hutao/hu-tao-2.png', 'brown', '310x200');
@@ -62,6 +62,7 @@ test("adding a library imports its folders as tags after a review with a name de
 	await expect(viewer.getByRole('link', { name: 'hutao', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('link', { name: 'genshin_impact', exact: true })).toBeVisible();
 	await page.keyboard.press('Escape');
+	await kura.image(folder, 'genshin/zhongli/zhongli.png', 'gold', '130x90');
 	await page.getByRole('link', { name: 'Settings' }).click();
 	await page.getByRole('link', { name: 'Import from folders' }).click();
 
@@ -70,4 +71,11 @@ test("adding a library imports its folders as tags after a review with a name de
 	await expect(folders.filter({ hasText: '_tosort' })).toContainText('Corrected');
 	await expect(folders.filter({ hasText: 'genshin' }).first()).toContainText('genshin_impact');
 	await expect(names.filter({ hasText: '_lewd' })).toContainText('Questionable or explicit');
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+
+	await expect(page).toHaveURL('/libraries/anime');
+	await page.getByRole('link', { name: 'zhongli.png Archived' }).click({ timeout: 15_000 });
+	await expect(viewer.getByRole('link', { name: 'zhongli', exact: true })).toBeVisible();
+	const implied = viewer.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'genshin_impact', exact: true }) });
+	await expect(implied).toContainText('Implied by zhongli');
 });

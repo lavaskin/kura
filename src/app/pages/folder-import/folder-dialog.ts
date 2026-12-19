@@ -27,6 +27,7 @@ interface FolderDialogWords {
 	title: string;
 	description: string;
 	inboxHint: string;
+	reset: string;
 }
 
 function wordsFor(target: FolderDialogContext['target']): FolderDialogWords {
@@ -36,6 +37,7 @@ function wordsFor(target: FolderDialogContext['target']): FolderDialogWords {
 			title: `Every folder named ${name.name}`,
 			description: `The ${name.folders} folders named ${name.name}, and the folders inside them, give their images these tags and rating.`,
 			inboxHint: 'Their images, and those in the folders inside them, wait in the inbox to be sorted.',
+			reset: 'Decide later',
 		};
 	}
 	const { folder } = target;
@@ -44,11 +46,13 @@ function wordsFor(target: FolderDialogContext['target']): FolderDialogWords {
 				title: folder.name,
 				description: "Every image in the library gets this folder's tags and rating.",
 				inboxHint: 'The files loose in it wait in the inbox to be sorted.',
+				reset: 'Use the suggestion',
 			}
 		: {
 				title: folder.path,
 				description: 'Images in this folder, and in the folders inside it, get these tags and rating.',
 				inboxHint: 'Its images, and those in the folders inside it, wait in the inbox to be sorted.',
+				reset: 'Use the suggestion',
 			};
 }
 

@@ -52,7 +52,7 @@
 					<p class="mr-auto text-sm text-destructive">{{ error }}</p>
 				} @else if (undecided() > 0) {
 					<p class="mr-auto text-sm text-muted-foreground">
-						{{ undecided() === 1 ? "1 name isn't" : undecided() + " names aren't" }} decided yet: their folders, and the folders
+						{{ undecided() | count: "name isn't" : "names aren't" }} decided yet: their folders, and the folders
 						inside them, give nothing, and their images stay in the inbox.
 					</p>
 				}

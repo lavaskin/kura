@@ -6,6 +6,7 @@ import { FolderGives, ImportChoices, ImportFolder, ImportName, ImportReview, Nam
 import { CategoriesService } from '@app/services/categories.service';
 import { FolderImportService } from '@app/services/folder-import.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { categoryWords } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -22,6 +23,7 @@ import { RepeatedNames } from './repeated-names';
 @Component({
 	selector: 'kura-folder-import-page',
 	imports: [
+		CountPipe,
 		RouterLink,
 		NgIcon,
 		LibraryFallback,

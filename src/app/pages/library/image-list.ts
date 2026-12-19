@@ -45,6 +45,7 @@ export class ImageList {
 	readonly loadingMore = signal(false);
 	readonly newer = signal<LibraryImage[]>([]);
 	readonly newerMore = signal(false);
+	readonly importedWaiting = signal(false);
 	private readonly next = signal<string | null>(null);
 	readonly more = computed(() => this.next() !== null);
 
@@ -78,7 +79,7 @@ export class ImageList {
 		effect(() => {
 			const imported = this.imported();
 			untracked(() => {
-				if (imported.id === this.shown?.id && imported.at !== this.seenImportedAt) void this.loadFirstPage();
+				if (imported.id === this.shown?.id && imported.at !== this.seenImportedAt) this.importedWaiting.set(true);
 			});
 		});
 		effect(() => {
@@ -106,6 +107,10 @@ export class ImageList {
 		}
 		this.refreshing ??= this.loadFirstPage().finally(() => (this.refreshing = null));
 		return this.refreshing;
+	}
+
+	showImported(): Promise<void> {
+		return this.loadFirstPage();
 	}
 
 	loadMore(limit?: number): Promise<void> {
@@ -196,6 +201,7 @@ export class ImageList {
 		this.shown = { id, query: browseQueryKey(query) };
 		this.seenNewest = this.newestImageId();
 		this.seenImportedAt = this.imported().at;
+		this.importedWaiting.set(false);
 		this.next.set(null);
 		this.nextPage = null;
 		this.loadingMore.set(false);
