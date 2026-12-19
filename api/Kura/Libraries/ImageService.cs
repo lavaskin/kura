@@ -31,7 +31,7 @@ public sealed partial class ImageService(
 		int take = Math.Clamp(paging.Limit ?? PageSize, 1, LargestPage);
 		await using var db = library.OpenDb();
 
-		var shown = query.Shown(db.Images);
+		var shown = await query.ShownAsync(db, new LibraryTags(db, time), cancellation);
 		if (paging.After is { } after)
 		{
 			shown = shown.Where(i => i.ImageId > after);
@@ -63,10 +63,11 @@ public sealed partial class ImageService(
 			.ThenBy(f => f.FileId)
 			.Select(f => new ImageFileResponse(f.FileId, f.Path, f.Missing))
 			.ToListAsync(cancellation);
-		var tags = await new LibraryTags(db, time).OfImageAsync(imageId, cancellation);
+		var libraryTags = new LibraryTags(db, time);
+		var tags = await libraryTags.OfImageAsync(imageId, cancellation);
 
 		var position = query.PositionOf(image);
-		var shown = query.Shown(db.Images);
+		var shown = await query.ShownAsync(db, libraryTags, cancellation);
 		var next = await query.InOrder(query.Past(shown, position))
 			.Select(ImageQuery.Response)
 			.FirstOrDefaultAsync(cancellation);

@@ -18,8 +18,8 @@ test('tagging an image in the viewer: a new tag in a category, one completed as 
 	await page.keyboard.type('long hair');
 	await page.keyboard.press('Enter');
 
-	await expect(viewer.getByRole('link', { name: 'hu_tao' })).toBeVisible();
-	await expect(viewer.getByRole('link', { name: 'long_hair' })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
 	await expect(field).toHaveValue('');
 	await page.keyboard.press('Escape');
 	await expect(field).not.toBeFocused();
@@ -29,16 +29,16 @@ test('tagging an image in the viewer: a new tag in a category, one completed as 
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(viewer.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
 	await viewer.getByRole('button', { name: 'Remove long_hair' }).click();
-	await expect(viewer.getByRole('link', { name: 'long_hair' })).toHaveCount(0);
+	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toHaveCount(0);
 	await page.keyboard.press('ControlOrMeta+z');
-	await expect(viewer.getByRole('link', { name: 'long_hair' })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
 	await page.keyboard.press('2');
 	await expect(viewer.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
 
 	await page.reload();
 
-	await expect(viewer.getByRole('link', { name: 'hu_tao' })).toBeVisible();
-	await expect(viewer.getByRole('link', { name: 'long_hair' })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
 	await page.keyboard.press('ArrowRight');
 	await expect(viewer.getByRole('heading', { name: 'raiden.png' })).toBeVisible();
@@ -47,10 +47,10 @@ test('tagging an image in the viewer: a new tag in a category, one completed as 
 	await expect(page.getByRole('option', { name: /hu_tao/ })).toBeVisible();
 	await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('Enter');
-	await expect(viewer.getByRole('link', { name: 'hu_tao' })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('listitem').filter({ hasText: 'hu_tao' })).toContainText('2');
 	await page.keyboard.press('Backspace');
-	await expect(viewer.getByRole('link', { name: 'hu_tao' })).toHaveCount(0);
+	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toHaveCount(0);
 });
 
 test('on the tags page, an implication gives images the tag it implies, renaming onto another tag merges them, deleting takes a tag off its images, and a new tag goes in the category chosen', async ({ page, kura }) => {
@@ -64,7 +64,7 @@ test('on the tags page, an implication gives images the tag it implies, renaming
 	}
 	await page.goto('/libraries/teyvat');
 
-	await page.getByRole('link', { name: 'Tags' }).click();
+	await page.getByRole('link', { name: 'Tags', exact: true }).click();
 
 	await expect(page).toHaveTitle('teyvat tags | kura');
 	const tags = page.getByRole('main').getByRole('listitem');
@@ -73,12 +73,12 @@ test('on the tags page, an implication gives images the tag it implies, renaming
 	await expect(tags).toHaveCount(1);
 	await expect(tags.first()).toContainText('hutao');
 	await page.getByRole('searchbox', { name: 'Search tags' }).fill('');
-	await page.getByRole('link', { name: 'hu_tao' }).click();
+	await page.getByRole('link', { name: 'Edit hu_tao' }).click();
 	await expect(page).toHaveTitle('hu_tao | kura');
 	await page.getByRole('combobox', { name: 'Add a parent' }).click();
 	await page.keyboard.type('series:genshin_impact');
 	await page.keyboard.press('Enter');
-	await expect(page.getByRole('region', { name: 'Parents' }).getByRole('link', { name: 'genshin_impact' })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Parents' }).getByRole('link', { name: 'genshin_impact', exact: true })).toBeVisible();
 	await page.getByRole('combobox', { name: 'Add a child' }).click();
 	await page.keyboard.type('genshin_impact');
 	await page.keyboard.press('Enter');
@@ -87,12 +87,12 @@ test('on the tags page, an implication gives images the tag it implies, renaming
 	await page.getByRole('region', { name: 'Images' }).getByRole('link', { name: 'first.png' }).click();
 
 	const viewer = page.getByRole('dialog');
-	await expect(viewer.getByRole('link', { name: 'genshin_impact' })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'genshin_impact', exact: true })).toBeVisible();
 	await expect(viewer.getByText('Implied by hu_tao')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(page).toHaveTitle('hu_tao | kura');
 	await page.getByRole('link', { name: 'Tags', exact: true }).click();
-	await page.getByRole('link', { name: 'hutao' }).click();
+	await page.getByRole('link', { name: 'Edit hutao' }).click();
 	await page.getByLabel('Name').fill('hu_tao');
 	await page.getByRole('button', { name: 'Save' }).click();
 	const merging = page.getByRole('alertdialog');
@@ -143,7 +143,7 @@ test("a tag's unsaved changes stay while its aliases and implications change, an
 	await page.getByRole('combobox', { name: 'Add a parent' }).click();
 	await page.keyboard.type('series:blue_archive');
 	await page.keyboard.press('Enter');
-	await expect(page.getByRole('region', { name: 'Parents' }).getByRole('link', { name: 'blue_archive' })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Parents' }).getByRole('link', { name: 'blue_archive', exact: true })).toBeVisible();
 	await save.click();
 
 	await expect(page).toHaveTitle('ichinose_asuna | kura');

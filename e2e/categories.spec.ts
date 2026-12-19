@@ -55,9 +55,9 @@ test("a library's categories changed to make, model and general, an image tagged
 	await page.keyboard.type('make:toyota');
 	await page.keyboard.press('Enter');
 
-	const toyota = viewer.getByRole('list', { name: 'Make' }).getByRole('link', { name: 'toyota' });
+	const toyota = viewer.getByRole('list', { name: 'Make' }).getByRole('link', { name: 'toyota', exact: true });
 	await expect(toyota).toBeVisible();
 	await expect(toyota).toHaveCSS('color', await colourOf(page, '--tag-teal'));
-	await expect(viewer.getByRole('list', { name: 'General' }).getByRole('link', { name: 'photo' })).toBeVisible();
+	await expect(viewer.getByRole('list', { name: 'General' }).getByRole('link', { name: 'photo', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('button', { name: 'Explicit' })).toHaveCount(0);
 });

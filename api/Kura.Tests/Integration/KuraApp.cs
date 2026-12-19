@@ -90,6 +90,9 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<ImageDetailsResponse> Details(string libraryId, int imageId, string query = "") =>
 		(await Client.GetFromJsonAsync<ImageDetailsResponse>($"/api/libraries/{libraryId}/images/{imageId}?{query}", Json))!;
 
+	public Task<HttpResponseMessage> ChangeImages(string libraryId, ChangeImagesRequest change) =>
+		Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/images", change, Json);
+
 	public async Task<List<UnreadableFileResponse>> Unreadable(string libraryId) =>
 		(await Client.GetFromJsonAsync<List<UnreadableFileResponse>>($"/api/libraries/{libraryId}/unreadable", Json))!;
 

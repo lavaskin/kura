@@ -17,4 +17,5 @@ public sealed record ImageResponse(
 	DateTime DateAdded,
 	DateTime Modified,
 	string FileName,
-	int FileCount);
+	int FileCount,
+	int TagCount);

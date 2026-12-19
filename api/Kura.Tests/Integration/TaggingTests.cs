@@ -138,5 +138,5 @@ public sealed class TaggingTests : LibraryFolderTest
 	}
 
 	private static Task<HttpResponseMessage> Rate(KuraApp kura, string libraryId, int image, Rating rating) =>
-		kura.Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/images", new ChangeImagesRequest([image], Archived: null, rating), KuraApp.Json);
+		kura.ChangeImages(libraryId, new ChangeImagesRequest([image], Archived: null, rating));
 }

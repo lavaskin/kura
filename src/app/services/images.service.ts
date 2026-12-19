@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { ImageDetails, ImagePage, Rating } from '@app/models/library-image';
 import { ImageTags } from '@app/models/tag';
 import { libraryUrl } from '@app/shared/api';
-import { browseApiParams, BrowseQuery } from '@app/shared/browse-query';
+import { browseApiParams, BrowseQuery, DEFAULT_QUERY } from '@app/shared/browse-query';
 import { firstValueFrom } from 'rxjs';
 
 export interface PageRequest {
@@ -24,8 +24,9 @@ export class ImagesService {
 		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params }));
 	}
 
-	tagged(libraryId: string, tagId: number, limit: number): Promise<ImagePage> {
-		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params: { tag: tagId, limit } }));
+	tagged(libraryId: string, tagId: number, limit: number, safe: boolean): Promise<ImagePage> {
+		const params = browseApiParams({ ...DEFAULT_QUERY, safe }).set('tag', tagId).set('limit', limit);
+		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params }));
 	}
 
 	details(libraryId: string, imageId: number, query: BrowseQuery): Promise<ImageDetails> {

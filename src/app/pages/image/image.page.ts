@@ -24,7 +24,7 @@ import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
-import { BrowseQuery } from '@app/shared/browse-query';
+import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { onShortcut } from '@app/shared/shortcuts';
 import { RATING_KEYS } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -86,7 +86,7 @@ export class ImagePage {
 	private readonly router = inject(Router);
 	private readonly location = inject(Location);
 	private readonly deleteImages = injectDeleteImages();
-	private readonly query = this.list.query;
+	protected readonly query = this.list.query;
 	private readonly tagEditor = viewChild(TagEditor);
 
 	protected readonly edits = inject(ImageEdits);
@@ -305,7 +305,7 @@ export class ImagePage {
 			if (generation !== this.generation) return;
 			this.view.set(FIT);
 			this.details.set(details);
-			this.list.lastViewed.set(details.image.id);
+			this.list.lastViewed.set({ id: details.image.id, query: browseQueryKey(query) });
 			for (const neighbour of [details.next, details.previous]) {
 				if (neighbour && neighbour.mediaType !== 'video') new Image().src = this.original(neighbour);
 			}

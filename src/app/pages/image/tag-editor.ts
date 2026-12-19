@@ -5,6 +5,7 @@ import { TagLink } from '@app/components/tag-link/tag-link';
 import { Rating } from '@app/models/library-image';
 import { ImageTag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
+import { BrowseQuery } from '@app/shared/browse-query';
 import { RATING_LABELS, RATINGS } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideX } from '@ng-icons/lucide';
@@ -22,6 +23,7 @@ import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 })
 export class TagEditor {
 	readonly libraryId = input.required<string>();
+	readonly browsing = input.required<BrowseQuery>();
 	readonly tags = input.required<readonly ImageTag[]>();
 	readonly rating = input.required<Rating>();
 	readonly ratings = input.required<boolean>();

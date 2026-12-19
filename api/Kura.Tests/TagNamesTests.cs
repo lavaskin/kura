@@ -40,6 +40,12 @@ public sealed class TagNamesTests
 	[InlineData("gr_*", false)]
 	[InlineData("make:toyota", false)]
 	[InlineData("brand:toyota", false)]
+	[InlineData("inbox", false)]
+	[InlineData("archived", false)]
+	[InlineData("rating:g", false)]
+	[InlineData("order:fast", false)]
+	[InlineData("inboxes", true)]
+	[InlineData("sizes:large", true)]
 	public void A_tag_name_is_refused_when_a_search_or_one_of_the_librarys_prefixes_would_read_it_as_something_else(string name, bool allowed) =>
 		Assert.Equal(allowed, Cars.WhyNot(name) is null);
 
@@ -49,6 +55,9 @@ public sealed class TagNamesTests
 	[InlineData("make:model", false)]
 	[InlineData("-make", false)]
 	[InlineData("ma*ke", false)]
+	[InlineData("type", false)]
+	[InlineData("folder", false)]
+	[InlineData("body_type", true)]
 	public void A_category_name_or_prefix_is_refused_when_it_couldnt_be_typed_before_a_tag(string prefix, bool allowed)
 	{
 		Assert.Equal(allowed, TagNames.WhyNotCategoryName(prefix) is null);
