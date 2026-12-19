@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { LibraryImage } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
+import { Zoom } from '@app/shared/keys';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronLeft, lucideChevronRight } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -58,16 +59,12 @@ export class ImageStage {
 		});
 	}
 
-	zoomIn(): void {
-		if (this.zoomable()) this.view.update((view) => zoomedAt(view, ZOOM_STEP, CENTRE));
-	}
-
-	zoomOut(): void {
-		if (this.zoomable()) this.view.update((view) => zoomedAt(view, 1 / ZOOM_STEP, CENTRE));
-	}
-
-	fit(): void {
-		this.view.set(FIT);
+	zoom(zoom: Zoom): void {
+		if (zoom === 'fit') {
+			this.view.set(FIT);
+		} else if (this.zoomable()) {
+			this.view.update((view) => zoomedAt(view, zoom === 'in' ? ZOOM_STEP : 1 / ZOOM_STEP, CENTRE));
+		}
 	}
 
 	protected original(image: LibraryImage): string {

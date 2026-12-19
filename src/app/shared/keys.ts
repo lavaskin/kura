@@ -7,18 +7,21 @@ export interface KeyHint {
 
 export type PressedKey = Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey'>;
 
+export type Zoom = 'in' | 'out' | 'fit';
+
 export type ImageAction =
-	| { kind: 'previous' | 'next' | 'close' | 'zoomIn' | 'zoomOut' | 'fit' | 'tag' | 'delete' | 'undo' }
+	| { kind: 'previous' | 'next' | 'close' | 'tag' | 'delete' | 'undo' }
+	| { kind: 'zoom'; zoom: Zoom }
 	| { kind: 'rate'; rating: Rating };
 
 export const IMAGE_KEYS: Readonly<Record<string, ImageAction>> = {
 	ArrowLeft: { kind: 'previous' },
 	ArrowRight: { kind: 'next' },
 	Escape: { kind: 'close' },
-	'+': { kind: 'zoomIn' },
-	'=': { kind: 'zoomIn' },
-	'-': { kind: 'zoomOut' },
-	f: { kind: 'fit' },
+	'+': { kind: 'zoom', zoom: 'in' },
+	'=': { kind: 'zoom', zoom: 'in' },
+	'-': { kind: 'zoom', zoom: 'out' },
+	f: { kind: 'zoom', zoom: 'fit' },
 	t: { kind: 'tag' },
 	Delete: { kind: 'delete' },
 };

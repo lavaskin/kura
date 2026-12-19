@@ -322,14 +322,8 @@ export class TriagePage {
 			case 'undo':
 				void this.undo();
 				return true;
-			case 'zoomIn':
-				this.stage()?.zoomIn();
-				return true;
-			case 'zoomOut':
-				this.stage()?.zoomOut();
-				return true;
-			case 'fit':
-				this.stage()?.fit();
+			case 'zoom':
+				this.stage()?.zoom(action.zoom);
 				return true;
 			case 'close':
 				this.close();

@@ -24,7 +24,7 @@ describe('triageAction', () => {
 
 	it('takes a number key that means nothing with Shift as what it types, so / on Shift+7 still adds a tag', () => {
 		expect(triageAction(key('/', 'Digit7', { shiftKey: true }))).toEqual({ kind: 'tag' });
-		expect(triageAction(key('+', 'Equal', { shiftKey: true }))).toEqual({ kind: 'zoomIn' });
+		expect(triageAction(key('+', 'Equal', { shiftKey: true }))).toEqual({ kind: 'zoom', zoom: 'in' });
 		expect(triageAction(key('T', 'KeyT', { shiftKey: true }))).toEqual({ kind: 'tag' });
 	});
 
