@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
@@ -51,13 +51,16 @@ export class LibrarySettingsPage {
 		},
 		loader: ({ params }) => this.service.snapshots(params.id),
 	});
+	protected readonly ratings = linkedSignal(() => this.library()?.ratings ?? true);
 	protected readonly ratingsError = signal<string | null>(null);
 
 	protected async setRatings(id: string, ratings: boolean): Promise<void> {
+		this.ratings.set(ratings);
 		this.ratingsError.set(null);
 		try {
 			await this.service.change(id, { ratings });
 		} catch (error) {
+			this.ratings.set(this.library()?.ratings ?? !ratings);
 			this.ratingsError.set(apiErrorMessage(error));
 		}
 	}

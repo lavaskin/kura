@@ -23,7 +23,7 @@
 				<hlm-switch
 					aria-labelledby="ratings-heading"
 					aria-describedby="ratings-description"
-					[checked]="library.ratings"
+					[checked]="ratings()"
 					[disabled]="library.state !== 'ready'"
 					(checkedChange)="setRatings(library.id, $event)"
 				/>

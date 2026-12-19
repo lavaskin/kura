@@ -43,7 +43,9 @@ test("a library's categories changed to make, model and general, an image tagged
 	await expect(categories.getByRole('group', { name: 'Colour of Make' }).getByRole('button', { name: 'Teal', pressed: true })).toBeVisible();
 	const ratings = page.getByRole('switch', { name: 'Ratings' });
 	await expect(ratings).toBeChecked();
+	const saved = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(`/api/libraries/${libraryId}`));
 	await ratings.click();
+	expect((await saved).ok()).toBe(true);
 	await expect(ratings).not.toBeChecked();
 
 	await page.goto(`/libraries/cars/images/${image}`);
