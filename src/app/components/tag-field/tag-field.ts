@@ -14,16 +14,16 @@ import {
 } from '@angular/core';
 import { TagCompletion } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
-import { enterTakesArrowedSuggestion } from '@app/shared/arrowed-suggestion';
 import { injectTagCompletions } from '@app/shared/tag-completions';
 import { categoryWords } from '@app/shared/tags';
+import { TypedEnter } from '@app/shared/typed-enter';
 import { BrnAutocomplete } from '@spartan-ng/brain/autocomplete';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 
 @Component({
 	selector: 'kura-tag-field',
-	imports: [DecimalPipe, HlmAutocompleteImports, HlmSkeletonImports],
+	imports: [DecimalPipe, HlmAutocompleteImports, HlmSkeletonImports, TypedEnter],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	templateUrl: './tag-field.html',
 })
@@ -59,7 +59,6 @@ export class TagField {
 	});
 
 	constructor() {
-		enterTakesArrowedSuggestion(this.autocomplete);
 		effect(() => {
 			if (this.text().trim() === '') untracked(() => this.autocomplete()?.close());
 		});
@@ -74,11 +73,13 @@ export class TagField {
 		this.add(completion.name);
 	}
 
-	protected keydown(event: KeyboardEvent): void {
+	protected addTyped(): void {
 		const typed = this.text().trim();
-		if (event.key === 'Enter') {
-			if (typed) this.add(typed);
-		} else if (event.key === 'Escape') {
+		if (typed) this.add(typed);
+	}
+
+	protected keydown(event: KeyboardEvent): void {
+		if (event.key === 'Escape') {
 			this.autocomplete()?.resetValue();
 			(event.target as HTMLElement).blur();
 			this.left.emit();

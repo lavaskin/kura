@@ -1,10 +1,9 @@
 <label hlmLabel class="sr-only" for="library-search">Search</label>
-<hlm-autocomplete [(search)]="text" [itemToString]="suggestionText" (valueChange)="pick($event)">
+<hlm-autocomplete [(search)]="text" [itemToString]="suggestionText" (valueChange)="pick($event)" (typedEnter)="submit()">
 	<hlm-autocomplete-input
 		class="w-full"
 		inputId="library-search"
 		placeholder="Search, like hu_tao -swimsuit order:random"
-		(keydown)="keydown($event)"
 		(input)="moved($event)"
 		(click)="moved($event)"
 		(keyup)="moved($event)"

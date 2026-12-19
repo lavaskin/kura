@@ -1,4 +1,4 @@
-<hlm-autocomplete [(search)]="text" [itemToString]="nameOf" (valueChange)="pick($event)">
+<hlm-autocomplete [(search)]="text" [itemToString]="nameOf" (valueChange)="pick($event)" (typedEnter)="addTyped()">
 	<hlm-autocomplete-input [inputId]="inputId()" [placeholder]="placeholder()" [showSearch]="false" (keydown)="keydown($event)" />
 	<hlm-autocomplete-content *hlmAutocompletePortal>
 		<hlm-autocomplete-empty>

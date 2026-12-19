@@ -16,11 +16,11 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 import { TagCompletion } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
-import { enterTakesArrowedSuggestion } from '@app/shared/arrowed-suggestion';
 import { browseQueryParams, withSearch } from '@app/shared/browse-query';
 import { replaceWord, searchTermFor, wordAt } from '@app/shared/search';
 import { isTerm, termCompletions, termHint } from '@app/shared/search-terms';
 import { injectTagCompletions } from '@app/shared/tag-completions';
+import { TypedEnter } from '@app/shared/typed-enter';
 import { BrnAutocomplete } from '@spartan-ng/brain/autocomplete';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -40,7 +40,7 @@ interface Suggestion {
 
 @Component({
 	selector: 'kura-search-box',
-	imports: [DecimalPipe, HlmAutocompleteImports, HlmLabelImports, HlmSkeletonImports],
+	imports: [DecimalPipe, HlmAutocompleteImports, HlmLabelImports, HlmSkeletonImports, TypedEnter],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-2' },
 	templateUrl: './search-box.html',
@@ -63,7 +63,6 @@ export class SearchBox {
 	private readonly word = computed(() => wordAt(this.text(), this.caret()));
 	private readonly ratings = computed(() => this.list.library()?.ratings === true);
 	private readonly recent = computed(() => this.recentSearches.of(this.libraryId())());
-	private picked = false;
 
 	protected readonly categories = computed(() => this.categoriesService.of(this.libraryId()));
 	protected readonly showingRecent = computed(() => this.text().trim() === '');
@@ -114,7 +113,6 @@ export class SearchBox {
 	protected readonly suggestionText = (suggestion: Suggestion): string => suggestion.result;
 
 	constructor() {
-		enterTakesArrowedSuggestion(this.autocomplete);
 		effect(() => {
 			if (this.suggestions().length === 0 && this.hint() === null && !this.loading()) untracked(() => this.autocomplete()?.close());
 		});
@@ -130,19 +128,8 @@ export class SearchBox {
 		if (this.showingRecent() && this.recent().length > 0) this.autocomplete()?.open();
 	}
 
-	protected keydown(event: KeyboardEvent): void {
-		if (event.key !== 'Enter') return;
-		if (this.picked) {
-			this.picked = false;
-			return;
-		}
-		this.submit();
-	}
-
 	protected pick(suggestion: Suggestion | null | undefined): void {
 		if (!suggestion) return;
-		this.picked = true;
-		setTimeout(() => (this.picked = false));
 		const field = this.field();
 		if (field) {
 			field.value = suggestion.result;
@@ -157,7 +144,7 @@ export class SearchBox {
 		}
 	}
 
-	private submit(): void {
+	protected submit(): void {
 		const search = this.text().trim();
 		const next = withSearch(this.list.query(), search);
 		this.autocomplete()?.close();
