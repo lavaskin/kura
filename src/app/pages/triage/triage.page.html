@@ -1,0 +1,167 @@
+@if (library(); as library) {
+	<div class="flex min-h-0 flex-1 flex-col" cdkTrapFocus>
+		<header class="flex h-14 shrink-0 items-center gap-4 border-b px-4">
+			<button hlmBtn variant="ghost" size="icon" type="button" aria-label="Back to the grid" (click)="close()">
+				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
+			</button>
+			<div class="flex min-w-0 items-baseline gap-2">
+				<h1 id="triage-title" class="shrink-0 text-sm font-semibold">Triage</h1>
+				<p class="min-w-0 truncate text-sm text-muted-foreground">{{ image()?.fileName ?? query().search }}</p>
+			</div>
+			@if (edits.error(); as error) {
+				<p class="min-w-0 truncate text-sm text-destructive" [title]="error">{{ error }}</p>
+			}
+			<div class="ml-auto flex shrink-0 items-center gap-4">
+				<p class="text-sm text-muted-foreground" aria-live="polite">{{ done() | number }} done, {{ left() | number }} left</p>
+				<div class="flex items-center gap-2">
+					<button hlmBtn variant="outline" size="sm" type="button" [disabled]="!image()" (click)="archive()">
+						<ng-icon name="lucideArchive" aria-hidden="true" />
+						Archive
+					</button>
+					<button hlmBtn variant="destructive" size="sm" type="button" [disabled]="!image()" (click)="delete()">
+						<ng-icon name="lucideTrash2" aria-hidden="true" />
+						Delete
+					</button>
+					<button hlmBtn variant="ghost" size="icon" type="button" aria-label="Keys" hlmTooltip="Keys" (click)="showKeys()">
+						<ng-icon name="lucideKeyboard" aria-hidden="true" />
+					</button>
+				</div>
+			</div>
+		</header>
+		<div class="flex min-h-0 flex-1">
+			<div class="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+				@if (image(); as image) {
+					@if (image.mediaType === 'video') {
+						<video class="size-full" controls autoplay loop [src]="original(image)" [attr.aria-label]="image.fileName"></video>
+					} @else {
+						<img class="size-full object-contain select-none" draggable="false" [src]="original(image)" [alt]="image.fileName" />
+					}
+					@if (details()?.previous; as previous) {
+						<div class="absolute top-1/2 left-4 -translate-y-1/2">
+							<button hlmBtn variant="secondary" size="icon" type="button" aria-label="Previous image" (click)="step(previous)">
+								<ng-icon name="lucideChevronLeft" aria-hidden="true" />
+							</button>
+						</div>
+					}
+					@if (details()?.next; as next) {
+						<div class="absolute top-1/2 right-4 -translate-y-1/2">
+							<button hlmBtn variant="secondary" size="icon" type="button" aria-label="Next image" (click)="step(next)">
+								<ng-icon name="lucideChevronRight" aria-hidden="true" />
+							</button>
+						</div>
+					}
+				} @else if (error()) {
+					<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
+				} @else if (ended(); as ended) {
+					@if (ended.left) {
+						<kura-empty-state
+							icon="lucideCircleCheck"
+							title="That's the last image"
+							[description]="'Starting from the top goes through what still matches ' + query().search + ' again. ' + (done() | count: 'image') + ' done this session.'"
+							[level]="2"
+						>
+							<button hlmBtn type="button" (click)="start()">Start from the top</button>
+							<button hlmBtn variant="outline" type="button" (click)="close()">Back to the grid</button>
+						</kura-empty-state>
+					} @else {
+						<kura-empty-state
+							icon="lucideInbox"
+							[title]="done() > 0 ? 'All done' : 'Nothing to triage'"
+							[description]="
+								done() > 0
+									? 'No more images match ' + query().search + '. ' + (done() | count: 'image') + ' done this session.'
+									: 'No images match ' + query().search + '.'
+							"
+							[level]="2"
+						>
+							<button hlmBtn variant="outline" type="button" (click)="close()">Back to the grid</button>
+						</kura-empty-state>
+					}
+				} @else {
+					<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
+				}
+			</div>
+			@if (details(); as details) {
+				<aside class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l bg-card p-4" aria-label="Tags">
+					<kura-tag-editor
+						[libraryId]="id()"
+						[browsing]="query()"
+						[tags]="details.tags"
+						[rating]="details.image.rating"
+						[ratings]="ratings()"
+						(added)="addTag($event, true)"
+						(removed)="removeTag($event)"
+						(removeLast)="removeLastTag()"
+						(undo)="undo()"
+						(left)="host.focus()"
+						(rated)="rate($event)"
+					>
+						@if (recent().length > 0) {
+							<section class="flex flex-col gap-2" aria-labelledby="triage-recent-heading">
+								<h4 id="triage-recent-heading" class="text-xs text-muted-foreground">Recent</h4>
+								<ul class="flex flex-wrap gap-1">
+									@for (tag of recent(); track tag.id) {
+										<li>
+											<button
+												hlmBtn
+												variant="outline"
+												size="xs"
+												type="button"
+												[attr.aria-label]="'Add ' + tag.name"
+												[disabled]="given().has(tag.id)"
+												(click)="addTag(tag.id)"
+											>
+												<span [class]="categories().colour(tag.categoryId)">{{ tag.name }}</span>
+											</button>
+										</li>
+									}
+								</ul>
+							</section>
+						}
+					</kura-tag-editor>
+				</aside>
+			}
+		</div>
+		<footer class="flex h-14 shrink-0 items-center gap-2 border-t px-4">
+			<h2 class="sr-only">Presets</h2>
+			@if (presetsError()) {
+				<p class="min-w-0 truncate text-sm text-destructive">Couldn't load the presets.</p>
+				<button hlmBtn variant="ghost" size="sm" type="button" (click)="loadPresets(id())">Try again</button>
+			} @else if (!presetsLoaded()) {
+				<hlm-skeleton class="h-8 w-24" />
+				<hlm-skeleton class="h-8 w-24" />
+				<hlm-skeleton class="h-8 w-24" />
+			} @else {
+				<ul class="flex min-w-0 items-center gap-2 overflow-x-auto">
+					@for (preset of presets(); track preset.key) {
+						<li>
+							<button
+								hlmBtn
+								variant="outline"
+								size="sm"
+								type="button"
+								[attr.aria-pressed]="given().has(preset.tag.id)"
+								[disabled]="!image()"
+								(click)="togglePreset(preset.key)"
+							>
+								<span class="text-xs text-muted-foreground">{{ preset.key }}</span>
+								<span [class]="categories().colour(preset.tag.categoryId)">{{ preset.tag.name }}</span>
+								@if (given().has(preset.tag.id)) {
+									<ng-icon class="text-primary" name="lucideCheck" aria-hidden="true" />
+								}
+							</button>
+						</li>
+					} @empty {
+						<li class="text-sm text-muted-foreground">No presets yet: put tags on the number keys to toggle them with one key.</li>
+					}
+				</ul>
+			}
+			<button hlmBtn class="ml-auto" variant="ghost" size="sm" type="button" (click)="showPresets()">
+				<ng-icon name="lucidePencil" aria-hidden="true" />
+				Edit presets
+			</button>
+		</footer>
+	</div>
+} @else {
+	<kura-library-fallback />
+}

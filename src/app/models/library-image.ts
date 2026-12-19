@@ -39,4 +39,5 @@ export interface ImageDetails {
 	tags: ImageTag[];
 	previous: LibraryImage | null;
 	next: LibraryImage | null;
+	remaining: number | null;
 }

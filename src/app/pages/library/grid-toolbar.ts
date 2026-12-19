@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SelectionActions } from '@app/components/selection-actions/selection-actions';
+import { CLOSE_GOES_BACK } from '@app/pages/image/viewer-state';
 import { MediaType } from '@app/models/library-image';
 import { BrowseQuery, browseQueryParams, changeQuery, ImageSort, MEDIA_LABELS, MEDIA_TYPES, newSeed, orderOf, Shown, SHOWN, SORT_LABELS } from '@app/shared/browse-query';
 import { withoutOrder } from '@app/shared/search';
@@ -11,6 +12,7 @@ import {
 	lucideGrid2x2,
 	lucideGrid3x3,
 	lucideInbox,
+	lucideListChecks,
 	lucideShuffle,
 	lucideSquare,
 	lucideTrash2,
@@ -32,7 +34,7 @@ const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 
 @Component({
 	selector: 'kura-grid-toolbar',
-	imports: [NgIcon, SelectionActions, HlmButtonImports, HlmDropdownMenuImports, HlmToggleGroupImports],
+	imports: [NgIcon, RouterLink, SelectionActions, HlmButtonImports, HlmDropdownMenuImports, HlmToggleGroupImports],
 	providers: [
 		provideIcons({
 			lucideArchive,
@@ -40,6 +42,7 @@ const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 			lucideGrid2x2,
 			lucideGrid3x3,
 			lucideInbox,
+			lucideListChecks,
 			lucideShuffle,
 			lucideSquare,
 			lucideTrash2,
@@ -56,6 +59,7 @@ export class GridToolbar {
 	private readonly route = inject(ActivatedRoute);
 
 	protected readonly query = this.list.query;
+	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 	protected readonly sorts = (Object.keys(SORT_LABELS) as ImageSort[]).map((value) => ({ value, label: SORT_LABELS[value] }));
 	protected readonly mediaTypes = MEDIA_TYPES.map((value) => ({ value, label: MEDIA_LABELS[value] }));
 	protected readonly shown = SHOWN.map((value) => ({ value, label: SHOWN_LABELS[value] }));

@@ -29,10 +29,10 @@ export class ImagesService {
 		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params }));
 	}
 
-	details(libraryId: string, imageId: number, query: BrowseQuery): Promise<ImageDetails> {
-		return firstValueFrom(
-			this.http.get<ImageDetails>(`${libraryUrl(libraryId)}/images/${imageId}`, { params: browseApiParams(query) }),
-		);
+	details(libraryId: string, imageId: number, query: BrowseQuery, remaining = false): Promise<ImageDetails> {
+		let params = browseApiParams(query);
+		if (remaining) params = params.set('remaining', true);
+		return firstValueFrom(this.http.get<ImageDetails>(`${libraryUrl(libraryId)}/images/${imageId}`, { params }));
 	}
 
 	async archive(libraryId: string, ids: number[], archived: boolean): Promise<void> {
@@ -43,8 +43,9 @@ export class ImagesService {
 		await firstValueFrom(this.http.patch(`${libraryUrl(libraryId)}/images`, { ids, rating }));
 	}
 
-	addTag(libraryId: string, imageId: number, name: string): Promise<ImageTags> {
-		return firstValueFrom(this.http.post<ImageTags>(`${libraryUrl(libraryId)}/images/${imageId}/tags`, { name }));
+	addTag(libraryId: string, imageId: number, tag: string | number): Promise<ImageTags> {
+		const body = typeof tag === 'string' ? { name: tag } : { tagId: tag };
+		return firstValueFrom(this.http.post<ImageTags>(`${libraryUrl(libraryId)}/images/${imageId}/tags`, body));
 	}
 
 	removeTag(libraryId: string, imageId: number, tagId: number): Promise<ImageTags> {
@@ -53,6 +54,10 @@ export class ImagesService {
 
 	async delete(libraryId: string, ids: number[]): Promise<void> {
 		await firstValueFrom(this.http.post(`${libraryUrl(libraryId)}/images/delete`, { ids }));
+	}
+
+	async restore(libraryId: string, ids: number[]): Promise<void> {
+		await firstValueFrom(this.http.post(`${libraryUrl(libraryId)}/images/restore`, { ids }));
 	}
 
 	async showInFolder(libraryId: string, fileId: number): Promise<void> {

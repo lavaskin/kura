@@ -4,6 +4,7 @@ import {
 	librarySettingsTitle,
 	libraryTagsTitle,
 	libraryTitle,
+	libraryTriageTitle,
 	libraryUnreadableTitle,
 } from './pages/library/library-title';
 import { tagTitle } from './pages/tag/tag-title';
@@ -33,6 +34,11 @@ export const routes: Routes = [
 		path: 'libraries/:id/import',
 		title: libraryImportTitle,
 		loadComponent: () => import('./pages/folder-import/folder-import.page').then((m) => m.FolderImportPage),
+	},
+	{
+		path: 'libraries/:id/triage',
+		title: libraryTriageTitle,
+		loadComponent: () => import('./pages/triage/triage.page').then((m) => m.TriagePage),
 	},
 	{
 		path: 'libraries/:id/tags/:tagId',

@@ -218,7 +218,7 @@ export class ImagePage {
 	protected async rate(rating: Rating): Promise<void> {
 		const image = this.image();
 		if (!image) return;
-		this.apply(await this.edits.rate(image.id, rating, () => this.ratingOf(image)));
+		this.apply(await this.edits.rate(this.id(), image.id, rating, () => this.ratingOf(image)));
 	}
 
 	protected async undo(): Promise<void> {
@@ -282,7 +282,11 @@ export class ImagePage {
 	private apply(result: EditResult | undefined): void {
 		const details = this.details();
 		if (!result || details?.image.id !== result.imageId) return;
-		this.details.set('tags' in result ? { ...details, tags: result.tags } : { ...details, image: { ...details.image, rating: result.rating } });
+		this.details.set({
+			...details,
+			tags: result.tags ?? details.tags,
+			image: { ...details.image, rating: result.rating ?? details.image.rating },
+		});
 	}
 
 	private focusTagField(): void {
