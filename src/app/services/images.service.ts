@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ImageDetails, ImagePage, Rating } from '@app/models/library-image';
 import { ImageTags } from '@app/models/tag';
@@ -24,8 +24,10 @@ export class ImagesService {
 		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params }));
 	}
 
-	tagged(libraryId: string, tagId: number, limit: number): Promise<ImagePage> {
-		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params: { tag: tagId, limit } }));
+	tagged(libraryId: string, tagId: number, limit: number, safe: boolean): Promise<ImagePage> {
+		let params = new HttpParams().set('tag', tagId).set('limit', limit);
+		if (safe) params = params.set('safe', true);
+		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params }));
 	}
 
 	details(libraryId: string, imageId: number, query: BrowseQuery): Promise<ImageDetails> {

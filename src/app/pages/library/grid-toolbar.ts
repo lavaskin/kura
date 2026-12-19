@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { ActivatedRoute, Router } from '@angular/router';
 import { SelectionActions } from '@app/components/selection-actions/selection-actions';
 import { MediaType } from '@app/models/library-image';
-import { BrowseQuery, browseQueryParams, ImageSort, MEDIA_TYPES, newSeed, Shown, SHOWN } from '@app/shared/browse-query';
+import { BrowseQuery, browseQueryParams, ImageSort, MEDIA_TYPES, newSeed, orderOf, Shown, SHOWN } from '@app/shared/browse-query';
+import { withoutOrder } from '@app/shared/search';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
 	lucideArchive,
@@ -29,6 +30,7 @@ const SORT_LABELS: Record<ImageSort, string> = {
 	size: 'Largest files',
 	resolution: 'Highest resolution',
 	random: 'Random',
+	tagcount: 'Most tags',
 };
 
 const MEDIA_LABELS: Record<MediaType, string> = { image: 'Pictures', animation: 'Animations', video: 'Videos' };
@@ -69,13 +71,15 @@ export class GridToolbar {
 	protected readonly mediaTypes = MEDIA_TYPES.map((value) => ({ value, label: MEDIA_LABELS[value] }));
 	protected readonly shown = SHOWN.map((value) => ({ value, label: SHOWN_LABELS[value] }));
 	protected readonly thumbnailSizes = THUMBNAIL_SIZES.map((value) => ({ value, ...SIZE_OPTIONS[value] }));
-	protected readonly sortLabel = computed(() => SORT_LABELS[this.query().sort]);
+	protected readonly order = computed(() => orderOf(this.query()));
+	protected readonly sortLabel = computed(() => SORT_LABELS[this.order()]);
 	protected readonly selected = this.list.selectedImages;
 	protected readonly anyInInbox = computed(() => this.selected().some((image) => !image.archived));
 	protected readonly anyArchived = computed(() => this.selected().some((image) => image.archived));
 
 	protected sortBy(sort: ImageSort): void {
-		this.change({ sort, seed: sort === 'random' && this.query().sort !== 'random' ? newSeed() : this.query().seed });
+		const query = this.query();
+		this.change({ sort, search: withoutOrder(query.search), seed: sort === 'random' && this.order() !== 'random' ? newSeed() : query.seed });
 	}
 
 	protected reshuffle(): void {

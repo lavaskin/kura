@@ -20,7 +20,7 @@
 				<ng-icon name="lucideArrowDownUp" aria-hidden="true" />
 				{{ sortLabel() }}
 			</button>
-			@if (query().sort === 'random') {
+			@if (order() === 'random') {
 				<button hlmBtn variant="ghost" size="sm" type="button" (click)="reshuffle()">
 					<ng-icon name="lucideShuffle" aria-hidden="true" />
 					Reshuffle
@@ -62,7 +62,7 @@
 	<hlm-dropdown-menu class="w-52">
 		<hlm-dropdown-menu-group>
 			@for (sort of sorts; track sort.value) {
-				<button hlmDropdownMenuRadio type="button" keepOpen="false" [checked]="query().sort === sort.value" (triggered)="sortBy(sort.value)">
+				<button hlmDropdownMenuRadio type="button" keepOpen="false" [checked]="order() === sort.value" (triggered)="sortBy(sort.value)">
 					<hlm-dropdown-menu-radio-indicator />
 					{{ sort.label }}
 				</button>

@@ -3,7 +3,7 @@ import { browseQueryFrom, browseQueryParams, DEFAULT_QUERY } from './browse-quer
 
 describe('browseQueryFrom', () => {
 	it('reads back what it wrote into the address', () => {
-		const query = { sort: 'random', seed: 1234, media: ['animation', 'video'], show: 'inbox' } as const;
+		const query = { sort: 'random', seed: 1234, media: ['animation', 'video'], show: 'inbox', search: 'hu_tao -swimsuit', safe: false } as const;
 
 		const params = Object.entries(browseQueryParams({ ...query, media: [...query.media] })).filter(([, value]) => value !== null);
 
@@ -14,6 +14,13 @@ describe('browseQueryFrom', () => {
 		const params = convertToParamMap({ sort: 'sideways', seed: '12', media: 'audio,', show: 'trash' });
 
 		expect(browseQueryFrom(params)).toEqual(DEFAULT_QUERY);
+	});
+
+	it('keeps the seed when the search, rather than the sort, makes the order random', () => {
+		const params = convertToParamMap({ q: 'hu_tao order:random', seed: '42' });
+
+		expect(browseQueryFrom(params)).toEqual({ ...DEFAULT_QUERY, search: 'hu_tao order:random', seed: 42 });
+		expect(browseQueryFrom(convertToParamMap({ q: 'hu_tao', seed: '42' })).seed).toBe(0);
 	});
 
 	it("starts a random order again from 0 when its seed is too big for the API's 32-bit seed", () => {

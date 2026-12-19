@@ -24,13 +24,15 @@ import { Tag, TagDetails } from '@app/models/tag';
 import { CLOSE_GOES_BACK } from '@app/pages/image/viewer-state';
 import { CategoriesService } from '@app/services/categories.service';
 import { ImagesService } from '@app/services/images.service';
+import { SafeModeService } from '@app/services/safe-mode.service';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
+import { searchTermFor } from '@app/shared/search';
 import { pageTitle } from '@app/shared/title-strategy';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideImages, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideImages, lucideSearch, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -59,7 +61,7 @@ const PREVIEW = 24;
 		HlmSkeletonImports,
 		HlmTextareaImports,
 	],
-	providers: [provideIcons({ lucideArrowLeft, lucideImages, lucideTag, lucideTrash2, lucideX })],
+	providers: [provideIcons({ lucideArrowLeft, lucideImages, lucideSearch, lucideTag, lucideTrash2, lucideX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './tag.page.html',
@@ -75,9 +77,11 @@ export class TagPage {
 	private readonly mergeTags = injectMergeTags();
 	private readonly deleteTag = injectDeleteTag();
 	private readonly categoriesService = inject(CategoriesService);
+	private readonly safeMode = inject(SafeModeService);
 
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
+	private readonly safe = computed(() => this.safeMode.on() && this.library()?.ratings === true);
 
 	protected readonly details = resource({
 		params: () => {
@@ -95,10 +99,13 @@ export class TagPage {
 		params: () => {
 			const details = this.current();
 			const libraryId = this.libraryId();
-			return details && libraryId !== undefined ? { libraryId, tagId: details.tag.id, count: details.tag.count } : undefined;
+			return details && libraryId !== undefined
+				? { libraryId, tagId: details.tag.id, count: details.tag.count, safe: this.safe() }
+				: undefined;
 		},
-		loader: ({ params }) => this.images.tagged(params.libraryId, params.tagId, PREVIEW),
+		loader: ({ params }) => this.images.tagged(params.libraryId, params.tagId, PREVIEW, params.safe),
 	});
+	protected readonly search = computed(() => searchTermFor(this.current()?.tag.name ?? ''));
 
 	protected readonly name = linkedSignal(this.saved((details) => details.tag.name, ''));
 	protected readonly categoryId = linkedSignal(this.saved<number | undefined>((details) => details.tag.categoryId, undefined));

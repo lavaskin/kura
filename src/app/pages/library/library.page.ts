@@ -12,6 +12,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { GridToolbar } from './grid-toolbar';
 import { ImageGrid } from './image-grid';
 import { ImageList } from './image-list';
+import { SearchBox } from './search-box';
 
 @Component({
 	selector: 'kura-library-page',
@@ -24,6 +25,7 @@ import { ImageList } from './image-list';
 		LibraryFallback,
 		GridToolbar,
 		ImageGrid,
+		SearchBox,
 		HlmBadgeImports,
 		HlmButtonImports,
 	],

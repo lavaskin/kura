@@ -20,11 +20,12 @@ import { LoadError } from '@app/components/load-error/load-error';
 import { LibraryImage } from '@app/models/library-image';
 import { CLOSE_GOES_BACK } from '@app/pages/image/viewer-state';
 import { ImagesService } from '@app/services/images.service';
+import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { CountPipe } from '@app/shared/count-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
 import { onShortcut } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideImages, lucidePlay } from '@ng-icons/lucide';
+import { lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideImages, lucidePlay, lucideSearchX } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
@@ -54,7 +55,7 @@ interface GridRow {
 		HlmButtonImports,
 		HlmSkeletonImports,
 	],
-	providers: [provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideImages, lucidePlay })],
+	providers: [provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideImages, lucidePlay, lucideSearchX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'relative flex min-h-0 flex-1 flex-col' },
 	templateUrl: './image-grid.html',
@@ -99,6 +100,22 @@ export class ImageGrid {
 	protected readonly atTop = computed(() => this.offset() < this.rowHeight() / 2);
 	protected readonly newerCount = computed(() => this.list.newer().length);
 	protected readonly newerWaiting = computed(() => this.newerCount() > 0 || this.list.newerMore());
+	protected readonly filtered = computed(() => {
+		const query = this.list.query();
+		return this.filtering(query) || query.search !== '' || (query.safe && (this.list.library()?.imageCount ?? 0) > 0);
+	});
+	protected readonly nothingMatches = computed(() => {
+		const query = this.list.query();
+		const filters = this.filtering(query);
+		if (!filters && query.search === '') {
+			return "Safe mode hides this library's questionable and explicit images, and it has no others yet. Turn it off in the top bar to see them.";
+		}
+		const chosen = query.search === '' ? 'the filters you chose' : filters ? 'the search and filters you chose' : 'the search';
+		const change = `Change ${chosen === 'the search' ? 'it' : 'them'} to see others`;
+		return query.safe
+			? `None of this library's images match ${chosen}. ${change}, or turn off safe mode, which hides questionable and explicit images.`
+			: `None of this library's images match ${chosen}. ${change}.`;
+	});
 
 	constructor() {
 		effect((onCleanup) => {
@@ -150,7 +167,7 @@ export class ImageGrid {
 			if (viewed === null) return;
 			untracked(() => {
 				this.list.lastViewed.set(null);
-				void this.reveal(viewed);
+				if (viewed.query === browseQueryKey(this.list.query())) void this.reveal(viewed.id);
 			});
 		});
 		afterRenderEffect(() => {
@@ -180,6 +197,10 @@ export class ImageGrid {
 	}
 
 	protected readonly trackRow = (_: number, row: GridRow): number => row.index;
+
+	private filtering(query: BrowseQuery): boolean {
+		return query.media.length > 0 || query.show !== 'all';
+	}
 
 	protected thumbnail(image: LibraryImage): string {
 		return this.service.thumbnail(this.list.libraryId() ?? '', image.sha256);

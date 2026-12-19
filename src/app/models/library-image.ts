@@ -19,6 +19,7 @@ export interface LibraryImage {
 	modified: string;
 	fileName: string;
 	fileCount: number;
+	tagCount: number;
 }
 
 export interface ImagePage {
