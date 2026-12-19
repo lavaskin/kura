@@ -12,6 +12,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - A library's tags page lists its tags with how many images have each, and a tag's page renames it, changes its category, description, aliases and implications, shows its newest images, and deletes it (#6).
 - Renaming a tag to one that already exists merges the two, after asking (#6).
 - Make a tag from the tags page, in the category it belongs in, before tagging anything with it (#6).
+- Each library has tag categories of its own, starting with Danbooru's five: add, rename, recolour and reorder them, give them prefixes, choose the default and delete them, moving their tags, from the library's settings (#39).
+- Turn a library's ratings off from its settings, for images where general to explicit means nothing; its images keep the ratings they had for when they're turned back on (#39).
 
 ### Changed
 
