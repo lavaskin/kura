@@ -26,9 +26,9 @@ Settings are in `api/Kura/appsettings.json` (the published app's address in `app
 
 ## What kura needs on the machine
 
-ffmpeg (`ffmpeg` and `ffprobe` on the PATH), to read videos, BMPs and AVIFs that move: without it, they're listed as files kura couldn't read, saying why. Everything else, libvips included, comes inside the published app.
+ffmpeg (`ffmpeg` and `ffprobe` on the PATH), to read videos, BMPs and AVIFs that move: without it, they're listed as files kura couldn't read, saying why, and once it's installed, Try again on the library's unreadable files page reads them. Everything else, libvips included, comes inside the published app.
 
-Show in folder needs `dbus-send` (from `dbus`) and a file manager that answers `org.freedesktop.FileManager1` on the session bus, as Dolphin, Nautilus, Nemo and Thunar do. Without them, it says why it couldn't.
+Show in folder needs `dbus-send` (from `dbus`) and a file manager that answers `org.freedesktop.FileManager1` on the session bus that `DBUS_SESSION_BUS_ADDRESS` names, as Dolphin, Nautilus, Nemo and Thunar do. Without them, it says why it couldn't.
 
 Choose…, beside the add library dialog's Folder field, needs a desktop portal on the session bus that `DBUS_SESSION_BUS_ADDRESS` names: `xdg-desktop-portal` and the backend for the desktop (`xdg-desktop-portal-kde`, `-gnome`, `-gtk` and the rest), which shows the desktop's own folder picker. Without one, it says why it couldn't, and the folder can still be typed.
 

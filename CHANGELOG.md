@@ -15,10 +15,12 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Each library has tag categories of its own, starting with Danbooru's five: add, rename, recolour and reorder them, give them prefixes, choose the default and delete them, moving their tags, from the library's settings (#39).
 - Turn a library's ratings off from its settings, for images where general to explicit means nothing; its images keep the ratings they had for when they're turned back on (#39).
 - Installing kura as an app from the browser gives it kura's name and mark, in a window the colour of its pages (#36).
+- A library's unreadable files have a page of their own, where each can be shown in its folder, deleted to the trash, ignored until it changes, or tried again, such as after installing ffmpeg (#41).
 
 ### Changed
 
 - The viewer fits the image again with `F` rather than `0`, which now makes an image unrated (#6).
+- A library's page links to its unreadable files from its header, with how many there are, rather than listing them above the grid, and shows nothing about them once they're all dealt with (#41).
 
 ### Fixed
 
