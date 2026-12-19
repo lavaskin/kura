@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Kura.Data;
-using Kura.Http;
 using Kura.Models;
 using Kura.Tags;
 
@@ -10,7 +9,7 @@ namespace Kura.Search;
 
 public static partial class SearchParser
 {
-	public static readonly IReadOnlyList<string> Keys = ["rating", "type", "width", "height", "size", "tagcount", "folder", "order"];
+	private const string OrderKey = "order";
 
 	public static readonly IReadOnlyList<string> Statuses = ["inbox", "archived"];
 
@@ -47,14 +46,6 @@ public static partial class SearchParser
 		["tagcount"] = ImageSort.TagCount,
 	};
 
-	private static readonly Dictionary<string, (NumberField Field, string Examples)> Numbers = new()
-	{
-		["width"] = (NumberField.Width, "width:>2000, width:<=1080 or width:1000..2000"),
-		["height"] = (NumberField.Height, "height:>2000, height:<=1080 or height:1000..2000"),
-		["size"] = (NumberField.Size, "size:>5mb, size:<=500kb or size:1mb..2mb"),
-		["tagcount"] = (NumberField.TagCount, "tagcount:<3, tagcount:>=10 or tagcount:5..10"),
-	};
-
 	private static readonly Dictionary<string, int> SizeUnits = new()
 	{
 		[""] = 0,
@@ -66,6 +57,24 @@ public static partial class SearchParser
 		["g"] = 3,
 		["gb"] = 3,
 	};
+
+	private static readonly Dictionary<string, Func<string, string, Condition>> Readers = new()
+	{
+		["rating"] = (raw, value) => new RatingCondition(Listed(
+			raw,
+			value,
+			Ratings,
+			"a rating",
+			"A rating is g, s, q or e, the word for one (general, sensitive, questionable or explicit), or none for unrated")),
+		["type"] = (raw, value) => new MediaCondition(Listed(raw, value, Types, "a type", "A type is image, animation or video")),
+		["width"] = (raw, value) => Number(raw, value, NumberField.Width, "width:>2000, width:<=1080 or width:1000..2000"),
+		["height"] = (raw, value) => Number(raw, value, NumberField.Height, "height:>2000, height:<=1080 or height:1000..2000"),
+		["size"] = (raw, value) => Number(raw, value, NumberField.Size, "size:>5mb, size:<=500kb or size:1mb..2mb"),
+		["tagcount"] = (raw, value) => Number(raw, value, NumberField.TagCount, "tagcount:<3, tagcount:>=10 or tagcount:5..10"),
+		["folder"] = Folder,
+	};
+
+	public static readonly IReadOnlyList<string> Keys = [.. Readers.Keys, OrderKey];
 
 	public static SearchQuery Parse(string? text)
 	{
@@ -83,22 +92,22 @@ public static partial class SearchParser
 			string content = mode == TermMode.Required ? unquoted : unquoted[1..];
 			if (content.Length > 0 && content[0] is '-' or '~' && mode != TermMode.Required)
 			{
-				throw Refused($"{raw} has more than one - or ~ before it.");
+				throw SearchRefused.Because($"{raw} has more than one - or ~ before it.");
 			}
 
 			int colon = content.IndexOf(':');
 			string key = colon > 0 ? content[..colon].ToLowerInvariant() : "";
 			string value = colon > 0 ? content[(colon + 1)..] : "";
-			if (key == "order")
+			if (key == OrderKey)
 			{
 				if (mode != TermMode.Required)
 				{
-					throw Refused($"{raw} can't have {raw[0]} before it, since a search has one order.");
+					throw SearchRefused.Because($"{raw} can't have {raw[0]} before it, since a search has one order.");
 				}
 
 				if (ordered is not null)
 				{
-					throw Refused($"a search can only have one order, and this one has {ordered} and {raw}.");
+					throw SearchRefused.Because($"a search can only have one order, and this one has {ordered} and {raw}.");
 				}
 
 				order = Listed(raw, value, Orders, "an order", "The orders are added, added_asc, modified, size, resolution, random and tagcount", single: true)[0];
@@ -114,35 +123,15 @@ public static partial class SearchParser
 
 	private static Condition ConditionOf(string raw, string content, string key, string value)
 	{
-		if (key == "rating")
+		if (Readers.TryGetValue(key, out var read))
 		{
-			return new RatingCondition(Listed(
-				raw,
-				value,
-				Ratings,
-				"a rating",
-				"A rating is g, s, q or e, the word for one (general, sensitive, questionable or explicit), or none for unrated"));
-		}
-
-		if (key == "type")
-		{
-			return new MediaCondition(Listed(raw, value, Types, "a type", "A type is image, animation or video"));
-		}
-
-		if (key == "folder")
-		{
-			return Folder(raw, value);
-		}
-
-		if (Numbers.TryGetValue(key, out var number))
-		{
-			return Number(raw, value, number.Field, number.Examples);
+			return read(raw, value);
 		}
 
 		string name = TagNames.Normalise(content);
 		if (name.Length == 0)
 		{
-			throw Refused($"{raw} has nothing to search for.");
+			throw SearchRefused.Because($"{raw} has nothing to search for.");
 		}
 
 		return Statuses.Contains(name) ? new ArchivedCondition(name == "archived")
@@ -161,7 +150,7 @@ public static partial class SearchParser
 				string which = part.Length == 0 ? $"{raw} is missing {what}"
 					: parts.Length == 1 ? $"{raw} isn't {what}"
 					: $"{part} in {raw} isn't {what}";
-				throw Refused($"{which}. {kinds}.");
+				throw SearchRefused.Because($"{which}. {kinds}.");
 			}
 
 			listed.Add(item);
@@ -172,7 +161,7 @@ public static partial class SearchParser
 
 	private static NumberCondition Number(string raw, string value, NumberField field, string examples)
 	{
-		var bad = Refused($"{raw} isn't {(field == NumberField.Size ? "a size" : "a number")} kura can read. Give one like {examples}.");
+		var bad = SearchRefused.Because($"{raw} isn't {(field == NumberField.Size ? "a size" : "a number")} kura can read. Give one like {examples}.");
 		string text = value.Trim().ToLowerInvariant();
 		decimal Amount(string amount) => (field == NumberField.Size ? Bytes(amount) : Whole(amount)) ?? throw bad;
 		try
@@ -189,7 +178,7 @@ public static partial class SearchParser
 
 				long? min = low.Length == 0 ? null : (long)decimal.Ceiling(Amount(low));
 				long? max = high.Length == 0 ? null : (long)decimal.Floor(Amount(high));
-				return min > max ? throw Refused($"{raw} has its larger number first.") : new NumberCondition(field, min, max);
+				return min > max ? throw SearchRefused.Because($"{raw} has its larger number first.") : new NumberCondition(field, min, max);
 			}
 
 			return text switch
@@ -229,7 +218,7 @@ public static partial class SearchParser
 			folder = folder[2..].TrimStart('/');
 		}
 
-		return folder is "" or "." ? throw Refused($"{raw} needs a folder, like folder:\"genshin/hu tao\".") : new FolderCondition(folder);
+		return folder is "" or "." ? throw SearchRefused.Because($"{raw} needs a folder, like folder:\"genshin/hu tao\".") : new FolderCondition(folder);
 	}
 
 	private static IEnumerable<(string Raw, string Unquoted)> Split(string text)
@@ -266,19 +255,17 @@ public static partial class SearchParser
 			string raw = text[start..i];
 			if (quoted)
 			{
-				throw Refused($"the \" in {raw} isn't closed.");
+				throw SearchRefused.Because($"the \" in {raw} isn't closed.");
 			}
 
 			if (unquoted.Length == 0)
 			{
-				throw Refused($"{raw} has nothing to search for.");
+				throw SearchRefused.Because($"{raw} has nothing to search for.");
 			}
 
 			yield return (raw, unquoted.ToString());
 		}
 	}
-
-	internal static RefusedException Refused(string why) => RefusedException.BadRequest($"Couldn't search: {why}");
 
 	[GeneratedRegex(@"^\d+$")]
 	private static partial Regex WholeNumber();

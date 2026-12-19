@@ -126,7 +126,6 @@ public sealed class SearchParserTests
 		var refused = Assert.Throws<RefusedException>(() => SearchParser.Parse(typed));
 
 		Assert.Equal(StatusCodes.Status400BadRequest, refused.Status);
-		Assert.StartsWith("Couldn't search: ", refused.Message);
 		Assert.Contains(named, refused.Message);
 	}
 }

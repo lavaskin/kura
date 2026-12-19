@@ -34,6 +34,9 @@ public sealed record NumberCondition(NumberField Field, long? Min, long? Max) : 
 
 public sealed record FolderCondition(string Folder) : Condition;
 
-public sealed record SearchTerm(string Text, TermMode Mode, Condition Condition);
+public sealed record SearchTerm(string Text, TermMode Mode, Condition Condition)
+{
+	public string WithoutOperator => Mode == TermMode.Required ? Text : Text[1..];
+}
 
 public sealed record SearchQuery(IReadOnlyList<SearchTerm> Terms, ImageSort? Order);

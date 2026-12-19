@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using Kura.Data;
 using Kura.Models;
 using Kura.Search;
+using Kura.Tags;
 
 namespace Kura.Libraries;
 
@@ -53,8 +54,8 @@ public sealed class ImageQuery
 		_media = request.Media?.Distinct().ToArray() ?? [];
 		_archived = request.Archived;
 		_tag = request.Tag;
-		_search = SearchParser.Parse(request.Q);
-		_safe = request.Safe == true;
+		_search = SearchParser.Parse(request.Search);
+		_safe = request.Safe;
 		int seed = request.Seed ?? 0;
 		_key = (_search.Order ?? request.Sort ?? ImageSort.Newest) switch
 		{
@@ -80,7 +81,7 @@ public sealed class ImageQuery
 		};
 	}
 
-	public async Task<IQueryable<Image>> ShownAsync(LibraryDb db, TimeProvider time, CancellationToken cancellation)
+	public async Task<IQueryable<Image>> ShownAsync(LibraryDb db, LibraryTags tags, CancellationToken cancellation)
 	{
 		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
 		if (_media.Length > 0)
@@ -99,7 +100,7 @@ public sealed class ImageQuery
 			shown = shown.Where(i => i.Tags.Any(t => t.TagId == tag));
 		}
 
-		foreach (var matches in await new SearchFilter(db, time).PredicatesAsync(_search, _safe, cancellation))
+		foreach (var matches in await new SearchFilter(db, tags).PredicatesAsync(_search, _safe, cancellation))
 		{
 			shown = shown.Where(matches);
 		}

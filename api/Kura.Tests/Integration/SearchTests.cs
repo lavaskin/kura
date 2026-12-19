@@ -130,7 +130,7 @@ public sealed class SearchTests : LibraryFolderTest
 
 	private static async Task Change(KuraApp kura, string libraryId, ChangeImagesRequest change)
 	{
-		var response = await kura.Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/images", change, KuraApp.Json);
+		var response = await kura.ChangeImages(libraryId, change);
 		Assert.True(response.StatusCode == HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
 	}
 

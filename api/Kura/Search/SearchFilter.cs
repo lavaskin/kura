@@ -5,11 +5,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Search;
 
-public sealed class SearchFilter(LibraryDb db, TimeProvider time)
+public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 {
 	private const string Escape = @"\";
 
-	private TagNames? _names;
 	private bool? _ratingsOn;
 
 	public async Task<IReadOnlyList<Expression<Func<Image, bool>>>> PredicatesAsync(SearchQuery search, bool safe, CancellationToken cancellation)
@@ -57,7 +56,7 @@ public sealed class SearchFilter(LibraryDb db, TimeProvider time)
 			case RatingCondition rating:
 				if (!await RatingsOnAsync(cancellation))
 				{
-					throw SearchParser.Refused($"ratings are off in this library, so {term.Text} can't be searched for. Turn them on in its settings.");
+					throw SearchRefused.Because($"ratings are off in this library, so {term.Text} can't be searched for. Turn them on in its settings.");
 				}
 
 				var ratings = rating.Ratings.ToArray();
@@ -79,15 +78,15 @@ public sealed class SearchFilter(LibraryDb db, TimeProvider time)
 
 	private async Task<Expression<Func<Image, bool>>> TagAsync(string typed, CancellationToken cancellation)
 	{
-		string name = (await NamesAsync(cancellation)).Parse(typed).Name;
-		var tag = await new LibraryTags(db, time).FindAsync(name, cancellation) ?? throw SearchParser.Refused($"there's no tag called {name}.");
+		string name = (await tags.NamesAsync(cancellation)).Parse(typed).Name;
+		var tag = await tags.FindAsync(name, cancellation) ?? throw SearchRefused.Because($"there's no tag called {name}.");
 		int id = tag.TagId;
 		return i => i.Tags.Any(t => t.TagId == id);
 	}
 
 	private async Task<Expression<Func<Image, bool>>> WildcardAsync(string typed, SearchTerm term, CancellationToken cancellation)
 	{
-		var (pattern, category) = (await NamesAsync(cancellation)).Parse(typed);
+		var (pattern, category) = (await tags.NamesAsync(cancellation)).Parse(typed);
 		if (pattern.Trim('*').Length == 0 && category is null)
 		{
 			return i => i.Tags.Any();
@@ -102,7 +101,7 @@ public sealed class SearchFilter(LibraryDb db, TimeProvider time)
 
 		if (!await matching.AnyAsync(cancellation))
 		{
-			throw SearchParser.Refused($"no tag matches {(term.Mode == TermMode.Required ? term.Text : term.Text[1..])}.");
+			throw SearchRefused.Because($"no tag matches {term.WithoutOperator}.");
 		}
 
 		var ids = matching.Select(t => t.TagId);
@@ -114,7 +113,7 @@ public sealed class SearchFilter(LibraryDb db, TimeProvider time)
 		string like = $"{Escaped(folder)}/%";
 		if (!await db.Files.AnyAsync(f => !f.Missing && f.ImageId != null && EF.Functions.Like(f.Path, like, Escape), cancellation))
 		{
-			throw SearchParser.Refused($"there's no folder called {folder} in this library.");
+			throw SearchRefused.Because($"there's no folder called {folder} in this library.");
 		}
 
 		return i => i.Files.Any(f => !f.Missing && EF.Functions.Like(f.Path, like, Escape));
@@ -125,13 +124,11 @@ public sealed class SearchFilter(LibraryDb db, TimeProvider time)
 		NumberField.Width => i => i.Width,
 		NumberField.Height => i => i.Height,
 		NumberField.Size => i => i.Size,
-		_ => i => i.Tags.Count(),
+		NumberField.TagCount => i => i.Tags.Count(),
+		_ => throw new ArgumentOutOfRangeException(nameof(field), field, "A number kura can't search by."),
 	};
-
-	private async Task<TagNames> NamesAsync(CancellationToken cancellation) => _names ??= await TagNames.OfLibraryAsync(db, cancellation);
 
 	private async Task<bool> RatingsOnAsync(CancellationToken cancellation) => _ratingsOn ??= await db.RatingsOnAsync(cancellation);
 
 	private static string Escaped(string text) => text.Replace(Escape, Escape + Escape).Replace("%", @"\%").Replace("_", @"\_");
-
 }
