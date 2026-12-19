@@ -10,9 +10,11 @@ There's one process to install, start and update, and the site and the API can n
 
 The site sends `index.html` for a page address, so its routes open on a reload: a `GET` or `HEAD` that no endpoint answered, outside `/api`, whose last segment has no file extension. A missing built file (`main-….js` from an older release) is then a 404 rather than HTML. It's middleware that runs after routing, rather than ASP.NET's `MapFallbackToFile`, because a fallback endpoint matches `/api` addresses too, and routing filters by method before it checks constraints: with a fallback there, a mistyped API call gets the site's HTML with a 200, a wrong method on a real API address gets a 404, or an unknown API address called with `POST` gets a 405, depending on how the fallback is limited. With no endpoint matching `/api` but the controllers', routing answers an unknown address with its 404 and a wrong method with its 405, and ADR 0007 gives both their error body. `api/Kura/Http/Site.cs` (`UseSite`, `IsPageAddress`)
 
-## `index.html` is never cached
+## A file whose name stays the same is never cached
 
-The built files' names change with their contents, so browsers can keep them; `index.html`'s name doesn't, and it names the others. It's sent with `Cache-Control: no-cache`, both as a file and as the fallback, so an open tab picks up a new release on its next load. `api/Kura/Http/Site.cs`
+The build's JavaScript and CSS are named for their contents (`main-ASFDORKX.js`, `chunk-Cm625MJ-.js`, `styles-XHTEVSOY.css`), so a new release's are new names, and they're sent with no `Cache-Control` for the browser to keep. Every other site file keeps its name from one release to the next: `index.html`, which names the others, and everything from `public/` (`favicon.svg`, the manifest and its icons). Those are sent with `Cache-Control: no-cache`, both as files and as the page fallback, so the browser checks with kura on each load and gets a release's new copy straight away; one that hasn't changed is a 304, which on `127.0.0.1` costs nothing. Without it the browser guesses how long its copy stays fresh from the file's age, and an installed app's window kept showing the last release's icon after its mark was replaced.
+
+`no-cache` is the default, and only a name shaped like the build's is left to the browser: a lowercase name, a dash, eight hash characters and `.js` or `.css`. The hash characters include lowercase letters, `-` and `_`, since the chunks' hashes are base64url, unlike `main`'s. A file added to `public/` is then never kept by mistake, while a built file taken for one that isn't hashed only costs a 304. `api/Kura/Http/Site.cs` (`SiteFiles`, `HashedFile`)
 
 ## The published app runs from its own folder
 
