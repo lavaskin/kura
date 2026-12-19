@@ -99,8 +99,8 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		}
 
 		int category = typedCategory
-			?? await tags.CategoryAsync(request.CategoryId, Refusal, cancellation)
-			?? await tags.DefaultCategoryAsync(cancellation);
+			?? await tags.ExistingCategoryAsync(request.CategoryId, Refusal, cancellation)
+			?? await db.DefaultCategoryIdAsync(cancellation);
 		var tag = tags.Add(name, category);
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
@@ -129,7 +129,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 
 		if (result == tag)
 		{
-			tag.CategoryId = await tags.CategoryAsync(request.CategoryId, $"Couldn't change {tag.Name}", cancellation) ?? tag.CategoryId;
+			tag.CategoryId = await tags.ExistingCategoryAsync(request.CategoryId, $"Couldn't change {tag.Name}", cancellation) ?? tag.CategoryId;
 			tag.Description = request.Description?.Trim() ?? tag.Description;
 		}
 

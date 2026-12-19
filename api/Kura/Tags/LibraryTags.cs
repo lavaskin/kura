@@ -11,10 +11,7 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 
 	public async Task<TagNames> NamesAsync(CancellationToken cancellation) => _names ??= await TagNames.OfLibraryAsync(db, cancellation);
 
-	public Task<int> DefaultCategoryAsync(CancellationToken cancellation) =>
-		db.Settings.Select(s => s.DefaultCategoryId).SingleAsync(cancellation);
-
-	public async Task<int?> CategoryAsync(int? categoryId, string refusal, CancellationToken cancellation) =>
+	public async Task<int?> ExistingCategoryAsync(int? categoryId, string refusal, CancellationToken cancellation) =>
 		categoryId is not { } id ? null
 		: await db.Categories.AnyAsync(c => c.CategoryId == id, cancellation) ? id
 		: throw RefusedException.BadRequest($"{refusal}: there's no such category in this library.");
@@ -59,7 +56,7 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		var tag = await FindAsync(names.Required(name, refusal), cancellation);
 		if (tag is null)
 		{
-			tag = Add(name, category ?? await DefaultCategoryAsync(cancellation));
+			tag = Add(name, category ?? await db.DefaultCategoryIdAsync(cancellation));
 			await db.SaveChangesAsync(cancellation);
 		}
 

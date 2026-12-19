@@ -31,6 +31,12 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public DbSet<LibrarySettings> Settings => Set<LibrarySettings>();
 
+	public Task<int> DefaultCategoryIdAsync(CancellationToken cancellation) =>
+		Settings.Select(s => s.DefaultCategoryId).SingleAsync(cancellation);
+
+	public Task<bool> RatingsOnAsync(CancellationToken cancellation) =>
+		Settings.Select(s => s.Ratings).SingleAsync(cancellation);
+
 	public static LibraryDb Open(string databasePath) => new(new DbContextOptionsBuilder<LibraryDb>()
 		.UseSqlite(ConnectionString(databasePath))
 		.AddInterceptors(Functions)

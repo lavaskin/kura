@@ -89,7 +89,7 @@ public sealed class CategoryService(LibraryService libraries)
 			throw RefusedException.Conflict($"{refusal}: it's the library's only category.");
 		}
 
-		int defaultId = await db.Settings.Select(s => s.DefaultCategoryId).SingleAsync(cancellation);
+		int defaultId = await db.DefaultCategoryIdAsync(cancellation);
 		if (defaultId == categoryId)
 		{
 			throw RefusedException.Conflict($"{refusal}: it's the default category. Make another category the default first.");
@@ -213,7 +213,7 @@ public sealed class CategoryService(LibraryService libraries)
 
 	private static async Task<IReadOnlyList<CategoryResponse>> ListAsync(LibraryDb db, CancellationToken cancellation)
 	{
-		int defaultId = await db.Settings.Select(s => s.DefaultCategoryId).SingleAsync(cancellation);
+		int defaultId = await db.DefaultCategoryIdAsync(cancellation);
 		var categories = await db.Categories
 			.OrderBy(c => c.Position)
 			.Select(c => new

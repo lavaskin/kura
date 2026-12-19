@@ -189,7 +189,7 @@ public sealed class Library : IAsyncDisposable
 
 			await db.Database.MigrateAsync(cancellation);
 			await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellation);
-			bool ratings = await db.Settings.Select(s => s.Ratings).SingleAsync(cancellation);
+			bool ratings = await db.RatingsOnAsync(cancellation);
 			Update(status => status with { Ratings = ratings });
 			await RefreshAsync(db, cancellation);
 			return null;
