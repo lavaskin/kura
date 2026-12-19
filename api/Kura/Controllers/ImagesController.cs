@@ -8,7 +8,7 @@ namespace Kura.Controllers;
 
 [ApiController]
 [Route("api/libraries/{libraryId}")]
-public sealed class ImagesController(ImageService images, ImageTagService imageTags) : ControllerBase
+public sealed class ImagesController(ImageService images, DeletionService deletion, ImageTagService imageTags) : ControllerBase
 {
 	private const string Immutable = "private, max-age=31536000, immutable";
 
@@ -39,14 +39,14 @@ public sealed class ImagesController(ImageService images, ImageTagService imageT
 	[HttpPost("images/delete")]
 	public async Task<IActionResult> Delete(string libraryId, DeleteImagesRequest request, CancellationToken cancellation)
 	{
-		await images.DeleteAsync(libraryId, request, cancellation);
+		await deletion.DeleteAsync(libraryId, request, cancellation);
 		return NoContent();
 	}
 
 	[HttpPost("images/restore")]
 	public async Task<IActionResult> Restore(string libraryId, RestoreImagesRequest request, CancellationToken cancellation)
 	{
-		await images.RestoreAsync(libraryId, request, cancellation);
+		await deletion.RestoreAsync(libraryId, request, cancellation);
 		return NoContent();
 	}
 
