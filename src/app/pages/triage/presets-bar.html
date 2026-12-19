@@ -1,14 +1,14 @@
 <h2 class="sr-only">Presets</h2>
-@if (error()) {
+@if (presets().failed()) {
 	<p class="min-w-0 truncate text-sm text-destructive">Couldn't load the presets.</p>
-	<button hlmBtn variant="ghost" size="sm" type="button" (click)="retry.emit()">Try again</button>
-} @else if (!loaded()) {
+	<button hlmBtn variant="ghost" size="sm" type="button" (click)="presets().reload()">Try again</button>
+} @else if (!presets().ready()) {
 	<hlm-skeleton class="h-8 w-24" />
 	<hlm-skeleton class="h-8 w-24" />
 	<hlm-skeleton class="h-8 w-24" />
 } @else {
 	<ul class="flex min-w-0 flex-1 items-center gap-2">
-		@for (preset of presets(); track preset.key) {
+		@for (preset of presets().list(); track preset.key) {
 			@let on = given().has(preset.tag.id);
 			<li class="min-w-0 max-w-48 flex-1">
 				<button

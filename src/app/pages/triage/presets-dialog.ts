@@ -1,8 +1,7 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, Injector, signal, WritableSignal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, inject, Injector, signal } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { TagField } from '@app/components/tag-field/tag-field';
-import { Preset } from '@app/models/preset';
 import { CategoriesService } from '@app/services/categories.service';
 import { PresetsService } from '@app/services/presets.service';
 import { apiErrorMessage } from '@app/shared/api';
@@ -15,7 +14,6 @@ export const PRESET_KEYS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 interface PresetsContext {
 	libraryId: string;
-	presets: WritableSignal<Preset[]>;
 }
 
 @Component({
@@ -27,7 +25,6 @@ interface PresetsContext {
 })
 export class PresetsDialog {
 	protected readonly dialog = inject(BrnDialogRef);
-	private readonly service = inject(PresetsService);
 	private readonly document = inject(DOCUMENT);
 	private readonly injector = inject(Injector);
 	private readonly context = injectBrnDialogContext<PresetsContext>();
@@ -35,24 +32,25 @@ export class PresetsDialog {
 	protected readonly libraryId = this.context.libraryId;
 	protected readonly categories = inject(CategoriesService).of(this.libraryId);
 	protected readonly keys = PRESET_KEYS;
-	protected readonly byKey = computed(() => new Map(this.context.presets().map((preset) => [preset.key, preset])));
+	private readonly presets = inject(PresetsService).of(this.libraryId);
+	protected readonly byKey = this.presets.byKey;
 	protected readonly error = signal<string | null>(null);
 
 	protected async set(key: number, name: string): Promise<void> {
-		if (await this.change(() => this.service.set(this.libraryId, key, name))) {
+		if (await this.change(() => this.presets.set(key, name))) {
 			const next = PRESET_KEYS.find((other) => other > key && !this.byKey().has(other));
 			if (next !== undefined) this.focusField(next);
 		}
 	}
 
 	protected async remove(key: number): Promise<void> {
-		if (await this.change(() => this.service.remove(this.libraryId, key))) this.focusField(key);
+		if (await this.change(() => this.presets.remove(key))) this.focusField(key);
 	}
 
-	private async change(request: () => Promise<Preset[]>): Promise<boolean> {
+	private async change(request: () => Promise<void>): Promise<boolean> {
 		this.error.set(null);
 		try {
-			this.context.presets.set(await request());
+			await request();
 			return true;
 		} catch (error) {
 			this.error.set(apiErrorMessage(error));
@@ -65,7 +63,7 @@ export class PresetsDialog {
 	}
 }
 
-export function injectPresetsDialog(): (libraryId: string, presets: WritableSignal<Preset[]>) => void {
+export function injectPresetsDialog(): (libraryId: string) => void {
 	const dialogs = inject(HlmDialogService);
-	return (libraryId, presets) => dialogs.open<void, PresetsContext>(PresetsDialog, { context: { libraryId, presets } });
+	return (libraryId) => dialogs.open<void, PresetsContext>(PresetsDialog, { context: { libraryId } });
 }

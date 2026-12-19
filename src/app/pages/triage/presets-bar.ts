@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
-import { Preset } from '@app/models/preset';
 import { CategoriesService } from '@app/services/categories.service';
+import { LibraryPresets } from '@app/services/presets.service';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucidePencil } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -17,14 +17,11 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 })
 export class PresetsBar {
 	readonly libraryId = input.required<string>();
-	readonly presets = input.required<readonly Preset[]>();
-	readonly loaded = input.required<boolean>();
-	readonly error = input<unknown>(null);
+	readonly presets = input.required<LibraryPresets>();
 	readonly given = input.required<ReadonlySet<number>>();
 	readonly disabled = input(false);
 	readonly toggled = output<number>();
 	readonly edit = output<void>();
-	readonly retry = output<void>();
 
 	private readonly categoriesService = inject(CategoriesService);
 

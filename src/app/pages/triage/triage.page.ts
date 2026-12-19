@@ -20,7 +20,6 @@ import { LibraryFallback } from '@app/components/library-fallback/library-fallba
 import { KeyList } from '@app/components/key-list/key-list';
 import { LoadError } from '@app/components/load-error/load-error';
 import { ImageDetails, LibraryImage, Rating } from '@app/models/library-image';
-import { Preset } from '@app/models/preset';
 import { ImageTag, Tag } from '@app/models/tag';
 import { injectImageEdits, TagsAndRating } from '@app/pages/image/image-edits';
 import { ImageStage } from '@app/pages/image/image-stage';
@@ -108,6 +107,7 @@ export class TriagePage {
 
 	protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
+	protected readonly presets = computed(() => this.presetsService.of(this.id()));
 	protected readonly ready = computed(() => this.library() !== undefined);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 	protected readonly keys = computed(() => keysWith(TRIAGE_KEYS, this.ratings()));
@@ -127,9 +127,6 @@ export class TriagePage {
 	protected readonly moving = signal(false);
 	protected readonly done = signal(0);
 	protected readonly recent = signal<Tag[]>([]);
-	protected readonly presets = signal<Preset[]>([]);
-	protected readonly presetsLoaded = signal(false);
-	protected readonly presetsError = signal<unknown>(null);
 	protected readonly image = computed(() => this.details()?.image ?? null);
 	protected readonly left = computed(() => {
 		const details = this.details();
@@ -153,7 +150,7 @@ export class TriagePage {
 		});
 		effect(() => {
 			const id = this.id();
-			untracked(() => void this.loadPresets(id));
+			untracked(() => this.presetsService.fresh(id));
 		});
 		onShortcut((event) => this.shortcut(event));
 	}
@@ -227,7 +224,7 @@ export class TriagePage {
 	}
 
 	protected async togglePreset(key: number): Promise<void> {
-		const preset = this.presets().find((candidate) => candidate.key === key);
+		const preset = this.presets().byKey().get(key);
 		if (!preset) return;
 		const given = this.details()?.tags.find((tag) => tag.id === preset.tag.id && tag.source !== null);
 		await (given ? this.removeTag(given) : this.addTag(preset.tag.id));
@@ -240,17 +237,7 @@ export class TriagePage {
 	}
 
 	protected showPresets(): void {
-		this.editPresets(this.id(), this.presets);
-	}
-
-	protected async loadPresets(libraryId: string): Promise<void> {
-		this.presetsError.set(null);
-		try {
-			this.presets.set(await this.presetsService.list(libraryId));
-			this.presetsLoaded.set(true);
-		} catch (error) {
-			this.presetsError.set(error);
-		}
+		this.editPresets(this.id());
 	}
 
 	protected focusTagField(): void {

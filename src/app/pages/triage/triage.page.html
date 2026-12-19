@@ -104,13 +104,10 @@
 			kura-presets-bar
 			[libraryId]="id()"
 			[presets]="presets()"
-			[loaded]="presetsLoaded()"
-			[error]="presetsError()"
 			[given]="given()"
 			[disabled]="!image()"
 			(toggled)="togglePreset($event)"
 			(edit)="showPresets()"
-			(retry)="loadPresets(id())"
 		></footer>
 	</div>
 } @else {
