@@ -13,7 +13,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Changed
 
-- The viewer rates with Shift and a number (Shift+1 to Shift+4, Shift+0 for unrated), as triage does, and the same rating's key again clears it (#9).
+- The viewer rates with Shift and a number (Shift+1 to Shift+4), as triage does, and the same rating's key again clears the rating, which `0` did before (#9).
 
 ### Fixed
 

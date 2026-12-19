@@ -27,7 +27,6 @@ export const IMAGE_KEYS: Readonly<Record<string, ImageAction>> = {
 };
 
 const RATINGS_BY_NUMBER: Readonly<Record<string, Rating>> = {
-	'0': 'unrated',
 	'1': 'general',
 	'2': 'sensitive',
 	'3': 'questionable',
