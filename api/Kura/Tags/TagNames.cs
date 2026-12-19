@@ -40,7 +40,7 @@ public sealed partial class TagNames(IReadOnlyDictionary<string, int> prefixes)
 	public string? WhyNot(string name) =>
 		name.Length == 0 ? "a tag needs a name."
 		: Unsearchable(name, "a tag's name") is { } why ? why
-		: SearchParser.Statuses.Contains(name) ? $"a tag's name can't be {name}, which searches use."
+		: SearchParser.Statuses.ContainsKey(name) ? $"a tag's name can't be {name}, which searches use."
 		: SearchParser.Keys.FirstOrDefault(key => name.StartsWith($"{key}:", StringComparison.Ordinal)) is { } key
 			? $"a tag's name can't start with {key}:, which searches use."
 		: Parse(name).CategoryId is not null ? $"a tag's name can't start with {name[..(name.IndexOf(':') + 1)]}, which sets a tag's category."

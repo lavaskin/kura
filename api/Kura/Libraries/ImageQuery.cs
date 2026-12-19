@@ -86,18 +86,17 @@ public sealed class ImageQuery
 		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
 		if (_media.Length > 0)
 		{
-			var media = _media;
-			shown = shown.Where(i => media.Contains(i.MediaType));
+			shown = shown.Where(ImageFilters.OfTypes(_media));
 		}
 
 		if (_archived is { } archived)
 		{
-			shown = shown.Where(i => i.Archived == archived);
+			shown = shown.Where(ImageFilters.Archived(archived));
 		}
 
 		if (_tag is { } tag)
 		{
-			shown = shown.Where(i => i.Tags.Any(t => t.TagId == tag));
+			shown = shown.Where(ImageFilters.Tagged(tag));
 		}
 
 		foreach (var matches in await new SearchFilter(db, tags).PredicatesAsync(_search, _safe, cancellation))

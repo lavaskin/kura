@@ -11,7 +11,11 @@ public static partial class SearchParser
 {
 	private const string OrderKey = "order";
 
-	public static readonly IReadOnlyList<string> Statuses = ["inbox", "archived"];
+	public static readonly IReadOnlyDictionary<string, bool> Statuses = new Dictionary<string, bool>
+	{
+		["inbox"] = false,
+		["archived"] = true,
+	};
 
 	private static readonly Dictionary<string, Rating> Ratings = new()
 	{
@@ -45,6 +49,8 @@ public static partial class SearchParser
 		["random"] = ImageSort.Random,
 		["tagcount"] = ImageSort.TagCount,
 	};
+
+	private static readonly string OrderNames = $"{string.Join(", ", Orders.Keys.SkipLast(1))} and {Orders.Keys.Last()}";
 
 	private static readonly Dictionary<string, int> SizeUnits = new()
 	{
@@ -110,7 +116,7 @@ public static partial class SearchParser
 					throw SearchRefused.Because($"a search can only have one order, and this one has {ordered} and {raw}.");
 				}
 
-				order = Listed(raw, value, Orders, "an order", "The orders are added, added_asc, modified, size, resolution, random and tagcount", single: true)[0];
+				order = Listed(raw, value, Orders, "an order", $"The orders are {OrderNames}", single: true)[0];
 				ordered = raw;
 				continue;
 			}
@@ -134,7 +140,7 @@ public static partial class SearchParser
 			throw SearchRefused.Because($"{raw} has nothing to search for.");
 		}
 
-		return Statuses.Contains(name) ? new ArchivedCondition(name == "archived")
+		return Statuses.TryGetValue(name, out bool archived) ? new ArchivedCondition(archived)
 			: name.Contains('*') ? new WildcardCondition(name)
 			: new TagCondition(name);
 	}

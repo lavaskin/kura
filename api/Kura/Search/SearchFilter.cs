@@ -39,7 +39,7 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 
 		if (safe && await RatingsOnAsync(cancellation))
 		{
-			all.Add(i => i.Rating != Rating.Questionable && i.Rating != Rating.Explicit);
+			all.Add(ImageFilters.Safe);
 		}
 
 		return all;
@@ -62,11 +62,9 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 				var ratings = rating.Ratings.ToArray();
 				return i => ratings.Contains(i.Rating);
 			case ArchivedCondition status:
-				bool archived = status.Archived;
-				return i => i.Archived == archived;
+				return ImageFilters.Archived(status.Archived);
 			case MediaCondition media:
-				var types = media.Types.ToArray();
-				return i => types.Contains(i.MediaType);
+				return ImageFilters.OfTypes(media.Types);
 			case NumberCondition number:
 				return Predicates.Between(ValueOf(number.Field), number.Min, number.Max);
 			case FolderCondition folder:
@@ -85,8 +83,7 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 		}
 
 		var tag = await tags.FindAsync(name, cancellation) ?? throw SearchRefused.Because($"there's no tag called {term.WithoutOperator}.");
-		int id = tag.TagId;
-		return i => i.Tags.Any(t => t.TagId == id);
+		return ImageFilters.Tagged(tag.TagId);
 	}
 
 	private async Task<Expression<Func<Image, bool>>> WildcardAsync(string typed, SearchTerm term, CancellationToken cancellation)
