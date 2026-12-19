@@ -124,7 +124,8 @@ export class TriagePage {
 	protected readonly close = injectBackToGrid(this.id);
 	protected readonly error = signal<unknown>(null);
 	protected readonly ended = signal<Ended | null>(null);
-	protected readonly moving = signal(false);
+	private readonly moves = signal(0);
+	protected readonly moving = computed(() => this.moves() > 0);
 	protected readonly done = signal(0);
 	protected readonly recent = signal<Tag[]>([]);
 	protected readonly image = computed(() => this.details()?.image ?? null);
@@ -168,38 +169,35 @@ export class TriagePage {
 
 	protected async step(to: LibraryImage | null | undefined): Promise<void> {
 		if (!to || this.moving()) return;
-		this.moving.set(true);
-		await this.show(to.id);
-		this.moving.set(false);
+		await this.move(() => this.show(to.id));
 	}
 
 	protected async archive(): Promise<void> {
 		const details = this.details();
 		if (!details || this.moving()) return;
-		this.moving.set(true);
-		if (await this.edits.archive()) {
+		await this.move(async () => {
+			if (!(await this.edits.archive())) return;
 			this.done.update((done) => done + 1);
 			await this.moveOn(details);
-		}
-		this.moving.set(false);
+		});
 	}
 
 	protected async delete(): Promise<void> {
 		const details = this.details();
 		if (!details || this.moving()) return;
-		this.moving.set(true);
-		if (await this.edits.delete()) {
+		await this.move(async () => {
+			if (!(await this.edits.delete())) return;
 			this.done.update((done) => done + 1);
 			await this.moveOn(details);
-		}
-		this.moving.set(false);
+		});
 	}
 
 	protected async undo(): Promise<void> {
 		const undone = await this.edits.undo();
 		if (!undone) return;
 		if (undone.kind === 'archived' || undone.kind === 'deleted') this.done.update((done) => Math.max(0, done - 1));
-		if (undone.imageId !== this.image()?.id) await this.show(undone.imageId);
+		if (this.moving() || undone.imageId !== this.image()?.id) await this.move(() => this.show(undone.imageId));
+		if (undone.warning) this.edits.error.set(undone.warning);
 	}
 
 	protected async addTag(tag: string | number, remember = false): Promise<void> {
@@ -225,9 +223,8 @@ export class TriagePage {
 
 	protected async togglePreset(key: number): Promise<void> {
 		const preset = this.presets().byKey().get(key);
-		if (!preset) return;
-		const given = this.details()?.tags.find((tag) => tag.id === preset.tag.id && tag.source !== null);
-		await (given ? this.removeTag(given) : this.addTag(preset.tag.id));
+		if (!preset || !this.image() || this.moving()) return;
+		await this.edits.toggle(preset.tag.id);
 	}
 
 	protected async copyPrevious(): Promise<void> {
@@ -242,6 +239,15 @@ export class TriagePage {
 
 	protected focusTagField(): void {
 		this.tagEditor()?.focus();
+	}
+
+	private async move(task: () => Promise<void>): Promise<void> {
+		this.moves.update((moves) => moves + 1);
+		try {
+			await task();
+		} finally {
+			this.moves.update((moves) => moves - 1);
+		}
 	}
 
 	private async moveOn(from: ImageDetails): Promise<void> {
@@ -343,12 +349,11 @@ export class TriagePage {
 
 	private async stepBack(): Promise<void> {
 		const details = this.details();
+		const lastShown = this.lastShown;
 		if (details) {
 			await this.step(details.previous);
-		} else if (this.ended() && this.lastShown !== null && !this.moving()) {
-			this.moving.set(true);
-			await this.show(this.lastShown);
-			this.moving.set(false);
+		} else if (this.ended() && lastShown !== null && !this.moving()) {
+			await this.move(() => this.show(lastShown));
 		}
 	}
 }

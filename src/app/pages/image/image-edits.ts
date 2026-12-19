@@ -64,6 +64,16 @@ export class ImageEdits {
 		}
 	}
 
+	async toggle(tagId: number): Promise<void> {
+		const at = this.details();
+		if (!at) return;
+		await this.run(async () => {
+			const tags = this.shown(at).tags;
+			const given = tags.find((tag) => tag.id === tagId && tag.source !== null);
+			await (given ? this.untagged(at.image.id, given) : this.tagged(at.image.id, tagId, tags));
+		});
+	}
+
 	async rate(rating: Rating, toggles = false): Promise<void> {
 		const at = this.details();
 		if (!at) return;

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { CategoriesService } from '@app/services/categories.service';
 import { LibraryPresets } from '@app/services/presets.service';
+import { apiErrorMessage } from '@app/shared/api';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucidePencil } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -26,6 +27,10 @@ export class PresetsBar {
 	private readonly categoriesService = inject(CategoriesService);
 
 	protected readonly categories = computed(() => this.categoriesService.of(this.libraryId()));
+	protected readonly failure = computed(() => {
+		const error = this.presets().failed();
+		return error ? apiErrorMessage(error) : '';
+	});
 	protected readonly shortened = signal<ReadonlySet<number>>(new Set());
 
 	protected measure(key: number, name: HTMLElement): void {
