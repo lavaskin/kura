@@ -21,20 +21,24 @@
 			}
 			<ul class="flex flex-col gap-1" [attr.aria-labelledby]="group.label ? 'viewer-tags-' + group.categoryId : null">
 				@for (tag of group.tags; track tag.id) {
-					<li class="flex flex-col">
-						<div class="flex min-h-6 items-center gap-2 text-sm">
-							<kura-tag-link class="flex-1" [libraryId]="libraryId()" [tag]="tag" [browsing]="browsing()" />
-							<span class="text-xs text-muted-foreground">{{ tag.count | number }}</span>
-							@if (tag.source !== null) {
-								<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove ' + tag.name" (click)="removed.emit(tag)">
-									<ng-icon name="lucideX" aria-hidden="true" />
-								</button>
-							} @else {
-								<span class="size-6 shrink-0"></span>
-							}
-						</div>
-						@if (tag.impliedBy.length > 0) {
-							<span class="text-xs text-muted-foreground">Implied by {{ tag.impliedBy.join(', ') }}</span>
+					<li class="flex min-h-6 items-center gap-2 text-sm">
+						<kura-tag-link class="flex-1" [libraryId]="libraryId()" [tag]="tag" [browsing]="browsing()" />
+						<span class="text-xs text-muted-foreground">{{ tag.count | number }}</span>
+						@if (tag.source !== null) {
+							<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove ' + tag.name" (click)="removed.emit(tag)">
+								<ng-icon name="lucideX" aria-hidden="true" />
+							</button>
+						} @else {
+							@let impliedBy = 'Implied by ' + tag.impliedBy.join(', ');
+							<span
+								class="flex size-6 shrink-0 items-center justify-center rounded-md text-xs text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+								role="img"
+								tabindex="0"
+								[attr.aria-label]="impliedBy"
+								[hlmTooltip]="impliedBy"
+							>
+								<ng-icon name="lucideLink" aria-hidden="true" />
+							</span>
 						}
 					</li>
 				}

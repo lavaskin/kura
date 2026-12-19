@@ -98,12 +98,15 @@ Colour only where it means something.
 - **Shared components** (`src/app/components/`), used rather than a hand-built copy:
   - `EmptyState`: an icon, a title and a description in the middle of the page, with any actions projected under them. Every empty page and "nothing here" state uses it. Its title is the page's `h1`, or an `h2` (`[level]="2"`) when it's part of a page that has its own title.
   - `LoadError`: an `EmptyState` saying what couldn't load, with the API's message and a Try again button. Every load that can fail shows it, with `(retry)` loading again, and takes the same `[level]`.
-  - `TagLink`: a tag's name in its category's colour, linking to a search of its library for it (in the grid's sort and filters when it's given them, as the viewer does), and a pencil linking to its page. Every tag listed is one.
+  - `TagLink`: a tag's name in its category's colour, linking to a search of its library for it (in the grid's sort and filters when it's given them, as the viewer does), and a pencil linking to its page. Every tag listed is one, except in the import's review, whose tags may not exist yet and which leaving would lose the choices made: there, `TypedTagName` shows a tag's name in its category's colour, marked new when importing will make it.
   - `TagField`: a field that adds a tag as you type, with suggestions from the library's tags and their aliases. Every place a tag is typed uses it.
   - `CategoryPicker`: a button showing the category chosen, in its colour, that opens a menu of the library's categories, each in its colour. Every place a tag's category is chosen uses it. Categories are chosen from menus, the tags page's filter too (a menu of checkboxes), never a toggle group: a library can have any number of them, and a toggle group's joined buttons break apart when they wrap onto a second line.
   - `LibraryFallback`: what a library's page shows while its library isn't there: placeholders while the list of libraries loads, then "Library not found" or a `LoadError`. Every page under `/libraries/{id}` uses it in the branch where its library is missing (`grid` for the library's own page, whose placeholders are its grid's).
   - `SelectionActions`: how many are selected ("2 files selected"), with the actions for them projected beside it. Every toolbar that acts on what's selected shows it while anything is, each action disabled when nothing selected is one it applies to.
+  - `RemovableChip`: a bordered chip (`li[kura-removable-chip]`) with what's projected into it and an × that removes it, labelled with `[removeLabel]`. Every list of short things removed one at a time (a tag's aliases, a category's prefixes, a folder's tags in the import's review) uses it.
 - **Icons are Lucide,** through `@ng-icons/lucide`, provided by the component that shows them (`providers: [provideIcons({ … })]`). An icon next to text is `aria-hidden`.
+- **Tooltips are spartan's** (`hlmTooltip`), for an icon that has no words beside it, and say the same as the icon's label (`aria-label`). One on an icon that isn't a button makes it reachable with Tab (`tabindex="0"`, `role="img"`) with the [focus ring](#focus), so the keyboard opens it too. A tooltip holds a few words, never something to click.
+- **A grid tile's status marks are icons,** each in a secondary badge with its words in a tooltip, so a small tile keeps its image in view: archived (`lucideArchive`), deleted before (`lucideHistory`), and any mark added later, such as a set's or a duplicate's. They're the exception to a tooltip's icon being reached with Tab: they're inside the tile's link, which can't hold another control, so their labels are part of the link's name instead, and the viewer's info panel, which has the room, says every mark in full. A video's length and Animation keep their words.
 
 ## Focus
 
@@ -114,7 +117,7 @@ Everything you can click or type in shows a focus ring when it's reached by the 
 - **Loading is placeholders** (`hlm-skeleton`, the size of what it stands in for), never a spinner or "Loading…".
 - **Nothing to show** is an `EmptyState`, saying what would be here and how to get it.
 - **A load that failed** is a `LoadError`.
-- **Work in the background** shows its progress as a count and a progress bar (`IndexingProgress`): "Indexing 1,234 of 5,000 files". The top bar shows it on every page, across every library that's indexing, and the libraries page shows each library's own beside it.
+- **Work in the background** shows its progress as a count and a progress bar (`BackgroundProgress`): "Indexing 1,234 of 5,000 files", "Importing from folders: 120 of 500 images". The top bar shows it on every page, across every library that's busy, and the libraries page shows each library's own beside it.
 
 ## Wording
 
@@ -130,6 +133,10 @@ Everything you can click or type in shows a focus ring when it's reached by the 
   | unreadable file | a file in the library kura couldn't read, so it has no image; kura reads it again whenever it changes | broken file, error |
   | ignore | keep an unreadable file as it is, without kura counting it as a problem, until it changes | dismiss, hide |
   | inbox | where new images land until they're sorted; the rest are archived | |
+  | import from folders | tagging a library's images, once, from the folders they're in, after reviewing what each folder gives | folder rules, sync |
+  | inbox folder | a folder whose images wait in the inbox when the folders are imported, like `_tosort` | |
+  | folder level | one of the categories a library's folders name, top level first: series, then character | |
+  | correct | change what a folder gives in the import's review from what was suggested | override, edit |
   | tag | a name an image is tagged with | label, keyword |
   | category | one of a library's kinds of tag (Danbooru's artist, series, character, general and meta to start with): the kind of thing a tag names | type (that's an image's picture, animation or video) |
   | prefix | what's typed before a tag's name, with a colon, to make it in a category: the category's name or another of its prefixes (`character:`, `char:`) | |

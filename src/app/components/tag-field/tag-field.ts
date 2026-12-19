@@ -16,13 +16,14 @@ import { TagCompletion } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { injectTagCompletions } from '@app/shared/tag-completions';
 import { categoryWords } from '@app/shared/tags';
+import { TypedEnter } from '@app/shared/typed-enter';
 import { BrnAutocomplete } from '@spartan-ng/brain/autocomplete';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 
 @Component({
 	selector: 'kura-tag-field',
-	imports: [DecimalPipe, HlmAutocompleteImports, HlmSkeletonImports],
+	imports: [DecimalPipe, HlmAutocompleteImports, HlmSkeletonImports, TypedEnter],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	templateUrl: './tag-field.html',
 })
@@ -30,6 +31,8 @@ export class TagField {
 	readonly libraryId = input.required<string>();
 	readonly inputId = input.required<string>();
 	readonly placeholder = input('Add a tag…');
+	readonly parentOf = input<number>();
+	readonly childOf = input<number>();
 	readonly added = output<string>();
 	readonly removeLast = output<void>();
 	readonly undo = output<void>();
@@ -43,7 +46,9 @@ export class TagField {
 	protected readonly text = signal('');
 	private readonly completer = injectTagCompletions(() => {
 		const typed = this.text().trim();
-		return typed ? { libraryId: this.libraryId(), typed, wordStart: 0 } : null;
+		return typed
+			? { libraryId: this.libraryId(), typed, wordStart: 0, parentOf: this.parentOf(), childOf: this.childOf() }
+			: null;
 	});
 	protected readonly completions = this.completer.tags;
 	protected readonly loading = this.completer.loading;
@@ -72,11 +77,13 @@ export class TagField {
 		this.add(completion.name);
 	}
 
-	protected keydown(event: KeyboardEvent): void {
+	protected addTyped(): void {
 		const typed = this.text().trim();
-		if (event.key === 'Enter') {
-			if (typed) this.add(typed);
-		} else if (event.key === 'Escape') {
+		if (typed) this.add(typed);
+	}
+
+	protected keydown(event: KeyboardEvent): void {
+		if (event.key === 'Escape') {
 			this.autocomplete()?.resetValue();
 			(event.target as HTMLElement).blur();
 			this.left.emit();

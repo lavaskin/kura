@@ -20,12 +20,19 @@ public sealed class TagsController(TagService tags) : ControllerBase
 	}
 
 	[HttpGet("autocomplete")]
-	public Task<IReadOnlyList<TagCompletionResponse>> Autocomplete(string libraryId, string? q, CancellationToken cancellation) =>
-		tags.AutocompleteAsync(libraryId, q, cancellation);
+	public Task<IReadOnlyList<TagCompletionResponse>> Autocomplete(
+		string libraryId,
+		[FromQuery] TagCompletionRequest request,
+		CancellationToken cancellation) =>
+		tags.AutocompleteAsync(libraryId, request, cancellation);
 
 	[HttpGet("find")]
 	public Task<TagResponse> Find(string libraryId, string? name, CancellationToken cancellation) =>
 		tags.FindAsync(libraryId, name, cancellation);
+
+	[HttpGet("resolve")]
+	public Task<TypedTagResponse> Resolve(string libraryId, string? name, CancellationToken cancellation) =>
+		tags.ResolveAsync(libraryId, name, cancellation);
 
 	[HttpGet("{tagId:int}")]
 	public Task<TagDetailsResponse> Details(string libraryId, int tagId, CancellationToken cancellation) =>

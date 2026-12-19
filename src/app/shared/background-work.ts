@@ -1,0 +1,33 @@
+import { Library } from '@app/models/library';
+
+export interface BackgroundWork {
+	name: string;
+	status: string;
+	done: number;
+	total: number;
+	unit: string;
+}
+
+export function indexingWork(libraries: readonly Library[]): BackgroundWork | null {
+	const busy = libraries.flatMap((library) => library.indexing ?? []);
+	if (busy.length === 0) return null;
+	return {
+		name: 'Indexing',
+		status: busy.some((indexing) => indexing.paused) ? 'Indexing paused at' : 'Indexing',
+		done: busy.reduce((total, indexing) => total + indexing.done, 0),
+		total: busy.reduce((total, indexing) => total + indexing.found, 0),
+		unit: 'files',
+	};
+}
+
+export function importingWork(libraries: readonly Library[]): BackgroundWork | null {
+	const busy = libraries.flatMap((library) => library.importing ?? []);
+	if (busy.length === 0) return null;
+	return {
+		name: 'Importing from folders',
+		status: 'Importing from folders:',
+		done: busy.reduce((total, importing) => total + importing.done, 0),
+		total: busy.reduce((total, importing) => total + importing.images, 0),
+		unit: 'images',
+	};
+}

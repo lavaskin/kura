@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Tag, TagChange, TagCompletion, TagDetails, TagList, TagSort } from '@app/models/tag';
+import { Tag, TagChange, TagCompletion, TagDetails, TagList, TagSort, TypedTag } from '@app/models/tag';
 import { libraryUrl } from '@app/shared/api';
 import { firstValueFrom } from 'rxjs';
 
@@ -10,6 +10,11 @@ export interface TagListRequest {
 	sort: TagSort;
 	offset?: number;
 	limit?: number;
+}
+
+export interface TagCompletionLinking {
+	parentOf?: number;
+	childOf?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -29,14 +34,19 @@ export class TagsService {
 		return firstValueFrom(this.http.post<Tag>(`${libraryUrl(libraryId)}/tags`, { name, categoryId }));
 	}
 
-	autocomplete(libraryId: string, typed: string): Promise<TagCompletion[]> {
-		return firstValueFrom(
-			this.http.get<TagCompletion[]>(`${libraryUrl(libraryId)}/tags/autocomplete`, { params: { q: typed } }),
-		);
+	autocomplete(libraryId: string, typed: string, linking: TagCompletionLinking = {}): Promise<TagCompletion[]> {
+		let params = new HttpParams().set('q', typed);
+		if (linking.parentOf !== undefined) params = params.set('parentOf', linking.parentOf);
+		if (linking.childOf !== undefined) params = params.set('childOf', linking.childOf);
+		return firstValueFrom(this.http.get<TagCompletion[]>(`${libraryUrl(libraryId)}/tags/autocomplete`, { params }));
 	}
 
 	find(libraryId: string, name: string): Promise<Tag> {
 		return firstValueFrom(this.http.get<Tag>(`${libraryUrl(libraryId)}/tags/find`, { params: { name } }));
+	}
+
+	resolve(libraryId: string, name: string): Promise<TypedTag> {
+		return firstValueFrom(this.http.get<TypedTag>(`${libraryUrl(libraryId)}/tags/resolve`, { params: { name } }));
 	}
 
 	details(libraryId: string, tagId: number): Promise<TagDetails> {

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { FolderImportService } from '@app/services/folder-import.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -23,6 +24,7 @@ import { firstValueFrom } from 'rxjs';
 export class AddLibraryDialog {
 	protected readonly dialog = inject(BrnDialogRef);
 	private readonly libraries = inject(LibrariesService);
+	private readonly imports = inject(FolderImportService);
 	private readonly router = inject(Router);
 	private readonly destroyRef = inject(DestroyRef);
 	private readonly addButton = viewChild.required<ElementRef<HTMLButtonElement>>('addButton');
@@ -58,8 +60,9 @@ export class AddLibraryDialog {
 		this.adding.set(true);
 		try {
 			const library = await this.libraries.add(this.path());
+			const offer = await this.imports.offered(library.id).catch(() => false);
 			this.dialog.close(library);
-			await this.router.navigate(['/libraries', library.id]);
+			await this.router.navigate(offer ? ['/libraries', library.id, 'import'] : ['/libraries', library.id]);
 		} catch (error) {
 			this.error.set(apiErrorMessage(error));
 		} finally {

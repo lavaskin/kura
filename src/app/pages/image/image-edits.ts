@@ -25,7 +25,7 @@ export class ImageEdits {
 	tag(libraryId: string, imageId: number, name: string, current: () => readonly ImageTag[]): Promise<EditResult | undefined> {
 		return this.run(async () => {
 			const result = await this.service.addTag(libraryId, imageId, name);
-			if (current().find((tag) => tag.id === result.tagId)?.source !== 'hand') {
+			if (!current().some((tag) => tag.id === result.tagId && tag.source !== null)) {
 				this.history.push({ kind: 'tagged', imageId, tagId: result.tagId });
 				this.added.set(imageId, [...(this.added.get(imageId) ?? []), result.tagId]);
 			}

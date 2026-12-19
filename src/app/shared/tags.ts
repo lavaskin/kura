@@ -83,3 +83,10 @@ export const RATING_KEYS: Readonly<Record<string, Rating>> = {
 	'3': 'questionable',
 	'4': 'explicit',
 };
+
+export function ratingsLabel(ratings: readonly Rating[]): string {
+	const words = RATINGS.filter((rating) => ratings.includes(rating)).map((rating) => RATING_LABELS[rating].toLowerCase());
+	if (words.length === 0) return '';
+	const joined = words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`;
+	return joined.charAt(0).toUpperCase() + joined.slice(1);
+}

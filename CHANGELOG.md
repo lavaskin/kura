@@ -4,6 +4,25 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
+### Added
+
+- Import from folders: tag a library's images from the folders they're in, after reviewing what each folder gives, when a library with folders and no tags is added or from its settings (#8).
+- Choose a library's folder levels, the categories its folders name, such as series then character (#8).
+- A new file saved into a folder whose other images all share tags gets those tags (#8).
+- The top bar and the libraries page show the progress of importing from folders (#8).
+
+### Changed
+
+- The viewer's implied tags take one line each, with an icon in place of the × that says what implies them when hovered or reached with Tab (#51).
+- The grid marks an image that's archived or was deleted before with an icon, saying which in a tooltip, rather than words over the image (#52).
+- A tag's Add a parent and Add a child fields no longer suggest the tag itself, tags already linked to it, or tags that would make a loop (#56).
+
+### Fixed
+
+- Enter in the tag field adds the tag typed, and in the search box runs the search typed, rather than a suggestion highlighted earlier; a suggestion is picked with Enter after moving to it with the arrow keys, or by clicking it (#49).
+
 ## [0.3.0] - 2026-12-18
 
 ### Added
@@ -64,7 +83,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.3.0...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.4.0...dev
+[0.4.0]: https://github.com/lavaskin/kura/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/lavaskin/kura/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/lavaskin/kura/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/lavaskin/kura/releases/tag/v0.1.0

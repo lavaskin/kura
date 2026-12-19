@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Kura.Data;
+using Kura.Folders;
 using Kura.Libraries;
 using Kura.Models;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,20 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	private readonly HashSet<string> _paths = new(StringComparer.Ordinal);
 	private readonly HashSet<string> _readAgain = new(StringComparer.Ordinal);
 	private bool _fullPass;
+	private int _expected;
+	private TaskCompletionSource _idle = Finished();
 	private Task? _loop;
+
+	public Task Idle
+	{
+		get
+		{
+			lock (_requests)
+			{
+				return _idle.Task;
+			}
+		}
+	}
 
 	public void Start()
 	{
@@ -36,10 +50,20 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		}
 	}
 
-	public void RequestPaths(IEnumerable<string> paths)
+	public void ExpectPaths()
 	{
 		lock (_requests)
 		{
+			_expected++;
+			Busy();
+		}
+	}
+
+	public void RequestExpectedPaths(IEnumerable<string> paths)
+	{
+		lock (_requests)
+		{
+			_expected--;
 			_paths.UnionWith(paths);
 			Wake();
 		}
@@ -66,8 +90,24 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		_stop.Dispose();
 	}
 
+	private static TaskCompletionSource Finished()
+	{
+		var finished = new TaskCompletionSource();
+		finished.SetResult();
+		return finished;
+	}
+
+	private void Busy()
+	{
+		if (_idle.Task.IsCompleted)
+		{
+			_idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		}
+	}
+
 	private void Wake()
 	{
+		Busy();
 		if (_wake.CurrentCount == 0)
 		{
 			_wake.Release();
@@ -107,6 +147,14 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			{
 				logger.LogError(e, "Indexing the library at {Root} failed", library.Root);
 				library.SetProgress(null);
+			}
+
+			lock (_requests)
+			{
+				if (!_fullPass && _paths.Count == 0 && _expected == 0)
+				{
+					_idle.TrySetResult();
+				}
 			}
 		}
 	}
@@ -161,6 +209,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 
 		if (settling.Count > 0)
 		{
+			ExpectPaths();
 			_ = RequestLaterAsync(settling, cancellation);
 		}
 
@@ -234,7 +283,9 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	private async Task ApplyAsync(LibraryDb db, FileReading reading, ConcurrentDictionary<string, bool> knownHashes, CancellationToken cancellation)
 	{
 		db.ChangeTracker.Clear();
+		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var file = await db.Files.SingleOrDefaultAsync(f => f.Path == reading.File.Path, cancellation);
+		Image? landed = null;
 		bool unchanged = file is not null && file.Size == reading.File.Size && file.DateModified == reading.File.Modified;
 		if (reading.Hashes is not { } hashes)
 		{
@@ -260,6 +311,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 					DurationSeconds = media.DurationSeconds,
 					DateAdded = time.GetUtcNow().UtcDateTime,
 				}).Entity;
+				landed = image;
 			}
 			else if (file is null)
 			{
@@ -277,6 +329,12 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		file.DateModified = reading.File.Modified;
 		file.Missing = false;
 		await db.SaveChangesAsync(cancellation);
+		if (landed is not null)
+		{
+			await Neighbours.GiveAsync(db, time, landed, file.Path, cancellation);
+		}
+
+		await transaction.CommitAsync(cancellation);
 		if (reading.Hashes is { } saved)
 		{
 			knownHashes.TryAdd(saved.Sha256, true);
@@ -288,7 +346,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		try
 		{
 			await Task.Delay(Settle, time, cancellation);
-			RequestPaths(paths);
+			RequestExpectedPaths(paths);
 		}
 		catch (OperationCanceledException)
 		{

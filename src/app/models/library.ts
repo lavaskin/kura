@@ -6,6 +6,11 @@ export interface Indexing {
 	paused: boolean;
 }
 
+export interface Importing {
+	done: number;
+	images: number;
+}
+
 export interface Library {
 	id: string;
 	name: string;
@@ -19,6 +24,8 @@ export interface Library {
 	indexedAt: string | null;
 	newestImageId: number;
 	ratings: boolean;
+	importing: Importing | null;
+	importedAt: string | null;
 }
 
 export interface LibraryChange {

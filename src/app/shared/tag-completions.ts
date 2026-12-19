@@ -1,10 +1,10 @@
 import { computed, effect, inject, signal, Signal, untracked } from '@angular/core';
 import { TagCompletion } from '@app/models/tag';
-import { TagsService } from '@app/services/tags.service';
+import { TagCompletionLinking, TagsService } from '@app/services/tags.service';
 
 const COMPLETE_AFTER_MS = 100;
 
-export interface TagCompletionRequest {
+export interface TagCompletionRequest extends TagCompletionLinking {
 	libraryId: string;
 	typed: string;
 	wordStart: number;
@@ -17,7 +17,13 @@ export interface TagCompletions {
 }
 
 function sameRequest(a: TagCompletionRequest | null, b: TagCompletionRequest | null): boolean {
-	return a?.libraryId === b?.libraryId && a?.typed === b?.typed && a?.wordStart === b?.wordStart;
+	return (
+		a?.libraryId === b?.libraryId &&
+		a?.typed === b?.typed &&
+		a?.wordStart === b?.wordStart &&
+		a?.parentOf === b?.parentOf &&
+		a?.childOf === b?.childOf
+	);
 }
 
 export function injectTagCompletions(request: () => TagCompletionRequest | null): TagCompletions {
@@ -42,7 +48,7 @@ export function injectTagCompletions(request: () => TagCompletionRequest | null)
 		loading.set(untracked(tags).length === 0);
 		const timer = setTimeout(async () => {
 			try {
-				const found = await service.autocomplete(current.libraryId, current.typed);
+				const found = await service.autocomplete(current.libraryId, current.typed, current);
 				if (!cancelled) completed.set({ wordStart: current.wordStart, tags: found });
 			} catch {
 				if (!cancelled) completed.set({ wordStart: current.wordStart, tags: [] });

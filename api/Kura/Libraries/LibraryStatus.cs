@@ -4,6 +4,8 @@ namespace Kura.Libraries;
 
 public sealed record IndexingProgress(int Done, int Found);
 
+public sealed record ImportProgress(int Done, int Images);
+
 public sealed record LibraryStatus(
 	LibraryState State,
 	string? Reason,
@@ -13,9 +15,11 @@ public sealed record LibraryStatus(
 	IndexingProgress? Indexing,
 	DateTime? IndexedAt,
 	int NewestImageId,
-	bool Ratings)
+	bool Ratings,
+	ImportProgress? Importing,
+	DateTime? ImportedAt)
 {
-	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, null, null, 0, true);
+	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, null, null, 0, true, null, null);
 
 	public string? Error => Reason is null ? null : $"Couldn't open the library: {Reason}";
 }
