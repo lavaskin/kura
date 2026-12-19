@@ -1,10 +1,5 @@
 import { Rating } from '@app/models/library-image';
-
-export interface TypedTag {
-	id: number | null;
-	name: string;
-	categoryId: number;
-}
+import { TypedTag } from '@app/models/tag';
 
 export interface FolderGives {
 	tags: TypedTag[];

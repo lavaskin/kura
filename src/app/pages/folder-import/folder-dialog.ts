@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { TagField } from '@app/components/tag-field/tag-field';
-import { FolderGives, TypedTag } from '@app/models/folder';
+import { FolderGives } from '@app/models/folder';
 import { Rating } from '@app/models/library-image';
-import { CategoriesService } from '@app/services/categories.service';
-import { FolderImportService } from '@app/services/folder-import.service';
+import { TypedTag } from '@app/models/tag';
+import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { RATING_LABELS, RATINGS } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -14,6 +14,7 @@ import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
+import { TypedTagName } from './typed-tag-name';
 
 export interface FolderDialogContext {
 	libraryId: string;
@@ -21,14 +22,14 @@ export interface FolderDialogContext {
 	description: string;
 	inboxHint: string;
 	gives: FolderGives;
-	ratings: boolean;
+	ratingsOn: boolean;
 	corrected: boolean;
 	save: (gives: FolderGives | null) => void;
 }
 
 @Component({
 	selector: 'kura-folder-dialog',
-	imports: [NgIcon, TagField, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSwitchImports, HlmToggleGroupImports],
+	imports: [NgIcon, TagField, TypedTagName, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSwitchImports, HlmToggleGroupImports],
 	providers: [provideIcons({ lucideX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
@@ -37,8 +38,7 @@ export interface FolderDialogContext {
 export class FolderDialog {
 	protected readonly dialog = inject(BrnDialogRef);
 	protected readonly context = injectBrnDialogContext<FolderDialogContext>();
-	private readonly imports = inject(FolderImportService);
-	protected readonly categories = inject(CategoriesService).of(this.context.libraryId);
+	private readonly tagsService = inject(TagsService);
 
 	protected readonly tags = signal<TypedTag[]>([...this.context.gives.tags]);
 	protected readonly ratings = signal<Rating[]>([...this.context.gives.ratings]);
@@ -50,7 +50,7 @@ export class FolderDialog {
 	protected async add(typed: string): Promise<void> {
 		this.error.set(null);
 		try {
-			const tag = await this.imports.resolve(this.context.libraryId, typed);
+			const tag = await this.tagsService.resolve(this.context.libraryId, typed);
 			if (!this.tags().some((other) => other.name === tag.name)) this.tags.update((tags) => [...tags, tag]);
 		} catch (error) {
 			this.error.set(apiErrorMessage(error));

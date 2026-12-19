@@ -13,6 +13,12 @@ export interface TagList {
 	total: number;
 }
 
+export interface TypedTag {
+	id: number | null;
+	name: string;
+	categoryId: number;
+}
+
 export interface TagCompletion extends Tag {
 	alias: string | null;
 }

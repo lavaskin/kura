@@ -117,14 +117,14 @@ export class FolderImportPage {
 		void this.load(libraryId);
 	}
 
-	protected editName(libraryId: string, ratings: boolean, name: ImportName): void {
+	protected editName(libraryId: string, ratingsOn: boolean, name: ImportName): void {
 		this.openDialog({
 			libraryId,
 			title: `Every folder named ${name.name}`,
 			description: `The ${name.folders} folders named ${name.name}, and the folders inside them, give their images these tags and rating.`,
 			inboxHint: 'Their images, and those in the folders inside them, wait in the inbox to be sorted.',
 			gives: name.gives,
-			ratings,
+			ratingsOn,
 			corrected: false,
 			save: (gives) => {
 				this.names.update((names) => new Map(names).set(name.name, { same: true, gives }));
@@ -133,19 +133,19 @@ export class FolderImportPage {
 		});
 	}
 
-	protected editFolder(libraryId: string, ratings: boolean, folder: ImportFolder): void {
-		const top = folder.path === '';
+	protected editFolder(libraryId: string, ratingsOn: boolean, folder: ImportFolder): void {
+		const own = folder.path === '';
 		this.openDialog({
 			libraryId,
-			title: top ? folder.name : folder.path,
-			description: top
+			title: own ? folder.name : folder.path,
+			description: own
 				? "Every image in the library gets this folder's tags and rating."
 				: 'Images in this folder, and in the folders inside it, get these tags and rating.',
-			inboxHint: top
+			inboxHint: own
 				? 'The files loose in it wait in the inbox to be sorted.'
 				: 'Its images, and those in the folders inside it, wait in the inbox to be sorted.',
 			gives: folder.gives,
-			ratings,
+			ratingsOn,
 			corrected: folder.origin === 'corrected',
 			save: (gives) => {
 				this.corrections.update((corrections) => {

@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Tag, TagChange, TagCompletion, TagDetails, TagList, TagSort } from '@app/models/tag';
+import { Tag, TagChange, TagCompletion, TagDetails, TagList, TagSort, TypedTag } from '@app/models/tag';
 import { libraryUrl } from '@app/shared/api';
 import { firstValueFrom } from 'rxjs';
 
@@ -37,6 +37,10 @@ export class TagsService {
 
 	find(libraryId: string, name: string): Promise<Tag> {
 		return firstValueFrom(this.http.get<Tag>(`${libraryUrl(libraryId)}/tags/find`, { params: { name } }));
+	}
+
+	resolve(libraryId: string, name: string): Promise<TypedTag> {
+		return firstValueFrom(this.http.get<TypedTag>(`${libraryUrl(libraryId)}/tags/resolve`, { params: { name } }));
 	}
 
 	details(libraryId: string, tagId: number): Promise<TagDetails> {

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
 import { Library } from '@app/models/library';
+import { importingWork, indexingWork } from '@app/shared/background-work';
 import { CountPipe } from '@app/shared/count-pipe';
 
 @Component({
@@ -12,22 +13,10 @@ import { CountPipe } from '@app/shared/count-pipe';
 		@let current = library();
 		@if (current.state === 'unavailable') {
 			<span class="text-xs text-destructive">{{ current.error }}</span>
-		} @else if (current.indexing; as indexing) {
-			<kura-background-progress
-				work="Indexing"
-				things="files"
-				[doing]="indexing.paused ? 'Indexing paused at' : 'Indexing'"
-				[done]="indexing.done"
-				[total]="indexing.found"
-			/>
-		} @else if (current.importing; as importing) {
-			<kura-background-progress
-				work="Importing from folders"
-				doing="Importing from folders:"
-				things="images"
-				[done]="importing.done"
-				[total]="importing.images"
-			/>
+		} @else if (indexing(); as work) {
+			<kura-background-progress [work]="work" />
+		} @else if (importing(); as work) {
+			<kura-background-progress [work]="work" />
 		} @else {
 			<span class="text-xs text-muted-foreground">{{ current.imageCount | count: 'image' }}</span>
 		}
@@ -35,4 +24,7 @@ import { CountPipe } from '@app/shared/count-pipe';
 })
 export class LibrarySummary {
 	readonly library = input.required<Library>();
+
+	protected readonly indexing = computed(() => indexingWork([this.library().indexing ?? []].flat()));
+	protected readonly importing = computed(() => importingWork([this.library().importing ?? []].flat()));
 }

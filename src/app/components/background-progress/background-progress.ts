@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { BackgroundWork } from '@app/shared/background-work';
 import { HlmProgressImports } from '@spartan-ng/helm/progress';
 
 @Component({
@@ -8,16 +9,13 @@ import { HlmProgressImports } from '@spartan-ng/helm/progress';
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex items-center gap-3' },
 	template: `
-		<span class="text-xs text-muted-foreground">{{ doing() }} {{ done() | number }} of {{ total() | number }} {{ things() }}</span>
-		<hlm-progress class="w-32" [value]="done()" [max]="total()" [attr.aria-label]="work()">
+		@let current = work();
+		<span class="text-xs text-muted-foreground">{{ current.doing }} {{ current.done | number }} of {{ current.total | number }} {{ current.things }}</span>
+		<hlm-progress class="w-32" [value]="current.done" [max]="current.total" [attr.aria-label]="current.name">
 			<hlm-progress-indicator />
 		</hlm-progress>
 	`,
 })
 export class BackgroundProgress {
-	readonly work = input.required<string>();
-	readonly doing = input.required<string>();
-	readonly done = input.required<number>();
-	readonly total = input.required<number>();
-	readonly things = input.required<string>();
+	readonly work = input.required<BackgroundWork>();
 }

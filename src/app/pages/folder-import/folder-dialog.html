@@ -9,10 +9,7 @@
 			<ul class="flex flex-wrap gap-2" aria-label="Its tags">
 				@for (tag of tags(); track tag.name) {
 					<li class="flex items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-2 text-sm">
-						<span class="break-all" [class]="categories.colour(tag.categoryId)">{{ tag.name }}</span>
-						@if (tag.id === null) {
-							<span class="text-xs text-muted-foreground">new</span>
-						}
+						<kura-typed-tag-name [libraryId]="context.libraryId" [tag]="tag" />
 						<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove ' + tag.name" (click)="remove(tag)">
 							<ng-icon name="lucideX" aria-hidden="true" />
 						</button>
@@ -22,7 +19,7 @@
 		}
 		<kura-tag-field inputId="folder-dialog-tag" [libraryId]="context.libraryId" (added)="add($event)" (removeLast)="removeLast()" />
 	</div>
-	@if (context.ratings) {
+	@if (context.ratingsOn) {
 		<div class="flex flex-col gap-2">
 			<span hlmLabel id="folder-dialog-ratings">Rating</span>
 			<hlm-toggle-group
