@@ -63,6 +63,9 @@
       ],
       "@spartan-ng/helm/switch": [
         "./src/app/ui/switch/src/index.ts"
+      ],
+      "@spartan-ng/helm/checkbox": [
+        "./src/app/ui/checkbox/src/index.ts"
       ]
     }
   },
