@@ -133,6 +133,8 @@ public sealed class Library : IAsyncDisposable
 
 	public void SetProgress(IndexingProgress? progress) => Update(status => status with { Indexing = progress });
 
+	public void ReadAgain(IReadOnlyCollection<string> paths) => _indexer.RequestReadAgain(paths);
+
 	public async Task SetRatingsAsync(bool ratings, CancellationToken cancellation)
 	{
 		await _settingRatings.WaitAsync(cancellation);
@@ -153,8 +155,9 @@ public sealed class Library : IAsyncDisposable
 		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
 		int images = await shown.CountAsync(cancellation);
 		int newest = await shown.MaxAsync(i => (int?)i.ImageId, cancellation) ?? 0;
-		int unreadable = await db.Files.CountAsync(f => f.Problem != null, cancellation);
-		Update(status => status with { ImageCount = images, UnreadableCount = unreadable, NewestImageId = newest });
+		int unreadable = await db.Files.CountAsync(f => f.Problem != null && !f.Ignored, cancellation);
+		int ignored = await db.Files.CountAsync(f => f.Problem != null && f.Ignored, cancellation);
+		Update(status => status with { ImageCount = images, UnreadableCount = unreadable, IgnoredCount = ignored, NewestImageId = newest });
 	}
 
 	public async ValueTask DisposeAsync()

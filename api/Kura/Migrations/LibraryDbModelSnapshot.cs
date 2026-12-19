@@ -153,6 +153,9 @@ namespace Kura.Migrations
                     b.Property<DateTime>("DateModified")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("Ignored")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("ImageId")
                         .HasColumnType("INTEGER");
 

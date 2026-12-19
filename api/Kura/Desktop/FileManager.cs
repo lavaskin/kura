@@ -3,19 +3,25 @@ using Kura.Http;
 
 namespace Kura.Desktop;
 
-public sealed class FileManager(ILogger<FileManager> logger)
+public sealed class FileManager(IConfiguration configuration, ILogger<FileManager> logger)
 {
 	private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
 	public async Task ShowAsync(string path)
 	{
+		string? bus = configuration[FolderPicker.SessionBusSetting];
+		if (string.IsNullOrWhiteSpace(bus))
+		{
+			throw Refused("kura isn't running in a desktop session.");
+		}
+
 		string uri = FolderPaths.FileUri(path);
 		ProcessResult? result;
 		try
 		{
 			result = await Task.Run(() => Processes.Run(
 				"dbus-send",
-				["--session", "--print-reply", "--reply-timeout=5000", "--dest=org.freedesktop.FileManager1",
+				[$"--bus={bus}", "--print-reply", "--reply-timeout=5000", "--dest=org.freedesktop.FileManager1",
 				"/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems", $"array:string:{uri}", "string:"],
 				Timeout));
 		}
