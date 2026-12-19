@@ -90,19 +90,25 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 
 		var refusals = new List<string>();
 		var left = new List<TrashProblem>();
-		foreach (var image in trashed)
+		try
 		{
-			var restored = await RestoreOneAsync(library, image!, cancellation);
-			if (restored.Refusal is { } refusal)
+			foreach (var image in trashed)
 			{
-				refusals.Add(refusal);
-			}
+				var restored = await RestoreOneAsync(library, image!, cancellation);
+				if (restored.Refusal is { } refusal)
+				{
+					refusals.Add(refusal);
+				}
 
-			left.AddRange(restored.Left);
+				left.AddRange(restored.Left);
+			}
+		}
+		finally
+		{
+			await using var db = library.OpenDb();
+			await library.RefreshAsync(db, CancellationToken.None);
 		}
 
-		await using var db = library.OpenDb();
-		await library.RefreshAsync(db, CancellationToken.None);
 		if (refusals.Count > 0)
 		{
 			string things = ids.Count == 1 ? "the image" : $"{refusals.Count} of the images";

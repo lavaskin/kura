@@ -1,6 +1,6 @@
 import { addLibrary, expect, imageIds, test } from './fixtures';
 
-test('tagging an image in the viewer: a new tag in a category, one completed as typed, a rating from Shift and its number key (a number alone rates nothing), and undoing', async ({ page, kura }) => {
+test('tagging an image in the viewer: a new tag in a category, one completed as typed, a rating from Shift and its number key (a number alone rates nothing), and undoing, a tag taken off coming back renamed when it was renamed since, and an undo whose tag was deleted since giving way to the one before', async ({ page, kura }) => {
 	const folder = await kura.folder('genshin');
 	await kura.image(folder, 'hu-tao.png', 'maroon', '300x200');
 	await kura.image(folder, 'raiden.png', 'purple', '200x200');
@@ -31,15 +31,27 @@ test('tagging an image in the viewer: a new tag in a category, one completed as 
 	await expect(viewer.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
 	await viewer.getByRole('button', { name: 'Remove long_hair' }).click();
 	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toHaveCount(0);
+	const longHair = (await (await page.request.get('/api/libraries/genshin/tags/find?name=long_hair')).json()) as { id: number };
+	expect((await page.request.patch(`/api/libraries/genshin/tags/${longHair.id}`, { data: { name: 'very_long_hair' } })).ok()).toBe(true);
 	await page.keyboard.press('ControlOrMeta+z');
-	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'very_long_hair', exact: true })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toHaveCount(0);
+
+	await page.keyboard.press('Shift+Digit3');
+	await expect(viewer.getByRole('button', { name: 'Questionable', pressed: true })).toBeVisible();
+	await viewer.getByRole('button', { name: 'Remove very_long_hair' }).click();
+	await expect(viewer.getByRole('link', { name: 'very_long_hair', exact: true })).toHaveCount(0);
+	expect((await page.request.delete(`/api/libraries/genshin/tags/${longHair.id}`)).ok()).toBe(true);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(viewer.getByText("Couldn't find that tag.")).toBeVisible();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(viewer.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
 	await page.keyboard.press('Shift+Digit2');
 	await expect(viewer.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
 
 	await page.reload();
 
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
-	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
 	await page.keyboard.press('ArrowRight');
 	await expect(viewer.getByRole('heading', { name: 'raiden.png' })).toBeVisible();

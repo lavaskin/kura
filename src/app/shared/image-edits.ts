@@ -1,3 +1,4 @@
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { inject, signal, WritableSignal } from '@angular/core';
 import { ImageDetails, Rating } from '@app/models/library-image';
 import { ImageTag } from '@app/models/tag';
@@ -7,7 +8,7 @@ import { apiErrorMessage } from '@app/shared/api';
 
 type Edit =
 	| { kind: 'tagged'; imageId: number; tagId: number }
-	| { kind: 'untagged'; imageId: number; name: string }
+	| { kind: 'untagged'; imageId: number; tagId: number }
 	| { kind: 'rated'; imageId: number; rating: Rating }
 	| { kind: 'archived'; imageId: number; archived: boolean }
 	| { kind: 'deleted'; imageId: number }
@@ -136,6 +137,10 @@ export class ImageEdits {
 		});
 	}
 
+	settled(): Promise<void> {
+		return this.queue.then(() => undefined);
+	}
+
 	undo(): Promise<Undone | undefined> {
 		return this.run(async () => {
 			const edit = this.history.pop();
@@ -143,7 +148,7 @@ export class ImageEdits {
 			try {
 				return { kind: edit.kind, imageId: edit.imageId, warning: await this.revert(edit) };
 			} catch (error) {
-				this.history.push(edit);
+				if (!(error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound)) this.history.push(edit);
 				throw error;
 			}
 		});
@@ -156,7 +161,7 @@ export class ImageEdits {
 				this.apply(edit.imageId, { tags: (await this.service.removeTag(this.libraryId(), edit.imageId, edit.tagId)).tags });
 				return undefined;
 			case 'untagged':
-				this.apply(edit.imageId, { tags: (await this.service.addTag(this.libraryId(), edit.imageId, edit.name)).tags });
+				this.apply(edit.imageId, { tags: (await this.service.addTag(this.libraryId(), edit.imageId, edit.tagId)).tags });
 				return undefined;
 			case 'rated':
 				await this.rated(edit.imageId, edit.rating);
@@ -184,7 +189,7 @@ export class ImageEdits {
 
 	private async untagged(imageId: number, tag: ImageTag): Promise<void> {
 		const result = await this.service.removeTag(this.libraryId(), imageId, tag.id);
-		if (tag.source !== null) this.history.push({ kind: 'untagged', imageId, name: tag.name });
+		if (tag.source !== null) this.history.push({ kind: 'untagged', imageId, tagId: tag.id });
 		this.forget(imageId, tag.id);
 		this.apply(imageId, { tags: result.tags });
 	}

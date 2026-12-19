@@ -139,6 +139,76 @@ test('triage keys pressed faster than it loads: a preset pressed twice comes off
 	await expect(triage.getByText('1 done, 1 left')).toBeVisible();
 });
 
+test('triage keys pressed while a change is still being sent: Enter after closing the presets with Esc archives, c after → copies the tag put on just before, and Enter during an undo is dropped (regression: Esc gave Edit presets its focus ring back so Enter opened them again, → left the image before its tag landed so c copied it without, and Enter archived the image the undo was on)', async ({ page, kura }) => {
+	const folder = await kura.folder('sending');
+	await kura.image(folder, 'a.png', 'red', '400x300');
+	await kura.image(folder, 'b.png', 'blue', '300x200');
+	await kura.image(folder, 'c.png', 'green', '200x200');
+	const libraryId = await addLibrary(page, folder, 3);
+	expect((await page.request.put(`/api/libraries/${libraryId}/presets/1`, { data: { name: 'long_hair' } })).ok()).toBe(true);
+	await page.goto(`/libraries/${libraryId}?q=inbox%20order:resolution`);
+	await page.getByRole('link', { name: 'Triage' }).click();
+	const triage = page.getByRole('dialog', { name: 'Triage' });
+	const presets = page.getByRole('dialog', { name: 'Presets' });
+	const longHair = triage.getByRole('link', { name: 'long_hair', exact: true });
+	await expect(triage.getByRole('img', { name: 'a.png' })).toBeVisible();
+
+	await triage.getByRole('button', { name: 'Edit presets' }).click();
+	await expect(presets).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(presets).toBeHidden();
+	await page.keyboard.press('Enter');
+	await expect(triage.getByRole('img', { name: 'b.png' })).toBeVisible();
+	await expect(triage.getByText('1 done, 2 left')).toBeVisible();
+	await expect(presets).toBeHidden();
+
+	let releaseTag = (): void => {};
+	const tagHeld = new Promise<void>((resolve) => (releaseTag = resolve));
+	let tagSent = (): void => {};
+	const tagSending = new Promise<void>((resolve) => (tagSent = resolve));
+	await page.route(
+		(url) => /\/images\/\d+\/tags$/.test(url.pathname),
+		async (route) => {
+			tagSent();
+			await tagHeld;
+			await route.continue();
+		},
+		{ times: 1 },
+	);
+	await page.keyboard.press('1');
+	await tagSending;
+	await page.keyboard.press('ArrowRight');
+	releaseTag();
+	await expect(triage.getByRole('img', { name: 'c.png' })).toBeVisible();
+	await page.keyboard.press('c');
+	await expect(longHair).toBeVisible();
+
+	let releaseUndo = (): void => {};
+	const undoHeld = new Promise<void>((resolve) => (releaseUndo = resolve));
+	let undoSent = (): void => {};
+	const undoSending = new Promise<void>((resolve) => (undoSent = resolve));
+	await page.route(
+		(url) => /\/images\/\d+\/tags\/\d+$/.test(url.pathname),
+		async (route) => {
+			undoSent();
+			await undoHeld;
+			await route.continue();
+		},
+		{ times: 1 },
+	);
+	await page.keyboard.press('ControlOrMeta+z');
+	await undoSending;
+	await page.keyboard.press('Enter');
+	releaseUndo();
+	await expect(longHair).toBeHidden();
+	const tagged = page.waitForResponse((response) => response.request().method() === 'POST' && /\/images\/\d+\/tags$/.test(response.url()));
+	await page.keyboard.press('1');
+	await tagged;
+	await expect(triage.getByRole('img', { name: 'c.png' })).toBeVisible();
+	await expect(longHair).toBeVisible();
+	await expect(triage.getByText('1 done, 1 left')).toBeVisible();
+});
+
 test('triage with no search goes through what the grid shows, oldest first: every image from All, the inbox from Inbox and the archived images from Archived', async ({ page, kura }) => {
 	const folder = await kura.folder('shown');
 	await kura.image(folder, 'a.png', 'red', '400x300');

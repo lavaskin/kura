@@ -62,7 +62,7 @@ export class PresetsDialog {
 	}
 }
 
-export function injectPresetsDialog(): (libraryId: string) => void {
+export function injectPresetsDialog(): (libraryId: string, closedTo: HTMLElement) => void {
 	const dialogs = inject(HlmDialogService);
-	return (libraryId) => dialogs.open<void, PresetsContext>(PresetsDialog, { context: { libraryId } });
+	return (libraryId, closedTo) => dialogs.open<void, PresetsContext>(PresetsDialog, { context: { libraryId }, restoreFocus: closedTo });
 }

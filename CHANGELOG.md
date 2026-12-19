@@ -18,6 +18,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 ### Fixed
 
 - An image opened from a tag's page steps through the tag's images, rather than the whole library's (#59).
+- Undoing a tag taken off in the viewer puts it back under its new name when it was renamed since, rather than making a tag with the old one (#9).
 
 ## [0.4.0] - 2026-12-19
 

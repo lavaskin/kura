@@ -105,6 +105,7 @@ export class TriagePage {
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
 	protected readonly presets = computed(() => this.presetsService.of(this.id()));
 	private readonly listed = computed(() => this.library() !== undefined);
+	private readonly unavailable = computed(() => this.library()?.state === 'unavailable');
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 	protected readonly keys = computed(() => keysWith(TRIAGE_KEYS, this.ratings()));
 	protected readonly query = injectBrowseQuery(this.library, triageQuery);
@@ -140,6 +141,12 @@ export class TriagePage {
 			if (listed) untracked(() => void this.start());
 		});
 		effect(() => {
+			const unavailable = this.unavailable();
+			untracked(() => {
+				if (!unavailable && this.error() !== null) void this.reload();
+			});
+		});
+		effect(() => {
 			const id = this.id();
 			untracked(() => this.presetsService.fresh(id));
 		});
@@ -159,7 +166,10 @@ export class TriagePage {
 
 	protected async step(to: LibraryImage | null | undefined): Promise<void> {
 		if (!to || this.moving()) return;
-		await this.move(() => this.show(to.id));
+		await this.move(async () => {
+			await this.edits.settled();
+			await this.show(to.id);
+		});
 	}
 
 	protected archive(): Promise<void> {
@@ -171,11 +181,13 @@ export class TriagePage {
 	}
 
 	protected async undo(): Promise<void> {
-		const undone = await this.edits.undo();
-		if (!undone) return;
-		if (undone.kind === 'archived' || undone.kind === 'deleted') this.done.update((done) => Math.max(0, done - 1));
-		if (this.moving() || undone.imageId !== this.image()?.id) await this.move(() => this.show(undone.imageId));
-		if (undone.warning) this.edits.error.set(undone.warning);
+		await this.move(async () => {
+			const undone = await this.edits.undo();
+			if (!undone) return;
+			if (undone.kind === 'archived' || undone.kind === 'deleted') this.done.update((done) => Math.max(0, done - 1));
+			if (this.moves() > 1 || undone.imageId !== this.image()?.id) await this.show(undone.imageId);
+			if (undone.warning) this.edits.error.set(undone.warning);
+		});
 	}
 
 	protected async addTag(tag: string | number, remember = false): Promise<void> {
@@ -212,7 +224,7 @@ export class TriagePage {
 	}
 
 	protected showPresets(): void {
-		this.editPresets(this.id());
+		this.editPresets(this.id(), this.host);
 	}
 
 	protected focusTagField(): void {
