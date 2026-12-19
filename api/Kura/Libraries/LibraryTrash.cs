@@ -7,23 +7,22 @@ public sealed record TrashProblem(string Path, Exception Problem);
 
 public sealed class LibraryTrash(Trash trash, ILogger<LibraryTrash> logger)
 {
-	public bool TrySend(Library library, string path, List<TrashProblem> problems)
+	public TrashProblem? Send(Library library, string path)
 	{
 		try
 		{
 			string trashed = trash.Send(library.PathOf(path));
 			logger.LogInformation("Moved {Path} in the library at {Root} to {Trashed}", path, library.Root, trashed);
-			return true;
+			return null;
 		}
 		catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
 		{
-			return true;
+			return null;
 		}
 		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
 		{
 			logger.LogWarning(e, "Couldn't move {Path} in the library at {Root} to the trash", path, library.Root);
-			problems.Add(new TrashProblem(path, e));
-			return false;
+			return new TrashProblem(path, e);
 		}
 	}
 

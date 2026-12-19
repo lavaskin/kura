@@ -1,5 +1,4 @@
 using Kura.Data;
-using Kura.Http;
 using Kura.Indexing;
 using Kura.Models;
 using Microsoft.EntityFrameworkCore;
@@ -29,7 +28,7 @@ public sealed class UnreadableFileService(LibraryService libraries, LibraryTrash
 
 	public async Task ChangeAsync(string libraryId, ChangeUnreadableFilesRequest request, CancellationToken cancellation)
 	{
-		var ids = Chosen(request.Ids, request.Ignored == false ? "Couldn't stop ignoring the files" : "Couldn't ignore the files");
+		var ids = ChosenIds.From(request.Ids, request.Ignored == false ? "Couldn't stop ignoring the files" : "Couldn't ignore the files");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		if (request.Ignored is not { } ignored)
 		{
@@ -45,7 +44,7 @@ public sealed class UnreadableFileService(LibraryService libraries, LibraryTrash
 
 	public async Task DeleteAsync(string libraryId, DeleteUnreadableFilesRequest request, CancellationToken cancellation)
 	{
-		var ids = Chosen(request.Ids, "Couldn't delete the files");
+		var ids = ChosenIds.From(request.Ids, "Couldn't delete the files");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		var files = await Unreadable(db)
@@ -58,7 +57,11 @@ public sealed class UnreadableFileService(LibraryService libraries, LibraryTrash
 		var trashed = new List<int>();
 		foreach (var file in files)
 		{
-			if (trash.TrySend(library, file.Path, problems))
+			if (trash.Send(library, file.Path) is { } problem)
+			{
+				problems.Add(problem);
+			}
+			else
 			{
 				trashed.Add(file.FileId);
 			}
@@ -76,7 +79,7 @@ public sealed class UnreadableFileService(LibraryService libraries, LibraryTrash
 
 	public async Task RetryAsync(string libraryId, RetryUnreadableFilesRequest request, CancellationToken cancellation)
 	{
-		var ids = Chosen(request.Ids, "Couldn't try the files again");
+		var ids = ChosenIds.From(request.Ids, "Couldn't try the files again");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		var files = await Unreadable(db)
@@ -91,7 +94,4 @@ public sealed class UnreadableFileService(LibraryService libraries, LibraryTrash
 	}
 
 	private static IQueryable<LibraryFile> Unreadable(LibraryDb db) => db.Files.Where(f => f.Problem != null);
-
-	private static List<int> Chosen(IReadOnlyList<int>? ids, string couldnt) =>
-		ids is { Count: > 0 } ? [.. ids.Distinct()] : throw RefusedException.BadRequest($"{couldnt}: choose some first.");
 }

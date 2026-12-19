@@ -100,7 +100,7 @@ public sealed partial class ImageService(
 
 	public async Task ChangeAsync(string libraryId, ChangeImagesRequest request, CancellationToken cancellation)
 	{
-		var ids = Chosen(request.Ids, "change");
+		var ids = ChosenIds.From(request.Ids, "Couldn't change the images");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		if (request.Rating is not null && !await db.RatingsOnAsync(cancellation))
@@ -125,7 +125,7 @@ public sealed partial class ImageService(
 
 	public async Task DeleteAsync(string libraryId, DeleteImagesRequest request, CancellationToken cancellation)
 	{
-		var ids = Chosen(request.Ids, "delete");
+		var ids = ChosenIds.From(request.Ids, "Couldn't delete the images");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		var images = await db.Images
@@ -193,13 +193,14 @@ public sealed partial class ImageService(
 		bool all = true;
 		foreach (var file in files)
 		{
-			if (trash.TrySend(library, file.Path, problems))
+			if (trash.Send(library, file.Path) is { } problem)
 			{
-				file.Missing = true;
+				problems.Add(problem);
+				all = false;
 			}
 			else
 			{
-				all = false;
+				file.Missing = true;
 			}
 		}
 
@@ -217,9 +218,6 @@ public sealed partial class ImageService(
 			logger.LogWarning(e, "Couldn't delete the thumbnail of a deleted image in the library at {Root}", library.Root);
 		}
 	}
-
-	private static List<int> Chosen(IReadOnlyList<int>? ids, string action) =>
-		ids is { Count: > 0 } ? [.. ids.Distinct()] : throw RefusedException.BadRequest($"Couldn't {action} the images: choose some first.");
 
 	[GeneratedRegex("^[0-9a-f]{64}$")]
 	private static partial Regex Sha256();
