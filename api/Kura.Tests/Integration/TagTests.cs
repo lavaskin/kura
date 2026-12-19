@@ -213,10 +213,47 @@ public sealed class TagTests : LibraryFolderTest
 		Assert.Equal([("genshin_impact", 0), ("smile", 1)], (await kura.Tags(library.Id, "sort=name")).Tags.Select(t => (t.Name, t.Count)));
 	}
 
-	private static async Task<List<(string, string?)>> Completions(KuraApp kura, string libraryId, string typed) =>
+	[Fact]
+	public async Task A_tags_parent_and_child_suggestions_leave_out_the_tag_what_it_is_linked_to_and_what_would_make_a_loop()
+	{
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		string tags = $"/api/libraries/{library.Id}/tags";
+		int porche = (await KuraApp.Succeeded<TagResponse>(
+			await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest("porche", null), KuraApp.Json))).Id;
+		await kura.Imply(library.Id, porche, "porche_ag");
+		await kura.Imply(library.Id, (await kura.FindTag(library.Id, "porche_ag")).Id, "porche_group");
+		foreach (var (parent, child) in new[] { ("porche", "porche_911"), ("porche_911", "porche_911_gt3"), ("porche", "taycan") })
+		{
+			var added = await kura.AddChild(library.Id, (await kura.FindTag(library.Id, parent)).Id, child);
+			Assert.Equal(HttpStatusCode.NoContent, added.StatusCode);
+		}
+
+		int taycan = (await kura.FindTag(library.Id, "taycan")).Id;
+		await kura.Client.PostAsJsonAsync($"{tags}/{taycan}/aliases", new AddAliasRequest("porche_taycan"), KuraApp.Json);
+		string[] portraits = [.. Enumerable.Range(1, 10).Select(n => $"portrait_{n:00}")];
+		foreach (string portrait in portraits)
+		{
+			await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest(portrait, null), KuraApp.Json);
+		}
+
+		Assert.Equal(
+			["porche_group", .. portraits[..9]],
+			(await Completions(kura, library.Id, "por", $"&parentOf={porche}")).Select(c => c.Item1));
+		Assert.Equal(
+			["porche_911_gt3", .. portraits[..9]],
+			(await Completions(kura, library.Id, "por", $"&childOf={porche}")).Select(c => c.Item1));
+		Assert.Equal([("taycan", "porche_taycan")], await Completions(kura, library.Id, "porche_t"));
+		Assert.Empty(await Completions(kura, library.Id, "porche_t", $"&parentOf={porche}"));
+		Assert.Empty(await Completions(kura, library.Id, "porche_t", $"&childOf={porche}"));
+	}
+
+	private static async Task<List<(string, string?)>> Completions(KuraApp kura, string libraryId, string typed, string also = "") =>
 	[
 		.. (await kura.Client.GetFromJsonAsync<List<TagCompletionResponse>>(
-				$"/api/libraries/{libraryId}/tags/autocomplete?q={Uri.EscapeDataString(typed)}",
+				$"/api/libraries/{libraryId}/tags/autocomplete?q={Uri.EscapeDataString(typed)}{also}",
 				KuraApp.Json))!
 			.Select(c => (c.Name, c.Alias)),
 	];
