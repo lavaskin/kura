@@ -10,6 +10,28 @@
 				<p class="text-sm text-destructive">{{ error }}</p>
 			}
 		</div>
+		<section kura-category-settings [libraryId]="library.id"></section>
+		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="ratings-heading">
+			<div class="flex items-start justify-between gap-6">
+				<div class="flex flex-col gap-1">
+					<h2 id="ratings-heading" class="text-sm font-semibold">Ratings</h2>
+					<p id="ratings-description" class="text-sm text-muted-foreground">
+						Each image's rating: general, sensitive, questionable or explicit. With ratings off, kura shows and takes none in
+						this library, and its images keep the ratings they had for when they're turned back on.
+					</p>
+				</div>
+				<hlm-switch
+					aria-labelledby="ratings-heading"
+					aria-describedby="ratings-description"
+					[checked]="ratings()"
+					[disabled]="library.state !== 'ready'"
+					(checkedChange)="setRatings(library.id, $event)"
+				/>
+			</div>
+			@if (ratingsError()) {
+				<p class="text-sm text-destructive">{{ ratingsError() }}</p>
+			}
+		</section>
 		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="snapshots-heading">
 			<div class="flex flex-col gap-1">
 				<h2 id="snapshots-heading" class="text-sm font-semibold">Snapshots</h2>

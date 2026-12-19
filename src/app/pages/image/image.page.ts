@@ -22,6 +22,7 @@ import { ImageDetails, ImageFile, LibraryImage, Rating } from '@app/models/libra
 import { ImageTag } from '@app/models/tag';
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
+import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BrowseQuery } from '@app/shared/browse-query';
 import { onShortcut } from '@app/shared/shortcuts';
@@ -80,6 +81,7 @@ export class ImagePage {
 	readonly imageId = input.required<number, unknown>({ transform: numberAttribute });
 
 	private readonly service = inject(ImagesService);
+	private readonly library = inject(LibrariesService).open;
 	private readonly list = inject(ImageList);
 	private readonly router = inject(Router);
 	private readonly location = inject(Location);
@@ -102,6 +104,7 @@ export class ImagePage {
 		return `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
 	});
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
+	protected readonly ratings = computed(() => this.library()?.ratings === true);
 
 	private readonly injector = inject(Injector);
 	private generation = 0;
@@ -352,7 +355,7 @@ export class ImagePage {
 				void this.delete();
 				return true;
 			default:
-				if (key in RATING_KEYS) {
+				if (key in RATING_KEYS && this.ratings()) {
 					void this.rate(RATING_KEYS[key]);
 					return true;
 				}

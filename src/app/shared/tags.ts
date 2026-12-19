@@ -1,25 +1,70 @@
+import { CategoryColour } from '@app/models/category';
 import { Rating } from '@app/models/library-image';
-import { TagCategory } from '@app/models/tag';
 
-export const TAG_CATEGORIES = ['artist', 'series', 'character', 'general', 'meta'] as const satisfies readonly TagCategory[];
+export const TAG_COLOURS = [
+	'orange',
+	'yellow',
+	'lime',
+	'green',
+	'teal',
+	'cyan',
+	'blue',
+	'indigo',
+	'purple',
+	'pink',
+] as const satisfies readonly CategoryColour[];
 
-export const CATEGORY_LABELS: Record<TagCategory, string> = {
-	artist: 'Artist',
-	series: 'Series',
-	character: 'Character',
-	general: 'General',
-	meta: 'Meta',
+export const COLOUR_LABELS: Record<CategoryColour, string> = {
+	orange: 'Orange',
+	yellow: 'Yellow',
+	lime: 'Lime',
+	green: 'Green',
+	teal: 'Teal',
+	cyan: 'Cyan',
+	blue: 'Blue',
+	indigo: 'Indigo',
+	purple: 'Purple',
+	pink: 'Pink',
 };
 
-export const CATEGORY_CHOICES = TAG_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] }));
-
-export const CATEGORY_COLOURS: Record<TagCategory, string> = {
-	artist: 'text-tag-artist',
-	series: 'text-tag-series',
-	character: 'text-tag-character',
-	general: 'text-tag-general',
-	meta: 'text-tag-meta',
+export const COLOUR_TEXT: Record<CategoryColour, string> = {
+	orange: 'text-tag-orange',
+	yellow: 'text-tag-yellow',
+	lime: 'text-tag-lime',
+	green: 'text-tag-green',
+	teal: 'text-tag-teal',
+	cyan: 'text-tag-cyan',
+	blue: 'text-tag-blue',
+	indigo: 'text-tag-indigo',
+	purple: 'text-tag-purple',
+	pink: 'text-tag-pink',
 };
+
+export const COLOUR_SWATCHES: Record<CategoryColour, string> = {
+	orange: 'bg-tag-orange',
+	yellow: 'bg-tag-yellow',
+	lime: 'bg-tag-lime',
+	green: 'bg-tag-green',
+	teal: 'bg-tag-teal',
+	cyan: 'bg-tag-cyan',
+	blue: 'bg-tag-blue',
+	indigo: 'bg-tag-indigo',
+	purple: 'bg-tag-purple',
+	pink: 'bg-tag-pink',
+};
+
+export function normaliseName(typed: string): string {
+	return typed.trim().toLowerCase().replace(/\s+/g, '_');
+}
+
+export function categoryWords(name: string): string {
+	return name.replaceAll('_', ' ');
+}
+
+export function categoryLabel(name: string): string {
+	const words = categoryWords(name);
+	return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 export const RATINGS = ['general', 'sensitive', 'questionable', 'explicit'] as const satisfies readonly Rating[];
 

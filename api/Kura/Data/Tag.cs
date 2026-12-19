@@ -6,7 +6,9 @@ public sealed class Tag
 
 	public required string Name { get; set; }
 
-	public TagCategory Category { get; set; }
+	public int CategoryId { get; set; }
+
+	public Category? Category { get; set; }
 
 	public string Description { get; set; } = "";
 

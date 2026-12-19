@@ -5,13 +5,13 @@
 			@if (loading()) {
 				<hlm-skeleton class="mx-2 h-5 w-full" />
 			} @else {
-				No tags match. Enter makes a new general tag, or start with a category for another (series:).
+				{{ hint() }}
 			}
 		</hlm-autocomplete-empty>
 		<div hlmAutocompleteList>
 			@for (completion of completions(); track completion.id) {
 				<hlm-autocomplete-item [value]="completion">
-					<span class="truncate" [class]="colours[completion.category]">{{ completion.name }}</span>
+					<span class="truncate" [class]="categories().colour(completion.categoryId)">{{ completion.name }}</span>
 					@if (completion.alias) {
 						<span class="truncate text-muted-foreground">{{ completion.alias }}</span>
 					}

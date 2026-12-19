@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, linkedSignal, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { CategoryPicker } from '@app/components/category-picker/category-picker';
-import { TagCategory } from '@app/models/tag';
+import { CategoriesService } from '@app/services/categories.service';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
@@ -12,7 +12,7 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 
 interface NewTagContext {
 	libraryId: string;
-	category: TagCategory;
+	categoryId: number | undefined;
 }
 
 @Component({
@@ -28,8 +28,11 @@ export class NewTagDialog {
 	private readonly router = inject(Router);
 	private readonly context = injectBrnDialogContext<NewTagContext>();
 
+	private readonly categories = inject(CategoriesService).of(this.context.libraryId);
+
+	protected readonly choices = this.categories.list;
 	protected readonly name = signal('');
-	protected readonly category = signal<TagCategory>(this.context.category);
+	protected readonly categoryId = linkedSignal(() => this.context.categoryId ?? this.categories.default()?.id);
 	protected readonly error = signal<string | null>(null);
 	protected readonly making = signal(false);
 
@@ -42,7 +45,7 @@ export class NewTagDialog {
 		event.preventDefault();
 		this.making.set(true);
 		try {
-			const tag = await this.tags.create(this.context.libraryId, this.name(), this.category());
+			const tag = await this.tags.create(this.context.libraryId, this.name(), this.categoryId());
 			this.dialog.close();
 			await this.router.navigate(['/libraries', this.context.libraryId, 'tags', tag.id]);
 		} catch (error) {
@@ -53,7 +56,7 @@ export class NewTagDialog {
 	}
 }
 
-export function injectNewTag(): (libraryId: string, category: TagCategory) => void {
+export function injectNewTag(): (libraryId: string, categoryId: number | undefined) => void {
 	const dialogs = inject(HlmDialogService);
-	return (libraryId, category) => dialogs.open<void, NewTagContext>(NewTagDialog, { context: { libraryId, category } });
+	return (libraryId, categoryId) => dialogs.open<void, NewTagContext>(NewTagDialog, { context: { libraryId, categoryId } });
 }

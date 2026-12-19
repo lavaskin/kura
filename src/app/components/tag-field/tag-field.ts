@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import {
 	ChangeDetectionStrategy,
 	Component,
+	computed,
 	ElementRef,
 	effect,
 	inject,
@@ -12,8 +13,9 @@ import {
 	viewChild,
 } from '@angular/core';
 import { TagCompletion } from '@app/models/tag';
+import { CategoriesService } from '@app/services/categories.service';
 import { TagsService } from '@app/services/tags.service';
-import { CATEGORY_COLOURS } from '@app/shared/tags';
+import { categoryWords } from '@app/shared/tags';
 import { BrnAutocomplete } from '@spartan-ng/brain/autocomplete';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
@@ -36,14 +38,23 @@ export class TagField {
 	readonly left = output<void>();
 
 	private readonly tags = inject(TagsService);
+	private readonly categoriesService = inject(CategoriesService);
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	private readonly autocomplete = viewChild(BrnAutocomplete);
+	protected readonly categories = computed(() => this.categoriesService.of(this.libraryId()));
 
 	protected readonly text = signal('');
 	protected readonly completions = signal<TagCompletion[]>([]);
 	protected readonly loading = signal(false);
-	protected readonly colours = CATEGORY_COLOURS;
 	protected readonly nameOf = (completion: TagCompletion): string => completion.name;
+	protected readonly hint = computed(() => {
+		const categories = this.categories();
+		const chosen = categories.default();
+		if (!chosen) return 'No tags match. Enter makes a new tag.';
+		const other = categories.list().find((category) => !category.default);
+		const made = `No tags match. Enter makes a new ${categoryWords(chosen.name)} tag`;
+		return other ? `${made}, or start with a category for another (${other.name}:).` : `${made}.`;
+	});
 
 	constructor() {
 		effect((onCleanup) => {

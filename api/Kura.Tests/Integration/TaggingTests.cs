@@ -22,10 +22,11 @@ public sealed class TaggingTests : LibraryFolderTest
 		var huTao = await kura.Tag(library.Id, first, "Character: Hu Tao");
 		await kura.Tag(library.Id, first, "long hair");
 		var details = await kura.Details(library.Id, first);
+		var categories = await kura.CategoryIds(library.Id);
 
 		Assert.Equal(
-			[("hu_tao", TagCategory.Character, 1, TagSource.Hand), ("long_hair", TagCategory.General, 1, TagSource.Hand)],
-			details.Tags.Select(t => (t.Name, t.Category, t.Count, t.Source!.Value)));
+			[("hu_tao", categories["character"], 1, TagSource.Hand), ("long_hair", categories["general"], 1, TagSource.Hand)],
+			details.Tags.Select(t => (t.Name, t.CategoryId, t.Count, t.Source!.Value)));
 		Assert.Equal(huTao.TagId, details.Tags[0].Id);
 
 		var aliased = await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags/{huTao.TagId}/aliases", new AddAliasRequest("HuTao"), KuraApp.Json);
@@ -54,6 +55,39 @@ public sealed class TaggingTests : LibraryFolderTest
 		var longHair = details.Tags[1].Id;
 		Assert.Equal(["hu_tao"], (await kura.Untag(library.Id, first, longHair)).Tags.Select(t => t.Name));
 		Assert.Equal(["hu_tao"], (await kura.Untag(library.Id, first, longHair)).Tags.Select(t => t.Name));
+	}
+
+	[Fact]
+	public async Task A_library_with_ratings_off_refuses_rating_its_images_across_restarts_and_they_keep_the_ratings_they_had()
+	{
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		Assert.True(library.Ratings);
+		await kura.Indexed(library.Id, 1);
+		int image = (await kura.Images(library.Id)).Single().Id;
+		Assert.Equal(HttpStatusCode.NoContent, (await Rate(kura, library.Id, image, Rating.Explicit)).StatusCode);
+
+		var off = await KuraApp.Succeeded<LibraryResponse>(
+			await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false), KuraApp.Json));
+
+		Assert.False(off.Ratings);
+		Assert.Equal(
+			"Couldn't rate the images: ratings are off in this library. Turn them on in its settings.",
+			await KuraApp.Refused(await Rate(kura, library.Id, image, Rating.General), HttpStatusCode.Conflict));
+		Assert.Equal(Rating.Explicit, (await kura.Details(library.Id, image)).Image.Rating);
+
+		await StopAsync(kura);
+		var again = Start();
+		var reopened = await KuraApp.Eventually(() => again.Library(library.Id), l => l.State == LibraryState.Ready, "the library to open again");
+
+		Assert.False(reopened.Ratings);
+		Assert.Equal(HttpStatusCode.Conflict, (await Rate(again, library.Id, image, Rating.General)).StatusCode);
+		var on = await KuraApp.Succeeded<LibraryResponse>(
+			await again.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(true), KuraApp.Json));
+		Assert.True(on.Ratings);
+		Assert.Equal(HttpStatusCode.NoContent, (await Rate(again, library.Id, image, Rating.General)).StatusCode);
+		Assert.Equal(Rating.General, (await again.Details(library.Id, image)).Image.Rating);
 	}
 
 	[Fact]
@@ -102,4 +136,7 @@ public sealed class TaggingTests : LibraryFolderTest
 		Assert.Empty((await kura.Untag(library.Id, first, huTao)).Tags);
 		Assert.Equal(["genshin_impact", "hu_tao"], (await kura.Details(library.Id, second)).Tags.Select(t => t.Name));
 	}
+
+	private static Task<HttpResponseMessage> Rate(KuraApp kura, string libraryId, int image, Rating rating) =>
+		kura.Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/images", new ChangeImagesRequest([image], Archived: null, rating), KuraApp.Json);
 }

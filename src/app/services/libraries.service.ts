@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpStatusCode, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { ChosenFolder, Indexing, Library, SnapshotList, UnreadableFile } from '@app/models/library';
+import { ChosenFolder, Indexing, Library, LibraryChange, SnapshotList, UnreadableFile } from '@app/models/library';
 import { API } from '@app/shared/api';
 import { firstValueFrom, map, Observable } from 'rxjs';
 
@@ -49,6 +49,11 @@ export class LibrariesService {
 		const library = await firstValueFrom(this.http.post<Library>(`${API}/libraries`, { path }));
 		this.changeList((libraries) => [...libraries.filter((l) => l.id !== library.id), library]);
 		return library;
+	}
+
+	async change(id: string, change: LibraryChange): Promise<void> {
+		const library = await firstValueFrom(this.http.patch<Library>(`${API}/libraries/${encodeURIComponent(id)}`, change));
+		this.changeList((libraries) => libraries.map((l) => (l.id === id ? library : l)));
 	}
 
 	async remove(id: string): Promise<void> {

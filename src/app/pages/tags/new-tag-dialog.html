@@ -25,7 +25,7 @@
 	</div>
 	<div class="flex flex-col gap-2">
 		<span hlmLabel id="new-tag-category">Category</span>
-		<kura-category-picker labelledBy="new-tag-category" [(category)]="category" />
+		<kura-category-picker labelledBy="new-tag-category" [categories]="choices()" [(categoryId)]="categoryId" />
 	</div>
 	<hlm-dialog-footer>
 		<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>

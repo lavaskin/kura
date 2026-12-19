@@ -104,6 +104,11 @@ public sealed partial class ImageService(
 		var ids = Chosen(request.Ids, "change");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
+		if (request.Rating is not null && !await db.RatingsOnAsync(cancellation))
+		{
+			throw RefusedException.Conflict("Couldn't rate the images: ratings are off in this library. Turn them on in its settings.");
+		}
+
 		if (request.Archived is { } archived)
 		{
 			await db.Images

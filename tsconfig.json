@@ -60,6 +60,9 @@
       ],
       "@spartan-ng/helm/textarea": [
         "./src/app/ui/textarea/src/index.ts"
+      ],
+      "@spartan-ng/helm/switch": [
+        "./src/app/ui/switch/src/index.ts"
       ]
     }
   },

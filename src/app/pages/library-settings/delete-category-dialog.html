@@ -1,0 +1,22 @@
+<hlm-dialog-header>
+	<h2 hlmDialogTitle>Delete {{ label }}?</h2>
+	<p hlmDialogDescription>
+		@if (category.tagCount === 0) {
+			It has no tags. Its prefixes go with it.
+		} @else if (category.tagCount === 1) {
+			Its tag moves to the category chosen here, and its prefixes go with it.
+		} @else {
+			Its {{ category.tagCount | count: 'tag' }} move to the category chosen here, and its prefixes go with it.
+		}
+	</p>
+</hlm-dialog-header>
+@if (category.tagCount > 0) {
+	<div class="flex flex-col gap-2">
+		<span hlmLabel id="delete-category-to">Move its tags to</span>
+		<kura-category-picker labelledBy="delete-category-to" [categories]="others()" [(categoryId)]="to" />
+	</div>
+}
+<hlm-dialog-footer>
+	<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
+	<button hlmBtn variant="destructive" type="button" [disabled]="deleting() || to() === undefined" (click)="delete()">Delete</button>
+</hlm-dialog-footer>

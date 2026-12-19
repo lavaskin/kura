@@ -25,11 +25,16 @@
 	--input: oklch(1 0 0 / 15%);
 	--ring: oklch(0.8 0.1 22);
 
-	--tag-artist: oklch(0.8 0.12 60);
-	--tag-series: oklch(0.78 0.13 310);
-	--tag-character: oklch(0.8 0.14 150);
-	--tag-general: oklch(0.78 0.11 240);
-	--tag-meta: oklch(0.86 0.11 95);
+	--tag-orange: oklch(0.8 0.12 60);
+	--tag-yellow: oklch(0.86 0.11 95);
+	--tag-lime: oklch(0.84 0.15 125);
+	--tag-green: oklch(0.8 0.14 150);
+	--tag-teal: oklch(0.8 0.1 185);
+	--tag-cyan: oklch(0.8 0.1 215);
+	--tag-blue: oklch(0.78 0.11 240);
+	--tag-indigo: oklch(0.76 0.11 275);
+	--tag-purple: oklch(0.78 0.13 310);
+	--tag-pink: oklch(0.8 0.12 340);
 }
 
 @layer base {

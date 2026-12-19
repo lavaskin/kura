@@ -1,0 +1,82 @@
+<div class="flex items-center gap-4">
+	<div class="flex shrink-0 items-center gap-1">
+		<button
+			hlmBtn
+			variant="ghost"
+			size="icon-sm"
+			type="button"
+			[attr.aria-label]="'Move ' + label() + ' up'"
+			[disabled]="index() === 0"
+			(click)="move(-1)"
+		>
+			<ng-icon name="lucideArrowUp" aria-hidden="true" />
+		</button>
+		<button
+			hlmBtn
+			variant="ghost"
+			size="icon-sm"
+			type="button"
+			[attr.aria-label]="'Move ' + label() + ' down'"
+			[disabled]="last()"
+			(click)="move(1)"
+		>
+			<ng-icon name="lucideArrowDown" aria-hidden="true" />
+		</button>
+	</div>
+	<input
+		hlmInput
+		class="w-40"
+		autocomplete="off"
+		spellcheck="false"
+		[attr.aria-label]="'Name of ' + label()"
+		[value]="name()"
+		[forceInvalid]="!!error()"
+		(input)="edit('name', $event)"
+		(keydown.enter)="rename()"
+		(keydown.escape)="revert($event)"
+		(blur)="rename()"
+	/>
+	<kura-colour-picker [label]="'Colour of ' + label()" [colour]="category().colour" (colourChange)="recolour($event)" />
+	<span class="text-sm text-muted-foreground">{{ category().tagCount | count: 'tag' }}</span>
+	<div class="ml-auto flex shrink-0 items-center gap-2">
+		@if (category().default) {
+			<span hlmBadge variant="secondary">Default</span>
+			<span class="size-8 shrink-0"></span>
+		} @else {
+			<button hlmBtn variant="outline" size="sm" type="button" [disabled]="acting()" (click)="makeDefault()">Make default</button>
+			<button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Delete ' + label()" (click)="delete()">
+				<ng-icon name="lucideTrash2" aria-hidden="true" />
+			</button>
+		}
+	</div>
+</div>
+<div class="flex flex-wrap items-center gap-2 pl-21">
+	<span class="text-xs text-muted-foreground">Prefixes</span>
+	<ul class="flex flex-wrap items-center gap-2">
+		<li class="rounded-md border px-2 py-0.5 text-sm break-all" [class]="colour()">{{ category().name }}:</li>
+		@for (prefix of category().prefixes; track prefix) {
+			<li class="flex items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-2 text-sm">
+				<span class="break-all" [class]="colour()">{{ prefix }}:</span>
+				<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove the prefix ' + prefix" (click)="removePrefix(prefix)">
+					<ng-icon name="lucideX" aria-hidden="true" />
+				</button>
+			</li>
+		}
+	</ul>
+	<form class="flex items-center gap-2" (submit)="addPrefix($event)">
+		<input
+			hlmInput
+			class="w-40"
+			autocomplete="off"
+			spellcheck="false"
+			placeholder="Add a prefix…"
+			[attr.aria-label]="'Add a prefix to ' + label()"
+			[value]="prefix()"
+			(input)="edit('prefix', $event)"
+		/>
+		<button hlmBtn variant="outline" type="submit" [disabled]="acting() || !prefix().trim()">Add</button>
+	</form>
+</div>
+@if (error()) {
+	<p class="pl-21 text-sm text-destructive">{{ error() }}</p>
+}

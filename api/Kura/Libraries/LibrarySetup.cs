@@ -23,6 +23,7 @@ public static class LibrarySetup
 		services.AddSingleton<ImageService>();
 		services.AddSingleton<TagService>();
 		services.AddSingleton<ImageTagService>();
+		services.AddSingleton<CategoryService>();
 		return services;
 	}
 }

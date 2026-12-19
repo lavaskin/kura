@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Tag } from '@app/models/tag';
-import { CATEGORY_COLOURS } from '@app/shared/tags';
+import { CategoriesService } from '@app/services/categories.service';
 
 @Component({
 	selector: 'kura-tag-link',
@@ -18,7 +18,9 @@ import { CATEGORY_COLOURS } from '@app/shared/tags';
 })
 export class TagLink {
 	readonly libraryId = input.required<string>();
-	readonly tag = input.required<Pick<Tag, 'id' | 'name' | 'category'>>();
+	readonly tag = input.required<Pick<Tag, 'id' | 'name' | 'categoryId'>>();
 
-	protected readonly colour = computed(() => CATEGORY_COLOURS[this.tag().category]);
+	private readonly categories = inject(CategoriesService);
+
+	protected readonly colour = computed(() => this.categories.of(this.libraryId()).colour(this.tag().categoryId));
 }

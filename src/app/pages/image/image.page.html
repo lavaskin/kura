@@ -84,6 +84,7 @@
 					[libraryId]="id()"
 					[tags]="details.tags"
 					[rating]="details.image.rating"
+					[ratings]="ratings()"
 					[error]="edits.error()"
 					(added)="addTag($event)"
 					(removed)="removeTag($event)"
@@ -92,7 +93,7 @@
 					(left)="host.focus()"
 					(rated)="rate($event)"
 				/>
-				<kura-image-info [details]="details" (showInFolder)="showInFolder($event)" />
+				<kura-image-info [details]="details" [ratings]="ratings()" (showInFolder)="showInFolder($event)" />
 			</aside>
 		}
 	</div>

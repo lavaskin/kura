@@ -1,11 +1,10 @@
-export type TagCategory = 'artist' | 'series' | 'character' | 'general' | 'meta';
 export type TagSource = 'hand' | 'folderRule' | 'suggestion';
 export type TagSort = 'count' | 'name';
 
 export interface Tag {
 	id: number;
 	name: string;
-	category: TagCategory;
+	categoryId: number;
 	count: number;
 }
 
@@ -28,7 +27,7 @@ export interface TagDetails {
 
 export interface TagChange {
 	name?: string;
-	category?: TagCategory;
+	categoryId?: number;
 	description?: string;
 	merge?: boolean;
 }

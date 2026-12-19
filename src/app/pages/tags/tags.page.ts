@@ -5,18 +5,18 @@ import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { TagLink } from '@app/components/tag-link/tag-link';
-import { Tag, TagCategory, TagSort } from '@app/models/tag';
+import { Tag, TagSort } from '@app/models/tag';
+import { CategoriesService } from '@app/services/categories.service';
 import { TagsService } from '@app/services/tags.service';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
-import { CATEGORY_CHOICES, CATEGORY_LABELS, TAG_CATEGORIES } from '@app/shared/tags';
+import { categoryLabel, COLOUR_TEXT } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowDownUp, lucideArrowLeft, lucidePlus, lucideTags } from '@ng-icons/lucide';
+import { lucideArrowDownUp, lucideArrowLeft, lucideListFilter, lucidePlus, lucideTags } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { injectNewTag } from './new-tag-dialog';
 
 const PAGE_SIZE = 200;
@@ -26,15 +26,18 @@ const SORT_LABELS: Record<TagSort, string> = { count: 'Most images', name: 'Name
 
 interface TagQuery {
 	search: string;
-	categories: TagCategory[];
+	categories: number[];
 	sort: TagSort;
 }
 
 function tagQueryFrom(params: ParamMap): TagQuery {
-	const categories = (params.get('category') ?? '').split(',');
 	return {
 		search: params.get('q') ?? '',
-		categories: TAG_CATEGORIES.filter((category) => categories.includes(category)),
+		categories: (params.get('category') ?? '')
+			.split(',')
+			.filter((id) => id !== '')
+			.map(Number)
+			.filter((id) => Number.isInteger(id)),
 		sort: params.get('sort') === 'name' ? 'name' : 'count',
 	};
 }
@@ -53,9 +56,8 @@ function tagQueryFrom(params: ParamMap): TagQuery {
 		HlmDropdownMenuImports,
 		HlmInputImports,
 		HlmSkeletonImports,
-		HlmToggleGroupImports,
 	],
-	providers: [provideIcons({ lucideArrowDownUp, lucideArrowLeft, lucidePlus, lucideTags })],
+	providers: [provideIcons({ lucideArrowDownUp, lucideArrowLeft, lucideListFilter, lucidePlus, lucideTags })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './tags.page.html',
@@ -68,13 +70,21 @@ export class TagsPage {
 	private readonly route = inject(ActivatedRoute);
 	private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
 	private readonly newTag = injectNewTag();
+	private readonly categoriesService = inject(CategoriesService);
 
 	protected readonly library = injectOpenLibrary(this.id);
 	protected readonly query = computed(() => tagQueryFrom(this.queryParams()), {
 		equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
 	});
-	protected readonly categories = CATEGORY_CHOICES;
-	protected readonly categoryLabels = CATEGORY_LABELS;
+	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
+	protected readonly label = categoryLabel;
+	protected readonly colours = COLOUR_TEXT;
+	protected readonly categoryFilter = computed(() => {
+		const chosen = this.query().categories;
+		if (chosen.length === 0) return 'All categories';
+		const only = chosen.length === 1 ? this.categories().label(chosen[0]) : '';
+		return only || (chosen.length === 1 ? '1 category' : `${chosen.length} categories`);
+	});
 	protected readonly sorts = (Object.keys(SORT_LABELS) as TagSort[]).map((value) => ({ value, label: SORT_LABELS[value] }));
 	protected readonly sortLabel = computed(() => SORT_LABELS[this.query().sort]);
 	protected readonly filtered = computed(() => this.query().search.trim() !== '' || this.query().categories.length > 0);
@@ -82,8 +92,10 @@ export class TagsPage {
 
 	protected readonly tags = signal<Tag[]>([]);
 	protected readonly total = signal(0);
-	protected readonly loaded = signal(false);
-	protected readonly error = signal<unknown>(null);
+	private readonly loaded = signal(false);
+	private readonly error = signal<unknown>(null);
+	protected readonly ready = computed(() => this.loaded() && this.categories().ready());
+	protected readonly loadError = computed(() => this.error() ?? this.categories().failed());
 	protected readonly loadingMore = signal(false);
 	protected readonly more = computed(() => this.tags().length < this.total());
 
@@ -104,6 +116,7 @@ export class TagsPage {
 	protected reload(): void {
 		const libraryId = this.library()?.id;
 		if (libraryId !== undefined) void this.load(libraryId, this.query());
+		if (this.categories().failed()) void this.categories().reload();
 	}
 
 	protected async loadMore(): Promise<void> {
@@ -127,15 +140,21 @@ export class TagsPage {
 	protected makeTag(): void {
 		const libraryId = this.library()?.id;
 		const categories = this.query().categories;
-		if (libraryId !== undefined) this.newTag(libraryId, categories.length === 1 ? categories[0] : 'general');
+		if (libraryId !== undefined) this.newTag(libraryId, categories.length === 1 ? categories[0] : this.categories().default()?.id);
 	}
 
 	protected search(event: Event): void {
 		this.change({ search: (event.target as HTMLInputElement).value });
 	}
 
-	protected showCategories(categories: TagCategory | TagCategory[] | null | undefined): void {
-		this.change({ categories: TAG_CATEGORIES.filter((c) => (Array.isArray(categories) ? categories.includes(c) : categories === c)) });
+	protected toggleCategory(categoryId: number): void {
+		const chosen = this.query().categories;
+		const ids = chosen.includes(categoryId) ? chosen.filter((id) => id !== categoryId) : [...chosen, categoryId];
+		this.change({ categories: this.categories().list().map((category) => category.id).filter((id) => ids.includes(id)) });
+	}
+
+	protected showAllCategories(): void {
+		this.change({ categories: [] });
 	}
 
 	protected sortBy(sort: TagSort): void {

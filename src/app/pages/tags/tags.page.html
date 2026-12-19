@@ -8,10 +8,10 @@
 			<div class="flex w-full items-end justify-between gap-4">
 				<h1 class="text-title font-semibold">Tags</h1>
 				<div class="flex items-center gap-4">
-					@if (loaded()) {
+					@if (ready()) {
 						<p class="text-sm text-muted-foreground">{{ total() | count: 'tag' }}</p>
 					}
-					<button hlmBtn type="button" (click)="makeTag()">
+					<button hlmBtn type="button" [disabled]="!categories().ready()" (click)="makeTag()">
 						<ng-icon name="lucidePlus" aria-hidden="true" />
 						New tag
 					</button>
@@ -30,26 +30,26 @@
 				[value]="query().search"
 				(input)="search($event)"
 			/>
-			<hlm-toggle-group
-				type="multiple"
+			<button
+				hlmBtn
 				variant="outline"
 				size="sm"
-				aria-label="Categories"
-				[value]="query().categories"
-				(valueChange)="showCategories($event)"
+				type="button"
+				[disabled]="!categories().ready()"
+				[hlmDropdownMenuTrigger]="categoryMenu"
+				align="start"
 			>
-				@for (category of categories; track category.value) {
-					<button hlmToggleGroupItem type="button" [value]="category.value">{{ category.label }}</button>
-				}
-			</hlm-toggle-group>
+				<ng-icon name="lucideListFilter" aria-hidden="true" />
+				{{ categoryFilter() }}
+			</button>
 			<button hlmBtn class="ml-auto" variant="outline" size="sm" type="button" [hlmDropdownMenuTrigger]="sortMenu" align="end">
 				<ng-icon name="lucideArrowDownUp" aria-hidden="true" />
 				{{ sortLabel() }}
 			</button>
 		</div>
-		@if (error()) {
-			<kura-load-error title="Couldn't load the tags" [error]="error()" [level]="2" (retry)="reload()" />
-		} @else if (!loaded()) {
+		@if (loadError()) {
+			<kura-load-error title="Couldn't load the tags" [error]="loadError()" [level]="2" (retry)="reload()" />
+		} @else if (!ready()) {
 			<div class="flex flex-col gap-2">
 				@for (row of placeholders; track row) {
 					<hlm-skeleton class="h-9 w-full" />
@@ -76,7 +76,7 @@
 				@for (tag of tags(); track tag.id) {
 					<li class="flex items-center gap-4 px-4 py-2 text-sm">
 						<kura-tag-link class="flex-1" [libraryId]="library.id" [tag]="tag" />
-						<span class="w-24 shrink-0 text-muted-foreground">{{ categoryLabels[tag.category] }}</span>
+						<span class="w-32 shrink-0 truncate text-muted-foreground">{{ categories().label(tag.categoryId) }}</span>
 						<span class="w-28 shrink-0 text-right text-muted-foreground">{{ tag.count | count: 'image' }}</span>
 					</li>
 				}
@@ -91,6 +91,22 @@
 } @else {
 	<kura-library-fallback />
 }
+<ng-template #categoryMenu>
+	<hlm-dropdown-menu class="min-w-48">
+		<hlm-dropdown-menu-group>
+			@for (category of categories().list(); track category.id) {
+				<button hlmDropdownMenuCheckbox type="button" [checked]="query().categories.includes(category.id)" (triggered)="toggleCategory(category.id)">
+					<hlm-dropdown-menu-checkbox-indicator />
+					<span [class]="colours[category.colour]">{{ label(category.name) }}</span>
+				</button>
+			}
+		</hlm-dropdown-menu-group>
+		@if (query().categories.length > 0) {
+			<hlm-dropdown-menu-separator />
+			<button hlmDropdownMenuItem type="button" (triggered)="showAllCategories()">Show all categories</button>
+		}
+	</hlm-dropdown-menu>
+</ng-template>
 <ng-template #sortMenu>
 	<hlm-dropdown-menu class="w-44">
 		<hlm-dropdown-menu-group>

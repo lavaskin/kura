@@ -16,6 +16,11 @@ export interface Library {
 	unreadableCount: number;
 	indexing: Indexing | null;
 	newestImageId: number;
+	ratings: boolean;
+}
+
+export interface LibraryChange {
+	ratings?: boolean;
 }
 
 export interface ChosenFolder {

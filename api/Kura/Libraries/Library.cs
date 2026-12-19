@@ -19,6 +19,7 @@ public sealed class Library : IAsyncDisposable
 	private readonly Indexer _indexer;
 	private readonly ITimer _checkThere;
 	private readonly SemaphoreSlim _opening = new(1, 1);
+	private readonly SemaphoreSlim _settingRatings = new(1, 1);
 	private readonly CancellationTokenSource _closing = new();
 	private readonly Lock _statusLock = new();
 	private FolderWatcher? _watcher;
@@ -132,6 +133,21 @@ public sealed class Library : IAsyncDisposable
 
 	public void SetProgress(IndexingProgress? progress) => Update(status => status with { Indexing = progress });
 
+	public async Task SetRatingsAsync(bool ratings, CancellationToken cancellation)
+	{
+		await _settingRatings.WaitAsync(cancellation);
+		try
+		{
+			await using var db = OpenDb();
+			await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.Ratings, ratings), cancellation);
+			Update(status => status with { Ratings = ratings });
+		}
+		finally
+		{
+			_settingRatings.Release();
+		}
+	}
+
 	public async Task RefreshAsync(LibraryDb db, CancellationToken cancellation)
 	{
 		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
@@ -182,6 +198,8 @@ public sealed class Library : IAsyncDisposable
 
 			await db.Database.MigrateAsync(cancellation);
 			await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellation);
+			bool ratings = await db.RatingsOnAsync(cancellation);
+			Update(status => status with { Ratings = ratings });
 			await RefreshAsync(db, cancellation);
 			return null;
 		}

@@ -1,38 +1,27 @@
-import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
-import { TagCategory } from '@app/models/tag';
-import { CATEGORY_CHOICES, CATEGORY_COLOURS } from '@app/shared/tags';
-import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
+import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { Category } from '@app/models/category';
+import { categoryLabel, COLOUR_TEXT } from '@app/shared/tags';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideChevronDown } from '@ng-icons/lucide';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+
+let pickers = 0;
 
 @Component({
 	selector: 'kura-category-picker',
-	imports: [HlmToggleGroupImports],
+	imports: [NgIcon, HlmButtonImports, HlmDropdownMenuImports],
+	providers: [provideIcons({ lucideChevronDown })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	template: `
-		<hlm-toggle-group
-			type="single"
-			variant="outline"
-			size="sm"
-			[attr.aria-labelledby]="labelledBy()"
-			[nullable]="false"
-			[value]="category()"
-			(valueChange)="choose($event)"
-		>
-			@for (choice of choices; track choice.value) {
-				<button hlmToggleGroupItem type="button" [value]="choice.value">
-					<span [class]="colours[choice.value]">{{ choice.label }}</span>
-				</button>
-			}
-		</hlm-toggle-group>
-	`,
+	templateUrl: './category-picker.html',
 })
 export class CategoryPicker {
-	readonly category = model.required<TagCategory>();
+	readonly categories = input.required<readonly Category[]>();
+	readonly categoryId = model.required<number | undefined>();
 	readonly labelledBy = input.required<string>();
 
-	protected readonly choices = CATEGORY_CHOICES;
-	protected readonly colours = CATEGORY_COLOURS;
-
-	protected choose(category: TagCategory | TagCategory[] | null | undefined): void {
-		if (typeof category === 'string') this.category.set(category);
-	}
+	protected readonly id = `category-picker-${++pickers}`;
+	protected readonly chosen = computed(() => this.categories().find((category) => category.id === this.categoryId()));
+	protected readonly colours = COLOUR_TEXT;
+	protected readonly label = categoryLabel;
 }

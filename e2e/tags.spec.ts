@@ -1,10 +1,4 @@
-import { type Page } from '@playwright/test';
-import { addLibrary, expect, test } from './fixtures';
-
-async function imageIds(page: Page, libraryId: string): Promise<Record<string, number>> {
-	const listed = (await (await page.request.get(`/api/libraries/${libraryId}/images`)).json()) as { images: { id: number; fileName: string }[] };
-	return Object.fromEntries(listed.images.map((image) => [image.fileName, image.id]));
-}
+import { addLibrary, expect, imageIds, test } from './fixtures';
 
 test('tagging an image in the viewer: a new tag in a category, one completed as typed, a rating from the keys, and undoing', async ({ page, kura }) => {
 	const folder = await kura.folder('genshin');
@@ -120,7 +114,8 @@ test('on the tags page, an implication gives images the tag it implies, renaming
 	await page.getByRole('button', { name: 'New tag' }).click();
 	const adding = page.getByRole('dialog');
 	await adding.getByLabel('Name').fill('Raiden Shogun');
-	await adding.getByRole('button', { name: 'Character' }).click();
+	await adding.getByRole('button', { name: 'Category' }).click();
+	await page.getByRole('menuitemradio', { name: 'Character' }).click();
 	await adding.getByRole('button', { name: 'Make tag' }).click();
 
 	await expect(page).toHaveTitle('raiden_shogun | kura');
@@ -143,7 +138,8 @@ test("a tag's unsaved changes stay while its aliases and implications change, an
 	await expect(page.getByLabel('Name')).toHaveValue('asuna');
 	await expect(save).toBeDisabled();
 	await page.getByLabel('Name').fill('ichinose_asuna');
-	await page.getByRole('region', { name: 'Tag', exact: true }).getByRole('button', { name: 'Character' }).click();
+	await page.getByRole('region', { name: 'Tag', exact: true }).getByRole('button', { name: 'Category' }).click();
+	await page.getByRole('menuitemradio', { name: 'Character' }).click();
 	await page.getByRole('combobox', { name: 'Add a parent' }).click();
 	await page.keyboard.type('series:blue_archive');
 	await page.keyboard.press('Enter');
