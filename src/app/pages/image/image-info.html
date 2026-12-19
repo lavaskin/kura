@@ -74,46 +74,4 @@
 		</div>
 	</dl>
 </section>
-<section class="mt-auto flex flex-col gap-2">
-	<h3 class="text-xs font-semibold text-muted-foreground">Keys</h3>
-	<dl class="flex flex-col gap-1 text-xs">
-		<div class="flex gap-4">
-			<dt class="w-12 shrink-0 text-muted-foreground">← →</dt>
-			<dd>Previous and next</dd>
-		</div>
-		<div class="flex gap-4">
-			<dt class="w-12 shrink-0 text-muted-foreground">Esc</dt>
-			<dd>Back to the grid</dd>
-		</div>
-		<div class="flex gap-4">
-			<dt class="w-12 shrink-0 text-muted-foreground">+ − F</dt>
-			<dd>Zoom in, out and fit</dd>
-		</div>
-		<div class="flex gap-4">
-			<dt class="w-12 shrink-0 text-muted-foreground">T</dt>
-			<dd>Add a tag</dd>
-		</div>
-		@if (ratings()) {
-			<div class="flex gap-4">
-				<dt class="w-12 shrink-0 text-muted-foreground">1–4 0</dt>
-				<dd>Rate general to explicit, or unrated</dd>
-			</div>
-		}
-		<div class="flex gap-4">
-			<dt class="w-12 shrink-0 text-muted-foreground">Ctrl+Z</dt>
-			<dd>Undo the last change</dd>
-		</div>
-		<div class="flex gap-4">
-			<dt class="w-12 shrink-0 text-muted-foreground">A</dt>
-			<dd>Archive or move to inbox</dd>
-		</div>
-		<div class="flex gap-4">
-			<dt class="w-12 shrink-0 text-muted-foreground">I</dt>
-			<dd>Show or hide this panel</dd>
-		</div>
-		<div class="flex gap-4">
-			<dt class="w-12 shrink-0 text-muted-foreground">Delete</dt>
-			<dd>Delete</dd>
-		</div>
-	</dl>
-</section>
+<kura-key-list class="mt-auto" [keys]="keys()" />

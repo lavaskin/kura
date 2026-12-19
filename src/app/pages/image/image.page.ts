@@ -31,8 +31,6 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
 	lucideArchive,
 	lucideArrowLeft,
-	lucideChevronLeft,
-	lucideChevronRight,
 	lucideFolderOpen,
 	lucideInbox,
 	lucideInfo,
@@ -42,24 +40,20 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { EditResult, ImageEdits } from './image-edits';
 import { ImageInfo } from './image-info';
+import { ImageStage } from './image-stage';
 import { TagEditor } from './tag-editor';
 import { ViewerState } from './viewer-state';
-import { FIT, panned, Point, View, zoomedAt } from './zoom';
 
 const INFO_KEY = 'kura.viewerInfo';
-const ZOOM_STEP = 1.25;
-const CENTRE: Point = { x: 0, y: 0 };
 
 @Component({
 	selector: 'kura-image-page',
-	imports: [A11yModule, NgIcon, LoadError, ImageInfo, TagEditor, HlmButtonImports, HlmSkeletonImports],
+	imports: [A11yModule, NgIcon, LoadError, ImageInfo, ImageStage, TagEditor, HlmButtonImports, HlmSkeletonImports],
 	providers: [
 		ImageEdits,
 		provideIcons({
 			lucideArchive,
 			lucideArrowLeft,
-			lucideChevronLeft,
-			lucideChevronRight,
 			lucideFolderOpen,
 			lucideInbox,
 			lucideInfo,
@@ -88,6 +82,7 @@ export class ImagePage {
 	private readonly deleteImages = injectDeleteImages();
 	protected readonly query = this.list.query;
 	private readonly tagEditor = viewChild(TagEditor);
+	private readonly stage = viewChild.required(ImageStage);
 
 	protected readonly edits = inject(ImageEdits);
 	protected readonly details = signal<ImageDetails | null>(null);
@@ -95,20 +90,12 @@ export class ImagePage {
 	protected readonly actionError = signal<string | null>(null);
 	protected readonly acting = signal(false);
 	protected readonly showInfo = signal(localStorage.getItem(INFO_KEY) !== 'hidden');
-	protected readonly view = signal<View>(FIT);
-	protected readonly dragging = signal(false);
 	protected readonly image = computed(() => this.details()?.image ?? null);
-	protected readonly zoomable = computed(() => this.image()?.mediaType !== 'video');
-	protected readonly transform = computed(() => {
-		const view = this.view();
-		return `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
-	});
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 
 	private readonly injector = inject(Injector);
 	private generation = 0;
-	private lastPointer: Point | null = null;
 
 	protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -128,10 +115,6 @@ export class ImagePage {
 			}
 			return event.ctrlKey || event.metaKey || event.altKey ? false : this.shortcut(event.key);
 		});
-	}
-
-	protected original(image: LibraryImage): string {
-		return this.service.original(this.id(), image.sha256);
 	}
 
 	protected reload(): void {
@@ -241,34 +224,6 @@ export class ImagePage {
 		}
 	}
 
-	protected wheel(event: WheelEvent): void {
-		if (!this.zoomable()) return;
-		event.preventDefault();
-		const area = (event.currentTarget as HTMLElement).getBoundingClientRect();
-		const point = { x: event.clientX - area.left - area.width / 2, y: event.clientY - area.top - area.height / 2 };
-		this.view.update((view) => zoomedAt(view, Math.exp(-event.deltaY / 500), point));
-	}
-
-	protected pointerDown(event: PointerEvent): void {
-		if (event.button !== 0 || this.view().scale === 1 || (event.target as HTMLElement).closest('button')) return;
-		event.preventDefault();
-		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-		this.lastPointer = { x: event.clientX, y: event.clientY };
-		this.dragging.set(true);
-	}
-
-	protected pointerMove(event: PointerEvent): void {
-		const last = this.lastPointer;
-		if (!last) return;
-		this.lastPointer = { x: event.clientX, y: event.clientY };
-		this.view.update((view) => panned(view, { x: event.clientX - last.x, y: event.clientY - last.y }));
-	}
-
-	protected pointerUp(): void {
-		this.lastPointer = null;
-		this.dragging.set(false);
-	}
-
 	private tagsOf(imageId: number): readonly ImageTag[] {
 		const details = this.details();
 		return details?.image.id === imageId ? details.tags : [];
@@ -307,12 +262,8 @@ export class ImagePage {
 		try {
 			const details = await this.service.details(id, imageId, query);
 			if (generation !== this.generation) return;
-			this.view.set(FIT);
 			this.details.set(details);
 			this.list.lastViewed.set({ id: details.image.id, query: browseQueryKey(query) });
-			for (const neighbour of [details.next, details.previous]) {
-				if (neighbour && neighbour.mediaType !== 'video') new Image().src = this.original(neighbour);
-			}
 		} catch (error) {
 			if (generation !== this.generation) return;
 			this.details.set(null);
@@ -334,14 +285,14 @@ export class ImagePage {
 				return true;
 			case '+':
 			case '=':
-				if (this.zoomable()) this.view.update((view) => zoomedAt(view, ZOOM_STEP, CENTRE));
+				this.stage().zoomIn();
 				return true;
 			case '-':
-				if (this.zoomable()) this.view.update((view) => zoomedAt(view, 1 / ZOOM_STEP, CENTRE));
+				this.stage().zoomOut();
 				return true;
 			case 'f':
 			case 'F':
-				this.view.set(FIT);
+				this.stage().fit();
 				return true;
 			case 't':
 			case 'T':

@@ -21,9 +21,9 @@ describe('triageAction', () => {
 		expect(triageAction(key('1', 'Digit1', { ctrlKey: true }))).toBeNull();
 	});
 
-	it('takes a key that types / or ? as itself, even where the layout puts it on Shift and a number', () => {
+	it('takes a number key that means nothing with Shift as what it types, so / on Shift+7 still adds a tag', () => {
 		expect(triageAction(key('/', 'Digit7', { shiftKey: true }))).toEqual({ kind: 'tag' });
-		expect(triageAction(key('?', 'Slash', { shiftKey: true }))).toEqual({ kind: 'keys' });
+		expect(triageAction(key('+', 'Equal', { shiftKey: true }))).toEqual({ kind: 'zoomIn' });
 		expect(triageAction(key('T', 'KeyT', { shiftKey: true }))).toEqual({ kind: 'tag' });
 	});
 

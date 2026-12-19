@@ -17,11 +17,13 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
+import { KeyList } from '@app/components/key-list/key-list';
 import { LoadError } from '@app/components/load-error/load-error';
 import { ImageDetails, LibraryImage, Rating } from '@app/models/library-image';
 import { Preset } from '@app/models/preset';
 import { ImageTag, Tag } from '@app/models/tag';
 import { Copied, EditResult, ImageEdits } from '@app/pages/image/image-edits';
+import { ImageStage } from '@app/pages/image/image-stage';
 import { TagEditor } from '@app/pages/image/tag-editor';
 import { ViewerState } from '@app/pages/image/viewer-state';
 import { CategoriesService } from '@app/services/categories.service';
@@ -37,20 +39,15 @@ import {
 	lucideArchive,
 	lucideArrowLeft,
 	lucideCheck,
-	lucideChevronLeft,
-	lucideChevronRight,
 	lucideCircleCheck,
 	lucideInbox,
-	lucideKeyboard,
 	lucidePencil,
 	lucideTrash2,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { injectPresetsDialog } from './presets-dialog';
-import { triageAction } from './triage-keys';
-import { injectTriageKeys } from './triage-keys-dialog';
+import { RATING_HINT, TRIAGE_KEYS, triageAction } from './triage-keys';
 
 const TRIAGE_SEARCH = 'inbox order:added_asc';
 
@@ -68,12 +65,13 @@ interface Ended {
 		DecimalPipe,
 		NgIcon,
 		EmptyState,
+		ImageStage,
+		KeyList,
 		LibraryFallback,
 		LoadError,
 		TagEditor,
 		HlmButtonImports,
 		HlmSkeletonImports,
-		HlmTooltipImports,
 	],
 	providers: [
 		ImageEdits,
@@ -81,11 +79,8 @@ interface Ended {
 			lucideArchive,
 			lucideArrowLeft,
 			lucideCheck,
-			lucideChevronLeft,
-			lucideChevronRight,
 			lucideCircleCheck,
 			lucideInbox,
-			lucideKeyboard,
 			lucidePencil,
 			lucideTrash2,
 		}),
@@ -112,14 +107,15 @@ export class TriagePage {
 	private readonly location = inject(Location);
 	private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 	private readonly editPresets = injectPresetsDialog();
-	private readonly keys = injectTriageKeys();
 	private readonly tagEditor = viewChild(TagEditor);
+	private readonly stage = viewChild(ImageStage);
 
 	protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	protected readonly edits = inject(ImageEdits);
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
 	protected readonly ready = computed(() => this.library() !== undefined);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
+	protected readonly keys = computed(() => TRIAGE_KEYS.filter((hint) => hint !== RATING_HINT || this.ratings()));
 	protected readonly query = computed(
 		() => {
 			const query = browseQueryFrom(this.queryParams(), this.safeMode.appliesTo(this.library()));
@@ -163,10 +159,6 @@ export class TriagePage {
 			untracked(() => void this.loadPresets(id));
 		});
 		onShortcut((event) => this.shortcut(event));
-	}
-
-	protected original(image: LibraryImage): string {
-		return this.service.original(this.id(), image.sha256);
 	}
 
 	protected close(): void {
@@ -280,10 +272,6 @@ export class TriagePage {
 		this.editPresets(this.id(), this.presets);
 	}
 
-	protected showKeys(): void {
-		this.keys();
-	}
-
 	protected async loadPresets(libraryId: string): Promise<void> {
 		this.presetsError.set(null);
 		try {
@@ -330,9 +318,6 @@ export class TriagePage {
 			}
 			this.ended.set(null);
 			this.details.set(loaded);
-			for (const neighbour of [loaded.next, loaded.previous]) {
-				if (neighbour && neighbour.mediaType !== 'video') new Image().src = this.original(neighbour);
-			}
 		} catch (error) {
 			if (generation !== this.generation) return;
 			if (leaving) this.leave(leaving);
@@ -399,8 +384,14 @@ export class TriagePage {
 			case 'undo':
 				void this.undo();
 				return true;
-			case 'keys':
-				this.showKeys();
+			case 'zoomIn':
+				this.stage()?.zoomIn();
+				return true;
+			case 'zoomOut':
+				this.stage()?.zoomOut();
+				return true;
+			case 'fit':
+				this.stage()?.fit();
 				return true;
 			case 'close':
 				this.close();

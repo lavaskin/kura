@@ -22,35 +22,12 @@
 						<ng-icon name="lucideTrash2" aria-hidden="true" />
 						Delete
 					</button>
-					<button hlmBtn variant="ghost" size="icon" type="button" aria-label="Keys" hlmTooltip="Keys" (click)="showKeys()">
-						<ng-icon name="lucideKeyboard" aria-hidden="true" />
-					</button>
 				</div>
 			</div>
 		</header>
 		<div class="flex min-h-0 flex-1">
-			<div class="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-				@if (image(); as image) {
-					@if (image.mediaType === 'video') {
-						<video class="size-full" controls autoplay loop [src]="original(image)" [attr.aria-label]="image.fileName"></video>
-					} @else {
-						<img class="size-full object-contain select-none" draggable="false" [src]="original(image)" [alt]="image.fileName" />
-					}
-					@if (details()?.previous; as previous) {
-						<div class="absolute top-1/2 left-4 -translate-y-1/2">
-							<button hlmBtn variant="secondary" size="icon" type="button" aria-label="Previous image" (click)="step(previous)">
-								<ng-icon name="lucideChevronLeft" aria-hidden="true" />
-							</button>
-						</div>
-					}
-					@if (details()?.next; as next) {
-						<div class="absolute top-1/2 right-4 -translate-y-1/2">
-							<button hlmBtn variant="secondary" size="icon" type="button" aria-label="Next image" (click)="step(next)">
-								<ng-icon name="lucideChevronRight" aria-hidden="true" />
-							</button>
-						</div>
-					}
-				} @else if (error()) {
+			<kura-image-stage [libraryId]="id()" [image]="image()" [previous]="details()?.previous ?? null" [next]="details()?.next ?? null" (stepped)="step($event)">
+				@if (error()) {
 					<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
 				} @else if (ended(); as ended) {
 					@if (ended.left) {
@@ -80,7 +57,7 @@
 				} @else {
 					<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
 				}
-			</div>
+			</kura-image-stage>
 			@if (details(); as details) {
 				<aside class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l bg-card p-4" aria-label="Tags">
 					<kura-tag-editor
@@ -119,6 +96,7 @@
 							</section>
 						}
 					</kura-tag-editor>
+					<kura-key-list class="mt-auto" [keys]="keys()" />
 				</aside>
 			}
 		</div>
