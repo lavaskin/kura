@@ -6,18 +6,18 @@ namespace Kura.Folders;
 
 public sealed record PlannedTag(int? Id, string Name, int CategoryId);
 
-public sealed record FolderChoice(IReadOnlyList<PlannedTag> Tags, RatingSet Ratings, bool Inbox)
+public sealed record FolderGives(IReadOnlyList<PlannedTag> Tags, RatingSet Ratings, bool Inbox)
 {
-	public static readonly FolderChoice Nothing = new([], RatingSet.None, false);
+	public static readonly FolderGives Nothing = new([], RatingSet.None, false);
 }
 
-public sealed record NameDecision(bool Same, FolderChoice? Gives);
+public sealed record NameDecision(bool Same, FolderGives? Gives);
 
 public sealed record ImportChoices(
 	IReadOnlyList<int> Levels,
 	bool Nested,
 	IReadOnlyDictionary<string, NameDecision> Names,
-	IReadOnlyDictionary<string, FolderChoice> Corrections);
+	IReadOnlyDictionary<string, FolderGives> Corrections);
 
 public enum FolderOrigin
 {
@@ -27,13 +27,13 @@ public enum FolderOrigin
 	InInbox,
 }
 
-public sealed record ReviewedFolder(string Path, FolderChoice Gives, FolderOrigin Origin);
+public sealed record ReviewedFolder(string Path, FolderGives Gives, FolderOrigin Origin);
 
-public sealed record RepeatedName(string Key, string Name, int Folders, bool Same, FolderChoice Gives);
+public sealed record RepeatedName(string Key, string Name, int Folders, bool Same, FolderGives Gives);
 
 public sealed record Review(IReadOnlyList<RepeatedName> Names, IReadOnlyList<ReviewedFolder> Folders);
 
-public sealed partial class ImportPlanner(int defaultCategory, Func<string, PlannedTag?> existing, Func<string, bool> canBeTag)
+public sealed partial class FolderReviewer(int defaultCategory, Func<string, PlannedTag?> existing, Func<string, bool> canBeTag)
 {
 	private const int SameFromFolders = 4;
 
@@ -41,7 +41,7 @@ public sealed partial class ImportPlanner(int defaultCategory, Func<string, Plan
 
 	public static string KeyOf(string name) => TagNames.Normalise(name);
 
-	public Review Plan(IReadOnlyCollection<string> folders, ImportChoices choices)
+	public Review Review(IReadOnlyCollection<string> folders, ImportChoices choices)
 	{
 		var levels = choices.Levels;
 		var names = Repeated(folders, choices);
@@ -80,7 +80,7 @@ public sealed partial class ImportPlanner(int defaultCategory, Func<string, Plan
 
 		if (folder == LibraryFolders.Root)
 		{
-			return new ReviewedFolder(folder, FolderChoice.Nothing with { Inbox = true }, FolderOrigin.Suggested);
+			return new ReviewedFolder(folder, FolderGives.Nothing with { Inbox = true }, FolderOrigin.Suggested);
 		}
 
 		var repeated = byKey.GetValueOrDefault(KeyOf(LibraryFolders.NameOf(folder)));
@@ -92,13 +92,13 @@ public sealed partial class ImportPlanner(int defaultCategory, Func<string, Plan
 		string parent = LibraryFolders.ParentOf(folder)!;
 		if (LibraryFolders.Chain(parent).Skip(1).Any(above => Gives(above).Inbox))
 		{
-			return new ReviewedFolder(folder, FolderChoice.Nothing, FolderOrigin.InInbox);
+			return new ReviewedFolder(folder, FolderGives.Nothing, FolderOrigin.InInbox);
 		}
 
 		if (parts is not null)
 		{
 			var tags = parts.SelectMany(part => Gives(part).Tags).DistinctBy(tag => tag.Name).ToList();
-			return new ReviewedFolder(folder, FolderChoice.Nothing with { Tags = tags }, FolderOrigin.Suggested);
+			return new ReviewedFolder(folder, FolderGives.Nothing with { Tags = tags }, FolderOrigin.Suggested);
 		}
 
 		var levels = choices.Levels;
@@ -112,9 +112,9 @@ public sealed partial class ImportPlanner(int defaultCategory, Func<string, Plan
 			suggested = existing(qualified) ?? (canBeTag(qualified) ? suggested with { Name = qualified } : suggested);
 		}
 
-		return new ReviewedFolder(folder, FolderChoice.Nothing with { Tags = suggested is null ? [] : [suggested] }, FolderOrigin.Suggested);
+		return new ReviewedFolder(folder, FolderGives.Nothing with { Tags = suggested is null ? [] : [suggested] }, FolderOrigin.Suggested);
 
-		FolderChoice Gives(string other) => reviewed.TryGetValue(other, out var done) ? done.Gives : FolderChoice.Nothing;
+		FolderGives Gives(string other) => reviewed.TryGetValue(other, out var done) ? done.Gives : FolderGives.Nothing;
 	}
 
 	private List<RepeatedName> Repeated(IReadOnlyCollection<string> folders, ImportChoices choices)
@@ -137,7 +137,7 @@ public sealed partial class ImportPlanner(int defaultCategory, Func<string, Plan
 						LibraryFolders.NameOf(group.First()),
 						group.Count(),
 						decided?.Same ?? !different,
-						decided?.Gives ?? FolderChoice.Nothing with { Tags = tag is null ? [] : [tag] });
+						decided?.Gives ?? FolderGives.Nothing with { Tags = tag is null ? [] : [tag] });
 				})
 				.OrderBy(name => name.Key, StringComparer.Ordinal),
 		];

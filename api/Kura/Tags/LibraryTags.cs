@@ -52,20 +52,45 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 	public Task<Tag> FindOrCreateAsync(string? typed, string refusal, CancellationToken cancellation) =>
 		FindOrCreateAsync(typed, null, refusal, cancellation);
 
+	public async Task<(Tag? Found, TypedTag Typed)> ResolveAsync(string? typed, string refusal, CancellationToken cancellation)
+	{
+		var read = (await NamesAsync(cancellation)).Read(typed, refusal);
+		return (await FindAsync(read.Name, cancellation), read);
+	}
+
 	public async Task<Tag> FindOrCreateAsync(string? typed, int? categoryId, string refusal, CancellationToken cancellation)
 	{
-		var names = await NamesAsync(cancellation);
-		var (name, category) = names.Parse(typed);
-		var tag = await FindAsync(names.Required(name, refusal), cancellation);
+		var (tag, read) = await ResolveAsync(typed, refusal, cancellation);
 		if (tag is null)
 		{
-			tag = Add(name, category
+			tag = Add(read.Name, read.CategoryId
 				?? await ExistingCategoryAsync(categoryId, refusal, cancellation)
 				?? await db.DefaultCategoryIdAsync(cancellation));
 			await db.SaveChangesAsync(cancellation);
 		}
 
 		return tag;
+	}
+
+	public bool GiveFromFolders(int imageId, IReadOnlySet<int> tags, IEnumerable<ImageTag> rows)
+	{
+		bool changed = false;
+		var had = rows.ToDictionary(row => row.TagId);
+		foreach (int tag in tags)
+		{
+			if (!had.TryGetValue(tag, out var row))
+			{
+				db.ImageTags.Add(new ImageTag { ImageId = imageId, TagId = tag, Source = TagSource.Folder });
+				changed = true;
+			}
+			else if (row.Source is null)
+			{
+				row.Source = TagSource.Folder;
+				changed = true;
+			}
+		}
+
+		return changed;
 	}
 
 	public async Task<TagGraph> GraphAsync(CancellationToken cancellation) =>

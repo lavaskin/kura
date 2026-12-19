@@ -6,7 +6,7 @@ namespace Kura.Folders;
 
 public static class Neighbours
 {
-	public const int AtLeast = 3;
+	private const int AtLeast = 3;
 
 	public static async Task GiveAsync(LibraryDb db, TimeProvider time, Image image, string filePath, CancellationToken cancellation)
 	{
@@ -41,17 +41,16 @@ public static class Neighbours
 			image.Rating = others.Min(o => o.Rating);
 		}
 
+		var tags = new LibraryTags(db, time);
 		if (shared.Count > 0)
 		{
 			image.Archived |= others.All(o => o.Archived);
-			var rows = await db.ImageTags.Where(t => t.ImageId == image.ImageId).ToListAsync(cancellation);
-			FolderImport.Give(db, image.ImageId, shared.ToHashSet(), rows);
+			tags.GiveFromFolders(image.ImageId, shared.ToHashSet(), await db.ImageTags.Where(t => t.ImageId == image.ImageId).ToListAsync(cancellation));
 		}
 
 		await db.SaveChangesAsync(cancellation);
 		if (shared.Count > 0)
 		{
-			var tags = new LibraryTags(db, time);
 			await tags.RecomputeImpliedAsync(await tags.GraphAsync(cancellation), [image.ImageId], cancellation);
 		}
 	}

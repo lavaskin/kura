@@ -87,12 +87,10 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
-		var tags = new LibraryTags(db, time);
-		var names = await tags.NamesAsync(cancellation);
-		var (typed, category) = names.Parse(name);
-		return await tags.FindAsync(names.Required(typed, "Couldn't add the tag"), cancellation) is { } tag
-			? new TypedTagResponse(tag.TagId, tag.Name, tag.CategoryId)
-			: new TypedTagResponse(null, typed, category ?? await db.DefaultCategoryIdAsync(cancellation));
+		var (tag, typed) = await new LibraryTags(db, time).ResolveAsync(name, "Couldn't add the tag", cancellation);
+		return tag is null
+			? new TypedTagResponse(null, typed.Name, typed.CategoryId ?? await db.DefaultCategoryIdAsync(cancellation))
+			: new TypedTagResponse(tag.TagId, tag.Name, tag.CategoryId);
 	}
 
 	public async Task<TagResponse> CreateAsync(string libraryId, CreateTagRequest request, CancellationToken cancellation)
@@ -102,18 +100,16 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tags = new LibraryTags(db, time);
-		var names = await tags.NamesAsync(cancellation);
-		var (name, typedCategory) = names.Parse(request.Name);
-		names.Required(name, Refusal);
-		if (await tags.FindAsync(name, cancellation) is { } taken)
+		var (taken, typed) = await tags.ResolveAsync(request.Name, Refusal, cancellation);
+		if (taken is not null)
 		{
-			throw RefusedException.Conflict($"{Refusal}: {Taken(name, taken)}");
+			throw RefusedException.Conflict($"{Refusal}: {Taken(typed.Name, taken)}");
 		}
 
-		int category = typedCategory
+		int category = typed.CategoryId
 			?? await tags.ExistingCategoryAsync(request.CategoryId, Refusal, cancellation)
 			?? await db.DefaultCategoryIdAsync(cancellation);
-		var tag = tags.Add(name, category);
+		var tag = tags.Add(typed.Name, category);
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
 		return new TagResponse(tag.TagId, tag.Name, tag.CategoryId, 0);

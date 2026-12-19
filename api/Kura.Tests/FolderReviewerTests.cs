@@ -3,7 +3,7 @@ using Kura.Folders;
 
 namespace Kura.Tests;
 
-public sealed class ImportPlannerTests
+public sealed class FolderReviewerTests
 {
 	private const int Series = 2;
 	private const int Character = 3;
@@ -15,15 +15,15 @@ public sealed class ImportPlannerTests
 		["hutao"] = new PlannedTag(10, "hu_tao", Character),
 	};
 
-	private static readonly ImportPlanner Planner = new(General, name => Existing.GetValueOrDefault(name), name => !name.StartsWith('-'));
+	private static readonly FolderReviewer Reviewer = new(General, name => Existing.GetValueOrDefault(name), name => !name.StartsWith('-'));
 
 	private static Review Plan(
 		IReadOnlyList<int> levels,
 		bool nested,
 		string[] folders,
 		Dictionary<string, NameDecision>? names = null,
-		Dictionary<string, FolderChoice>? corrections = null) =>
-		Planner.Plan([LibraryFolders.Root, .. folders], new ImportChoices(levels, nested, names ?? [], corrections ?? []));
+		Dictionary<string, FolderGives>? corrections = null) =>
+		Reviewer.Review([LibraryFolders.Root, .. folders], new ImportChoices(levels, nested, names ?? [], corrections ?? []));
 
 	private static Dictionary<string, string> Tags(Review review) =>
 		review.Folders.ToDictionary(
@@ -102,9 +102,9 @@ public sealed class ImportPlannerTests
 	[Fact]
 	public void A_name_decided_once_gives_every_folder_with_it_and_a_correction_wins_over_it()
 	{
-		var lewd = new FolderChoice([], RatingSet.Questionable | RatingSet.Explicit, false);
-		var explicitOnly = new FolderChoice([], RatingSet.Explicit, false);
-		var toSort = new FolderChoice([], RatingSet.None, true);
+		var lewd = new FolderGives([], RatingSet.Questionable | RatingSet.Explicit, false);
+		var explicitOnly = new FolderGives([], RatingSet.Explicit, false);
+		var toSort = new FolderGives([], RatingSet.None, true);
 
 		var review = Plan(
 			[Series, Character],
@@ -118,6 +118,6 @@ public sealed class ImportPlannerTests
 		Assert.Equal(lewd, folders["genshin/hutao/_lewd"].Gives);
 		Assert.Equal((explicitOnly, FolderOrigin.Corrected), (folders["minah/_lewd"].Gives, folders["minah/_lewd"].Origin));
 		Assert.True(folders["genshin/_tosort"].Gives.Inbox);
-		Assert.Equal((FolderChoice.Nothing, FolderOrigin.InInbox), (folders["_tosort/8_30_26_batch"].Gives, folders["_tosort/8_30_26_batch"].Origin));
+		Assert.Equal((FolderGives.Nothing, FolderOrigin.InInbox), (folders["_tosort/8_30_26_batch"].Gives, folders["_tosort/8_30_26_batch"].Origin));
 	}
 }

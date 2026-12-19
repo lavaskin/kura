@@ -4,7 +4,7 @@ namespace Kura.Folders;
 
 public sealed record PlannedFolder(string Path, IReadOnlySet<int> Tags, RatingSet Ratings, bool Inbox);
 
-public sealed record FolderGives(IReadOnlySet<int> Tags, RatingSet Ratings, bool Sorted);
+public sealed record ImageGives(IReadOnlySet<int> Tags, RatingSet Ratings, bool Sorted);
 
 public sealed class ImportPlan
 {
@@ -15,7 +15,7 @@ public sealed class ImportPlan
 		_folders = folders.ToDictionary(f => f.Path, StringComparer.Ordinal);
 	}
 
-	public FolderGives For(string folder)
+	public ImageGives For(string folder)
 	{
 		var tags = new HashSet<int>();
 		var ratings = RatingSet.None;
@@ -32,10 +32,10 @@ public sealed class ImportPlan
 			inbox |= planned.Inbox && (link != LibraryFolders.Root || folder == LibraryFolders.Root);
 		}
 
-		return new FolderGives(tags, ratings, !inbox && tags.Count > 0);
+		return new ImageGives(tags, ratings, !inbox && tags.Count > 0);
 	}
 
-	public FolderGives ForFiles(IEnumerable<string> filePaths)
+	public ImageGives ForFiles(IEnumerable<string> filePaths)
 	{
 		var tags = new HashSet<int>();
 		var ratings = RatingSet.None;
@@ -48,6 +48,6 @@ public sealed class ImportPlan
 			sorted |= gives.Sorted;
 		}
 
-		return new FolderGives(tags, ratings, sorted);
+		return new ImageGives(tags, ratings, sorted);
 	}
 }

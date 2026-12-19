@@ -34,6 +34,13 @@ public sealed partial class TagNames(IReadOnlyDictionary<string, int> prefixes)
 			: new TypedTag(Normalise(text), null);
 	}
 
+	public TypedTag Read(string? typed, string refusal)
+	{
+		var tag = Parse(typed);
+		Required(tag.Name, refusal);
+		return tag;
+	}
+
 	public string Required(string name, string refusal) =>
 		WhyNot(name) is { } why ? throw RefusedException.BadRequest($"{refusal}: {why}") : name;
 

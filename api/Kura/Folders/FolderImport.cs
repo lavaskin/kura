@@ -39,7 +39,7 @@ public sealed class FolderImport(Library library, TimeProvider time, ILogger<Fol
 		_stop.Dispose();
 	}
 
-	public static async Task ApplyAsync(LibraryDb db, TimeProvider time, ImportPlan plan, IReadOnlyCollection<int> images, CancellationToken cancellation)
+	private static async Task ApplyAsync(LibraryDb db, TimeProvider time, ImportPlan plan, IReadOnlyCollection<int> images, CancellationToken cancellation)
 	{
 		var files = (await db.Files.AsNoTracking()
 				.Where(f => f.ImageId != null && images.Contains(f.ImageId.Value) && !f.Missing)
@@ -49,11 +49,12 @@ public sealed class FolderImport(Library library, TimeProvider time, ILogger<Fol
 		bool ratings = await db.RatingsOnAsync(cancellation);
 		var tracked = await db.Images.Where(i => images.Contains(i.ImageId)).ToListAsync(cancellation);
 		var rows = (await db.ImageTags.Where(t => images.Contains(t.ImageId)).ToListAsync(cancellation)).ToLookup(t => t.ImageId);
+		var tags = new LibraryTags(db, time);
 		var tagged = new List<int>();
 		foreach (var image in tracked.Where(image => files.Contains(image.ImageId)))
 		{
 			var gives = plan.ForFiles(files[image.ImageId]);
-			if (Give(db, image.ImageId, gives.Tags, rows[image.ImageId]))
+			if (tags.GiveFromFolders(image.ImageId, gives.Tags, rows[image.ImageId]))
 			{
 				tagged.Add(image.ImageId);
 			}
@@ -69,30 +70,8 @@ public sealed class FolderImport(Library library, TimeProvider time, ILogger<Fol
 		await db.SaveChangesAsync(cancellation);
 		if (tagged.Count > 0)
 		{
-			var tags = new LibraryTags(db, time);
 			await tags.RecomputeImpliedAsync(await tags.GraphAsync(cancellation), tagged, cancellation);
 		}
-	}
-
-	public static bool Give(LibraryDb db, int imageId, IReadOnlySet<int> tags, IEnumerable<ImageTag> rows)
-	{
-		bool changed = false;
-		var had = rows.ToDictionary(row => row.TagId);
-		foreach (int tag in tags)
-		{
-			if (!had.TryGetValue(tag, out var row))
-			{
-				db.ImageTags.Add(new ImageTag { ImageId = imageId, TagId = tag, Source = TagSource.Folder });
-				changed = true;
-			}
-			else if (row.Source is null)
-			{
-				row.Source = TagSource.Folder;
-				changed = true;
-			}
-		}
-
-		return changed;
 	}
 
 	private async Task LoopAsync(CancellationToken cancellation)
