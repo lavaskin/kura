@@ -69,6 +69,13 @@ public sealed class LibraryTrash(Trash trash, ILogger<LibraryTrash> logger)
 		return RefusedException.Conflict($"Couldn't delete {things}: {why}");
 	}
 
+	public static string BroughtBackWithout(int images, IReadOnlyList<TrashProblem> left)
+	{
+		var (which, whose) = images == 1 ? ("the image", "its") : ("the images", "their");
+		string without = left.Count == 1 ? left[0].Path : $"{left.Count} of {whose} files";
+		return $"Brought {which} back without {without}: {WhyNotBack(left[0])}";
+	}
+
 	public static string WhyNotBack(TrashProblem problem) => problem.Problem switch
 	{
 		FileNotFoundException or DirectoryNotFoundException => $"{problem.Path} isn't in the trash any more.",

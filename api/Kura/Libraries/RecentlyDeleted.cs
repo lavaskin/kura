@@ -11,28 +11,11 @@ public sealed record TrashedImage(
 	IReadOnlyList<TrashedFile> Files,
 	IReadOnlyList<GivenTag> Tags,
 	DateTime? DeletedBeforeAt,
-	byte[]? Thumbnail)
-{
-	public static Image Copy(Image image) => new()
-	{
-		ImageId = image.ImageId,
-		Sha256 = image.Sha256,
-		Md5 = image.Md5,
-		Size = image.Size,
-		Width = image.Width,
-		Height = image.Height,
-		MediaType = image.MediaType,
-		DurationSeconds = image.DurationSeconds,
-		Archived = image.Archived,
-		DeletedBefore = image.DeletedBefore,
-		Rating = image.Rating,
-		DateAdded = image.DateAdded,
-	};
-}
+	byte[]? Thumbnail);
 
 public sealed class RecentlyDeleted
 {
-	private const int Kept = 200;
+	public const int Kept = 200;
 
 	private readonly Lock _lock = new();
 	private readonly LinkedList<TrashedImage> _order = new();

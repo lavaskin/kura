@@ -44,11 +44,8 @@ public sealed class ImagesController(ImageService images, DeletionService deleti
 	}
 
 	[HttpPost("images/restore")]
-	public async Task<IActionResult> Restore(string libraryId, RestoreImagesRequest request, CancellationToken cancellation)
-	{
-		await deletion.RestoreAsync(libraryId, request, cancellation);
-		return NoContent();
-	}
+	public Task<RestoreImagesResponse> Restore(string libraryId, RestoreImagesRequest request, CancellationToken cancellation) =>
+		deletion.RestoreAsync(libraryId, request, cancellation);
 
 	[HttpPost("images/{imageId:int}/tags")]
 	public Task<ImageTagsResponse> AddTag(string libraryId, int imageId, AddImageTagRequest request, CancellationToken cancellation) =>
