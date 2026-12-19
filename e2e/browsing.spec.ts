@@ -76,7 +76,8 @@ test('the viewer steps through the grid in its order, plays a video, archives fr
 
 	await expect(page).toHaveURL('/libraries/album?sort=resolution');
 	await expect(page.getByRole('link', { name: 'photo-40.png' })).toBeInViewport();
-	await expect(page.getByRole('link', { name: 'photo-40.png' })).toContainText('Archived');
+	await page.getByRole('link', { name: 'photo-40.png' }).getByLabel('Archived').hover();
+	await expect(page.getByRole('tooltip')).toHaveText('Archived');
 	await expect(page.getByRole('link', { name: 'photo-01.png' })).not.toBeInViewport();
 	await page.getByRole('button', { name: 'Archived' }).click();
 	await expect(imageTiles(page)).toHaveCount(1);
@@ -125,5 +126,6 @@ test('deleting images moves their files to the trash, and one that comes back is
 
 	await copyFile(path.join(kura.trash, 'files', 'first.png'), path.join(folder, 'first again.png'));
 
-	await expect(page.getByRole('link', { name: 'first again.png' })).toContainText('Deleted before', { timeout: 15_000 });
+	await page.getByRole('link', { name: 'first again.png' }).getByLabel('Deleted before').hover({ timeout: 15_000 });
+	await expect(page.getByRole('tooltip')).toHaveText('Deleted before');
 });
