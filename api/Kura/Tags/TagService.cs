@@ -89,7 +89,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await using var db = library.OpenDb();
 		var (tag, typed) = await new LibraryTags(db, time).ResolveAsync(name, "Couldn't add the tag", cancellation);
 		return tag is null
-			? new TypedTagResponse(null, typed.Name, typed.CategoryId ?? await db.DefaultCategoryIdAsync(cancellation))
+			? new TypedTagResponse(null, typed.Name, typed.CategoryId)
 			: new TypedTagResponse(tag.TagId, tag.Name, tag.CategoryId);
 	}
 

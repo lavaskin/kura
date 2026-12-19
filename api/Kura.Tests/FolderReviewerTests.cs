@@ -1,5 +1,6 @@
 using Kura.Data;
 using Kura.Folders;
+using Kura.Tags;
 
 namespace Kura.Tests;
 
@@ -17,23 +18,31 @@ public sealed class FolderReviewerTests
 
 	private static readonly FolderReviewer Reviewer = new(General, name => Existing.GetValueOrDefault(name), name => !name.StartsWith('-'));
 
-	private static Review Plan(
+	private static Review Review(
 		IReadOnlyList<int> levels,
 		bool nested,
 		string[] folders,
 		Dictionary<string, NameDecision>? names = null,
-		Dictionary<string, FolderGives>? corrections = null) =>
+		Dictionary<string, ChosenGives>? corrections = null) =>
 		Reviewer.Review([LibraryFolders.Root, .. folders], new ImportChoices(levels, nested, names ?? [], corrections ?? []));
 
 	private static Dictionary<string, string> Tags(Review review) =>
-		review.Folders.ToDictionary(
-			f => f.Path,
-			f => string.Join(" ", f.Gives.Tags.Select(t => $"{(t.Id is null ? "new " : "")}{t.CategoryId}:{t.Name}")));
+		review.Folders.ToDictionary(f => f.Path, f => Described(f.Gives));
+
+	private static string Described(FolderGives gives) => string.Join(
+		" ",
+		[
+			.. gives.Tags.Select(t => $"{(t.Id is null ? "new " : "")}{t.CategoryId}:{t.Name}"),
+			.. gives.Ratings == RatingSet.None ? Array.Empty<string>() : [$"rated {gives.Ratings}"],
+			.. gives.Inbox ? ["inbox"] : Array.Empty<string>(),
+		]);
+
+	private static ChosenGives Typed(params string[] tags) => new([.. tags.Select(t => new TypedTag(t, null))], RatingSet.None, false);
 
 	[Fact]
 	public void Folders_at_the_levels_suggest_tags_in_their_categories_matching_existing_tags_and_deeper_ones_in_the_default()
 	{
-		var tags = Tags(Plan([Series, Character], true, ["blue archive", "blue archive/asuna", "genshin", "genshin/hutao", "genshin/hutao/funeral", "toyota", "toyota/supra"]));
+		var tags = Tags(Review([Series, Character], true, ["blue archive", "blue archive/asuna", "genshin", "genshin/hutao", "genshin/hutao/funeral", "toyota", "toyota/supra"]));
 
 		Assert.Equal($"new {Series}:blue_archive", tags["blue archive"]);
 		Assert.Equal($"new {Character}:asuna", tags["blue archive/asuna"]);
@@ -45,7 +54,7 @@ public sealed class FolderReviewerTests
 	[Fact]
 	public void With_no_levels_every_folder_suggests_a_tag_in_the_default_category_except_dates_and_numbers()
 	{
-		var tags = Tags(Plan([], true, ["reactions", "reactions/cats", "2023", "2023/2023-06-12", "2023/2023-06-12 kyoto trip", "_render"]));
+		var tags = Tags(Review([], true, ["reactions", "reactions/cats", "2023", "2023/2023-06-12", "2023/2023-06-12 kyoto trip", "_render"]));
 
 		Assert.Equal($"new {General}:reactions", tags["reactions"]);
 		Assert.Equal($"new {General}:cats", tags["reactions/cats"]);
@@ -58,8 +67,8 @@ public sealed class FolderReviewerTests
 	[Fact]
 	public void A_nested_level_inside_a_folder_without_the_level_aboves_tag_suggests_the_default_category()
 	{
-		var tags = Tags(Plan([Series, Character], true, ["2023", "2023/asuna", "genshin", "genshin/hutao"]));
-		var standing = Tags(Plan([Series, Character], false, ["2023", "2023/asuna"]));
+		var tags = Tags(Review([Series, Character], true, ["2023", "2023/asuna", "genshin", "genshin/hutao"]));
+		var standing = Tags(Review([Series, Character], false, ["2023", "2023/asuna"]));
 
 		Assert.Equal($"new {General}:asuna", tags["2023/asuna"]);
 		Assert.Equal($"{Character}:hu_tao", tags["genshin/hutao"]);
@@ -69,27 +78,52 @@ public sealed class FolderReviewerTests
 	[Fact]
 	public void A_folder_named_after_its_siblings_joined_by_any_joiner_suggests_each_of_their_tags()
 	{
-		var tags = Tags(Plan(
+		var tags = Tags(Review(
 			[Series, Character],
 			true,
-			["genshin", "genshin/hutao", "genshin/zhongli", "genshin/raiden", "genshin/hutao_zhongli", "genshin/Raiden & Hutao", "genshin/long hair"]));
+			[
+				"genshin", "genshin/hutao", "genshin/zhongli", "genshin/raiden", "genshin/yae", "genshin/ayaka",
+				"genshin/hutao_zhongli", "genshin/Raiden & Hutao", "genshin/raiden and yae", "genshin/yae + ayaka", "genshin/ayaka, zhongli",
+				"genshin/long hair",
+			]));
 
 		Assert.Equal($"{Character}:hu_tao new {Character}:zhongli", tags["genshin/hutao_zhongli"]);
 		Assert.Equal($"new {Character}:raiden {Character}:hu_tao", tags["genshin/Raiden & Hutao"]);
+		Assert.Equal($"new {Character}:raiden new {Character}:yae", tags["genshin/raiden and yae"]);
+		Assert.Equal($"new {Character}:yae new {Character}:ayaka", tags["genshin/yae + ayaka"]);
+		Assert.Equal($"new {Character}:ayaka new {Character}:zhongli", tags["genshin/ayaka, zhongli"]);
 		Assert.Equal($"new {Character}:long_hair", tags["genshin/long hair"]);
 	}
 
 	[Fact]
-	public void A_repeated_name_at_a_nested_level_starts_as_different_in_each_and_is_qualified_and_any_other_as_the_same_everywhere()
+	public void A_joined_name_whose_part_is_itself_joined_gets_that_parts_tags_though_it_comes_first()
 	{
-		string[] folders = ["blue archive", "blue archive/mari", "blue archive/_lewd", "evangelion", "evangelion/mari", "genshin", "genshin/hutao", "genshin/hutao/_lewd"];
+		var tags = Tags(Review([Series, Character], true, ["genshin", "genshin/ayaka", "genshin/ayaka_hutao_zhongli", "genshin/hutao", "genshin/hutao_zhongli", "genshin/zhongli"]));
 
-		var review = Plan([Series, Character], true, folders);
+		Assert.Equal($"new {Character}:ayaka {Character}:hu_tao new {Character}:zhongli", tags["genshin/ayaka_hutao_zhongli"]);
+	}
+
+	[Fact]
+	public void Sibling_folders_whose_names_are_alike_are_both_reviewed_rather_than_failing_the_review()
+	{
+		var tags = Tags(Review([Series, Character], true, ["Genshin", "genshin", "genshin/hu tao", "genshin/hu_tao"]));
+
+		Assert.Equal($"new {Series}:genshin", tags["Genshin"]);
+		Assert.Equal(tags["genshin/hu tao"], tags["genshin/hu_tao"]);
+	}
+
+	[Fact]
+	public void A_repeated_name_at_a_nested_level_starts_as_different_in_each_and_is_qualified_with_its_parents_tag_and_any_other_as_the_same_everywhere()
+	{
+		string[] folders = ["blue archive", "blue archive/mari", "blue archive/_lewd", "evangelion", "evangelion/mari", "genshin", "genshin/hutao", "genshin/hutao/_lewd", "genshin/raiden", "genshin/raiden/_lewd", "hsr", "hsr/robin", "one piece", "one piece/robin"];
+
+		var review = Review([Series, Character], true, folders);
 		var names = review.Names.ToDictionary(n => n.Key);
 		var tags = Tags(review);
-		var same = Tags(Plan([Series, Character], true, folders, new() { ["mari"] = new NameDecision(true, null) }));
+		var same = Tags(Review([Series, Character], true, folders, new() { ["mari"] = new NameDecision(true, null) }));
+		var corrected = Tags(Review([Series, Character], true, folders, corrections: new() { ["hsr"] = Typed("honkai_star_rail") }));
 
-		Assert.Equal(["_lewd", "mari"], review.Names.Select(n => n.Key));
+		Assert.Equal(["_lewd", "mari", "robin"], review.Names.Select(n => n.Key));
 		Assert.False(names["mari"].Same);
 		Assert.True(names["_lewd"].Same);
 		Assert.Equal($"new {Character}:mari_(blue_archive)", tags["blue archive/mari"]);
@@ -97,27 +131,90 @@ public sealed class FolderReviewerTests
 		Assert.Equal($"new {General}:lewd", tags["genshin/hutao/_lewd"]);
 		Assert.Equal(FolderOrigin.Name, review.Folders.Single(f => f.Path == "blue archive/_lewd").Origin);
 		Assert.Equal($"new {Character}:mari", same["evangelion/mari"]);
+		Assert.Equal($"new {Character}:robin_(honkai_star_rail)", corrected["hsr/robin"]);
+	}
+
+	[Fact]
+	public void A_name_starts_as_the_same_everywhere_in_four_folders_or_more_or_when_the_levels_stand_on_their_own()
+	{
+		string[] four = ["a", "a/mari", "b", "b/mari", "c", "c/mari", "d", "d/mari"];
+
+		Assert.True(Review([Series, Character], true, four).Names.Single().Same);
+		Assert.False(Review([Series, Character], true, four[..6]).Names.Single().Same);
+		Assert.True(Review([Series, Character], false, four[..6]).Names.Single().Same);
+	}
+
+	[Fact]
+	public void A_name_the_same_everywhere_suggests_its_tag_in_the_category_of_the_level_most_of_its_folders_are_at()
+	{
+		var review = Review([Series, Character], true, ["frieren", "frieren/fern", "frieren/frieren", "_lewd", "genshin", "genshin/_lewd", "genshin/hutao", "genshin/hutao/_lewd", "genshin/raiden", "genshin/raiden/_lewd"]);
+		var tags = Tags(review);
+
+		Assert.Equal($"new {Series}:frieren", tags["frieren"]);
+		Assert.Equal($"new {Character}:fern", tags["frieren/fern"]);
+		Assert.Equal($"new {General}:lewd", tags["genshin/_lewd"]);
 	}
 
 	[Fact]
 	public void A_name_decided_once_gives_every_folder_with_it_and_a_correction_wins_over_it()
 	{
-		var lewd = new FolderGives([], RatingSet.Questionable | RatingSet.Explicit, false);
-		var explicitOnly = new FolderGives([], RatingSet.Explicit, false);
-		var toSort = new FolderGives([], RatingSet.None, true);
+		var lewd = new ChosenGives([], RatingSet.Questionable | RatingSet.Explicit, false);
+		var explicitOnly = new ChosenGives([], RatingSet.Explicit, false);
+		var toSort = new ChosenGives([], RatingSet.None, true);
 
-		var review = Plan(
+		var review = Review(
 			[Series, Character],
 			true,
 			["_tosort", "_tosort/8_30_26_batch", "genshin", "genshin/_tosort", "genshin/hutao", "genshin/hutao/_lewd", "minah", "minah/_lewd"],
 			new() { ["_lewd"] = new NameDecision(true, lewd), ["_tosort"] = new NameDecision(true, toSort) },
 			new() { ["minah/_lewd"] = explicitOnly });
 		var folders = review.Folders.ToDictionary(f => f.Path);
+		var tags = Tags(review);
 
 		Assert.True(folders[LibraryFolders.Root].Gives.Inbox);
-		Assert.Equal(lewd, folders["genshin/hutao/_lewd"].Gives);
-		Assert.Equal((explicitOnly, FolderOrigin.Corrected), (folders["minah/_lewd"].Gives, folders["minah/_lewd"].Origin));
-		Assert.True(folders["genshin/_tosort"].Gives.Inbox);
-		Assert.Equal((FolderGives.Nothing, FolderOrigin.InInbox), (folders["_tosort/8_30_26_batch"].Gives, folders["_tosort/8_30_26_batch"].Origin));
+		Assert.Equal("rated Questionable, Explicit", tags["genshin/hutao/_lewd"]);
+		Assert.Equal(("rated Explicit", FolderOrigin.Corrected), (tags["minah/_lewd"], folders["minah/_lewd"].Origin));
+		Assert.Equal("inbox", tags["genshin/_tosort"]);
+		Assert.Equal(("", FolderOrigin.InInbox), (tags["_tosort/8_30_26_batch"], folders["_tosort/8_30_26_batch"].Origin));
+	}
+
+	[Fact]
+	public void Folders_inside_an_inbox_folder_suggest_nothing_even_with_a_repeated_name_until_the_name_is_decided()
+	{
+		string[] folders = ["_tosort", "_tosort/batch", "genshin", "genshin/_tosort", "genshin/_tosort/batch"];
+		var toSort = new NameDecision(true, new ChosenGives([], RatingSet.None, true));
+		var batch = new NameDecision(true, new ChosenGives([new TypedTag("batch", General)], RatingSet.None, false));
+
+		var undecided = Tags(Review([Series, Character], true, folders, new() { ["_tosort"] = toSort }));
+		var decided = Tags(Review([Series, Character], true, folders, new() { ["_tosort"] = toSort, ["batch"] = batch }));
+
+		Assert.Equal("", undecided["_tosort/batch"]);
+		Assert.Equal("", undecided["genshin/_tosort/batch"]);
+		Assert.Equal($"new {General}:batch", decided["genshin/_tosort/batch"]);
+	}
+
+	[Fact]
+	public void A_corrected_folder_changes_what_the_folders_inside_it_suggest_and_a_tag_typed_without_a_category_takes_the_folders()
+	{
+		string[] folders = ["hsr", "hsr/robin", "2023", "2023/kyoto"];
+
+		var tags = Tags(Review(
+			[Series, Character],
+			true,
+			folders,
+			corrections: new() { ["hsr"] = Typed("honkai_star_rail"), ["2023"] = new ChosenGives([new TypedTag("year_2023", General)], RatingSet.None, false) }));
+
+		Assert.Equal($"new {Series}:honkai_star_rail", tags["hsr"]);
+		Assert.Equal($"new {Character}:robin", tags["hsr/robin"]);
+		Assert.Equal($"new {General}:kyoto", tags["2023/kyoto"]);
+	}
+
+	[Fact]
+	public void A_new_tag_suggested_in_two_categories_is_one_tag_in_the_first()
+	{
+		var tags = Tags(Review([Series, Character], true, ["2023", "2023/_supra", "toyota", "toyota/supra"]));
+
+		Assert.Equal($"new {General}:supra", tags["2023/_supra"]);
+		Assert.Equal($"new {General}:supra", tags["toyota/supra"]);
 	}
 }

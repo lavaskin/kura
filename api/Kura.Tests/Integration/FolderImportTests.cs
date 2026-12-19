@@ -109,8 +109,11 @@ public sealed class FolderImportTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "genshin/zhongli/zhongli.png", 7);
 		await kura.ImagesWhen(library.Id, list => list.Count == 7, "the new folder's file indexed");
 		await kura.Import(library.Id, choices);
+		var imported = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
 
-		Assert.Equal(["genshin", "zhongli"], (await kura.Details(library.Id, (await kura.Images(library.Id)).Single(i => i.FileName == "zhongli.png").Id)).Tags.Select(t => t.Name));
+		Assert.Equal(["genshin", "zhongli"], (await kura.Details(library.Id, imported["zhongli.png"].Id)).Tags.Select(t => t.Name));
+		Assert.False(imported["also-later.png"].Archived);
+		Assert.Empty((await kura.Details(library.Id, imported["also-later.png"].Id)).Tags);
 		Assert.Equal(
 			[("genshin", TagSource.Folder), ("hutao", TagSource.Folder), ("twin_tails", TagSource.Hand)],
 			(await kura.Details(library.Id, images["a.png"])).Tags.Select(t => (t.Name, t.Source!.Value)));
@@ -118,7 +121,7 @@ public sealed class FolderImportTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task An_import_with_ratings_in_a_library_with_them_off_or_a_folder_that_isnt_there_is_refused_and_the_levels_chosen_are_kept()
+	public async Task An_import_with_a_choice_kura_cant_use_is_refused_saying_which_and_the_levels_chosen_are_kept()
 	{
 		TestMedia.Image(LibraryFolder, "toyota/supra/a.png", 1);
 		var kura = Start();
@@ -126,22 +129,35 @@ public sealed class FolderImportTests : LibraryFolderTest
 		await kura.Indexed(library.Id, 1);
 		var categories = await kura.CategoryIds(library.Id);
 
+		async Task<string> Refused(ImportRequest request, HttpStatusCode status = HttpStatusCode.BadRequest) =>
+			await KuraApp.Refused(await kura.PostImport(library.Id, request), status);
+
 		Assert.Equal(
 			"Couldn't import the folders: there's no folder nissan in this library.",
-			await KuraApp.Refused(await kura.PostImport(library.Id, new ImportRequest(null, null, null, [new ImportFolderRequest("nissan", Inbox)], false)), HttpStatusCode.BadRequest));
+			await Refused(new ImportRequest(null, null, null, [new ImportFolderRequest("nissan", Inbox)], false)));
 		Assert.Equal(
-			"Couldn't review the folders: toyota's ratings are general, sensitive, questionable or explicit.",
+			"Couldn't review the folders: toyota can only be rated general, sensitive, questionable or explicit.",
 			await KuraApp.Refused(
 				await kura.PostReview(library.Id, new ImportRequest(null, null, null, [new ImportFolderRequest("toyota", new FolderGivesRequest([], [Rating.Unrated], false))], false)),
 				HttpStatusCode.BadRequest));
+		Assert.Equal(
+			"Couldn't import the folders: a category can only be one folder level.",
+			await Refused(new ImportRequest([categories["series"], categories["series"]], null, null, null, false)));
+		Assert.Equal(
+			"Couldn't import the folders: there's no such category in this library.",
+			await Refused(new ImportRequest([999], null, null, null, false)));
+		Assert.Equal(
+			"Couldn't import the folders: there's no such category in this library.",
+			await Refused(new ImportRequest(null, null, null, [new ImportFolderRequest("toyota", new FolderGivesRequest([new TypedTagRequest("toyota", 999)], [], false))], false)));
+		Assert.Equal(
+			"Couldn't import the folders: a tag's name can't start with -, which searches use.",
+			await Refused(new ImportRequest(null, null, null, [new ImportFolderRequest("toyota", new FolderGivesRequest([new TypedTagRequest("-toyota", null)], [], false))], false)));
 
 		await KuraApp.Succeeded<LibraryResponse>(await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false), KuraApp.Json));
 
 		Assert.Equal(
 			"Couldn't import the folders: ratings are off in this library. Turn them on in its settings.",
-			await KuraApp.Refused(
-				await kura.PostImport(library.Id, new ImportRequest(null, null, [new ImportNameRequest("supra", true, Lewd)], null, false)),
-				HttpStatusCode.Conflict));
+			await Refused(new ImportRequest(null, null, [new ImportNameRequest("supra", true, Lewd)], null, false), HttpStatusCode.Conflict));
 
 		await kura.Import(library.Id, new ImportRequest([categories["general"]], false, null, null, false));
 		var review = await kura.Review(library.Id);
@@ -173,5 +189,54 @@ public sealed class FolderImportTests : LibraryFolderTest
 		Assert.True(images.Values.All(i => i.Archived));
 		Assert.Equal(["genshin", "hutao"], (await kura.Details(library.Id, images["a.png"].Id)).Tags.Select(t => t.Name));
 		Assert.Equal(["genshin", "raiden"], (await kura.Details(library.Id, images["b.png"].Id)).Tags.Select(t => t.Name));
+	}
+
+	[Fact]
+	public async Task A_new_file_gets_nothing_from_fewer_than_three_neighbours_or_when_its_loose_in_the_librarys_own_folder()
+	{
+		TestMedia.Image(LibraryFolder, "genshin/raiden/a.png", 1);
+		TestMedia.Image(LibraryFolder, "genshin/raiden/b.png", 2);
+		foreach (var (file, seed) in new[] { ("x.png", 3), ("y.png", 4), ("z.png", 5) })
+		{
+			TestMedia.Image(LibraryFolder, file, seed);
+		}
+
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 5);
+		var everything = new FolderGivesRequest([new TypedTagRequest("anime", null)], [], false);
+		await kura.Import(library.Id, new ImportRequest(null, null, null, [new ImportFolderRequest("", everything)], false));
+
+		TestMedia.Image(LibraryFolder, "genshin/raiden/c.png", 6);
+		TestMedia.Image(LibraryFolder, "w.png", 7);
+		var later = (await kura.ImagesWhen(library.Id, list => list.Count == 7, "the new files indexed")).ToDictionary(i => i.FileName);
+
+		Assert.Equal(["genshin", "raiden", "anime"], (await kura.Details(library.Id, later["a.png"].Id)).Tags.Select(t => t.Name));
+		Assert.True(later["x.png"].Archived);
+		Assert.Empty((await kura.Details(library.Id, later["c.png"].Id)).Tags);
+		Assert.Empty((await kura.Details(library.Id, later["w.png"].Id)).Tags);
+		Assert.False(later["c.png"].Archived || later["w.png"].Archived);
+	}
+
+	[Fact]
+	public async Task Resolving_a_typed_tag_says_what_it_would_tag_with_and_only_a_category_typed_before_a_new_one()
+	{
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		var categories = await kura.CategoryIds(library.Id);
+		var image = (await kura.Images(library.Id)).Single();
+		var tagged = await kura.Tag(library.Id, image.Id, "character:hu_tao");
+		Assert.True((await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags/{tagged.TagId}/aliases", new AddAliasRequest("hutao"), KuraApp.Json)).IsSuccessStatusCode);
+
+		async Task<TypedTagResponse> Resolve(string name) => await KuraApp.Succeeded<TypedTagResponse>(await kura.GetResolve(library.Id, name));
+
+		Assert.Equal(new TypedTagResponse(tagged.TagId, "hu_tao", categories["character"]), await Resolve("hutao"));
+		Assert.Equal(new TypedTagResponse(null, "genshin_impact", categories["series"]), await Resolve("series:Genshin Impact"));
+		Assert.Equal(new TypedTagResponse(null, "honkai_star_rail", null), await Resolve("honkai_star_rail"));
+		Assert.Equal(
+			"Couldn't add the tag: a tag's name can't start with -, which searches use.",
+			await KuraApp.Refused(await kura.GetResolve(library.Id, "-hsr"), HttpStatusCode.BadRequest));
 	}
 }

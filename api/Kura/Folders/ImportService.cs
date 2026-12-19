@@ -13,18 +13,20 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 	public async Task<ImportReviewResponse> ReviewAsync(string libraryId, ImportRequest request, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		var onDisk = OnDisk(library);
 		await using var db = library.OpenDb();
-		var reviewed = await ReviewFoldersAsync(library, db, request, "Couldn't review the folders", cancellation);
+		var (review, choices) = await ReviewFoldersAsync(db, onDisk, request, "Couldn't review the folders", cancellation);
+		var files = FilesIn(onDisk);
 		return new ImportReviewResponse(
-			reviewed.Choices.Levels,
-			reviewed.Choices.Nested,
-			[.. reviewed.Review.Names.Select(n => new ImportNameResponse(n.Name, n.Folders, n.Same, Respond(n.Gives)))],
+			choices.Levels,
+			choices.Nested,
+			[.. review.Names.Select(n => new ImportNameResponse(n.Name, n.Folders, n.Same, Respond(n.Gives)))],
 			[
-				.. reviewed.Review.Folders.Select(f => new ImportFolderResponse(
+				.. review.Folders.Select(f => new ImportFolderResponse(
 					f.Path,
 					f.Path == LibraryFolders.Root ? library.Entry.Name : LibraryFolders.NameOf(f.Path),
 					LibraryFolders.DepthOf(f.Path),
-					reviewed.Files.GetValueOrDefault(f.Path),
+					files.GetValueOrDefault(f.Path),
 					Respond(f.Gives),
 					f.Origin)),
 			]);
@@ -32,56 +34,38 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 
 	public async Task ImportAsync(string libraryId, ImportRequest request, CancellationToken cancellation)
 	{
-		const string Refusal = "Couldn't import the folders";
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		var onDisk = OnDisk(library);
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-		var reviewed = await ReviewFoldersAsync(library, db, request, Refusal, cancellation);
-		var levels = reviewed.Choices.Levels;
+		var (review, choices) = await ReviewFoldersAsync(db, onDisk, request, "Couldn't import the folders", cancellation);
 		foreach (var category in await db.Categories.ToListAsync(cancellation))
 		{
-			int level = levels.ToList().IndexOf(category.CategoryId);
+			int level = choices.Levels.ToList().IndexOf(category.CategoryId);
 			category.FolderLevel = level < 0 ? null : level + 1;
 		}
 
-		(await db.Settings.SingleAsync(cancellation)).NestedLevels = reviewed.Choices.Nested;
-		var tags = new LibraryTags(db, time);
-		var made = new Dictionary<string, Tag>(StringComparer.Ordinal);
-		var folders = new List<(string Path, List<Tag> Tags, FolderGives Gives)>();
-		foreach (var folder in reviewed.Review.Folders)
+		(await db.Settings.SingleAsync(cancellation)).NestedLevels = choices.Nested;
+		var tags = await MakeTagsAsync(db, review, cancellation);
+		if (request.Implications && choices.Nested)
 		{
-			var given = new List<Tag>();
-			foreach (var tag in folder.Gives.Tags)
-			{
-				if (!made.TryGetValue(tag.Name, out var found))
-				{
-					found = await tags.FindOrCreateAsync(tag.Name, tag.CategoryId, Refusal, cancellation);
-					made[tag.Name] = found;
-				}
-
-				given.Add(found);
-			}
-
-			folders.Add((folder.Path, given, folder.Gives));
-		}
-
-		if (request.Implications && reviewed.Choices.Nested)
-		{
-			await ImplyAsync(db, tags, levels, folders.ToDictionary(f => f.Path, f => f.Tags, StringComparer.Ordinal), cancellation);
+			await ImplyAsync(db, choices.Levels, review, tags, cancellation);
 		}
 
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
-		library.Import(new ImportPlan(folders.Select(f => new PlannedFolder(
+		library.Import(new ImportPlan(review.Folders.Select(f => new PlannedFolder(
 			f.Path,
-			f.Tags.Select(t => t.TagId).ToHashSet(),
+			f.Gives.Tags.Select(t => tags[t.Name].TagId).ToHashSet(),
 			f.Gives.Ratings,
 			f.Gives.Inbox))));
 	}
 
-	private async Task<Reviewed> ReviewFoldersAsync(Library library, LibraryDb db, ImportRequest request, string refusal, CancellationToken cancellation)
+	private static Dictionary<string, int> OnDisk(Library library) =>
+		Directory.Exists(library.Root) ? FolderScan.Folders(library.Root) : new() { [LibraryFolders.Root] = 0 };
+
+	private static Dictionary<string, int> FilesIn(Dictionary<string, int> onDisk)
 	{
-		var onDisk = Directory.Exists(library.Root) ? FolderScan.Folders(library.Root) : new() { [LibraryFolders.Root] = 0 };
 		var files = new Dictionary<string, int>(StringComparer.Ordinal);
 		foreach (var (folder, count) in onDisk)
 		{
@@ -91,6 +75,16 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 			}
 		}
 
+		return files;
+	}
+
+	private static async Task<(Review Review, ImportChoices Choices)> ReviewFoldersAsync(
+		LibraryDb db,
+		Dictionary<string, int> onDisk,
+		ImportRequest request,
+		string refusal,
+		CancellationToken cancellation)
+	{
 		var settings = await db.Settings.AsNoTracking().SingleAsync(cancellation);
 		var categories = await db.Categories.AsNoTracking().ToListAsync(cancellation);
 		var levels = request.Levels is { } chosen
@@ -100,13 +94,12 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 		var existing = await ExistingAsync(db, cancellation);
 		var known = categories.Select(c => c.CategoryId).ToHashSet();
 
-		FolderGives Chosen(FolderGivesRequest? gives, string whose)
+		ChosenGives Chosen(FolderGivesRequest? gives, string subject)
 		{
-			string why = $"{refusal}: {whose}";
 			var ratings = gives?.Ratings ?? [];
 			if (ratings.Contains(Rating.Unrated))
 			{
-				throw RefusedException.BadRequest($"{why}'s ratings are general, sensitive, questionable or explicit.");
+				throw RefusedException.BadRequest($"{refusal}: {subject} can only be rated general, sensitive, questionable or explicit.");
 			}
 
 			if (ratings.Count > 0 && !settings.Ratings)
@@ -114,35 +107,33 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 				throw RefusedException.Conflict($"{refusal}: ratings are off in this library. Turn them on in its settings.");
 			}
 
-			var tags = new List<PlannedTag>();
+			var tags = new List<TypedTag>();
 			foreach (var tag in gives?.Tags ?? [])
 			{
-				var (name, category) = names.Read(tag.Name, why);
+				var typed = names.Read(tag.Name, refusal);
 				if (tag.CategoryId is { } id && !known.Contains(id))
 				{
-					throw RefusedException.BadRequest($"{why}: there's no such category in this library.");
+					throw RefusedException.BadRequest($"{refusal}: there's no such category in this library.");
 				}
 
-				var planned = existing.GetValueOrDefault(name) ?? new PlannedTag(null, name, category ?? tag.CategoryId ?? settings.DefaultCategoryId);
-				if (tags.All(other => other.Name != planned.Name))
-				{
-					tags.Add(planned);
-				}
+				tags.Add(typed with { CategoryId = typed.CategoryId ?? tag.CategoryId });
 			}
 
-			return new FolderGives(tags, Ratings.SetOf(ratings), gives?.Inbox ?? false);
+			return new ChosenGives(tags, Ratings.SetOf(ratings), gives?.Inbox ?? false);
 		}
 
 		var decisions = new Dictionary<string, NameDecision>(StringComparer.Ordinal);
-		foreach (var name in request.Names ?? [])
+		foreach (var name in (request.Names ?? []).Where(name => name.Name is not null))
 		{
-			decisions[FolderReviewer.KeyOf(name.Name ?? "")] = new NameDecision(name.Same, name.Gives is null ? null : Chosen(name.Gives, $"the folders named {name.Name}"));
+			decisions[FolderReviewer.KeyOf(name.Name!)] = new NameDecision(
+				name.Same,
+				name.Gives is null ? null : Chosen(name.Gives, $"every folder named {name.Name}"));
 		}
 
-		var corrections = new Dictionary<string, FolderGives>(StringComparer.Ordinal);
+		var corrections = new Dictionary<string, ChosenGives>(StringComparer.Ordinal);
 		foreach (var folder in request.Folders ?? [])
 		{
-			string path = (folder.Path ?? "").Trim().Trim('/');
+			string path = (folder.Path ?? "").Trim('/');
 			if (!onDisk.ContainsKey(path))
 			{
 				throw RefusedException.BadRequest($"{refusal}: there's no folder {path} in this library.");
@@ -153,8 +144,7 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 
 		var choices = new ImportChoices(levels, request.Nested ?? settings.NestedLevels, decisions, corrections);
 		var reviewer = new FolderReviewer(settings.DefaultCategoryId, name => existing.GetValueOrDefault(name), name => names.WhyNot(name) is null);
-		var review = reviewer.Review([.. onDisk.Keys.Order(TreeOrder.Instance)], choices);
-		return new Reviewed(review, choices, files);
+		return (reviewer.Review([.. onDisk.Keys.Order(TreeOrder.Instance)], choices), choices);
 	}
 
 	private static List<int> Levels(IReadOnlyList<int> chosen, List<Category> categories, string refusal)
@@ -172,14 +162,31 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 		return [.. chosen];
 	}
 
-	private static async Task ImplyAsync(
+	private async Task<Dictionary<string, Tag>> MakeTagsAsync(LibraryDb db, Review review, CancellationToken cancellation)
+	{
+		var planned = review.Folders.Select(f => f.Gives)
+			.Concat(review.Names.Where(n => n.Decided && n.Same).Select(n => n.Gives))
+			.SelectMany(gives => gives.Tags)
+			.DistinctBy(tag => tag.Name)
+			.ToList();
+		var ids = planned.Where(t => t.Id is not null).Select(t => t.Id!.Value).ToList();
+		var found = await db.Tags.Where(t => ids.Contains(t.TagId)).ToDictionaryAsync(t => t.TagId, cancellation);
+		var library = new LibraryTags(db, time);
+		var tags = planned.ToDictionary(t => t.Name, t => t.Id is { } id ? found[id] : library.Add(t.Name, t.CategoryId), StringComparer.Ordinal);
+		await db.SaveChangesAsync(cancellation);
+		return tags;
+	}
+
+	private async Task ImplyAsync(
 		LibraryDb db,
-		LibraryTags tags,
 		IReadOnlyList<int> levels,
-		Dictionary<string, List<Tag>> folders,
+		Review review,
+		Dictionary<string, Tag> tags,
 		CancellationToken cancellation)
 	{
-		var graph = await tags.GraphAsync(cancellation);
+		var library = new LibraryTags(db, time);
+		var graph = await library.GraphAsync(cancellation);
+		var folders = review.Folders.ToDictionary(f => f.Path, f => f.Gives.Tags.Select(t => tags[t.Name]).ToList(), StringComparer.Ordinal);
 		var added = new List<Implication>();
 		foreach (var (path, given) in folders)
 		{
@@ -208,10 +215,10 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 			return;
 		}
 
-		var affected = await tags.ImagesGivenAsync([.. added.SelectMany(i => graph.AndImplying(i.Tag)).Distinct()], cancellation);
+		var affected = await library.ImagesGivenAsync([.. added.SelectMany(i => graph.AndImplying(i.Tag)).Distinct()], cancellation);
 		db.TagImplications.AddRange(added.Select(i => new TagImplication { TagId = i.Tag, ImpliedTagId = i.Implies }));
 		await db.SaveChangesAsync(cancellation);
-		await tags.RecomputeImpliedAsync(graph, affected, cancellation);
+		await library.RecomputeImpliedAsync(graph, affected, cancellation);
 	}
 
 	private static async Task<Dictionary<string, PlannedTag>> ExistingAsync(LibraryDb db, CancellationToken cancellation)
@@ -229,8 +236,6 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 
 	private static FolderGivesResponse Respond(FolderGives gives) =>
 		new([.. gives.Tags.Select(t => new TypedTagResponse(t.Id, t.Name, t.CategoryId))], Ratings.Listed(gives.Ratings), gives.Inbox);
-
-	private sealed record Reviewed(Review Review, ImportChoices Choices, Dictionary<string, int> Files);
 
 	private sealed class TreeOrder : IComparer<string>
 	{

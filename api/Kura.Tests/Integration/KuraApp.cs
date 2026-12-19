@@ -146,6 +146,9 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<Dictionary<string, int>> CategoryIds(string libraryId) =>
 		(await Categories(libraryId)).ToDictionary(c => c.Name, c => c.Id);
 
+	public Task<HttpResponseMessage> GetResolve(string libraryId, string name) =>
+		Client.GetAsync($"/api/libraries/{libraryId}/tags/resolve?name={Uri.EscapeDataString(name)}");
+
 	public Task<HttpResponseMessage> PostReview(string libraryId, ImportRequest request) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/import/review", request, Json);
 
