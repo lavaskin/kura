@@ -14,13 +14,11 @@ import {
 } from '@angular/core';
 import { TagCompletion } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
-import { TagsService } from '@app/services/tags.service';
+import { injectTagCompletions } from '@app/shared/tag-completions';
 import { categoryWords } from '@app/shared/tags';
 import { BrnAutocomplete } from '@spartan-ng/brain/autocomplete';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-
-const COMPLETE_AFTER_MS = 100;
 
 @Component({
 	selector: 'kura-tag-field',
@@ -37,15 +35,18 @@ export class TagField {
 	readonly undo = output<void>();
 	readonly left = output<void>();
 
-	private readonly tags = inject(TagsService);
 	private readonly categoriesService = inject(CategoriesService);
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	private readonly autocomplete = viewChild(BrnAutocomplete);
 	protected readonly categories = computed(() => this.categoriesService.of(this.libraryId()));
 
 	protected readonly text = signal('');
-	protected readonly completions = signal<TagCompletion[]>([]);
-	protected readonly loading = signal(false);
+	private readonly completer = injectTagCompletions(() => {
+		const typed = this.text().trim();
+		return typed ? { libraryId: this.libraryId(), typed, wordStart: 0 } : null;
+	});
+	protected readonly completions = this.completer.tags;
+	protected readonly loading = this.completer.loading;
 	protected readonly nameOf = (completion: TagCompletion): string => completion.name;
 	protected readonly hint = computed(() => {
 		const categories = this.categories();
@@ -57,31 +58,8 @@ export class TagField {
 	});
 
 	constructor() {
-		effect((onCleanup) => {
-			const typed = this.text().trim();
-			const libraryId = this.libraryId();
-			if (!typed) {
-				this.completions.set([]);
-				this.loading.set(false);
-				untracked(() => this.autocomplete()?.close());
-				return;
-			}
-			let cancelled = false;
-			this.loading.set(untracked(this.completions).length === 0);
-			const timer = setTimeout(async () => {
-				try {
-					const found = await this.tags.autocomplete(libraryId, typed);
-					if (!cancelled) this.completions.set(found);
-				} catch {
-					if (!cancelled) this.completions.set([]);
-				} finally {
-					if (!cancelled) this.loading.set(false);
-				}
-			}, COMPLETE_AFTER_MS);
-			onCleanup(() => {
-				cancelled = true;
-				clearTimeout(timer);
-			});
+		effect(() => {
+			if (this.text().trim() === '') untracked(() => this.autocomplete()?.close());
 		});
 	}
 
@@ -114,7 +92,7 @@ export class TagField {
 		this.autocomplete()?.resetValue();
 		const input = this.host.querySelector('input');
 		if (input) input.value = '';
-		this.completions.set([]);
+		this.completer.clear();
 		this.added.emit(name);
 	}
 }

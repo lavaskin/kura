@@ -10,7 +10,6 @@ import {
 	Injector,
 	input,
 	linkedSignal,
-	signal,
 	untracked,
 	viewChild,
 } from '@angular/core';
@@ -18,16 +17,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TagCompletion } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { RecentSearchesService } from '@app/services/recent-searches.service';
-import { TagsService } from '@app/services/tags.service';
 import { BrowseQuery, browseQueryParams, DEFAULT_QUERY, newSeed, orderOf } from '@app/shared/browse-query';
 import { isTerm, replaceWord, searchOrder, searchTermFor, termCompletions, termHint, wordAt } from '@app/shared/search';
+import { injectTagCompletions } from '@app/shared/tag-completions';
 import { BrnAutocomplete } from '@spartan-ng/brain/autocomplete';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { ImageList } from './image-list';
-
-const COMPLETE_AFTER_MS = 100;
 
 interface Suggestion {
 	id: string;
@@ -51,7 +48,6 @@ export class SearchBox {
 	readonly libraryId = input.required<string>();
 
 	protected readonly list = inject(ImageList);
-	private readonly tags = inject(TagsService);
 	private readonly categoriesService = inject(CategoriesService);
 	private readonly recentSearches = inject(RecentSearchesService);
 	private readonly router = inject(Router);
@@ -64,14 +60,19 @@ export class SearchBox {
 	protected readonly text = linkedSignal(this.searched);
 	private readonly caret = linkedSignal(() => this.text().length);
 	private readonly word = computed(() => wordAt(this.text(), this.caret()));
-	private readonly completed = signal<{ start: number; tags: TagCompletion[] }>({ start: 0, tags: [] });
 	private readonly ratings = computed(() => this.list.library()?.ratings === true);
 	private readonly recent = computed(() => this.recentSearches.of(this.libraryId())());
 	private picked = false;
 
 	protected readonly categories = computed(() => this.categoriesService.of(this.libraryId()));
-	protected readonly loading = signal(false);
 	protected readonly showingRecent = computed(() => this.text().trim() === '');
+	private readonly completer = injectTagCompletions(() => {
+		const word = this.word();
+		return this.showingRecent() || word.word === '' || isTerm(word.word) || word.word.includes('*')
+			? null
+			: { libraryId: this.libraryId(), typed: word.word, wordStart: word.start };
+	});
+	protected readonly loading = this.completer.loading;
 	protected readonly suggestions = computed<Suggestion[]>(() => {
 		const text = this.text();
 		if (this.showingRecent()) {
@@ -96,7 +97,7 @@ export class SearchBox {
 			runs: false,
 			continues: !term.finished,
 		}));
-		const tags = this.usableTags().map((tag) => ({
+		const tags = this.completer.tags().map((tag) => ({
 			id: `tag ${tag.id}`,
 			text: tag.name,
 			label: null,
@@ -115,31 +116,6 @@ export class SearchBox {
 	protected readonly suggestionText = (suggestion: Suggestion): string => suggestion.result;
 
 	constructor() {
-		effect((onCleanup) => {
-			const word = this.word();
-			const libraryId = this.libraryId();
-			if (this.showingRecent() || word.word === '' || isTerm(word.word) || word.word.includes('*')) {
-				this.completed.set({ start: word.start, tags: [] });
-				this.loading.set(false);
-				return;
-			}
-			let cancelled = false;
-			this.loading.set(untracked(() => this.usableTags()).length === 0);
-			const timer = setTimeout(async () => {
-				try {
-					const tags = await this.tags.autocomplete(libraryId, word.word);
-					if (!cancelled) this.completed.set({ start: word.start, tags });
-				} catch {
-					if (!cancelled) this.completed.set({ start: word.start, tags: [] });
-				} finally {
-					if (!cancelled) this.loading.set(false);
-				}
-			}, COMPLETE_AFTER_MS);
-			onCleanup(() => {
-				cancelled = true;
-				clearTimeout(timer);
-			});
-		});
 		effect(() => {
 			if (this.suggestions().length === 0 && this.hint() === null && !this.loading()) untracked(() => this.autocomplete()?.close());
 		});
@@ -205,11 +181,6 @@ export class SearchBox {
 		const field = this.field();
 		if (field) field.value = this.searched();
 		field?.blur();
-	}
-
-	private usableTags(): TagCompletion[] {
-		const completed = this.completed();
-		return completed.start === this.word().start ? completed.tags : [];
 	}
 
 	private replaced(text: string, replacement: string, finished: boolean): { result: string; caret: number } {
