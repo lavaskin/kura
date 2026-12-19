@@ -105,6 +105,7 @@ Colour only where it means something.
   - `SelectionActions`: how many are selected ("2 files selected"), with the actions for them projected beside it. Every toolbar that acts on what's selected shows it while anything is, each action disabled when nothing selected is one it applies to.
   - `RemovableChip`: a bordered chip (`li[kura-removable-chip]`) with what's projected into it and an × that removes it, labelled with `[removeLabel]`. Every list of short things removed one at a time (a tag's aliases, a category's prefixes, a folder's tags in the import's review) uses it.
 - **Icons are Lucide,** through `@ng-icons/lucide`, provided by the component that shows them (`providers: [provideIcons({ … })]`). An icon next to text is `aria-hidden`.
+- **A grid tile's status marks are icons,** each in a secondary badge, with its words in a tooltip (`hlmTooltip`) and as its `aria-label`, so a small tile keeps its image in view and the tile's link still says them: archived (`lucideArchive`), deleted before (`lucideHistory`), and any mark added later, such as a set's or a duplicate's. A video's length and Animation keep their words, and the viewer's info panel, which has the room, says every mark in full.
 
 ## Focus
 
