@@ -53,6 +53,39 @@ test('tagging an image in the viewer: a new tag in a category, one completed as 
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toHaveCount(0);
 });
 
+test('Enter adds the tag typed, not a suggestion the mouse is over, even with the text selected by Shift+Home, nor one arrowed to before typing on (regression: Enter added a suggestion highlighted earlier, even once typing on had left no tags matching)', async ({ page, kura }) => {
+	const folder = await kura.folder('genshin');
+	await kura.image(folder, 'hu-tao.png', 'maroon', '300x200');
+	await kura.image(folder, 'raiden.png', 'purple', '200x200');
+	const libraryId = await addLibrary(page, folder, 2);
+	const images = await imageIds(page, libraryId);
+	expect((await page.request.post(`/api/libraries/${libraryId}/images/${images['raiden.png']}/tags`, { data: { name: 'hu_tao' } })).status()).toBe(200);
+	await page.goto(`/libraries/genshin/images/${images['hu-tao.png']}`);
+	const viewer = page.getByRole('dialog');
+	const field = viewer.getByRole('combobox', { name: 'Add a tag' });
+	const suggestion = page.getByRole('option', { name: /hu_tao/ });
+	await expect(viewer.getByRole('heading', { name: 'hu-tao.png' })).toBeVisible();
+	await page.keyboard.press('t');
+
+	await page.keyboard.type('hu');
+	await suggestion.hover();
+	await page.keyboard.press('Shift+Home');
+	await page.keyboard.press('Enter');
+
+	await expect(viewer.getByRole('link', { name: 'hu', exact: true })).toBeVisible();
+	await page.keyboard.type('hu');
+	await expect(suggestion).toBeVisible();
+	await page.getByRole('option').first().hover();
+	await page.keyboard.press('ArrowDown');
+	await expect(field).toHaveAttribute('aria-activedescendant', (await suggestion.getAttribute('id')) ?? '');
+	await page.keyboard.type('x');
+	await expect(page.getByText('No tags match')).toBeVisible();
+	await page.keyboard.press('Enter');
+
+	await expect(viewer.getByRole('link', { name: 'hux', exact: true })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toHaveCount(0);
+});
+
 test('on the tags page, an implication gives images the tag it implies, renaming onto another tag merges them, deleting takes a tag off its images, and a new tag goes in the category chosen', async ({ page, kura }) => {
 	const folder = await kura.folder('teyvat');
 	await kura.image(folder, 'first.png', 'maroon', '300x200');
