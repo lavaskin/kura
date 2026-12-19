@@ -114,7 +114,7 @@ Everything you can click or type in shows a focus ring when it's reached by the 
 - **Loading is placeholders** (`hlm-skeleton`, the size of what it stands in for), never a spinner or "Loading…".
 - **Nothing to show** is an `EmptyState`, saying what would be here and how to get it.
 - **A load that failed** is a `LoadError`.
-- **Work in the background** shows its progress as a count and a progress bar (`IndexingProgress`): "Indexing 1,234 of 5,000 files". The top bar shows it on every page, across every library that's indexing, and the libraries page shows each library's own beside it.
+- **Work in the background** shows its progress as a count and a progress bar (`BackgroundProgress`): "Indexing 1,234 of 5,000 files", "Importing from folders: 120 of 500 images". The top bar shows it on every page, across every library that's busy, and the libraries page shows each library's own beside it.
 
 ## Wording
 
@@ -130,6 +130,10 @@ Everything you can click or type in shows a focus ring when it's reached by the 
   | unreadable file | a file in the library kura couldn't read, so it has no image; kura reads it again whenever it changes | broken file, error |
   | ignore | keep an unreadable file as it is, without kura counting it as a problem, until it changes | dismiss, hide |
   | inbox | where new images land until they're sorted; the rest are archived | |
+  | import from folders | tagging a library's images, once, from the folders they're in, after reviewing what each folder gives | folder rules, sync |
+  | inbox folder | a folder whose images wait in the inbox when the folders are imported, like `_tosort` | |
+  | folder level | one of the categories a library's folders name, top level first: series, then character | |
+  | correct | change what a folder gives in the import's review from what was suggested | override, edit |
   | tag | a name an image is tagged with | label, keyword |
   | category | one of a library's kinds of tag (Danbooru's artist, series, character, general and meta to start with): the kind of thing a tag names | type (that's an image's picture, animation or video) |
   | prefix | what's typed before a tag's name, with a colon, to make it in a category: the category's name or another of its prefixes (`character:`, `char:`) | |
