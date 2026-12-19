@@ -89,6 +89,29 @@ public sealed class FolderImportTests : LibraryFolderTest
 	}
 
 	[Fact]
+	public async Task Importing_with_names_left_undecided_gives_their_folders_nothing_and_leaves_their_images_in_the_inbox_regression_an_undecided_tosort_archived_its_images_and_an_undecided_lewd_left_its_images_unrated()
+	{
+		TestMedia.Image(LibraryFolder, "genshin/hutao/hutao.png", 1);
+		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/lewd.png", 2);
+		TestMedia.Image(LibraryFolder, "genshin/raiden/_lewd/raiden-lewd.png", 3);
+		TestMedia.Image(LibraryFolder, "_tosort/unsorted.png", 4);
+		TestMedia.Image(LibraryFolder, "genshin/_tosort/genshin-unsorted.png", 5);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 5);
+
+		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
+		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
+
+		Assert.Equal(["hutao.png"], images.Values.Where(i => i.Archived).Select(i => i.FileName));
+		Assert.Equal((Rating.Unrated, Rating.Unrated), (images["lewd.png"].Rating, images["raiden-lewd.png"].Rating));
+		Assert.Equal(["genshin", "hutao"], (await kura.Details(library.Id, images["lewd.png"].Id)).Tags.Select(t => t.Name));
+		Assert.Empty((await kura.Details(library.Id, images["unsorted.png"].Id)).Tags);
+		Assert.Equal(["genshin"], (await kura.Details(library.Id, images["genshin-unsorted.png"].Id)).Tags.Select(t => t.Name));
+		Assert.DoesNotContain((await kura.Tags(library.Id)).Tags, t => t.Name is "tosort" or "lewd");
+	}
+
+	[Fact]
 	public async Task A_new_file_in_a_folder_whose_images_all_share_tags_gets_them_and_importing_again_starts_from_the_last_imports_choices_and_only_adds_tags()
 	{
 		foreach (var (file, seed) in new[] { ("a.png", 1), ("b.png", 2), ("c.png", 3) })
@@ -149,6 +172,12 @@ public sealed class FolderImportTests : LibraryFolderTest
 			"Couldn't import the folders: there's no folder nissan in this library.",
 			await Refused(new ImportRequest(null, null, null, [new ImportFolderRequest("nissan", Inbox)], false)));
 		Assert.Equal(
+			"The request couldn't be read (folders[0].path).",
+			await Refused(new ImportRequest(null, null, null, [new ImportFolderRequest(null, Inbox)], false)));
+		Assert.Equal(
+			"The request couldn't be read (names[0].name).",
+			await Refused(new ImportRequest(null, null, [new ImportNameRequest(null, true, Lewd)], null, false)));
+		Assert.Equal(
 			"Couldn't review the folders: toyota can only be rated general, sensitive, questionable or explicit.",
 			await KuraApp.Refused(
 				await kura.PostReview(library.Id, new ImportRequest(null, null, null, [new ImportFolderRequest("toyota", new FolderGivesRequest([], [Rating.Unrated], false))], false)),
@@ -202,6 +231,29 @@ public sealed class FolderImportTests : LibraryFolderTest
 		Assert.True(images.Values.All(i => i.Archived));
 		Assert.Equal(["genshin", "hutao"], (await kura.Details(library.Id, images["a.png"].Id)).Tags.Select(t => t.Name));
 		Assert.Equal(["genshin", "raiden"], (await kura.Details(library.Id, images["b.png"].Id)).Tags.Select(t => t.Name));
+	}
+
+	[Fact]
+	public async Task A_tag_deleted_while_the_import_waits_for_indexing_is_left_out_rather_than_stopping_the_import()
+	{
+		string waiting = Path.Combine(ConfigFolder, "game-running");
+		File.WriteAllText(waiting, "");
+		TestMedia.Image(LibraryFolder, "genshin/hutao/a.png", 1);
+		TestMedia.Image(LibraryFolder, "genshin/raiden/b.png", 2);
+		var kura = Start($"test -e '{waiting}'");
+		var library = await kura.AddLibrary(LibraryFolder);
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Indexing?.Paused == true, "indexing to pause");
+		Assert.Equal(HttpStatusCode.Accepted, (await kura.PostImport(library.Id, new ImportRequest(null, null, null, null, false))).StatusCode);
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Importing is not null, "the import to start");
+
+		Assert.True((await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/tags/{(await kura.FindTag(library.Id, "hutao")).Id}")).IsSuccessStatusCode);
+		File.Delete(waiting);
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Importing is null && l.ImportedAt is not null, "the folders imported");
+		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
+
+		Assert.Equal(["genshin"], (await kura.Details(library.Id, images["a.png"].Id)).Tags.Select(t => t.Name));
+		Assert.Equal(["genshin", "raiden"], (await kura.Details(library.Id, images["b.png"].Id)).Tags.Select(t => t.Name));
+		Assert.Equal((false, true), (images["a.png"].Archived, images["b.png"].Archived));
 	}
 
 	[Fact]

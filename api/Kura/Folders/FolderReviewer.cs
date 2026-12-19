@@ -197,6 +197,13 @@ public sealed partial class FolderReviewer(int defaultCategory, Func<string, Pla
 	private static Review OneCategoryEach(Review review)
 	{
 		var categories = new Dictionary<string, int>(StringComparer.Ordinal);
+		var chosen = review.Folders.Where(folder => folder.Origin == FolderOrigin.Corrected).Select(folder => folder.Gives)
+			.Concat(review.Names.Where(name => name.Decided).Select(name => name.Gives));
+		foreach (var tag in chosen.SelectMany(gives => gives.Tags).Where(tag => tag.Id is null))
+		{
+			categories.TryAdd(tag.Name, tag.CategoryId);
+		}
+
 		var folders = review.Folders.Select(folder => folder with { Gives = OneEach(folder.Gives) }).ToList();
 		return new Review([.. review.Names.Select(name => name with { Gives = OneEach(name.Gives), Suggested = OneEach(name.Suggested) })], folders);
 

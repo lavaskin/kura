@@ -224,11 +224,22 @@ public sealed class FolderReviewerTests
 	}
 
 	[Fact]
-	public void A_new_tag_suggested_in_two_categories_is_one_tag_in_the_first()
+	public void A_new_tag_suggested_in_two_categories_is_one_tag_in_the_first_unless_a_correction_or_a_decided_name_says_its_category()
 	{
-		var tags = Tags(Review([Series, Character], true, ["2023", "2023/_supra", "toyota", "toyota/supra"]));
+		string[] folders = ["2023", "2023/_supra", "lewd", "toyota", "toyota/supra", "toyota/supra/_lewd", "toyota/_lewd"];
+		var suggested = Tags(Review([Series, Character], true, folders));
+		var chosen = Tags(Review(
+			[Series, Character],
+			true,
+			folders,
+			names: new() { ["_lewd"] = new NameDecision(true, new ChosenGives([new TypedTag("lewd", General)], RatingSet.None, false)) },
+			corrections: new() { ["toyota/supra"] = new ChosenGives([new TypedTag("supra", Character)], RatingSet.None, false) }));
 
-		Assert.Equal($"new {General}:supra", tags["2023/_supra"]);
-		Assert.Equal($"new {General}:supra", tags["toyota/supra"]);
+		Assert.Equal($"new {General}:supra", suggested["2023/_supra"]);
+		Assert.Equal($"new {General}:supra", suggested["toyota/supra"]);
+		Assert.Equal($"new {Character}:supra", chosen["2023/_supra"]);
+		Assert.Equal($"new {Character}:supra", chosen["toyota/supra"]);
+		Assert.Equal($"new {General}:lewd", chosen["lewd"]);
+		Assert.Equal($"new {General}:lewd", chosen["toyota/_lewd"]);
 	}
 }

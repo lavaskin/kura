@@ -25,11 +25,13 @@ public sealed class ImportChoicesReader(LibrarySettings settings, IReadOnlySet<i
 	public Dictionary<string, NameDecision> Names(IReadOnlyList<ImportNameRequest> decided)
 	{
 		var decisions = new Dictionary<string, NameDecision>(StringComparer.Ordinal);
-		foreach (var name in decided.Where(name => name.Name is not null))
+		for (int i = 0; i < decided.Count; i++)
 		{
-			decisions[FolderReviewer.KeyOf(name.Name!)] = new NameDecision(
+			var name = decided[i];
+			string named = name.Name ?? throw RefusedException.Unreadable($"names[{i}].name");
+			decisions[FolderReviewer.KeyOf(named)] = new NameDecision(
 				name.Same,
-				name.Gives is null ? null : Gives(name.Gives, $"every folder named {name.Name}"));
+				name.Gives is null ? null : Gives(name.Gives, $"every folder named {named}"));
 		}
 
 		return decisions;
@@ -38,9 +40,10 @@ public sealed class ImportChoicesReader(LibrarySettings settings, IReadOnlySet<i
 	public Dictionary<string, ChosenGives> Corrections(IReadOnlyList<ImportFolderRequest> folders, IReadOnlyDictionary<string, int> onDisk)
 	{
 		var corrections = new Dictionary<string, ChosenGives>(StringComparer.Ordinal);
-		foreach (var folder in folders)
+		for (int i = 0; i < folders.Count; i++)
 		{
-			string path = (folder.Path ?? "").Trim('/');
+			var folder = folders[i];
+			string path = (folder.Path ?? throw RefusedException.Unreadable($"folders[{i}].path")).Trim('/');
 			if (!onDisk.ContainsKey(path))
 			{
 				throw Refused($"there's no folder {path} in this library.");

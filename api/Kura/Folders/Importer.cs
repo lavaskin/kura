@@ -131,12 +131,19 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 		var batch = await Shown(db).Where(i => i.ImageId > after).OrderBy(i => i.ImageId).Select(i => i.ImageId).Take(Batch).ToListAsync(cancellation);
 		if (batch.Count > 0)
 		{
-			await ApplyAsync(db, plan, batch, cancellation);
+			await ApplyAsync(db, await StillThereAsync(db, plan, cancellation), batch, cancellation);
 			await transaction.CommitAsync(cancellation);
 		}
 
 		int last = batch.Count > 0 ? batch[^1] : after;
 		return (batch, await Shown(db).CountAsync(i => i.ImageId > last, cancellation));
+	}
+
+	private static async Task<ImportPlan> StillThereAsync(LibraryDb db, ImportPlan plan, CancellationToken cancellation)
+	{
+		var planned = plan.Tags.ToList();
+		var there = await db.Tags.Where(t => planned.Contains(t.TagId)).Select(t => t.TagId).ToHashSetAsync(cancellation);
+		return there.Count == planned.Count ? plan : plan.Keeping(there);
 	}
 
 	private async Task ApplyAsync(LibraryDb db, ImportPlan plan, IReadOnlyCollection<int> images, CancellationToken cancellation)

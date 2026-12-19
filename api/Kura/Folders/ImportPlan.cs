@@ -13,7 +13,13 @@ public sealed class ImportPlan
 	public ImportPlan(IEnumerable<PlannedFolder> folders)
 	{
 		_folders = folders.ToDictionary(f => f.Path, StringComparer.Ordinal);
+		Tags = _folders.Values.SelectMany(f => f.Tags).ToHashSet();
 	}
+
+	public IReadOnlySet<int> Tags { get; }
+
+	public ImportPlan Keeping(IReadOnlySet<int> tags) =>
+		new(_folders.Values.Select(f => f with { Tags = f.Tags.Where(tags.Contains).ToHashSet() }));
 
 	public ImageGives For(string folder)
 	{
