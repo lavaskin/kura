@@ -146,6 +146,26 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<Dictionary<string, int>> CategoryIds(string libraryId) =>
 		(await Categories(libraryId)).ToDictionary(c => c.Name, c => c.Id);
 
+	public Task<HttpResponseMessage> PostReview(string libraryId, ImportRequest request) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/import/review", request, Json);
+
+	public async Task<ImportReviewResponse> Review(string libraryId, ImportRequest? request = null) =>
+		await Succeeded<ImportReviewResponse>(await PostReview(libraryId, request ?? new ImportRequest(null, null, null, null, false)));
+
+	public Task<HttpResponseMessage> PostImport(string libraryId, ImportRequest request) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/import", request, Json);
+
+	public async Task<LibraryResponse> Import(string libraryId, ImportRequest request)
+	{
+		var before = (await Library(libraryId)).ImportedAt;
+		var response = await PostImport(libraryId, request);
+		Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
+		return await Eventually(
+			() => Library(libraryId),
+			library => library.Importing is null && library.ImportedAt is { } at && at != before,
+			"the folders imported");
+	}
+
 	public static async Task<T> Succeeded<T>(HttpResponseMessage response)
 	{
 		Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
