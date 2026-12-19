@@ -3,7 +3,7 @@ import { Category, CategoryColour } from '@app/models/category';
 import { LibraryCategories } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
-import { categoryLabel, COLOUR_TEXT } from '@app/shared/tags';
+import { categoryLabel, COLOUR_TEXT, normaliseName } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowDown, lucideArrowUp, lucideTrash2, lucideX } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -30,7 +30,7 @@ export class CategoryRow {
 
 	protected readonly label = computed(() => categoryLabel(this.category().name));
 	protected readonly colour = computed(() => COLOUR_TEXT[this.category().colour]);
-	protected readonly name = linkedSignal(() => this.category().name);
+	protected readonly name = linkedSignal(() => this.label());
 	protected readonly prefix = signal('');
 	protected readonly error = signal<string | null>(null);
 	protected readonly acting = signal(false);
@@ -41,15 +41,16 @@ export class CategoryRow {
 	}
 
 	protected async rename(): Promise<void> {
-		const id = this.category().id;
-		if (this.acting() || this.name().trim() === this.category().name) return;
-		await this.act(() => this.categories().change(id, { name: this.name() }));
-		const saved = this.categories().byId().get(id);
-		if (saved && this.error() === null) this.name.set(saved.name);
+		if (this.acting() || this.error() !== null) return;
+		if (normaliseName(this.name()) === this.category().name) {
+			this.name.set(this.label());
+			return;
+		}
+		await this.act(() => this.categories().change(this.category().id, { name: this.name() }));
 	}
 
 	protected revert(event: Event): void {
-		this.name.set(this.category().name);
+		this.name.set(this.label());
 		this.error.set(null);
 		(event.target as HTMLElement).blur();
 	}

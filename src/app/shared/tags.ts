@@ -53,6 +53,10 @@ export const COLOUR_SWATCHES: Record<CategoryColour, string> = {
 	pink: 'bg-tag-pink',
 };
 
+export function normaliseName(typed: string): string {
+	return typed.trim().toLowerCase().replace(/\s+/g, '_');
+}
+
 export function categoryWords(name: string): string {
 	return name.replaceAll('_', ' ');
 }

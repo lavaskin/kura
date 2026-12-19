@@ -37,9 +37,9 @@ test("a library's categories changed to make, model and general, an image tagged
 
 	const names = categories.getByRole('textbox', { name: /^Name of / });
 	await expect(names).toHaveCount(3);
-	await expect(names.nth(0)).toHaveValue('make');
-	await expect(names.nth(1)).toHaveValue('model');
-	await expect(names.nth(2)).toHaveValue('general');
+	await expect(names.nth(0)).toHaveValue('Make');
+	await expect(names.nth(1)).toHaveValue('Model');
+	await expect(names.nth(2)).toHaveValue('General');
 	await expect(categories.getByRole('group', { name: 'Colour of Make' }).getByRole('button', { name: 'Teal', pressed: true })).toBeVisible();
 	const ratings = page.getByRole('switch', { name: 'Ratings' });
 	await expect(ratings).toBeChecked();
