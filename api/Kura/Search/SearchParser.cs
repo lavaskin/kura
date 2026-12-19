@@ -176,9 +176,11 @@ public static partial class SearchParser
 					throw bad;
 				}
 
-				long? min = low.Length == 0 ? null : (long)decimal.Ceiling(Amount(low));
-				long? max = high.Length == 0 ? null : (long)decimal.Floor(Amount(high));
-				return min > max ? throw SearchRefused.Because($"{raw} has its larger number first.") : new NumberCondition(field, min, max);
+				decimal? least = low.Length == 0 ? null : Amount(low);
+				decimal? most = high.Length == 0 ? null : Amount(high);
+				return least > most
+					? throw SearchRefused.Because($"{raw} has its larger number first.")
+					: Within(raw, field, least is { } min ? (long)decimal.Ceiling(min) : null, most is { } max ? (long)decimal.Floor(max) : null);
 			}
 
 			return text switch
@@ -187,7 +189,7 @@ public static partial class SearchParser
 				_ when text.StartsWith("<=", StringComparison.Ordinal) => new(field, null, (long)decimal.Floor(Amount(text[2..]))),
 				_ when text.StartsWith('>') => new(field, checked((long)decimal.Floor(Amount(text[1..])) + 1), null),
 				_ when text.StartsWith('<') => new(field, null, checked((long)decimal.Ceiling(Amount(text[1..])) - 1)),
-				_ => Exactly(field, Amount(text.StartsWith('=') ? text[1..] : text)),
+				_ => Exactly(raw, field, Amount(text.StartsWith('=') ? text[1..] : text)),
 			};
 		}
 		catch (OverflowException)
@@ -196,8 +198,13 @@ public static partial class SearchParser
 		}
 	}
 
-	private static NumberCondition Exactly(NumberField field, decimal amount) =>
-		new(field, (long)decimal.Ceiling(amount), (long)decimal.Floor(amount));
+	private static NumberCondition Exactly(string raw, NumberField field, decimal amount) =>
+		Within(raw, field, (long)decimal.Ceiling(amount), (long)decimal.Floor(amount));
+
+	private static NumberCondition Within(string raw, NumberField field, long? min, long? max) =>
+		min > max
+			? throw SearchRefused.Because($"{raw} isn't a whole number of bytes, so no file can be that size. Give a range, like size:1mb..2mb.")
+			: new(field, min, max);
 
 	private static decimal? Whole(string amount) =>
 		WholeNumber().IsMatch(amount) && decimal.TryParse(amount, NumberStyles.None, CultureInfo.InvariantCulture, out decimal whole) ? whole : null;

@@ -120,6 +120,22 @@ public sealed class SearchTests : LibraryFolderTest
 		Assert.Contains("rating:e", await Refused(kura, library.Id, "-rating:e"));
 	}
 
+	[Fact]
+	public async Task A_folder_matches_in_any_case_beyond_ascii_and_a_tag_term_naming_nothing_is_refused_naming_it_as_typed()
+	{
+		TestMedia.Image(LibraryFolder, "Ébauches/Hu Tao/a.png", 1);
+		TestMedia.Image(LibraryFolder, "other/b.png", 2);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 2);
+
+		Assert.Equal(["a.png"], await Found(kura, library.Id, "folder:ébauches"));
+		Assert.Equal(["a.png"], await Found(kura, library.Id, "folder:\"ÉBAUCHES/hu tao\""));
+		Assert.Equal(["b.png"], await Found(kura, library.Id, "-folder:éBAUCHES"));
+		Assert.Contains("character:Hu_Taoo", await Refused(kura, library.Id, "-character:Hu_Taoo"));
+		Assert.Contains("character:", await Refused(kura, library.Id, "character:"));
+	}
+
 	private static async Task<List<string>> Found(KuraApp kura, string libraryId, string search) =>
 		Names(await kura.Images(libraryId, $"&q={Uri.EscapeDataString(search)}"));
 

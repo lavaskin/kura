@@ -43,6 +43,7 @@ public sealed class SearchParserTests
 		{ "size:1.5m..2mb", new NumberCondition(NumberField.Size, 3 * Megabyte / 2, 2 * Megabyte) },
 		{ "size:<1g", new NumberCondition(NumberField.Size, null, (1024 * Megabyte) - 1) },
 		{ "size:2048", new NumberCondition(NumberField.Size, 2048, 2048) },
+		{ "size:1.5kb", new NumberCondition(NumberField.Size, 1536, 1536) },
 		{ "folder:genshin/hutao", new FolderCondition("genshin/hutao") },
 		{ "folder:\"Blue Archive/asuna/\"", new FolderCondition("Blue Archive/asuna") },
 		{ "folder:\"./minah/Nov26 Tsun\"", new FolderCondition("minah/Nov26 Tsun") },
@@ -127,5 +128,17 @@ public sealed class SearchParserTests
 
 		Assert.Equal(StatusCodes.Status400BadRequest, refused.Status);
 		Assert.Contains(named, refused.Message);
+	}
+
+	[Theory]
+	[InlineData("size:1.5")]
+	[InlineData("size:1.1kb")]
+	[InlineData("size:1.1kb..1.1kb")]
+	public void A_size_with_no_whole_number_of_bytes_in_it_is_refused_rather_than_matching_nothing(string typed)
+	{
+		var refused = Assert.Throws<RefusedException>(() => SearchParser.Parse(typed));
+
+		Assert.Equal(StatusCodes.Status400BadRequest, refused.Status);
+		Assert.Contains(typed, refused.Message);
 	}
 }

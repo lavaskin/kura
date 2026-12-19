@@ -50,7 +50,7 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 		switch (term.Condition)
 		{
 			case TagCondition tag:
-				return await TagAsync(tag.Name, cancellation);
+				return await TagAsync(tag.Name, term, cancellation);
 			case WildcardCondition wildcard:
 				return await WildcardAsync(wildcard.Pattern, term, cancellation);
 			case RatingCondition rating:
@@ -76,10 +76,15 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 		}
 	}
 
-	private async Task<Expression<Func<Image, bool>>> TagAsync(string typed, CancellationToken cancellation)
+	private async Task<Expression<Func<Image, bool>>> TagAsync(string typed, SearchTerm term, CancellationToken cancellation)
 	{
 		string name = (await tags.NamesAsync(cancellation)).Parse(typed).Name;
-		var tag = await tags.FindAsync(name, cancellation) ?? throw SearchRefused.Because($"there's no tag called {name}.");
+		if (name.Length == 0)
+		{
+			throw SearchRefused.Because($"{term.WithoutOperator} has nothing to search for.");
+		}
+
+		var tag = await tags.FindAsync(name, cancellation) ?? throw SearchRefused.Because($"there's no tag called {term.WithoutOperator}.");
 		int id = tag.TagId;
 		return i => i.Tags.Any(t => t.TagId == id);
 	}
@@ -110,13 +115,13 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 
 	private async Task<Expression<Func<Image, bool>>> FolderAsync(string folder, CancellationToken cancellation)
 	{
-		string like = $"{Escaped(folder)}/%";
-		if (!await db.Files.AnyAsync(f => !f.Missing && f.ImageId != null && EF.Functions.Like(f.Path, like, Escape), cancellation))
+		string like = $"{Escaped(LibraryDb.Lower(folder))}/%";
+		if (!await db.Files.AnyAsync(f => !f.Missing && f.ImageId != null && EF.Functions.Like(LibraryDb.Lower(f.Path), like, Escape), cancellation))
 		{
 			throw SearchRefused.Because($"there's no folder called {folder} in this library.");
 		}
 
-		return i => i.Files.Any(f => !f.Missing && EF.Functions.Like(f.Path, like, Escape));
+		return i => i.Files.Any(f => !f.Missing && EF.Functions.Like(LibraryDb.Lower(f.Path), like, Escape));
 	}
 
 	private static Expression<Func<Image, long>> ValueOf(NumberField field) => field switch
