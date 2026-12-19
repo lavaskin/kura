@@ -23,7 +23,7 @@
 				@for (tag of group.tags; track tag.id) {
 					<li class="flex flex-col">
 						<div class="flex min-h-6 items-center gap-2 text-sm">
-							<kura-tag-link class="flex-1" [libraryId]="libraryId()" [tag]="tag" />
+							<kura-tag-link class="flex-1" [libraryId]="libraryId()" [tag]="tag" [browsing]="browsing()" />
 							<span class="text-xs text-muted-foreground">{{ tag.count | number }}</span>
 							@if (tag.source !== null) {
 								<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove ' + tag.name" (click)="removed.emit(tag)">

@@ -5,7 +5,7 @@ function imageTiles(page: Page): Locator {
 	return page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
 }
 
-test('searching with suggestions, excluding a tag, stepping through the results, a tag in the viewer searching for it, Back, safe mode, a term kura refuses and a recent search', async ({ page, kura }) => {
+test('searching with suggestions, excluding a tag, stepping through the results, a tag in the viewer searching for it in the same sort, Back, safe mode, a term kura refuses and a recent search', async ({ page, kura }) => {
 	const folder = await kura.folder('teyvat');
 	await kura.image(folder, 'hu-tao.png', 'maroon', '400x200');
 	await kura.image(folder, 'hu-tao-swimsuit.png', 'red', '300x200');
@@ -63,6 +63,7 @@ test('searching with suggestions, excluding a tag, stepping through the results,
 
 	await expect(viewer).toHaveCount(0);
 	await expect(search).toHaveValue('raiden_shogun');
+	await expect(page).toHaveURL(/[?&]sort=resolution(&|$)/);
 	await expect(tiles).toHaveCount(1);
 	await page.getByRole('switch', { name: 'Safe mode' }).click();
 	await expect(tiles).toHaveCount(2);

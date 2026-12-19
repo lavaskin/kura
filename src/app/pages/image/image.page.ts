@@ -86,7 +86,7 @@ export class ImagePage {
 	private readonly router = inject(Router);
 	private readonly location = inject(Location);
 	private readonly deleteImages = injectDeleteImages();
-	private readonly query = this.list.query;
+	protected readonly query = this.list.query;
 	private readonly tagEditor = viewChild(TagEditor);
 
 	protected readonly edits = inject(ImageEdits);
