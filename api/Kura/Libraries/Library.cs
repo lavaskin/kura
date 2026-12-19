@@ -138,6 +138,8 @@ public sealed class Library : IAsyncDisposable
 
 	public void ReadAgain(IReadOnlyCollection<string> paths) => _indexer.RequestReadAgain(paths);
 
+	public Task UntilIndexed => _indexer.Idle;
+
 	public void Import(ImportPlan plan) => _import.Start(plan);
 
 	public void SetImporting(ImportProgress? progress, bool imported = false) => Update(status => status with

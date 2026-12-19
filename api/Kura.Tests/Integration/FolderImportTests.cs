@@ -150,4 +150,28 @@ public sealed class FolderImportTests : LibraryFolderTest
 		Assert.False(review.Nested);
 		Assert.Equal(["supra", "toyota"], (await kura.Details(library.Id, (await kura.Images(library.Id)).Single().Id)).Tags.Select(t => t.Name));
 	}
+
+	[Fact]
+	public async Task Importing_while_the_library_is_still_being_indexed_waits_for_indexing_and_tags_every_image_not_only_those_indexed_so_far()
+	{
+		string waiting = Path.Combine(ConfigFolder, "game-running");
+		File.WriteAllText(waiting, "");
+		TestMedia.Image(LibraryFolder, "genshin/hutao/a.png", 1);
+		TestMedia.Image(LibraryFolder, "genshin/raiden/b.png", 2);
+		var kura = Start($"test -e '{waiting}'");
+		var library = await kura.AddLibrary(LibraryFolder);
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Indexing?.Paused == true, "indexing to pause");
+
+		Assert.Equal(HttpStatusCode.Accepted, (await kura.PostImport(library.Id, new ImportRequest(null, null, null, null, false))).StatusCode);
+		var waitingForIndexing = await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Importing is not null, "the import to start");
+
+		Assert.Equal((0, 2), (waitingForIndexing.Importing!.Done, waitingForIndexing.Importing.Images));
+		File.Delete(waiting);
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Importing is null && l.ImportedAt is not null, "the folders imported");
+		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
+
+		Assert.True(images.Values.All(i => i.Archived));
+		Assert.Equal(["genshin", "hutao"], (await kura.Details(library.Id, images["a.png"].Id)).Tags.Select(t => t.Name));
+		Assert.Equal(["genshin", "raiden"], (await kura.Details(library.Id, images["b.png"].Id)).Tags.Select(t => t.Name));
+	}
 }

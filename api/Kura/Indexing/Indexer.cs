@@ -18,7 +18,19 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	private readonly HashSet<string> _paths = new(StringComparer.Ordinal);
 	private readonly HashSet<string> _readAgain = new(StringComparer.Ordinal);
 	private bool _fullPass;
+	private TaskCompletionSource _idle = Finished();
 	private Task? _loop;
+
+	public Task Idle
+	{
+		get
+		{
+			lock (_requests)
+			{
+				return _idle.Task;
+			}
+		}
+	}
 
 	public void Start()
 	{
@@ -67,8 +79,20 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		_stop.Dispose();
 	}
 
+	private static TaskCompletionSource Finished()
+	{
+		var finished = new TaskCompletionSource();
+		finished.SetResult();
+		return finished;
+	}
+
 	private void Wake()
 	{
+		if (_idle.Task.IsCompleted)
+		{
+			_idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		}
+
 		if (_wake.CurrentCount == 0)
 		{
 			_wake.Release();
@@ -108,6 +132,14 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			{
 				logger.LogError(e, "Indexing the library at {Root} failed", library.Root);
 				library.SetProgress(null);
+			}
+
+			lock (_requests)
+			{
+				if (!_fullPass && _paths.Count == 0)
+				{
+					_idle.TrySetResult();
+				}
 			}
 		}
 	}
