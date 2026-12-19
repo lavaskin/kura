@@ -2,7 +2,6 @@ using System.Text.RegularExpressions;
 using Kura.Data;
 using Kura.Desktop;
 using Kura.Http;
-using Kura.Indexing;
 using Kura.Models;
 using Kura.Tags;
 using Microsoft.AspNetCore.StaticFiles;
@@ -14,7 +13,7 @@ public sealed record Original(string Path, string ContentType);
 
 public sealed partial class ImageService(
 	LibraryService libraries,
-	Trash trash,
+	LibraryTrash trash,
 	FileManager fileManager,
 	TimeProvider time,
 	ILogger<ImageService> logger)
@@ -101,7 +100,7 @@ public sealed partial class ImageService(
 
 	public async Task ChangeAsync(string libraryId, ChangeImagesRequest request, CancellationToken cancellation)
 	{
-		var ids = Chosen(request.Ids, "change");
+		var ids = ChosenIds.From(request.Ids, "Couldn't change the images");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		if (request.Rating is not null && !await db.RatingsOnAsync(cancellation))
@@ -126,7 +125,7 @@ public sealed partial class ImageService(
 
 	public async Task DeleteAsync(string libraryId, DeleteImagesRequest request, CancellationToken cancellation)
 	{
-		var ids = Chosen(request.Ids, "delete");
+		var ids = ChosenIds.From(request.Ids, "Couldn't delete the images");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		var images = await db.Images
@@ -140,14 +139,12 @@ public sealed partial class ImageService(
 
 		var now = time.GetUtcNow().UtcDateTime;
 		var deleted = new List<string>();
-		var problems = new List<(string Path, Exception Problem)>();
+		var problems = new List<TrashProblem>();
 		int kept = 0;
 		foreach (var image in images)
 		{
-			var imageProblems = TrashFiles(library, image.Files.Where(f => !f.Missing));
-			if (imageProblems.Count > 0)
+			if (!TrashFiles(library, image.Files.Where(f => !f.Missing), problems))
 			{
-				problems.AddRange(imageProblems);
 				kept++;
 				continue;
 			}
@@ -175,7 +172,7 @@ public sealed partial class ImageService(
 
 		if (kept > 0)
 		{
-			throw RefusedException.Conflict(CouldntDelete(kept, images.Count, problems));
+			throw LibraryTrash.CouldntDelete("image", kept, images.Count, problems);
 		}
 	}
 
@@ -184,48 +181,30 @@ public sealed partial class ImageService(
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		string? path = await db.Files
-			.Where(f => f.FileId == fileId && f.ImageId != null && !f.Missing)
+			.Where(f => f.FileId == fileId && !f.Missing)
 			.Select(f => f.Path)
 			.SingleOrDefaultAsync(cancellation);
 		string full = library.FileOnDisk(path) ?? throw RefusedException.NotFound("Couldn't find that file.");
 		await fileManager.ShowAsync(full);
 	}
 
-	public async Task<IReadOnlyList<UnreadableFileResponse>> UnreadableAsync(string libraryId, CancellationToken cancellation)
+	private bool TrashFiles(Library library, IEnumerable<LibraryFile> files, List<TrashProblem> problems)
 	{
-		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		await using var db = library.OpenDb();
-		var files = await db.Files
-			.Where(f => f.Problem != null)
-			.OrderBy(f => f.Path)
-			.Select(f => new { f.Path, Problem = f.Problem!.Value })
-			.ToListAsync(cancellation);
-		return [.. files.Select(f => new UnreadableFileResponse(f.Path, f.Problem.Reason()))];
-	}
-
-	private List<(string Path, Exception Problem)> TrashFiles(Library library, IEnumerable<LibraryFile> files)
-	{
-		var problems = new List<(string, Exception)>();
+		bool all = true;
 		foreach (var file in files)
 		{
-			try
+			if (trash.Send(library, file.Path) is { } problem)
 			{
-				string trashed = trash.Send(library.PathOf(file.Path));
-				logger.LogInformation("Moved {Path} in the library at {Root} to {Trashed}", file.Path, library.Root, trashed);
-				file.Missing = true;
+				problems.Add(problem);
+				all = false;
 			}
-			catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+			else
 			{
 				file.Missing = true;
-			}
-			catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-			{
-				logger.LogWarning(e, "Couldn't move {Path} in the library at {Root} to the trash", file.Path, library.Root);
-				problems.Add((file.Path, e));
 			}
 		}
 
-		return problems;
+		return all;
 	}
 
 	private void ForgetThumbnail(Library library, string sha256)
@@ -239,23 +218,6 @@ public sealed partial class ImageService(
 			logger.LogWarning(e, "Couldn't delete the thumbnail of a deleted image in the library at {Root}", library.Root);
 		}
 	}
-
-	private static string CouldntDelete(int kept, int chosen, List<(string Path, Exception Problem)> problems)
-	{
-		var (path, problem) = problems[0];
-		string images = chosen == 1 ? "the image" : $"{kept} of the images";
-		string files = problems.Count == 1 ? path : $"{path} and {problems.Count - 1} other files";
-		string why = problem switch
-		{
-			UnauthorizedAccessException => $"kura isn't allowed to move {files} to the trash.",
-			NoTrashException noTrash => $"{noTrash.Message}, so it can't move {files} there.",
-			_ => $"kura couldn't move {files} to the trash.",
-		};
-		return $"Couldn't delete {images}: {why}";
-	}
-
-	private static List<int> Chosen(IReadOnlyList<int>? ids, string action) =>
-		ids is { Count: > 0 } ? [.. ids.Distinct()] : throw RefusedException.BadRequest($"Couldn't {action} the images: choose some first.");
 
 	[GeneratedRegex("^[0-9a-f]{64}$")]
 	private static partial Regex Sha256();

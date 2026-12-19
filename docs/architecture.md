@@ -34,7 +34,7 @@ A library is a folder of images. Everything kura keeps about it is in a `.kura/`
 
 | Path in the library | What |
 |---|---|
-| `.kura/library.db` | Its SQLite database: an `image` for each picture, animation or video, told apart by its SHA-256, with its rating, a `file` for each copy of one on disk (a path, size and modified time, whether it's missing, and why it couldn't be read), a `deleted_image` for the hash of each image deleted, a `category` for each of its tag categories with its `category_prefix`es, a `tag` for each tag in one of them, its `tag_alias`es and `tag_implication`s, an `image_tag` for each tag on an image, and one `library_settings` row: whether ratings are on and the default category |
+| `.kura/library.db` | Its SQLite database: an `image` for each picture, animation or video, told apart by its SHA-256, with its rating, a `file` for each copy of one on disk (a path, size and modified time, whether it's missing, and for one kura couldn't read, why and whether it's `ignored`), a `deleted_image` for the hash of each image deleted, a `category` for each of its tag categories with its `category_prefix`es, a `tag` for each tag in one of them, its `tag_alias`es and `tag_implication`s, an `image_tag` for each tag on an image, and one `library_settings` row: whether ratings are on and the default category |
 | `.kura/thumbnails/<ab>/<sha256>.webp` | Each image's thumbnail, fitting within 512×512 |
 | `.kura/backups/library-YYYY-MM-DD.db` | A snapshot of the database for each day kura had the library open, the last 14 kept |
 | `.kura/backups/library-before-<migration>.db` | A snapshot of the database from just before a migration upgraded it, the last 3 kept |
@@ -43,7 +43,7 @@ The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_
 
 | Endpoint | What |
 |---|---|
-| `GET /api/libraries` | Every library, with its state, image count, unreadable files, indexing progress and whether its ratings are on |
+| `GET /api/libraries` | Every library, with its state, image count, how many files it couldn't read that aren't ignored (`unreadableCount`) and that are (`ignoredCount`), indexing progress, when its last pass that read or removed files finished (`indexedAt`) and whether its ratings are on |
 | `GET /api/libraries/{id}` | One library, as in the list (the site's page titles use it) |
 | `POST /api/libraries` | Adds a folder as a library (`{ "path": "~/Pictures" }`) |
 | `PATCH /api/libraries/{id}` | Turns its ratings on or off (`{ "ratings": false }`), and returns it |
@@ -57,8 +57,11 @@ The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_
 | `POST /api/libraries/{id}/images/delete` | Moves images' files to the trash and forgets them (`{ "ids": [1, 2] }`) |
 | `GET /api/libraries/{id}/originals/{sha256}` | An image's file, in byte ranges |
 | `GET /api/libraries/{id}/thumbnails/{sha256}` | An image's thumbnail |
-| `POST /api/libraries/{id}/files/{fileId}/show-in-folder` | Asks the desktop's file manager to show a file in its folder |
-| `GET /api/libraries/{id}/unreadable` | The files kura couldn't read, and why |
+| `POST /api/libraries/{id}/files/{fileId}/show-in-folder` | Asks the desktop's file manager to show a file in its folder, an image's or one kura couldn't read |
+| `GET /api/libraries/{id}/unreadable` | The files kura couldn't read, each with its id, path, why, size, modified time, whether it's ignored and whether Try again could help (`retryable`): the ones not ignored first, each group by path |
+| `PATCH /api/libraries/{id}/unreadable` | Ignores unreadable files or stops ignoring them (`{ "ids": [3, 4], "ignored": true }`) |
+| `POST /api/libraries/{id}/unreadable/delete` | Moves unreadable files to the trash and forgets them (`{ "ids": [3, 4] }`) |
+| `POST /api/libraries/{id}/unreadable/retry` | Reads unreadable files again in the background (`{ "ids": [3] }`), skipping any whose problem is in the file, and answers `202 Accepted` |
 | `GET /api/libraries/{id}/tags` | Its tags a page at a time, each with its category's id and how many of its images on disk have it: `?search=` in names and aliases, `&category=` a category's id (any number of them), `&sort=` `count` (the default) or `name`, `&offset=` and `&limit=` |
 | `POST /api/libraries/{id}/tags` | Makes a tag (`{ "name": "raiden_shogun", "categoryId": 3 }`), a category typed before the name winning over the one given, and the default when there's neither. A name that's already a tag or an alias is refused |
 | `GET /api/libraries/{id}/tags/autocomplete` | Up to 10 tags whose name or an alias starts with `?q=`, or has a word that does, with the alias each matched: an exact match first, then ones that start with it, names before aliases, and the most used first among the rest |
@@ -83,7 +86,7 @@ The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_
 
 ### Indexing
 
-The indexer reads a library's files in passes: the whole folder when it opens, and the paths the watcher heard about while it runs. A pass marks files that have gone as missing, then reads each file that's new or changed (hashes, dimensions, media type and a thumbnail) on a few low-priority threads shared by every library, and writes what it found one file at a time. A file with contents kura already knows takes over a missing file of that image, so moving or renaming one keeps its image and tags. New images land in the inbox. Reading waits while `Kura:PauseCommand` exits 0. Images use libvips, bundled with the app; videos and BMPs need ffmpeg on the machine.
+The indexer reads a library's files in passes: the whole folder when it opens, and the paths the watcher heard about while it runs. A pass marks files that have gone as missing, then reads each file that's new or changed (hashes, dimensions, media type and a thumbnail) on a few low-priority threads shared by every library, and writes what it found one file at a time. A file with contents kura already knows takes over a missing file of that image, so moving or renaming one keeps its image and tags. New images land in the inbox. Reading waits while `Kura:PauseCommand` exits 0. Images use libvips, bundled with the app; videos and BMPs need ffmpeg on the machine. A file kura couldn't read is listed at `/libraries/{id}/unreadable`, where it can be shown in its folder, deleted, ignored until it changes, or tried again, and the library's page links there while any aren't ignored.
 
 ### Browsing
 

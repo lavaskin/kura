@@ -102,6 +102,7 @@ Colour only where it means something.
   - `TagField`: a field that adds a tag as you type, with suggestions from the library's tags and their aliases. Every place a tag is typed uses it.
   - `CategoryPicker`: a button showing the category chosen, in its colour, that opens a menu of the library's categories, each in its colour. Every place a tag's category is chosen uses it. Categories are chosen from menus, the tags page's filter too (a menu of checkboxes), never a toggle group: a library can have any number of them, and a toggle group's joined buttons break apart when they wrap onto a second line.
   - `LibraryFallback`: what a library's page shows while its library isn't there: placeholders while the list of libraries loads, then "Library not found" or a `LoadError`. Every page under `/libraries/{id}` uses it in the branch where its library is missing (`grid` for the library's own page, whose placeholders are its grid's).
+  - `SelectionActions`: how many are selected ("2 files selected"), with the actions for them projected beside it. Every toolbar that acts on what's selected shows it while anything is, each action disabled when nothing selected is one it applies to.
 - **Icons are Lucide,** through `@ng-icons/lucide`, provided by the component that shows them (`providers: [provideIcons({ … })]`). An icon next to text is `aria-hidden`.
 
 ## Focus
@@ -126,6 +127,8 @@ Everything you can click or type in shows a focus ring when it's reached by the 
   | image | one picture, animation or video, told apart by its contents | post, item, media |
   | picture | an image that's a still, not an animation or a video | photo, still |
   | file | a copy of an image on disk | |
+  | unreadable file | a file in the library kura couldn't read, so it has no image; kura reads it again whenever it changes | broken file, error |
+  | ignore | keep an unreadable file as it is, without kura counting it as a problem, until it changes | dismiss, hide |
   | inbox | where new images land until they're sorted; the rest are archived | |
   | tag | a name an image is tagged with | label, keyword |
   | category | one of a library's kinds of tag (Danbooru's artist, series, character, general and meta to start with): the kind of thing a tag names | type (that's an image's picture, animation or video) |
@@ -136,9 +139,9 @@ Everything you can click or type in shows a focus ring when it's reached by the 
   | implied | a tag an image has because another of its tags implies it | inherited |
   | rating | general, sensitive, questionable or explicit, or unrated, in a library with ratings on | |
   | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
-  | trash | the desktop's trash, where deleting an image sends its files | bin, recycle bin |
+  | trash | the desktop's trash, where deleting sends files | bin, recycle bin |
 
-- **Delete** means sending an image's files to the trash: kura never deletes a file outright, and its words never suggest it might. An image whose contents come back after being deleted is "Deleted before".
+- **Delete** means sending an image's files, or an unreadable file, to the trash: kura never deletes a file outright, and its words never suggest it might. An image whose contents come back after being deleted is "Deleted before".
 - **Errors** say what couldn't happen: "Couldn't …". The API's error bodies are written for the person using kura and shown as they are.
 - **"…" not three dots.**
 - **The app's name is "kura",** in lowercase, everywhere.

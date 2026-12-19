@@ -17,4 +17,6 @@ public sealed class LibraryFile
 	public bool Missing { get; set; }
 
 	public FileProblem? Problem { get; set; }
+
+	public bool Ignored { get; set; }
 }

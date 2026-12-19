@@ -15,6 +15,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	private readonly SemaphoreSlim _wake = new(0);
 	private readonly Lock _requests = new();
 	private readonly HashSet<string> _paths = new(StringComparer.Ordinal);
+	private readonly HashSet<string> _readAgain = new(StringComparer.Ordinal);
 	private bool _fullPass;
 	private Task? _loop;
 
@@ -40,6 +41,16 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		lock (_requests)
 		{
 			_paths.UnionWith(paths);
+			Wake();
+		}
+	}
+
+	public void RequestReadAgain(IReadOnlyCollection<string> paths)
+	{
+		lock (_requests)
+		{
+			_paths.UnionWith(paths);
+			_readAgain.UnionWith(paths);
 			Wake();
 		}
 	}
@@ -72,17 +83,20 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 				await _wake.WaitAsync(cancellation);
 				bool full;
 				string[] paths;
+				HashSet<string> readAgain;
 				lock (_requests)
 				{
 					full = _fullPass;
 					paths = [.. _paths];
+					readAgain = new HashSet<string>(_readAgain, StringComparer.Ordinal);
 					_fullPass = false;
 					_paths.Clear();
+					_readAgain.Clear();
 				}
 
 				if (full || paths.Length > 0)
 				{
-					await PassAsync(full, paths, cancellation);
+					await PassAsync(full, paths, readAgain, cancellation);
 				}
 			}
 			catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -97,7 +111,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		}
 	}
 
-	private async Task PassAsync(bool full, IReadOnlyCollection<string> paths, CancellationToken cancellation)
+	private async Task PassAsync(bool full, IReadOnlyCollection<string> paths, IReadOnlySet<string> readAgain, CancellationToken cancellation)
 	{
 		if (library.Status.State != LibraryState.Ready)
 		{
@@ -132,7 +146,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		var now = time.GetUtcNow().UtcDateTime;
 		var toRead = new List<DiskFile>();
 		var settling = new List<string>();
-		foreach (var file in onDisk.Values.Where(file => NeedsReading(file, known.GetValueOrDefault(file.Path), full)))
+		foreach (var file in onDisk.Values.Where(file => NeedsReading(file, known.GetValueOrDefault(file.Path), full, readAgain)))
 		{
 			var age = now - file.Modified;
 			if (age >= TimeSpan.Zero && age < Settle)
@@ -157,16 +171,16 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 
 		if ((gone.Count > 0 || toRead.Count > 0) && library.Status.State == LibraryState.Ready)
 		{
-			await library.RefreshAsync(db, cancellation);
+			await library.RefreshAfterPassAsync(db, cancellation);
 		}
 	}
 
-	private bool NeedsReading(DiskFile file, KnownFile? known, bool full) =>
+	private bool NeedsReading(DiskFile file, KnownFile? known, bool full, IReadOnlySet<string> readAgain) =>
 		known is null
 		|| known.Missing
 		|| known.Size != file.Size
 		|| known.DateModified != file.Modified
-		|| (full && known.Problem is { } problem && !problem.IsInFile())
+		|| ((full || readAgain.Contains(file.Path)) && known.Problem is { } problem && !problem.IsInFile())
 		|| (full && known.Sha256 is not null && !library.Thumbnails.Exists(known.Sha256));
 
 	private static async Task MarkGoneAsync(LibraryDb db, List<int> gone, CancellationToken cancellation)
@@ -221,6 +235,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	{
 		db.ChangeTracker.Clear();
 		var file = await db.Files.SingleOrDefaultAsync(f => f.Path == reading.File.Path, cancellation);
+		bool unchanged = file is not null && file.Size == reading.File.Size && file.DateModified == reading.File.Modified;
 		if (reading.Hashes is not { } hashes)
 		{
 			file ??= db.Files.Add(new LibraryFile { Path = reading.File.Path }).Entity;
@@ -257,6 +272,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			file.Problem = null;
 		}
 
+		file.Ignored = file.Ignored && unchanged && reading.Problem is not null;
 		file.Size = reading.File.Size;
 		file.DateModified = reading.File.Modified;
 		file.Missing = false;

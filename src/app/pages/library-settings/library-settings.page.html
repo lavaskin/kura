@@ -32,6 +32,20 @@
 				<p class="text-sm text-destructive">{{ ratingsError() }}</p>
 			}
 		</section>
+		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="unreadable-heading">
+			<div class="flex items-start justify-between gap-6">
+				<div class="flex flex-col gap-1">
+					<h2 id="unreadable-heading" class="text-sm font-semibold">Unreadable files</h2>
+					<p class="text-sm text-muted-foreground">{{ unreadableSummary() }}</p>
+				</div>
+				@if (unreadableTotal() > 0) {
+					<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', library.id, 'unreadable']">
+						<ng-icon name="lucideFileWarning" aria-hidden="true" />
+						Show the files
+					</a>
+				}
+			</div>
+		</section>
 		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="snapshots-heading">
 			<div class="flex flex-col gap-1">
 				<h2 id="snapshots-heading" class="text-sm font-semibold">Snapshots</h2>

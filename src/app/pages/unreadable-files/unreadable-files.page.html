@@ -1,0 +1,105 @@
+@if (library(); as library) {
+	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+		<div class="flex flex-col items-start gap-2">
+			<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id]">
+				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
+				{{ library.name }}
+			</a>
+			<h1 class="text-title font-semibold">Unreadable files</h1>
+			<p class="text-sm text-muted-foreground">
+				Files in this library kura couldn't read. kura reads a file again whenever it changes, so replacing one with a good
+				copy fixes it.
+			</p>
+		</div>
+		@if (files.hasValue()) {
+			@if (files.value().length === 0) {
+				<kura-empty-state
+					icon="lucideFileCheck"
+					title="No unreadable files"
+					description="kura has read every file in this library."
+					[level]="2"
+				/>
+			} @else {
+				<div class="flex flex-col rounded-lg border bg-card">
+					<div class="sticky top-0 z-10 flex flex-col gap-2 rounded-t-lg border-b bg-card px-4 py-2">
+						<div class="flex h-9 items-center gap-4">
+							<hlm-checkbox
+								aria-label="Select every file"
+								[checked]="allSelected()"
+								[indeterminate]="someSelected()"
+								(checkedChange)="selectAll($event)"
+							/>
+							@if (selected().length > 0) {
+								<kura-selection-actions noun="file" [selected]="selected().length">
+									<button hlmBtn variant="outline" size="sm" type="button" [disabled]="acting() || !anyRetryable()" (click)="retry()">
+										<ng-icon name="lucideRotateCw" aria-hidden="true" />
+										Try again
+									</button>
+									<button hlmBtn variant="outline" size="sm" type="button" [disabled]="acting() || !anyNotIgnored()" (click)="ignore(true)">
+										<ng-icon name="lucideEyeOff" aria-hidden="true" />
+										Ignore
+									</button>
+									<button hlmBtn variant="outline" size="sm" type="button" [disabled]="acting() || !anyIgnored()" (click)="ignore(false)">
+										<ng-icon name="lucideEye" aria-hidden="true" />
+										Stop ignoring
+									</button>
+									<button hlmBtn variant="destructive" size="sm" type="button" [disabled]="acting()" (click)="delete()">
+										<ng-icon name="lucideTrash2" aria-hidden="true" />
+										Delete
+									</button>
+								</kura-selection-actions>
+							} @else {
+								<span class="text-sm text-muted-foreground">{{ files.value().length | count: 'file' }}</span>
+							}
+						</div>
+						@if (actionError()) {
+							<p class="text-sm text-destructive">{{ actionError() }}</p>
+						}
+					</div>
+					<ul class="flex flex-col divide-y">
+						@for (file of files.value(); track file.id) {
+							<li class="flex items-center gap-4 px-4 py-2 text-sm">
+								<hlm-checkbox
+									[aria-label]="'Select ' + file.path"
+									[checked]="selection.ids().has(file.id)"
+									(checkedChange)="selection.toggle(file.id)"
+								/>
+								<div class="flex min-w-0 flex-1 flex-col gap-1">
+									<div class="flex items-center gap-2">
+										<span class="min-w-0 break-all">{{ file.path }}</span>
+										@if (file.ignored) {
+											<span hlmBadge variant="outline">Ignored</span>
+										}
+									</div>
+									<span class="text-muted-foreground">{{ file.reason }}</span>
+								</div>
+								<span class="w-20 shrink-0 text-right text-muted-foreground">{{ file.size | bytes }}</span>
+								<span class="w-48 shrink-0 text-right text-muted-foreground">{{ file.modified | date: 'medium' }}</span>
+								<button
+									hlmBtn
+									variant="ghost"
+									size="icon-sm"
+									type="button"
+									[attr.aria-label]="'Show ' + file.path + ' in its folder'"
+									(click)="showInFolder(file)"
+								>
+									<ng-icon name="lucideFolderOpen" aria-hidden="true" />
+								</button>
+							</li>
+						}
+					</ul>
+				</div>
+			}
+		} @else if (files.error()) {
+			<kura-load-error title="Couldn't load the unreadable files" [error]="files.error()" [level]="2" (retry)="files.reload()" />
+		} @else {
+			<div class="flex flex-col gap-2">
+				@for (row of placeholders; track row) {
+					<hlm-skeleton class="h-14 w-full" />
+				}
+			</div>
+		}
+	</div>
+} @else {
+	<kura-library-fallback />
+}

@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpStatusCode, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { ChosenFolder, Indexing, Library, LibraryChange, SnapshotList, UnreadableFile } from '@app/models/library';
+import { ChosenFolder, Indexing, Library, LibraryChange, SnapshotList } from '@app/models/library';
 import { API } from '@app/shared/api';
 import { firstValueFrom, map, Observable } from 'rxjs';
 
@@ -63,10 +63,6 @@ export class LibrariesService {
 
 	chooseFolder(from: string): Observable<string | null> {
 		return this.http.post<ChosenFolder>(`${API}/folders/choose`, { from }).pipe(map((chosen) => chosen.path));
-	}
-
-	unreadable(id: string): Promise<UnreadableFile[]> {
-		return firstValueFrom(this.http.get<UnreadableFile[]>(`${API}/libraries/${encodeURIComponent(id)}/unreadable`));
 	}
 
 	snapshots(id: string): Promise<SnapshotList> {

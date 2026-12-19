@@ -133,6 +133,8 @@ public sealed class Library : IAsyncDisposable
 
 	public void SetProgress(IndexingProgress? progress) => Update(status => status with { Indexing = progress });
 
+	public void ReadAgain(IReadOnlyCollection<string> paths) => _indexer.RequestReadAgain(paths);
+
 	public async Task SetRatingsAsync(bool ratings, CancellationToken cancellation)
 	{
 		await _settingRatings.WaitAsync(cancellation);
@@ -148,14 +150,10 @@ public sealed class Library : IAsyncDisposable
 		}
 	}
 
-	public async Task RefreshAsync(LibraryDb db, CancellationToken cancellation)
-	{
-		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
-		int images = await shown.CountAsync(cancellation);
-		int newest = await shown.MaxAsync(i => (int?)i.ImageId, cancellation) ?? 0;
-		int unreadable = await db.Files.CountAsync(f => f.Problem != null, cancellation);
-		Update(status => status with { ImageCount = images, UnreadableCount = unreadable, NewestImageId = newest });
-	}
+	public Task RefreshAsync(LibraryDb db, CancellationToken cancellation) => CountAsync(db, null, cancellation);
+
+	public Task RefreshAfterPassAsync(LibraryDb db, CancellationToken cancellation) =>
+		CountAsync(db, _time.GetUtcNow().UtcDateTime, cancellation);
 
 	public async ValueTask DisposeAsync()
 	{
@@ -263,6 +261,26 @@ public sealed class Library : IAsyncDisposable
 		{
 			_ = Snapshots.MakeDailyIfDueAsync();
 		}
+	}
+
+	private async Task CountAsync(LibraryDb db, DateTime? indexedAt, CancellationToken cancellation)
+	{
+		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
+		int images = await shown.CountAsync(cancellation);
+		int newest = await shown.MaxAsync(i => (int?)i.ImageId, cancellation) ?? 0;
+		var unreadable = await db.Files
+			.Where(f => f.Problem != null)
+			.GroupBy(f => f.Ignored)
+			.Select(g => new { Ignored = g.Key, Count = g.Count() })
+			.ToDictionaryAsync(g => g.Ignored, g => g.Count, cancellation);
+		Update(status => status with
+		{
+			ImageCount = images,
+			UnreadableCount = unreadable.GetValueOrDefault(false),
+			IgnoredCount = unreadable.GetValueOrDefault(true),
+			NewestImageId = newest,
+			IndexedAt = indexedAt ?? status.IndexedAt,
+		});
 	}
 
 	private LibraryStatus Unavailable(string reason) =>

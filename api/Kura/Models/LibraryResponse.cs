@@ -8,6 +8,8 @@ public sealed record LibraryResponse(
 	string? Error,
 	int ImageCount,
 	int UnreadableCount,
+	int IgnoredCount,
 	IndexingResponse? Indexing,
+	DateTime? IndexedAt,
 	int NewestImageId,
 	bool Ratings);

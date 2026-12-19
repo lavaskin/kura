@@ -9,11 +9,13 @@ public sealed record LibraryStatus(
 	string? Reason,
 	int ImageCount,
 	int UnreadableCount,
+	int IgnoredCount,
 	IndexingProgress? Indexing,
+	DateTime? IndexedAt,
 	int NewestImageId,
 	bool Ratings)
 {
-	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, null, 0, true);
+	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, null, null, 0, true);
 
 	public string? Error => Reason is null ? null : $"Couldn't open the library: {Reason}";
 }

@@ -10,8 +10,6 @@ public sealed class FolderPicker(
 	TimeProvider time,
 	ILogger<FolderPicker> logger)
 {
-	public const string SessionBusSetting = "DBUS_SESSION_BUS_ADDRESS";
-
 	private const string Portal = "org.freedesktop.portal.Desktop";
 	private const string PortalPath = "/org/freedesktop/portal/desktop";
 	private const string RequestInterface = "org.freedesktop.portal.Request";
@@ -79,12 +77,7 @@ public sealed class FolderPicker(
 
 	private async Task<DBusConnection> ConnectAsync()
 	{
-		string? address = configuration[SessionBusSetting];
-		if (string.IsNullOrWhiteSpace(address))
-		{
-			throw CouldntOpen("kura isn't running in a desktop session.");
-		}
-
+		string address = DesktopSession.BusAddress(configuration) ?? throw CouldntOpen(DesktopSession.NoSession);
 		var connection = new DBusConnection(address);
 		try
 		{

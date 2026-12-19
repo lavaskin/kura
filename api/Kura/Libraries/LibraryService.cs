@@ -178,7 +178,9 @@ public sealed class LibraryService(
 			status.Error,
 			status.ImageCount,
 			status.UnreadableCount,
+			status.IgnoredCount,
 			status.Indexing is { } progress ? new IndexingResponse(progress.Done, progress.Found, pause.Paused) : null,
+			status.IndexedAt,
 			status.NewestImageId,
 			status.Ratings);
 	}

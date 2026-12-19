@@ -7,7 +7,7 @@ import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { browseQueryFrom, browseQueryKey } from '@app/shared/browse-query';
-import { Selection } from './selection';
+import { Selection } from '@app/shared/selection';
 
 const CATCH_UP_PAGE = 500;
 
