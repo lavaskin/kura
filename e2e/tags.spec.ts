@@ -120,8 +120,9 @@ test('on the tags page, an implication gives images the tag it implies, renaming
 	await page.getByRole('region', { name: 'Images' }).getByRole('link', { name: 'first.png' }).click();
 
 	const viewer = page.getByRole('dialog');
-	await expect(viewer.getByRole('link', { name: 'genshin_impact', exact: true })).toBeVisible();
-	await expect(viewer.getByText('Implied by hu_tao')).toBeVisible();
+	const genshinImpact = viewer.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'genshin_impact', exact: true }) });
+	await genshinImpact.getByRole('img').hover();
+	await expect(page.getByRole('tooltip')).toHaveText('Implied by hu_tao');
 	await page.keyboard.press('Escape');
 	await expect(page).toHaveTitle('hu_tao | kura');
 	await page.getByRole('link', { name: 'Tags', exact: true }).click();
