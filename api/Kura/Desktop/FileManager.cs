@@ -9,12 +9,7 @@ public sealed class FileManager(IConfiguration configuration, ILogger<FileManage
 
 	public async Task ShowAsync(string path)
 	{
-		string? bus = configuration[FolderPicker.SessionBusSetting];
-		if (string.IsNullOrWhiteSpace(bus))
-		{
-			throw Refused("kura isn't running in a desktop session.");
-		}
-
+		string bus = DesktopSession.BusAddress(configuration) ?? throw Refused(DesktopSession.NoSession);
 		string uri = FolderPaths.FileUri(path);
 		ProcessResult? result;
 		try

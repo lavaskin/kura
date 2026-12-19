@@ -29,7 +29,7 @@ public sealed class KuraFactory : WebApplicationFactory<Program>
 		builder.UseWebRoot(_webRoot.Path);
 		builder.UseSetting("Kura:ConfigFolder", _config.Path);
 		builder.UseSetting("Kura:TrashFolder", _trash.Path);
-		builder.UseSetting(FolderPicker.SessionBusSetting, "");
+		builder.UseSetting(DesktopSession.BusSetting, "");
 	}
 
 	protected override void Dispose(bool disposing)

@@ -46,7 +46,7 @@ public sealed class KuraApp : IAsyncDisposable
 
 			if (sessionBus is not null)
 			{
-				builder.UseSetting(FolderPicker.SessionBusSetting, sessionBus);
+				builder.UseSetting(DesktopSession.BusSetting, sessionBus);
 			}
 		});
 		Client = _app.CreateClient();
