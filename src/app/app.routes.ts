@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { librarySettingsTitle, libraryTagsTitle, libraryTitle } from './pages/library/library-title';
+import { librarySettingsTitle, libraryTagsTitle, libraryTitle, libraryUnreadableTitle } from './pages/library/library-title';
 import { tagTitle } from './pages/tag/tag-title';
 
 export const routes: Routes = [
@@ -12,6 +12,11 @@ export const routes: Routes = [
 		path: 'libraries/:id/settings',
 		title: librarySettingsTitle,
 		loadComponent: () => import('./pages/library-settings/library-settings.page').then((m) => m.LibrarySettingsPage),
+	},
+	{
+		path: 'libraries/:id/unreadable',
+		title: libraryUnreadableTitle,
+		loadComponent: () => import('./pages/unreadable-files/unreadable-files.page').then((m) => m.UnreadableFilesPage),
 	},
 	{
 		path: 'libraries/:id/tags',

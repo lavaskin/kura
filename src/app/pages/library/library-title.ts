@@ -14,3 +14,5 @@ export const libraryTitle = titleFrom((name) => name);
 export const librarySettingsTitle = titleFrom((name) => `${name} settings`);
 
 export const libraryTagsTitle = titleFrom((name) => `${name} tags`);
+
+export const libraryUnreadableTitle = titleFrom((name) => `${name} unreadable files`);

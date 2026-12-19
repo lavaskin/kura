@@ -7,6 +7,13 @@
 			</div>
 			<div class="flex shrink-0 items-center gap-4">
 				<p class="text-sm text-muted-foreground">{{ library.imageCount | count: 'image' }}</p>
+				@if (library.unreadableCount > 0) {
+					<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'unreadable']">
+						<ng-icon name="lucideFileWarning" aria-hidden="true" />
+						Unreadable files
+						<span hlmBadge variant="destructive">{{ library.unreadableCount | number }}</span>
+					</a>
+				}
 				<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'tags']">
 					<ng-icon name="lucideTags" aria-hidden="true" />
 					Tags
@@ -17,9 +24,6 @@
 				</a>
 			</div>
 		</div>
-		@if (library.unreadableCount > 0) {
-			<kura-unreadable-files [library]="library" />
-		}
 		<div class="flex min-h-0 flex-1 flex-col gap-4">
 			<kura-grid-toolbar />
 			<kura-image-grid />
