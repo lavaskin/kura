@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, signal } from '@angular/core';
+import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { Category, CategoryColour } from '@app/models/category';
 import { LibraryCategories } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
 import { categoryLabel, COLOUR_TEXT, normaliseName } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowDown, lucideArrowUp, lucideTrash2, lucideX } from '@ng-icons/lucide';
+import { lucideArrowDown, lucideArrowUp, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -14,8 +15,8 @@ import { injectDeleteCategory } from './delete-category-dialog';
 
 @Component({
 	selector: 'li[kura-category-row]',
-	imports: [CountPipe, NgIcon, ColourPicker, HlmBadgeImports, HlmButtonImports, HlmInputImports],
-	providers: [provideIcons({ lucideArrowDown, lucideArrowUp, lucideTrash2, lucideX })],
+	imports: [CountPipe, NgIcon, ColourPicker, RemovableChip, HlmBadgeImports, HlmButtonImports, HlmInputImports],
+	providers: [provideIcons({ lucideArrowDown, lucideArrowUp, lucideTrash2 })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-3 py-4' },
 	templateUrl: './category-row.html',

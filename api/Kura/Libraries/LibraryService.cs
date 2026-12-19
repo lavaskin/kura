@@ -182,7 +182,9 @@ public sealed class LibraryService(
 			status.Indexing is { } progress ? new IndexingResponse(progress.Done, progress.Found, pause.Paused) : null,
 			status.IndexedAt,
 			status.NewestImageId,
-			status.Ratings);
+			status.Ratings,
+			status.Importing is { } importing ? new ImportingResponse(importing.Done, importing.Images) : null,
+			status.ImportedAt);
 	}
 
 	private static string FolderFrom(string? path)

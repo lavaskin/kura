@@ -8,5 +8,7 @@ public sealed class LibrarySettings
 
 	public int DefaultCategoryId { get; set; }
 
+	public bool NestedLevels { get; set; } = true;
+
 	public Category? DefaultCategory { get; set; }
 }

@@ -1,4 +1,5 @@
 using Kura.Desktop;
+using Kura.Folders;
 using Kura.Indexing;
 using Kura.Tags;
 
@@ -26,6 +27,7 @@ public static class LibrarySetup
 		services.AddSingleton<TagService>();
 		services.AddSingleton<ImageTagService>();
 		services.AddSingleton<CategoryService>();
+		services.AddSingleton<ImportService>();
 		return services;
 	}
 }

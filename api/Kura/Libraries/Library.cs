@@ -1,4 +1,5 @@
 using Kura.Data;
+using Kura.Folders;
 using Kura.Indexing;
 using Kura.Models;
 using Microsoft.Data.Sqlite;
@@ -17,6 +18,7 @@ public sealed class Library : IAsyncDisposable
 	private readonly ILogger<Library> _logger;
 	private readonly ILogger<FolderWatcher> _watcherLogger;
 	private readonly Indexer _indexer;
+	private readonly Importer _importer;
 	private readonly ITimer _checkThere;
 	private readonly SemaphoreSlim _opening = new(1, 1);
 	private readonly SemaphoreSlim _settingRatings = new(1, 1);
@@ -36,6 +38,7 @@ public sealed class Library : IAsyncDisposable
 		_logger = loggers.CreateLogger<Library>();
 		_watcherLogger = loggers.CreateLogger<FolderWatcher>();
 		_indexer = new Indexer(this, work, reader, time, loggers.CreateLogger<Indexer>());
+		_importer = new Importer(this, _indexer, time, loggers.CreateLogger<Importer>());
 		_checkThere = time.CreateTimer(_ => CheckStillThere(), null, CheckThereEvery, CheckThereEvery);
 	}
 
@@ -135,6 +138,16 @@ public sealed class Library : IAsyncDisposable
 
 	public void ReadAgain(IReadOnlyCollection<string> paths) => _indexer.RequestReadAgain(paths);
 
+	public void Import(ImportPlan plan) => _importer.Start(plan);
+
+	public void SetImporting(ImportProgress progress) => Update(status => status with { Importing = progress });
+
+	public void EndImporting(bool finished) => Update(status => status with
+	{
+		Importing = null,
+		ImportedAt = finished ? _time.GetUtcNow().UtcDateTime : status.ImportedAt,
+	});
+
 	public async Task SetRatingsAsync(bool ratings, CancellationToken cancellation)
 	{
 		await _settingRatings.WaitAsync(cancellation);
@@ -169,6 +182,7 @@ public sealed class Library : IAsyncDisposable
 			await _checkThere.DisposeAsync();
 			await Snapshots.DisposeAsync();
 			_watcher?.Dispose();
+			await _importer.DisposeAsync();
 			await _indexer.DisposeAsync();
 			SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(DatabasePath)));
 		}

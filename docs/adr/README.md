@@ -16,6 +16,7 @@ Why the code is the way it is, wherever the obvious way would be wrong: library 
 | [0010](0010-browsing-and-deleting.md) | The grid's sorting, cursor and random order, its address, the viewer over it, virtualising it, new images joining it, deleting to the trash, deleted images remembered, serving originals, showing a file in its folder, and the info panel's aspect ratio |
 | [0011](0011-tags.md) | Implied tags stored on each image and recomputed, refusing to remove an implied tag, no loops, tag names, each library's categories and their prefixes, the site keeping a library's categories, turning ratings off, merging, counts, transactions, addressing tags by id, the viewer's undo, the tag field clearing itself, and Enter taking only a suggestion arrowed to |
 | [0012](0012-search.md) | The API reading searches, refusing terms that name nothing, tags, aliases and wildcards, names searches reserve, folders, `order:` and the sort menu, searches in the history, safe mode, recent searches, and the search box's autocomplete |
+| [0013](0013-importing-folders.md) | Importing folders once rather than keeping rules, keeping the last import's choices, how a folder adds up the folders above it, no folder names in the code, repeated names, the suggestions, the API reviewing the choices, the folders read from the disk, importing in batches until indexing has caught up, new files taking their neighbours' tags, folder levels, the grid loading again, and when the review comes |
 
 ## Writing one
 

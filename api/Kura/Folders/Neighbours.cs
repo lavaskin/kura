@@ -1,0 +1,62 @@
+using Kura.Data;
+using Kura.Tags;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kura.Folders;
+
+public static class Neighbours
+{
+	private const int AtLeast = 3;
+
+	public static async Task GiveAsync(LibraryDb db, TimeProvider time, Image image, string filePath, CancellationToken cancellation)
+	{
+		string folder = LibraryFolders.FolderOf(filePath);
+		if (folder == LibraryFolders.Root)
+		{
+			return;
+		}
+
+		string from = $"{folder}/";
+		string to = $"{folder}0";
+		int inside = from.Length;
+		var ids = await db.Files
+			.Where(f => f.ImageId != null
+				&& f.ImageId != image.ImageId
+				&& !f.Missing
+				&& f.Path.CompareTo(from) >= 0
+				&& f.Path.CompareTo(to) < 0
+				&& !f.Path.Substring(inside).Contains("/"))
+			.Select(f => f.ImageId!.Value)
+			.Distinct()
+			.ToListAsync(cancellation);
+		if (ids.Count < AtLeast)
+		{
+			return;
+		}
+
+		var others = await db.Images.Where(i => ids.Contains(i.ImageId)).Select(i => new { i.Rating, i.Archived }).ToListAsync(cancellation);
+		var shared = await db.ImageTags
+			.Where(t => ids.Contains(t.ImageId) && t.Source != null)
+			.GroupBy(t => t.TagId)
+			.Where(g => g.Count() == ids.Count)
+			.Select(g => g.Key)
+			.ToListAsync(cancellation);
+		bool rate = image.Rating == Rating.Unrated && others.All(o => o.Rating != Rating.Unrated) && await db.RatingsOnAsync(cancellation);
+		if (shared.Count == 0 && !rate)
+		{
+			return;
+		}
+
+		if (rate)
+		{
+			image.Rating = others.Min(o => o.Rating);
+		}
+
+		if (shared.Count > 0)
+		{
+			image.Archived |= others.All(o => o.Archived);
+		}
+
+		await new LibraryTags(db, time).GiveFromFoldersAsync(new Dictionary<int, IReadOnlySet<int>> { [image.ImageId] = shared.ToHashSet() }, cancellation);
+	}
+}

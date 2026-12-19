@@ -10,5 +10,7 @@ public sealed class Category
 
 	public int Position { get; set; }
 
+	public int? FolderLevel { get; set; }
+
 	public List<CategoryPrefix> Prefixes { get; } = [];
 }

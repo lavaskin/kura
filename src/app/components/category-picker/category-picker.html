@@ -5,6 +5,7 @@
 	align="start"
 	[id]="id"
 	[attr.aria-labelledby]="labelledBy() + ' ' + id"
+	[disabled]="disabled()"
 	[hlmDropdownMenuTrigger]="menu"
 >
 	@if (chosen(); as category) {

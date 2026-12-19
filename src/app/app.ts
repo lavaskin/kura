@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
-import { IndexingProgress } from '@app/components/indexing-progress/indexing-progress';
+import { BackgroundProgress } from '@app/components/background-progress/background-progress';
 import { LibrarySwitcher } from '@app/components/library-switcher/library-switcher';
 import { LibrariesService } from '@app/services/libraries.service';
 import { StatusService } from '@app/services/status.service';
@@ -11,7 +11,7 @@ import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 
 @Component({
 	selector: 'kura-root',
-	imports: [RouterOutlet, RouterLink, IndexingProgress, LibrarySwitcher, HlmLabelImports, HlmSkeletonImports, HlmSwitchImports],
+	imports: [RouterOutlet, RouterLink, BackgroundProgress, LibrarySwitcher, HlmLabelImports, HlmSkeletonImports, HlmSwitchImports],
 	templateUrl: './app.html',
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex h-dvh flex-col' },
@@ -19,5 +19,6 @@ import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 export class App {
 	protected readonly status = inject(StatusService).status;
 	protected readonly indexing = inject(LibrariesService).indexing;
+	protected readonly importing = inject(LibrariesService).importing;
 	protected readonly safeMode = inject(SafeMode);
 }

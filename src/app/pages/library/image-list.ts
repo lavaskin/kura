@@ -29,6 +29,9 @@ export class ImageList {
 	});
 	private readonly unavailable = computed(() => this.library()?.state === 'unavailable');
 	private readonly newestImageId = computed(() => this.library()?.newestImageId ?? 0);
+	private readonly imported = computed(() => ({ id: this.library()?.id ?? null, at: this.library()?.importedAt ?? null }), {
+		equal: (a, b) => a.id === b.id && a.at === b.at,
+	});
 
 	readonly images = signal<LibraryImage[]>([]);
 	readonly loaded = signal(false);
@@ -42,6 +45,7 @@ export class ImageList {
 	readonly loadingMore = signal(false);
 	readonly newer = signal<LibraryImage[]>([]);
 	readonly newerMore = signal(false);
+	readonly importedWaiting = signal(false);
 	private readonly next = signal<string | null>(null);
 	readonly more = computed(() => this.next() !== null);
 
@@ -55,6 +59,7 @@ export class ImageList {
 	private generation = 0;
 	private shown: { id: string; query: string } | null = null;
 	private seenNewest = 0;
+	private seenImportedAt: string | null = null;
 	private nextPage: Promise<void> | null = null;
 	private refreshing: Promise<void> | null = null;
 	private fetchingNewer = false;
@@ -69,6 +74,12 @@ export class ImageList {
 				if (id !== this.shown?.id || query !== this.shown.query || unavailable !== (this.error() !== null)) {
 					void this.reload();
 				}
+			});
+		});
+		effect(() => {
+			const imported = this.imported();
+			untracked(() => {
+				if (imported.id === this.shown?.id && imported.at !== this.seenImportedAt) this.importedWaiting.set(true);
 			});
 		});
 		effect(() => {
@@ -96,6 +107,10 @@ export class ImageList {
 		}
 		this.refreshing ??= this.loadFirstPage().finally(() => (this.refreshing = null));
 		return this.refreshing;
+	}
+
+	showImported(): Promise<void> {
+		return this.loadFirstPage();
 	}
 
 	loadMore(limit?: number): Promise<void> {
@@ -185,6 +200,8 @@ export class ImageList {
 		const generation = ++this.generation;
 		this.shown = { id, query: browseQueryKey(query) };
 		this.seenNewest = this.newestImageId();
+		this.seenImportedAt = this.imported().at;
+		this.importedWaiting.set(false);
 		this.next.set(null);
 		this.nextPage = null;
 		this.loadingMore.set(false);

@@ -2,8 +2,11 @@
 	<a routerLink="/" class="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><img src="favicon.svg" alt="kura" class="block size-8" /></a>
 	<kura-library-switcher />
 	<div class="ml-auto flex items-center gap-6">
-		@if (indexing(); as indexing) {
-			<kura-indexing-progress [indexing]="indexing" />
+		@if (indexing(); as work) {
+			<kura-background-progress [work]="work" />
+		}
+		@if (importing(); as work) {
+			<kura-background-progress [work]="work" />
 		}
 		<label hlmLabel>
 			<hlm-switch [checked]="safeMode.on()" (checkedChange)="safeMode.on.set($event)" />

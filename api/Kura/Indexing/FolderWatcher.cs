@@ -46,6 +46,14 @@ public sealed class FolderWatcher : IDisposable
 	{
 		_watcher.Dispose();
 		_flush.Dispose();
+		lock (_pendingLock)
+		{
+			if (_pending.Count > 0)
+			{
+				_pending.Clear();
+				_indexer.RequestExpectedPaths([]);
+			}
+		}
 	}
 
 	private void Changed(string fullPath)
@@ -61,6 +69,7 @@ public sealed class FolderWatcher : IDisposable
 			if (_pending.Count == 0)
 			{
 				_firstPendingAt = _time.GetTimestamp();
+				_indexer.ExpectPaths();
 			}
 
 			_pending.Add(relative);
@@ -71,16 +80,13 @@ public sealed class FolderWatcher : IDisposable
 
 	private void Flush()
 	{
-		HashSet<string> paths;
 		lock (_pendingLock)
 		{
-			paths = _pending;
-			_pending = new HashSet<string>(StringComparer.Ordinal);
-		}
-
-		if (paths.Count > 0)
-		{
-			_indexer.RequestPaths(paths);
+			if (_pending.Count > 0)
+			{
+				_indexer.RequestExpectedPaths(_pending);
+				_pending = new HashSet<string>(StringComparer.Ordinal);
+			}
 		}
 	}
 }

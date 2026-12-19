@@ -20,7 +20,7 @@ import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
@@ -41,7 +41,7 @@ import { CategorySettings } from './category-settings';
 		HlmSkeletonImports,
 		HlmSwitchImports,
 	],
-	providers: [provideIcons({ lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning })],
+	providers: [provideIcons({ lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './library-settings.page.html',

@@ -1,0 +1,75 @@
+@if (library(); as library) {
+	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+		<div class="flex flex-col items-start gap-2">
+			<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id]">
+				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
+				{{ library.name }}
+			</a>
+			<h1 class="text-title font-semibold">Import from folders</h1>
+			<p class="text-sm text-muted-foreground">
+				kura can tag {{ library.name }}'s images from the folders they're in. Here's what each folder gives, from its name
+				or from the last import: correct anything that's wrong, then import. Images in folders that give them tags are
+				archived with those tags, the rest wait in the inbox, and importing only ever adds tags, so it can be run again
+				later.
+			</p>
+		</div>
+		@if (loadError()) {
+			<kura-load-error title="Couldn't review the folders" [error]="loadError()" [level]="2" (retry)="reload()" />
+		} @else if (ready() && review(); as review) {
+			<section
+				kura-folder-levels
+				[libraryId]="library.id"
+				[levels]="shownLevels()"
+				[nested]="shownNested()"
+				[disabled]="importing()"
+				(changed)="changeLevels(library.id, $event)"
+				(nestedChanged)="changeNested(library.id, $event)"
+			></section>
+			@if (shownNames().length > 0) {
+				<section
+					kura-repeated-names
+					[libraryId]="library.id"
+					[names]="shownNames()"
+					[disabled]="importing()"
+					(same)="chooseSame(library.id, $event.name, $event.same)"
+					(edit)="editName(library.id, library.ratings, $event)"
+				></section>
+			}
+			@if (implication(); as implication) {
+				<label hlmLabel>
+					<hlm-checkbox [checked]="implications()" (checkedChange)="implications.set($event)" />
+					{{ implication }}
+				</label>
+			}
+			<kura-folder-list
+				[libraryId]="library.id"
+				[folders]="review.folders"
+				[disabled]="importing()"
+				(edit)="editFolder(library.id, library.ratings, $event)"
+			/>
+			<div class="sticky bottom-0 flex items-center justify-end gap-2 border-t bg-background py-4">
+				@if (reviewError() ?? importError(); as error) {
+					<p class="mr-auto text-sm text-destructive">{{ error }}</p>
+				} @else if (undecided() > 0) {
+					<p class="mr-auto text-sm text-muted-foreground">
+						{{ undecided() | count: "name isn't" : "names aren't" }} decided yet: their folders, and the folders
+						inside them, give nothing, and their images stay in the inbox.
+					</p>
+				}
+				<a hlmBtn variant="outline" [routerLink]="['/libraries', library.id]">Skip</a>
+				<button hlmBtn type="button" [disabled]="importing() || reviewing() || reviewError() !== null" (click)="import(library.id)">
+					Import
+				</button>
+			</div>
+		} @else {
+			<hlm-skeleton class="h-36 w-full" />
+			<div class="flex flex-col gap-2">
+				@for (row of placeholders; track row) {
+					<hlm-skeleton class="h-9 w-full" />
+				}
+			</div>
+		}
+	</div>
+} @else {
+	<kura-library-fallback />
+}

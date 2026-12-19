@@ -1,7 +1,8 @@
 import { HttpClient, HttpErrorResponse, HttpStatusCode, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { ChosenFolder, Indexing, Library, LibraryChange, SnapshotList } from '@app/models/library';
+import { ChosenFolder, Library, LibraryChange, SnapshotList } from '@app/models/library';
 import { API } from '@app/shared/api';
+import { importingWork, indexingWork } from '@app/shared/background-work';
 import { firstValueFrom, map, Observable } from 'rxjs';
 
 const LIBRARIES_EVENT = 'libraries';
@@ -17,15 +18,9 @@ export class LibrariesService {
 		const id = this.openId();
 		return this.libraries.hasValue() ? (this.libraries.value().find((library) => library.id === id) ?? null) : null;
 	});
-	readonly indexing = computed<Indexing | null>(() => {
-		const busy = (this.libraries.hasValue() ? this.libraries.value() : []).flatMap((library) => library.indexing ?? []);
-		if (busy.length === 0) return null;
-		return {
-			done: busy.reduce((total, indexing) => total + indexing.done, 0),
-			found: busy.reduce((total, indexing) => total + indexing.found, 0),
-			paused: busy.some((indexing) => indexing.paused),
-		};
-	});
+	private readonly all = computed(() => (this.libraries.hasValue() ? this.libraries.value() : []));
+	readonly indexing = computed(() => indexingWork(this.all()));
+	readonly importing = computed(() => importingWork(this.all()));
 
 	constructor() {
 		let events: EventSource | undefined;

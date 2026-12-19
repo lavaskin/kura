@@ -32,6 +32,21 @@
 				<p class="text-sm text-destructive">{{ ratingsError() }}</p>
 			}
 		</section>
+		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="import-heading">
+			<div class="flex items-start justify-between gap-6">
+				<div class="flex flex-col gap-1">
+					<h2 id="import-heading" class="text-sm font-semibold">Import from folders</h2>
+					<p class="text-sm text-muted-foreground">
+						Tag this library's images from the folders they're in, after reviewing what each folder gives. It only adds
+						tags, so it can be run again after adding folders.
+					</p>
+				</div>
+				<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', library.id, 'import']">
+					<ng-icon name="lucideFolderInput" aria-hidden="true" />
+					Import from folders
+				</a>
+			</div>
+		</section>
 		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="unreadable-heading">
 			<div class="flex items-start justify-between gap-6">
 				<div class="flex flex-col gap-1">

@@ -4,6 +4,13 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Import from folders: tag a library's images from the folders they're in, after reviewing what each folder gives, when a library with folders and no tags is added or from its settings (#8).
+- Choose a library's folder levels, the categories its folders name, such as series then character (#8).
+- A new file saved into a folder whose other images all share tags gets those tags (#8).
+- The top bar and the libraries page show the progress of importing from folders (#8).
+
 ### Fixed
 
 - Enter in the tag field adds the tag typed, and in the search box runs the search typed, rather than a suggestion highlighted earlier; a suggestion is picked with Enter after moving to it with the arrow keys, or by clicking it (#49).

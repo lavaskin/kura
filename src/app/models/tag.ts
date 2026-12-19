@@ -1,4 +1,4 @@
-export type TagSource = 'hand' | 'folderRule' | 'suggestion';
+export type TagSource = 'hand' | 'folder' | 'suggestion';
 export type TagSort = 'count' | 'name';
 
 export interface Tag {
@@ -11,6 +11,12 @@ export interface Tag {
 export interface TagList {
 	tags: Tag[];
 	total: number;
+}
+
+export interface TypedTag {
+	id: number | null;
+	name: string;
+	categoryId: number | null;
 }
 
 export interface TagCompletion extends Tag {
