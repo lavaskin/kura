@@ -16,7 +16,7 @@ With no search, triage goes through every image from All, the inbox from Inbox a
 
 ## Copying takes the image shown before, not the one before in the order
 
-`c` copies the tags and rating of the image triage showed before this one, as it was when triage left it, since archiving it takes it out of the inbox: the previous image in the inbox's order is one from before it, or none. Only the tags given to it are copied (implied ones come with them) and its rating only when it has one, so copying from an unrated image doesn't take a rating away. A copy is one change for Ctrl+Z, as it was one key. `src/app/pages/triage/triage.page.ts` (`copyPrevious`, `leave`), `src/app/shared/image-edits.ts` (`copy`)
+`c` copies the tags and rating of the image triage showed before this one, as it was when triage left it, since archiving it takes it out of the inbox: the previous image in the inbox's order is one from before it, or none. Only the tags given to it are copied (implied ones come with them) and its rating only when it has one, so copying from an unrated image doesn't take a rating away. A copy is one change for Ctrl+Z, as it was one key. `src/app/pages/triage/triage.page.ts` (`copyPrevious`, `go`), `src/app/shared/image-edits.ts` (`copy`)
 
 ## The number keys are read by the key pressed, so Shift rates whatever it types
 

@@ -9,8 +9,7 @@ import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
-
-export const PRESET_KEYS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+import { PRESET_KEYS } from './triage-keys';
 
 interface PresetsContext {
 	libraryId: string;

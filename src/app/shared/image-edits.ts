@@ -19,11 +19,6 @@ export interface Undone {
 	warning?: string;
 }
 
-export interface TagsAndRating {
-	tags: readonly ImageTag[];
-	rating: Rating;
-}
-
 interface Change {
 	tags?: ImageTag[];
 	rating?: Rating;
@@ -112,7 +107,7 @@ export class ImageEdits {
 		return deleted ?? false;
 	}
 
-	async copy(from: TagsAndRating, ratings: boolean): Promise<void> {
+	async copy(from: ImageDetails, ratings: boolean): Promise<void> {
 		const at = this.details();
 		if (!at) return;
 		const imageId = at.image.id;
@@ -129,10 +124,11 @@ export class ImageEdits {
 					this.apply(imageId, { tags });
 				}
 				const previous = this.shown(at).image.rating;
-				if (ratings && from.rating !== 'unrated' && from.rating !== previous) {
-					await this.rated(imageId, from.rating);
+				const { rating } = from.image;
+				if (ratings && rating !== 'unrated' && rating !== previous) {
+					await this.rated(imageId, rating);
 					copied.edits.push({ kind: 'rated', imageId, rating: previous });
-					this.apply(imageId, { rating: from.rating });
+					this.apply(imageId, { rating });
 				}
 			} finally {
 				if (copied.edits.length > 0) this.history.push(copied);

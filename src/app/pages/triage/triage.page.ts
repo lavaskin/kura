@@ -13,8 +13,6 @@ import {
 	untracked,
 	viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { ImageStage } from '@app/components/image-stage/image-stage';
 import { KeyList } from '@app/components/key-list/key-list';
@@ -27,12 +25,11 @@ import { CategoriesService } from '@app/services/categories.service';
 import { ImagesService } from '@app/services/images.service';
 import { PresetsService } from '@app/services/presets.service';
 import { injectBackToGrid } from '@app/shared/back-to-grid';
-import { browseQueryFrom, browseQueryKey } from '@app/shared/browse-query';
+import { injectBrowseQuery } from '@app/shared/browse-query';
 import { CountPipe } from '@app/shared/count-pipe';
-import { injectImageEdits, TagsAndRating } from '@app/shared/image-edits';
+import { injectImageEdits } from '@app/shared/image-edits';
 import { keysWith } from '@app/shared/keys';
 import { injectOpenLibrary } from '@app/shared/open-library';
-import { SafeMode } from '@app/shared/safe-mode';
 import { onShortcut } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -53,7 +50,7 @@ import { queueWords, triageQuery } from './triage-queue';
 const RECENT_TAGS = 10;
 
 interface Ended {
-	left: boolean;
+	stillMatching: boolean;
 }
 
 @Component({
@@ -100,8 +97,6 @@ export class TriagePage {
 	private readonly service = inject(ImagesService);
 	private readonly presetsService = inject(PresetsService);
 	private readonly categoriesService = inject(CategoriesService);
-	private readonly safeMode = inject(SafeMode);
-	private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 	private readonly editPresets = injectPresetsDialog();
 	private readonly tagEditor = viewChild(TagEditor);
 	private readonly stage = viewChild(ImageStage);
@@ -109,12 +104,10 @@ export class TriagePage {
 	protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
 	protected readonly presets = computed(() => this.presetsService.of(this.id()));
-	protected readonly ready = computed(() => this.library() !== undefined);
+	private readonly listed = computed(() => this.library() !== undefined);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 	protected readonly keys = computed(() => keysWith(TRIAGE_KEYS, this.ratings()));
-	protected readonly query = computed(() => triageQuery(browseQueryFrom(this.queryParams(), this.safeMode.appliesTo(this.library()))), {
-		equal: (a, b) => browseQueryKey(a) === browseQueryKey(b),
-	});
+	protected readonly query = injectBrowseQuery(this.library, triageQuery);
 	protected readonly queue = computed(() => queueWords(this.query()));
 
 	protected readonly details = signal<ImageDetails | null>(null);
@@ -136,16 +129,15 @@ export class TriagePage {
 	);
 
 	private generation = 0;
-	private previous: TagsAndRating | null = null;
-	private lastShown: number | null = null;
-	private lastLoad: () => Promise<ImageDetails | Ended> = () => Promise.resolve({ left: false });
+	private lastLeft: ImageDetails | null = null;
+	private lastLoad: () => Promise<ImageDetails | Ended> = () => Promise.resolve({ stillMatching: false });
 
 	constructor() {
 		afterNextRender(() => this.host.focus());
 		effect(() => {
-			const ready = this.ready();
+			const listed = this.listed();
 			this.query();
-			if (ready) untracked(() => void this.start());
+			if (listed) untracked(() => void this.start());
 		});
 		effect(() => {
 			const id = this.id();
@@ -156,8 +148,8 @@ export class TriagePage {
 
 	protected start(): Promise<void> {
 		return this.go(async () => {
-			const first = (await this.service.page(this.id(), this.query(), { limit: 1 })).images[0];
-			return first ? this.service.details(this.id(), first.id, this.query(), true) : { left: false };
+			const first = await this.first();
+			return first ? this.service.details(this.id(), first.id, this.query(), true) : { stillMatching: false };
 		});
 	}
 
@@ -170,24 +162,12 @@ export class TriagePage {
 		await this.move(() => this.show(to.id));
 	}
 
-	protected async archive(): Promise<void> {
-		const details = this.details();
-		if (!details || this.moving()) return;
-		await this.move(async () => {
-			if (!(await this.edits.archive())) return;
-			this.done.update((done) => done + 1);
-			await this.moveOn(details);
-		});
+	protected archive(): Promise<void> {
+		return this.finish(() => this.edits.archive());
 	}
 
-	protected async delete(): Promise<void> {
-		const details = this.details();
-		if (!details || this.moving()) return;
-		await this.move(async () => {
-			if (!(await this.edits.delete())) return;
-			this.done.update((done) => done + 1);
-			await this.moveOn(details);
-		});
+	protected delete(): Promise<void> {
+		return this.finish(() => this.edits.delete());
 	}
 
 	protected async undo(): Promise<void> {
@@ -226,7 +206,7 @@ export class TriagePage {
 	}
 
 	protected async copyPrevious(): Promise<void> {
-		const from = this.previous;
+		const from = this.lastLeft;
 		if (!this.image() || !from || this.moving()) return;
 		await this.edits.copy(from, this.ratings());
 	}
@@ -248,15 +228,26 @@ export class TriagePage {
 		}
 	}
 
+	private async finish(done: () => Promise<boolean>): Promise<void> {
+		const details = this.details();
+		if (!details || this.moving()) return;
+		await this.move(async () => {
+			if (!(await done())) return;
+			this.done.update((count) => count + 1);
+			await this.moveOn(details);
+		});
+	}
+
 	private async moveOn(from: ImageDetails): Promise<void> {
 		if (from.next) {
 			await this.show(from.next.id);
 			return;
 		}
-		await this.go(async () => {
-			const first = (await this.service.page(this.id(), this.query(), { limit: 1 })).images[0];
-			return { left: first !== undefined };
-		});
+		await this.go(async () => ({ stillMatching: (await this.first()) !== undefined }));
+	}
+
+	private async first(): Promise<LibraryImage | undefined> {
+		return (await this.service.page(this.id(), this.query(), { limit: 1 })).images[0];
 	}
 
 	private show(imageId: number): Promise<void> {
@@ -272,8 +263,8 @@ export class TriagePage {
 		try {
 			const loaded = await load();
 			if (generation !== this.generation) return;
-			if (leaving && ('left' in loaded || leaving.image.id !== loaded.image.id)) this.leave(leaving);
-			if ('left' in loaded) {
+			if (leaving && ('stillMatching' in loaded || leaving.image.id !== loaded.image.id)) this.lastLeft = leaving;
+			if ('stillMatching' in loaded) {
 				this.details.set(null);
 				this.ended.set(loaded);
 				return;
@@ -282,15 +273,10 @@ export class TriagePage {
 			this.details.set(loaded);
 		} catch (error) {
 			if (generation !== this.generation) return;
-			if (leaving) this.leave(leaving);
+			if (leaving) this.lastLeft = leaving;
 			this.details.set(null);
 			this.error.set(error);
 		}
-	}
-
-	private leave(image: ImageDetails): void {
-		this.previous = { tags: image.tags, rating: image.image.rating };
-		this.lastShown = image.image.id;
 	}
 
 	private remember(tag: Tag): void {
@@ -341,11 +327,11 @@ export class TriagePage {
 
 	private async stepBack(): Promise<void> {
 		const details = this.details();
-		const lastShown = this.lastShown;
+		const lastLeft = this.lastLeft;
 		if (details) {
 			await this.step(details.previous);
-		} else if (this.ended() && lastShown !== null && !this.moving()) {
-			await this.move(() => this.show(lastShown));
+		} else if (this.ended() && lastLeft && !this.moving()) {
+			await this.move(() => this.show(lastLeft.image.id));
 		}
 	}
 }

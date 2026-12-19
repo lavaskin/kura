@@ -33,7 +33,7 @@
 				@if (error()) {
 					<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
 				} @else if (ended(); as ended) {
-					@if (ended.left) {
+					@if (ended.stillMatching) {
 						<kura-empty-state
 							icon="lucideCircleCheck"
 							title="That's the last image"

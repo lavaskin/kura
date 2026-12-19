@@ -2,6 +2,8 @@ import { BACK_HINT, IMAGE_KEYS, ImageAction, keyAction, KeyHint, numberKey, Pres
 
 export type TriageAction = ImageAction | { kind: 'archive' | 'copy' } | { kind: 'preset'; key: number };
 
+export const PRESET_KEYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
 const KEYS: Readonly<Record<string, TriageAction>> = {
 	...IMAGE_KEYS,
 	Enter: { kind: 'archive' },
@@ -25,6 +27,7 @@ export const TRIAGE_KEYS: readonly KeyHint[] = [
 export function triageAction(event: PressedKey): TriageAction | null {
 	const held = event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
 	const number = held ? null : numberKey(event);
-	if (number !== null && number !== '0') return { kind: 'preset', key: Number(number) };
+	const key = number === null ? null : Number(number);
+	if (key !== null && PRESET_KEYS.includes(key)) return { kind: 'preset', key };
 	return keyAction(event, KEYS);
 }
