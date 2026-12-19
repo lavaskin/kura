@@ -106,9 +106,11 @@ public sealed class BrowsingTests : LibraryFolderTest
 		Assert.Equal(("a.png", "c.png"), (details.Previous?.FileName, details.Next?.FileName));
 		Assert.Null(details.Remaining);
 		var first = await kura.Details(library.Id, details.Previous!.Id, "sort=resolution&media=image&remaining=true");
-		Assert.Equal((null, "b.png", 2), (first.Previous?.FileName, first.Next?.FileName, first.Remaining));
+		Assert.Equal((null, "b.png", 3), (first.Previous?.FileName, first.Next?.FileName, first.Remaining));
 		var withVideos = await kura.Details(library.Id, b.Id, "sort=resolution");
 		Assert.Equal("d.mp4", withVideos.Previous?.FileName);
+		var notShown = await kura.Details(library.Id, withVideos.Previous!.Id, "sort=resolution&media=image&remaining=true");
+		Assert.Equal(("a.png", "b.png", 2), (notShown.Previous?.FileName, notShown.Next?.FileName, notShown.Remaining));
 		Assert.Equal(HttpStatusCode.NotFound, (await kura.Client.GetAsync($"/api/libraries/{library.Id}/images/999")).StatusCode);
 
 		Directory.CreateDirectory(Path.Combine(LibraryFolder, "a"));

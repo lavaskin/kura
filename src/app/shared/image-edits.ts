@@ -26,6 +26,10 @@ interface Change {
 	archived?: boolean;
 }
 
+function gone(error: unknown): boolean {
+	return error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound;
+}
+
 export class ImageEdits {
 	private readonly history: Edit[] = [];
 	private readonly added = new Map<number, number[]>();
@@ -118,7 +122,8 @@ export class ImageEdits {
 			try {
 				for (const tag of from.tags.filter((tag) => tag.source !== null)) {
 					if (tags.some((had) => had.id === tag.id && had.source !== null)) continue;
-					const added = await this.service.addTag(this.libraryId(), imageId, tag.id);
+					const added = await this.unlessGone(this.service.addTag(this.libraryId(), imageId, tag.id));
+					if (!added) continue;
 					const edit = this.remembered(imageId, added.tagId, tags);
 					if (edit) copied.edits.push(edit);
 					tags = added.tags;
@@ -148,7 +153,7 @@ export class ImageEdits {
 			try {
 				return { kind: edit.kind, imageId: edit.imageId, warning: await this.revert(edit) };
 			} catch (error) {
-				if (!(error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound)) this.history.push(edit);
+				if (!gone(error)) this.history.push(edit);
 				throw error;
 			}
 		});
@@ -198,6 +203,15 @@ export class ImageEdits {
 		if (had.some((tag) => tag.id === tagId && tag.source !== null)) return undefined;
 		this.added.set(imageId, [...(this.added.get(imageId) ?? []), tagId]);
 		return { kind: 'tagged', imageId, tagId };
+	}
+
+	private async unlessGone<T>(request: Promise<T>): Promise<T | undefined> {
+		try {
+			return await request;
+		} catch (error) {
+			if (gone(error)) return undefined;
+			throw error;
+		}
 	}
 
 	private shown(at: ImageDetails): ImageDetails {

@@ -75,7 +75,9 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 		var previous = await query.InOrder(query.Past(shown, position, backwards: true), backwards: true)
 			.Select(ImageQuery.Response)
 			.FirstOrDefaultAsync(cancellation);
-		int? remaining = details.Remaining ? await after.CountAsync(cancellation) : null;
+		int? remaining = details.Remaining
+			? await after.CountAsync(cancellation) + (await shown.AnyAsync(i => i.ImageId == imageId, cancellation) ? 1 : 0)
+			: null;
 		return new ImageDetailsResponse(image, files, tags, previous, next, remaining);
 	}
 

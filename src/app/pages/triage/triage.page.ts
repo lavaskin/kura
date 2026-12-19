@@ -121,13 +121,11 @@ export class TriagePage {
 	protected readonly ended = signal<Ended | null>(null);
 	private readonly moves = signal(0);
 	protected readonly moving = computed(() => this.moves() > 0);
-	protected readonly done = signal(0);
+	private readonly finished = signal<ReadonlyMap<number, number>>(new Map());
+	protected readonly done = computed(() => this.finished().size);
 	protected readonly recent = signal<Tag[]>([]);
 	protected readonly image = computed(() => this.details()?.image ?? null);
-	protected readonly left = computed(() => {
-		const details = this.details();
-		return details ? (details.remaining ?? 0) + 1 : 0;
-	});
+	protected readonly left = computed(() => this.details()?.remaining ?? 0);
 	protected readonly given = computed(
 		() => new Set((this.details()?.tags ?? []).filter((tag) => tag.source !== null).map((tag) => tag.id)),
 	);
@@ -187,7 +185,7 @@ export class TriagePage {
 		await this.move(async () => {
 			const undone = await this.edits.undo();
 			if (!undone) return;
-			if (undone.kind === 'archived' || undone.kind === 'deleted') this.done.update((done) => Math.max(0, done - 1));
+			if (undone.kind === 'archived' || undone.kind === 'deleted') this.count(undone.imageId, -1);
 			if (this.moves() > 1 || undone.imageId !== this.image()?.id) await this.show(undone.imageId);
 			if (undone.warning) this.edits.error.set(undone.warning);
 		});
@@ -253,7 +251,7 @@ export class TriagePage {
 		if (!details || this.moving()) return;
 		await this.move(async () => {
 			if (!(await done())) return;
-			this.done.update((count) => count + 1);
+			this.count(details.image.id, 1);
 			await this.moveOn(details);
 		});
 	}
@@ -297,6 +295,19 @@ export class TriagePage {
 			this.details.set(null);
 			this.error.set(error);
 		}
+	}
+
+	private count(imageId: number, by: 1 | -1): void {
+		this.finished.update((finished) => {
+			const times = (finished.get(imageId) ?? 0) + by;
+			const next = new Map(finished);
+			if (times > 0) {
+				next.set(imageId, times);
+			} else {
+				next.delete(imageId);
+			}
+			return next;
+		});
 	}
 
 	private remember(tag: Tag): void {

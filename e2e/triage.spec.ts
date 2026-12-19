@@ -242,6 +242,53 @@ test('triage after a click with the mouse: Enter archives and Space does nothing
 	await expectTiles(page, ['c.png']);
 });
 
+test("going back over images in triage: c leaves out a tag deleted since, an image done twice counts once, and one that no longer matches isn't left (regression: c stopped at the deleted tag, leaving the tags after it and the rating, Enter on an image done already counted it again, and the image shown counted as left whether it still matched or not)", async ({ page, kura }) => {
+	const folder = await kura.folder('again');
+	await kura.image(folder, 'a.png', 'red', '400x300');
+	await kura.image(folder, 'b.png', 'blue', '300x200');
+	await kura.image(folder, 'c.png', 'green', '200x200');
+	const libraryId = await addLibrary(page, folder, 3);
+	const triage = page.getByRole('dialog', { name: 'Triage' });
+	await page.goto(`/libraries/${libraryId}/triage?q=order:resolution`);
+	await expect(triage.getByRole('img', { name: 'a.png' })).toBeVisible();
+	await expect(triage.getByText('0 done, 3 left')).toBeVisible();
+
+	await page.keyboard.press('t');
+	for (const tag of ['hu_tao', 'long_hair', 'red_eyes']) {
+		await page.keyboard.type(tag);
+		await page.keyboard.press('Enter');
+		await expect(triage.getByRole('link', { name: tag, exact: true })).toBeVisible();
+	}
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Shift+Digit2');
+	await expect(triage.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
+	await page.keyboard.press('Enter');
+	await expect(triage.getByRole('img', { name: 'b.png' })).toBeVisible();
+	const longHair = (await (await page.request.get(`/api/libraries/${libraryId}/tags/find?name=long_hair`)).json()) as { id: number };
+	expect((await page.request.delete(`/api/libraries/${libraryId}/tags/${longHair.id}`)).ok()).toBe(true);
+	await page.keyboard.press('c');
+	await expect(triage.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
+	await expect(triage.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
+	await expect(triage.getByRole('link', { name: 'red_eyes', exact: true })).toBeVisible();
+
+	await page.keyboard.press('ArrowLeft');
+	await expect(triage.getByRole('img', { name: 'a.png' })).toBeVisible();
+	await page.keyboard.press('Enter');
+	await expect(triage.getByRole('img', { name: 'b.png' })).toBeVisible();
+	await expect(triage.getByText('1 done, 2 left')).toBeVisible();
+
+	await page.goto(`/libraries/${libraryId}/triage?q=inbox%20order:resolution`);
+	await expect(triage.getByRole('img', { name: 'b.png' })).toBeVisible();
+	await expect(triage.getByText('0 done, 2 left')).toBeVisible();
+	await page.keyboard.press('Enter');
+	await expect(triage.getByRole('img', { name: 'c.png' })).toBeVisible();
+	await page.keyboard.press('Enter');
+	await expect(triage.getByRole('heading', { name: 'All done' })).toBeVisible();
+	await page.keyboard.press('ArrowLeft');
+	await expect(triage.getByRole('img', { name: 'c.png' })).toBeVisible();
+	await expect(triage.getByText('2 done, 0 left')).toBeVisible();
+});
+
 test('triage with no search goes through what the grid shows, oldest first: every image from All, the inbox from Inbox and the archived images from Archived', async ({ page, kura }) => {
 	const folder = await kura.folder('shown');
 	await kura.image(folder, 'a.png', 'red', '400x300');
