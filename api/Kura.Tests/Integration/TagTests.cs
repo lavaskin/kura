@@ -32,7 +32,11 @@ public sealed class TagTests : LibraryFolderTest
 			[("hu_tao", 3), ("long_hair", 2), ("minah", 1)],
 			(await kura.Tags(library.Id)).Tags.Select(t => (t.Name, t.Count)));
 		Assert.Equal(["hu_tao", "long_hair", "minah"], (await kura.Tags(library.Id, "sort=name")).Tags.Select(t => t.Name));
-		Assert.Equal(["minah"], (await kura.Tags(library.Id, "category=artist")).Tags.Select(t => t.Name));
+		var categories = await kura.CategoryIds(library.Id);
+		Assert.Equal(["minah"], (await kura.Tags(library.Id, $"category={categories["artist"]}")).Tags.Select(t => t.Name));
+		Assert.Equal(
+			["hu_tao", "minah"],
+			(await kura.Tags(library.Id, $"category={categories["artist"]}&category={categories["character"]}&sort=name")).Tags.Select(t => t.Name));
 		Assert.Equal(["hu_tao"], (await kura.Tags(library.Id, "search=UTA")).Tags.Select(t => t.Name));
 		var longHair = await kura.FindTag(library.Id, "long_hair");
 		Assert.Equal(["1.png", "2.png"], (await kura.Images(library.Id, $"&tag={longHair.Id}")).Select(i => i.FileName).Order());
@@ -85,7 +89,8 @@ public sealed class TagTests : LibraryFolderTest
 		var merged = await KuraApp.Succeeded<TagDetailsResponse>(
 			await kura.ChangeTag(library.Id, hutao, new ChangeTagRequest("hu_tao", null, null, Merge: true)));
 
-		Assert.Equal((huTao, "hu_tao", TagCategory.Character, 3), (merged.Tag.Id, merged.Tag.Name, merged.Tag.Category, merged.Tag.Count));
+		int character = (await kura.CategoryIds(library.Id))["character"];
+		Assert.Equal((huTao, "hu_tao", character, 3), (merged.Tag.Id, merged.Tag.Name, merged.Tag.CategoryId, merged.Tag.Count));
 		Assert.Equal(["hutao", "walnut"], merged.Aliases);
 		Assert.Equal(["genshin_impact"], merged.Parents.Select(t => t.Name));
 		Assert.Equal(["hutao_(cosplay)"], merged.Children.Select(t => t.Name));
@@ -96,7 +101,7 @@ public sealed class TagTests : LibraryFolderTest
 		Assert.Equal(huTao, (await kura.Tag(library.Id, images["b.png"], "walnut")).TagId);
 
 		var renamed = await KuraApp.Succeeded<TagDetailsResponse>(
-			await kura.ChangeTag(library.Id, huTao, new ChangeTagRequest(" Walnut ", TagCategory.Character, " The 77th director. ", null)));
+			await kura.ChangeTag(library.Id, huTao, new ChangeTagRequest(" Walnut ", character, " The 77th director. ", null)));
 
 		Assert.Equal(("walnut", "The 77th director."), (renamed.Tag.Name, renamed.Description));
 		Assert.Equal(["hutao"], renamed.Aliases);
@@ -154,22 +159,29 @@ public sealed class TagTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task Making_a_tag_puts_it_in_the_category_chosen_or_typed_and_refuses_a_name_already_taken()
+	public async Task Making_a_tag_puts_it_in_the_category_chosen_or_typed_or_else_the_default_and_refuses_a_name_already_taken()
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
 		var library = await kura.AddLibrary(LibraryFolder);
 		await kura.Indexed(library.Id, 1);
 		string tags = $"/api/libraries/{library.Id}/tags";
+		var categories = await kura.CategoryIds(library.Id);
 
 		var made = await KuraApp.Succeeded<TagResponse>(
-			await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest("Raiden Shogun", TagCategory.Character), KuraApp.Json));
+			await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest("Raiden Shogun", categories["character"]), KuraApp.Json));
 		var typed = await KuraApp.Succeeded<TagResponse>(
-			await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest("series:genshin_impact", TagCategory.General), KuraApp.Json));
+			await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest("series:genshin_impact", categories["general"]), KuraApp.Json));
+		var unchosen = await KuraApp.Succeeded<TagResponse>(
+			await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest("smile", null), KuraApp.Json));
 		await kura.Client.PostAsJsonAsync($"{tags}/{made.Id}/aliases", new AddAliasRequest("ei"), KuraApp.Json);
 
-		Assert.Equal(("raiden_shogun", TagCategory.Character, 0), (made.Name, made.Category, made.Count));
-		Assert.Equal(("genshin_impact", TagCategory.Series), (typed.Name, typed.Category));
+		Assert.Equal(("raiden_shogun", categories["character"], 0), (made.Name, made.CategoryId, made.Count));
+		Assert.Equal(("genshin_impact", categories["series"]), (typed.Name, typed.CategoryId));
+		Assert.Equal(categories["general"], unchosen.CategoryId);
+		Assert.Equal(
+			"Couldn't make the tag: there's no such category in this library.",
+			await KuraApp.Refused(await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest("ganyu", 99), KuraApp.Json), HttpStatusCode.BadRequest));
 		Assert.Equal(made.Id, (await kura.Tag(library.Id, (await kura.Images(library.Id)).Single().Id, "raiden_shogun")).TagId);
 		Assert.Equal(
 			"Couldn't make the tag: there's already a tag called raiden_shogun.",

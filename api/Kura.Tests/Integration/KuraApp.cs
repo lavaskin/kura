@@ -126,6 +126,12 @@ public sealed class KuraApp : IAsyncDisposable
 	public Task<HttpResponseMessage> ChangeTag(string libraryId, int tagId, ChangeTagRequest change) =>
 		Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}", change, Json);
 
+	public async Task<List<CategoryResponse>> Categories(string libraryId) =>
+		(await Client.GetFromJsonAsync<List<CategoryResponse>>($"/api/libraries/{libraryId}/categories", Json))!;
+
+	public async Task<Dictionary<string, int>> CategoryIds(string libraryId) =>
+		(await Categories(libraryId)).ToDictionary(c => c.Name, c => c.Id);
+
 	public static async Task<T> Succeeded<T>(HttpResponseMessage response)
 	{
 		Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
