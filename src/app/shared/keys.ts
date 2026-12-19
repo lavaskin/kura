@@ -15,7 +15,7 @@ const RATINGS_BY_NUMBER: Readonly<Record<string, Rating>> = {
 	'4': 'explicit',
 };
 
-export const RATING_HINT: KeyHint = { keys: 'Shift+1–4 0', does: 'Rate general to explicit, or unrated: the same again clears it' };
+export const RATING_HINT: KeyHint = { keys: 'Shift+1–4', does: 'Rate general to explicit' };
 
 export function numberKey(event: Pick<KeyboardEvent, 'key' | 'code'>): string | null {
 	return /^Digit(\d)$/.exec(event.code)?.[1] ?? (/^\d$/.test(event.key) ? event.key : null);
