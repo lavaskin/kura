@@ -30,7 +30,7 @@ export class TypedEnter {
 	private afterAutocomplete(event: KeyboardEvent): void {
 		if (event.key === 'Enter') {
 			if (!this.takingSuggestion) this.typedEnter.emit();
-		} else if (HIGHLIGHT_KEYS.has(event.key)) {
+		} else if (event.defaultPrevented && HIGHLIGHT_KEYS.has(event.key)) {
 			this.arrowedTo = this.autocomplete.keyManager.activeItem;
 		}
 	}
