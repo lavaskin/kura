@@ -1,0 +1,68 @@
+import { expect, test } from './fixtures';
+
+test("adding a library imports its folders as tags after a review with a name decided once and a correction, and a file saved later into a folder whose images share tags gets them", async ({ page, kura }) => {
+	const folder = await kura.folder('anime');
+	await kura.image(folder, 'genshin/hutao/hu-tao.png', 'maroon', '300x200');
+	await kura.image(folder, 'genshin/hutao/hu-tao-2.png', 'brown', '310x200');
+	await kura.image(folder, 'genshin/hutao/hu-tao-3.png', 'red', '320x200');
+	await kura.image(folder, 'genshin/hutao/_lewd/lewd.png', 'purple', '200x200');
+	await kura.image(folder, 'genshin/raiden/_lewd/raiden-lewd.png', 'navy', '200x300');
+	await kura.image(folder, '_tosort/unsorted.png', 'olive', '100x100');
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Add a library' }).click();
+	await page.getByLabel('Folder').fill(folder);
+	await page.getByRole('button', { name: 'Add library' }).click();
+
+	await expect(page).toHaveURL('/libraries/anime/import');
+	await expect(page).toHaveTitle("Import anime's folders | kura");
+	const names = page.getByRole('region', { name: 'Names in more than one folder' }).getByRole('listitem');
+	await expect(names.filter({ hasText: '_lewd' })).toContainText('2 folders');
+	await page.getByRole('button', { name: 'Correct every folder named _lewd' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('button', { name: 'Remove lewd' }).click();
+	await dialog.getByRole('button', { name: 'Questionable' }).click();
+	await dialog.getByRole('button', { name: 'Explicit' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(names.filter({ hasText: '_lewd' })).toContainText('Questionable or explicit');
+	const folders = page.getByRole('list', { name: 'Folders' }).getByRole('listitem');
+	await page.getByRole('button', { name: 'Correct _tosort' }).click();
+	await dialog.getByRole('button', { name: 'Remove tosort' }).click();
+	await dialog.getByRole('switch', { name: 'Inbox folder' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(folders.filter({ hasText: '_tosort' })).toContainText('Corrected');
+	await page.getByRole('button', { name: 'Correct genshin', exact: true }).click();
+	await dialog.getByRole('button', { name: 'Remove genshin' }).click();
+	await dialog.getByRole('combobox', { name: 'Tags' }).click();
+	await page.keyboard.type('series:genshin_impact');
+	await page.keyboard.press('Enter');
+	await expect(dialog.getByRole('list', { name: 'Its tags' })).toContainText('genshin_impact');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await page.getByRole('button', { name: 'Open genshin' }).click();
+	await expect(folders.filter({ hasText: 'From its name' })).toHaveCount(2);
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+
+	await expect(page).toHaveURL('/libraries/anime');
+	await page.getByRole('button', { name: 'Inbox' }).click();
+	await expect(page.getByRole('main').getByRole('img')).toHaveCount(1);
+	await expect(page.getByRole('img', { name: 'unsorted.png' })).toBeVisible();
+	await page.getByRole('button', { name: 'Archived' }).click();
+	await expect(page.getByRole('main').getByRole('img')).toHaveCount(3);
+	await page.getByRole('switch', { name: 'Safe mode' }).click();
+	await expect(page.getByRole('main').getByRole('img')).toHaveCount(5);
+	await page.getByRole('link', { name: 'hu-tao.png' }).click();
+	const viewer = page.getByRole('dialog');
+	const genshinImpact = viewer.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'genshin_impact', exact: true }) });
+	await expect(genshinImpact).toContainText('Implied by hutao');
+	await expect(viewer.getByRole('link', { name: 'hutao', exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+
+	await kura.image(folder, 'genshin/hutao/saved-later.png', 'teal', '120x80');
+
+	await page.getByRole('link', { name: 'saved-later.png' }).click({ timeout: 15_000 });
+	await expect(viewer.getByRole('link', { name: 'hutao', exact: true })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'genshin_impact', exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await page.getByRole('link', { name: 'Settings' }).click();
+	await page.getByRole('link', { name: 'Import from folders' }).click();
+	await expect(page).toHaveURL('/libraries/anime/import');
+});
