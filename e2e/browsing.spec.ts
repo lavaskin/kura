@@ -2,22 +2,10 @@ import { type Locator, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
 import path from 'node:path';
-import { expect, test } from './fixtures';
+import { addLibrary, expect, test } from './fixtures';
 
 function imageTiles(page: Page): Locator {
 	return page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
-}
-
-async function addLibrary(page: Page, folder: string, images: number): Promise<void> {
-	const added = await page.request.post('/api/libraries', { data: { path: folder } });
-	expect(added.status()).toBe(201);
-	const { id } = (await added.json()) as { id: string };
-	await expect
-		.poll(async () => {
-			const library = (await (await page.request.get(`/api/libraries/${id}`)).json()) as { imageCount: number; indexing: unknown };
-			return library.indexing === null ? library.imageCount : -1;
-		})
-		.toBe(images);
 }
 
 test('sorting and filtering the grid keeps the choice in its address', async ({ page, kura }) => {

@@ -1,8 +1,9 @@
+using System.Text.RegularExpressions;
 using Microsoft.Net.Http.Headers;
 
 namespace Kura.Http;
 
-public static class Site
+public static partial class Site
 {
 	private const string IndexFile = "index.html";
 
@@ -29,10 +30,13 @@ public static class Site
 	{
 		OnPrepareResponse = context =>
 		{
-			if (context.File.Name == IndexFile)
+			if (!HashedFile().IsMatch(context.File.Name))
 			{
 				context.Context.Response.Headers[HeaderNames.CacheControl] = "no-cache";
 			}
 		},
 	};
+
+	[GeneratedRegex(@"^[a-z]+-[A-Za-z0-9_-]{8}\.(js|css)$")]
+	private static partial Regex HashedFile();
 }

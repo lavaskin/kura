@@ -4,7 +4,7 @@ kura's look is held in place by the theme itself as much as by rules: what the d
 
 ## Tailwind's palette and text sizes are taken out of the theme
 
-`src/theme.css` resets `--color-*` and `--text-*` to nothing, then adds back black, white and kura's five text sizes, so `bg-red-500` or `text-2xl` generates no CSS at all. Taking them out makes the rule real: a palette colour can't slip in and quietly work. It has to be imported between Tailwind's theme and spartan's preset (`src/tailwind.css`), because a reset clears everything defined before it, and spartan's colours (`bg-background`, `text-primary`) are defined by its preset. Black and white stay because helm components use them for overlays. `src/theme.css`, `src/tailwind.css`
+`src/theme.css` resets `--color-*` and `--text-*` to nothing, then adds back black, white and kura's five text sizes, so `bg-red-500` or `text-2xl` generates no CSS at all. Taking them out makes the rule real: a palette colour can't slip in and quietly work. It has to be imported between Tailwind's theme and spartan's preset (`src/tailwind.css`), because a reset clears everything defined before it, and spartan's colours (`bg-background`, `text-primary`) are defined by its preset. Black and white stay because helm components use them for overlays. The ten colours a tag category chooses from are kura's own tokens, which spartan's preset doesn't map, so `src/theme.css` maps them after the reset (`--color-tag-orange: var(--tag-orange)`, in `@theme inline` so the utility reads the token rather than a copy of its value). They're named for the colour rather than for a category, since each library has categories of its own. `src/theme.css`, `src/tailwind.css`
 
 ## spartan's token names are the theme's names
 
@@ -17,6 +17,10 @@ kura is for looking at images, which read best on a dark page. The tokens are se
 ## The mark is 蔵 drawn as a path
 
 kura's mark, the kanji 蔵, is an outline in `public/favicon.svg`, not text in a font: as text it would depend on a Japanese font being installed, and look different in each browser or not show at all. It's traced from Noto Sans CJK JP Bold (SIL Open Font License 1.1), heavy enough to still read as one shape at 16px in a browser tab, where lighter weights and a serif's thin horizontals blur away. One file is both the tab's icon and the top bar's mark, so the two can't drift apart. An SVG shown as an image can't read the page's CSS variables, so its two colours are primary's and `primary-foreground`'s values written in hex: they change when those tokens do. `public/favicon.svg`, `src/app/app.html`, `src/styles.css`
+
+## The installed app's icons are rendered from the mark and committed
+
+Installing kura from the browser takes its name and icons from `public/manifest.webmanifest`. Its icons are `favicon.svg` and PNGs of it at 192 and 512 pixels (`public/icons/`), for a browser that won't rasterise an SVG for an app icon. `npm run icons` makes the PNGs by screenshotting `favicon.svg` in Playwright's Chromium with a transparent background, so they look exactly as the SVG does in a browser, rounded corners and all, rather than as another renderer draws it. They're committed rather than made by the build, since the deploy's build has no Chromium: run `npm run icons` again whenever the mark changes. A manifest can't read the page's CSS variables either, so its `theme_color` and `background_color`, and `index.html`'s `theme-color`, are the `--background` token written in hex, so the app window's title bar is the page's colour: they change when the token does. `public/manifest.webmanifest`, `scripts/render-icons.mjs`, `src/index.html`
 
 ## Tailwind only scans `src/`
 

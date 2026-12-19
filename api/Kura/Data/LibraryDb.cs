@@ -8,6 +8,7 @@ namespace Kura.Data;
 public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(options)
 {
 	private const string ShuffleFunction = "kura_shuffle";
+	private const string LowerFunction = "kura_lower";
 
 	private static readonly SqlFunctions Functions = new();
 
@@ -16,6 +17,26 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 	public DbSet<LibraryFile> Files => Set<LibraryFile>();
 
 	public DbSet<DeletedImage> DeletedImages => Set<DeletedImage>();
+
+	public DbSet<Tag> Tags => Set<Tag>();
+
+	public DbSet<TagAlias> TagAliases => Set<TagAlias>();
+
+	public DbSet<TagImplication> TagImplications => Set<TagImplication>();
+
+	public DbSet<ImageTag> ImageTags => Set<ImageTag>();
+
+	public DbSet<Category> Categories => Set<Category>();
+
+	public DbSet<CategoryPrefix> CategoryPrefixes => Set<CategoryPrefix>();
+
+	public DbSet<LibrarySettings> Settings => Set<LibrarySettings>();
+
+	public Task<int> DefaultCategoryIdAsync(CancellationToken cancellation) =>
+		Settings.Select(s => s.DefaultCategoryId).SingleAsync(cancellation);
+
+	public Task<bool> RatingsOnAsync(CancellationToken cancellation) =>
+		Settings.Select(s => s.Ratings).SingleAsync(cancellation);
 
 	public static LibraryDb Open(string databasePath) => new(new DbContextOptionsBuilder<LibraryDb>()
 		.UseSqlite(ConnectionString(databasePath))
@@ -37,10 +58,13 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 		return (long)((z ^ (z >> 31)) >> 1);
 	}
 
+	public static string Lower(string text) => text.ToLowerInvariant();
+
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
 		modelBuilder.ApplyConfigurationsFromAssembly(typeof(LibraryDb).Assembly);
 		modelBuilder.HasDbFunction(() => Shuffle(default, default)).HasName(ShuffleFunction);
+		modelBuilder.HasDbFunction(() => Lower(default!)).HasName(LowerFunction);
 	}
 
 	private sealed class SqlFunctions : DbConnectionInterceptor
@@ -53,10 +77,11 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 			return Task.CompletedTask;
 		}
 
-		private static void Register(DbConnection connection) =>
-			((SqliteConnection)connection).CreateFunction<long, long, long>(
-				ShuffleFunction,
-				(imageId, seed) => Shuffle((int)imageId, (int)seed),
-				isDeterministic: true);
+		private static void Register(DbConnection connection)
+		{
+			var sqlite = (SqliteConnection)connection;
+			sqlite.CreateFunction<long, long, long>(ShuffleFunction, (imageId, seed) => Shuffle((int)imageId, (int)seed), isDeterministic: true);
+			sqlite.CreateFunction<string, string>(LowerFunction, Lower, isDeterministic: true);
+		}
 	}
 }

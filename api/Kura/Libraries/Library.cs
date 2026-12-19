@@ -19,6 +19,7 @@ public sealed class Library : IAsyncDisposable
 	private readonly Indexer _indexer;
 	private readonly ITimer _checkThere;
 	private readonly SemaphoreSlim _opening = new(1, 1);
+	private readonly SemaphoreSlim _settingRatings = new(1, 1);
 	private readonly CancellationTokenSource _closing = new();
 	private readonly Lock _statusLock = new();
 	private FolderWatcher? _watcher;
@@ -132,14 +133,27 @@ public sealed class Library : IAsyncDisposable
 
 	public void SetProgress(IndexingProgress? progress) => Update(status => status with { Indexing = progress });
 
-	public async Task RefreshAsync(LibraryDb db, CancellationToken cancellation)
+	public void ReadAgain(IReadOnlyCollection<string> paths) => _indexer.RequestReadAgain(paths);
+
+	public async Task SetRatingsAsync(bool ratings, CancellationToken cancellation)
 	{
-		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
-		int images = await shown.CountAsync(cancellation);
-		int newest = await shown.MaxAsync(i => (int?)i.ImageId, cancellation) ?? 0;
-		int unreadable = await db.Files.CountAsync(f => f.Problem != null, cancellation);
-		Update(status => status with { ImageCount = images, UnreadableCount = unreadable, NewestImageId = newest });
+		await _settingRatings.WaitAsync(cancellation);
+		try
+		{
+			await using var db = OpenDb();
+			await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.Ratings, ratings), cancellation);
+			Update(status => status with { Ratings = ratings });
+		}
+		finally
+		{
+			_settingRatings.Release();
+		}
 	}
+
+	public Task RefreshAsync(LibraryDb db, CancellationToken cancellation) => CountAsync(db, null, cancellation);
+
+	public Task RefreshAfterPassAsync(LibraryDb db, CancellationToken cancellation) =>
+		CountAsync(db, _time.GetUtcNow().UtcDateTime, cancellation);
 
 	public async ValueTask DisposeAsync()
 	{
@@ -182,6 +196,8 @@ public sealed class Library : IAsyncDisposable
 
 			await db.Database.MigrateAsync(cancellation);
 			await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellation);
+			bool ratings = await db.RatingsOnAsync(cancellation);
+			Update(status => status with { Ratings = ratings });
 			await RefreshAsync(db, cancellation);
 			return null;
 		}
@@ -245,6 +261,26 @@ public sealed class Library : IAsyncDisposable
 		{
 			_ = Snapshots.MakeDailyIfDueAsync();
 		}
+	}
+
+	private async Task CountAsync(LibraryDb db, DateTime? indexedAt, CancellationToken cancellation)
+	{
+		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
+		int images = await shown.CountAsync(cancellation);
+		int newest = await shown.MaxAsync(i => (int?)i.ImageId, cancellation) ?? 0;
+		var unreadable = await db.Files
+			.Where(f => f.Problem != null)
+			.GroupBy(f => f.Ignored)
+			.Select(g => new { Ignored = g.Key, Count = g.Count() })
+			.ToDictionaryAsync(g => g.Ignored, g => g.Count, cancellation);
+		Update(status => status with
+		{
+			ImageCount = images,
+			UnreadableCount = unreadable.GetValueOrDefault(false),
+			IgnoredCount = unreadable.GetValueOrDefault(true),
+			NewestImageId = newest,
+			IndexedAt = indexedAt ?? status.IndexedAt,
+		});
 	}
 
 	private LibraryStatus Unavailable(string reason) =>

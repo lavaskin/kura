@@ -1,5 +1,6 @@
 using Kura.Desktop;
 using Kura.Indexing;
+using Kura.Tags;
 
 namespace Kura.Libraries;
 
@@ -17,8 +18,14 @@ public static class LibrarySetup
 		services.AddSingleton<LibraryService>();
 		services.AddHostedService(provider => provider.GetRequiredService<LibraryService>());
 		services.AddSingleton<Trash>();
+		services.AddSingleton<LibraryTrash>();
 		services.AddSingleton<FileManager>();
+		services.AddSingleton<FolderPicker>();
 		services.AddSingleton<ImageService>();
+		services.AddSingleton<UnreadableFileService>();
+		services.AddSingleton<TagService>();
+		services.AddSingleton<ImageTagService>();
+		services.AddSingleton<CategoryService>();
 		return services;
 	}
 }

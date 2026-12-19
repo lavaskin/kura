@@ -1,0 +1,46 @@
+<label hlmLabel class="sr-only" for="library-search">Search</label>
+<hlm-autocomplete [(search)]="text" [itemToString]="suggestionText" (valueChange)="pick($event)">
+	<hlm-autocomplete-input
+		class="w-full"
+		inputId="library-search"
+		placeholder="Search, like hu_tao -swimsuit order:random"
+		(keydown)="keydown($event)"
+		(input)="moved($event)"
+		(click)="moved($event)"
+		(keyup)="moved($event)"
+		(focusin)="focused()"
+	/>
+	<hlm-autocomplete-content *hlmAutocompletePortal>
+		<hlm-autocomplete-empty>
+			@if (loading()) {
+				<hlm-skeleton class="mx-2 h-5 w-full" />
+			} @else {
+				{{ hint() }}
+			}
+		</hlm-autocomplete-empty>
+		<div hlmAutocompleteList>
+			@if (showingRecent() && suggestions().length > 0) {
+				<div hlmAutocompleteLabel>Recent searches</div>
+			}
+			@for (suggestion of suggestions(); track suggestion.id) {
+				<hlm-autocomplete-item [value]="suggestion">
+					@if (suggestion.tag; as tag) {
+						<span class="truncate" [class]="categories().colour(tag.categoryId)">{{ tag.name }}</span>
+						@if (tag.alias) {
+							<span class="truncate text-muted-foreground">{{ tag.alias }}</span>
+						}
+						<span class="ml-auto text-xs text-muted-foreground">{{ tag.count | number }}</span>
+					} @else {
+						<span class="truncate">{{ suggestion.text }}</span>
+						@if (suggestion.label) {
+							<span class="ml-auto shrink-0 text-xs text-muted-foreground">{{ suggestion.label }}</span>
+						}
+					}
+				</hlm-autocomplete-item>
+			}
+		</div>
+	</hlm-autocomplete-content>
+</hlm-autocomplete>
+@if (list.searchError(); as error) {
+	<p class="text-sm text-destructive">{{ error }}</p>
+}

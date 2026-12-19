@@ -6,7 +6,7 @@ namespace Kura.Controllers;
 
 [ApiController]
 [Route("api/libraries")]
-public sealed class LibrariesController(LibraryService libraries, ImageService images) : ControllerBase
+public sealed class LibrariesController(LibraryService libraries) : ControllerBase
 {
 	[HttpGet]
 	public IReadOnlyList<LibraryResponse> List() => libraries.List();
@@ -21,16 +21,16 @@ public sealed class LibrariesController(LibraryService libraries, ImageService i
 		return Created($"/api/libraries/{Uri.EscapeDataString(library.Id)}", library);
 	}
 
+	[HttpPatch("{id}")]
+	public Task<LibraryResponse> Change(string id, ChangeLibraryRequest request, CancellationToken cancellation) =>
+		libraries.ChangeAsync(id, request, cancellation);
+
 	[HttpDelete("{id}")]
 	public async Task<IActionResult> Remove(string id, CancellationToken cancellation)
 	{
 		await libraries.RemoveAsync(id, cancellation);
 		return NoContent();
 	}
-
-	[HttpGet("{id}/unreadable")]
-	public Task<IReadOnlyList<UnreadableFileResponse>> Unreadable(string id, CancellationToken cancellation) =>
-		images.UnreadableAsync(id, cancellation);
 
 	[HttpGet("{id}/snapshots")]
 	public SnapshotListResponse Snapshots(string id) => libraries.Snapshots(id);

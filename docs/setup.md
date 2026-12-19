@@ -26,9 +26,11 @@ Settings are in `api/Kura/appsettings.json` (the published app's address in `app
 
 ## What kura needs on the machine
 
-ffmpeg (`ffmpeg` and `ffprobe` on the PATH), to read videos, BMPs and AVIFs that move: without it, they're listed as files kura couldn't read, saying why. Everything else, libvips included, comes inside the published app.
+ffmpeg (`ffmpeg` and `ffprobe` on the PATH), to read videos, BMPs and AVIFs that move: without it, they're listed as files kura couldn't read, saying why, and once it's installed, Try again on the library's unreadable files page reads them. Everything else, libvips included, comes inside the published app.
 
-Show in folder needs `dbus-send` (from `dbus`) and a file manager that answers `org.freedesktop.FileManager1` on the session bus, as Dolphin, Nautilus, Nemo and Thunar do. Without them, it says why it couldn't.
+Show in folder needs `dbus-send` (from `dbus`) and a file manager that answers `org.freedesktop.FileManager1` on the session bus that `DBUS_SESSION_BUS_ADDRESS` names, as Dolphin, Nautilus, Nemo and Thunar do. Without them, it says why it couldn't.
+
+Choose…, beside the add library dialog's Folder field, needs a desktop portal on the session bus that `DBUS_SESSION_BUS_ADDRESS` names: `xdg-desktop-portal` and the backend for the desktop (`xdg-desktop-portal-kde`, `-gnome`, `-gtk` and the rest), which shows the desktop's own folder picker. Without one, it says why it couldn't, and the folder can still be typed.
 
 ## Installing it
 
@@ -39,6 +41,8 @@ deploy/deploy.sh install
 ```
 
 It clones the repo into `~/.local/share/kura/src`, builds and publishes `main` into a release folder at idle priority, starts kura on `http://127.0.0.1:5080`, and enables two user units: `kura.service` (the app, started at login and restarted whenever it stops) and `kura-deploy.timer`, which runs `kura-deploy.service` 5 minutes after the last check finished. If the build fails or kura doesn't start, nothing is installed and the commit is held: fix it on `main` and run it again. Running it again is harmless. It keeps the branch and port it was installed with unless it's given others, and applies changed settings straight away.
+
+To give kura a window of its own, install it from the browser at that address (Install page as app, in Chrome's or Brave's menu): it's installed as kura, with its mark, and opens on Libraries.
 
 | Path (under `~/.local/share/kura`) | What |
 |---|---|

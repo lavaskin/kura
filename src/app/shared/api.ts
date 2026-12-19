@@ -2,6 +2,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 export const API = '/api';
 
+export function libraryUrl(libraryId: string): string {
+	return `${API}/libraries/${encodeURIComponent(libraryId)}`;
+}
+
 const UNREACHABLE = "Couldn't reach kura. Check that it's still running.";
 const UNEXPECTED = "Couldn't do that: something went wrong in kura.";
 

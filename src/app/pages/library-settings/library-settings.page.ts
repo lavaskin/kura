@@ -1,19 +1,47 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, resource } from '@angular/core';
+import { DatePipe, formatNumber } from '@angular/common';
+import {
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	inject,
+	input,
+	linkedSignal,
+	LOCALE_ID,
+	resource,
+	signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
+import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { LibrariesService } from '@app/services/libraries.service';
+import { apiErrorMessage } from '@app/shared/api';
 import { BytesPipe } from '@app/shared/bytes-pipe';
+import { count } from '@app/shared/count-pipe';
+import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideDatabaseBackup, lucideFolderX } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmSwitchImports } from '@spartan-ng/helm/switch';
+import { CategorySettings } from './category-settings';
 
 @Component({
 	selector: 'kura-library-settings-page',
-	imports: [DatePipe, BytesPipe, RouterLink, NgIcon, EmptyState, LoadError, HlmButtonImports, HlmSkeletonImports],
-	providers: [provideIcons({ lucideArrowLeft, lucideDatabaseBackup, lucideFolderX })],
+	imports: [
+		DatePipe,
+		BytesPipe,
+		RouterLink,
+		NgIcon,
+		EmptyState,
+		LibraryFallback,
+		LoadError,
+		CategorySettings,
+		HlmButtonImports,
+		HlmSkeletonImports,
+		HlmSwitchImports,
+	],
+	providers: [provideIcons({ lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './library-settings.page.html',
@@ -22,11 +50,9 @@ export class LibrarySettingsPage {
 	readonly id = input.required<string>();
 
 	private readonly service = inject(LibrariesService);
+	private readonly locale = inject(LOCALE_ID);
 
-	protected readonly libraries = this.service.libraries;
-	protected readonly library = computed(() =>
-		this.libraries.hasValue() ? this.libraries.value().find((library) => library.id === this.id()) : undefined,
-	);
+	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
 	private readonly state = computed(() => this.library()?.state);
 
@@ -37,9 +63,27 @@ export class LibrarySettingsPage {
 		},
 		loader: ({ params }) => this.service.snapshots(params.id),
 	});
+	protected readonly unreadableTotal = computed(() => (this.library()?.unreadableCount ?? 0) + (this.library()?.ignoredCount ?? 0));
+	protected readonly unreadableSummary = computed(() => {
+		const total = this.unreadableTotal();
+		const ignored = this.library()?.ignoredCount ?? 0;
+		if (total === 0) return 'kura has read every file in this library.';
+		const couldnt = `kura couldn't read ${count(total, this.locale, 'file')} in this library`;
+		if (ignored === 0) return `${couldnt}.`;
+		if (ignored === total) return `${couldnt}, and ${total === 1 ? "it's" : "they're"} ignored.`;
+		return `${couldnt}, and ${formatNumber(ignored, this.locale)} of them ${ignored === 1 ? 'is' : 'are'} ignored.`;
+	});
+	protected readonly ratings = linkedSignal(() => this.library()?.ratings ?? true);
+	protected readonly ratingsError = signal<string | null>(null);
 
-	constructor() {
-		effect(() => this.service.openId.set(this.id()));
-		inject(DestroyRef).onDestroy(() => this.service.openId.set(null));
+	protected async setRatings(id: string, ratings: boolean): Promise<void> {
+		this.ratings.set(ratings);
+		this.ratingsError.set(null);
+		try {
+			await this.service.change(id, { ratings });
+		} catch (error) {
+			this.ratings.set(this.library()?.ratings ?? !ratings);
+			this.ratingsError.set(apiErrorMessage(error));
+		}
 	}
 }

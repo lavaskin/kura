@@ -5,15 +5,17 @@ Why the code is the way it is, wherever the obvious way would be wrong: library 
 | ADR | Covers |
 |---|---|
 | [0001](0001-no-code-comments.md) | No code comments, the two comment checks, and what takes a comment's place |
-| [0002](0002-one-app-on-the-machine.md) | One app serving the site and the API, on the machine with the images, with no accounts |
-| [0003](0003-design-system-and-theme.md) | The theme without Tailwind's palette, the type scale, kura's mark, and the design system check |
+| [0002](0002-one-app-on-the-machine.md) | One app serving the site and the API, on the machine with the images, with no accounts, and which of its files the browser keeps |
+| [0003](0003-design-system-and-theme.md) | The theme without Tailwind's palette, the type scale, kura's mark and the installed app's icons, and the design system check |
 | [0004](0004-spartan-ui.md) | spartan/ui rather than PrimeNG, and how its helm components are kept |
 | [0005](0005-testing.md) | End-to-end tests against the real app, integration tests against real files, and the few unit tests |
 | [0006](0006-ci-and-releasing.md) | The CI, Release and Link ticket workflows |
 | [0007](0007-api-errors.md) | How every API error gets an `{ "error": "..." }` body |
 | [0008](0008-deploying.md) | The machine deploying `main` by itself: user units, release folders, the health check, held commits, and the script's traps |
-| [0009](0009-libraries-and-indexing.md) | Libraries and their `.kura` folders, snapshots of their databases, the list of libraries, indexing and the watcher, thumbnails, unreadable files, background threads and the pause command, memory, and the events stream |
+| [0009](0009-libraries-and-indexing.md) | Libraries and their `.kura` folders, snapshots of their databases, the list of libraries, choosing a folder in the desktop's picker, indexing and the watcher, thumbnails, unreadable files, ignoring them, trying them again and deleting them, background threads and the pause command, memory, and the events stream |
 | [0010](0010-browsing-and-deleting.md) | The grid's sorting, cursor and random order, its address, the viewer over it, virtualising it, new images joining it, deleting to the trash, deleted images remembered, serving originals, showing a file in its folder, and the info panel's aspect ratio |
+| [0011](0011-tags.md) | Implied tags stored on each image and recomputed, refusing to remove an implied tag, no loops, tag names, each library's categories and their prefixes, the site keeping a library's categories, turning ratings off, merging, counts, transactions, addressing tags by id, the viewer's undo, and the tag field clearing itself |
+| [0012](0012-search.md) | The API reading searches, refusing terms that name nothing, tags, aliases and wildcards, names searches reserve, folders, `order:` and the sort menu, searches in the history, safe mode, recent searches, and the search box's autocomplete |
 
 ## Writing one
 

@@ -16,11 +16,12 @@ const MEDIA_TYPE_LABELS: Record<MediaType, string> = { image: 'Picture', animati
 	imports: [DatePipe, DecimalPipe, AspectRatioPipe, BytesPipe, DurationPipe, NgIcon, HlmBadgeImports, HlmButtonImports],
 	providers: [provideIcons({ lucideFolderOpen })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { class: 'flex flex-col gap-6 overflow-y-auto bg-card p-4' },
+	host: { class: 'flex flex-1 flex-col gap-6' },
 	templateUrl: './image-info.html',
 })
 export class ImageInfo {
 	readonly details = input.required<ImageDetails>();
+	readonly ratings = input.required<boolean>();
 	readonly showInFolder = output<ImageFile>();
 
 	protected readonly mediaTypes = MEDIA_TYPE_LABELS;

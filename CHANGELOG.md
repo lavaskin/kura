@@ -4,6 +4,36 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
+### Added
+
+- Choose a library's folder in the desktop's own folder picker, from Choose… in the add library dialog, rather than typing its path (#38).
+- Tags, each in a category (artist, series, character, general or meta) with its own colour, with aliases that stand for them and implications that bring other tags with them (#6).
+- Tag an image from the viewer's panel as you type, with suggestions, and give it a rating, from the keys too: `T` for the tag field, `1`–`4` and `0` for the rating, and `Ctrl+Z` to undo (#6).
+- A library's tags page lists its tags with how many images have each, and a tag's page renames it, changes its category, description, aliases and implications, shows its newest images, and deletes it (#6).
+- Renaming a tag to one that already exists merges the two, after asking (#6).
+- Make a tag from the tags page, in the category it belongs in, before tagging anything with it (#6).
+- Each library has tag categories of its own, starting with Danbooru's five: add, rename, recolour and reorder them, give them prefixes, choose the default and delete them, moving their tags, from the library's settings (#39).
+- Turn a library's ratings off from its settings, for images where general to explicit means nothing; its images keep the ratings they had for when they're turned back on (#39).
+- Installing kura as an app from the browser gives it kura's name and mark, in a window the colour of its pages (#36).
+- A library's unreadable files have a page of their own, where each can be shown in its folder, deleted to the trash, ignored until it changes, or tried again, such as after installing ffmpeg (#41).
+- Search a library from the box above its grid with Danbooru-style searches of its tags, ratings, types, sizes, folders and more (#7).
+- The search box suggests tags and terms as you type, and offers your last 10 searches when it's empty (#7).
+- The search is in the library's address, so Back goes to the search before and the viewer's arrows step through what it found (#7).
+- Clicking a tag anywhere searches for it, and the pencil beside it opens its page (#7).
+- Safe mode, a switch in the top bar that's on to start with, hides questionable and explicit images (#7).
+- The grid can be sorted by most tags (#7).
+
+### Changed
+
+- The viewer fits the image again with `F` rather than `0`, which now makes an image unrated (#6).
+- A library's page links to its unreadable files from its header, with how many there are, rather than listing them above the grid, and shows nothing about them once they're all dealt with (#41).
+
+### Fixed
+
+- A new release's icon shows straight away, rather than the browser keeping the last one's (#36).
+
 ## [0.2.0] - 2026-12-18
 
 ### Added
@@ -34,6 +64,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.2.0...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.3.0...dev
+[0.3.0]: https://github.com/lavaskin/kura/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/lavaskin/kura/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/lavaskin/kura/releases/tag/v0.1.0

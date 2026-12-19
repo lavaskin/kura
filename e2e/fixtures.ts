@@ -1,4 +1,4 @@
-import { expect, test as base } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -37,6 +37,7 @@ class KuraProcess implements Kura {
 		const settings = ['--Kura:ConfigFolder', path.join(this.work, 'config'), '--Kura:TrashFolder', this.trash];
 		const app = spawn('./Kura', ['--urls', `http://127.0.0.1:${port}`, ...settings], {
 			cwd: APP,
+			env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: '' },
 			stdio: ['ignore', 'pipe', 'inherit'],
 		});
 		this.app = app;
@@ -125,3 +126,21 @@ export const test = base.extend<{ kura: Kura; pageErrors: void }>({
 		{ auto: true },
 	],
 });
+
+export async function addLibrary(page: Page, folder: string, images: number): Promise<string> {
+	const added = await page.request.post('/api/libraries', { data: { path: folder } });
+	expect(added.status()).toBe(201);
+	const { id } = (await added.json()) as { id: string };
+	await expect
+		.poll(async () => {
+			const library = (await (await page.request.get(`/api/libraries/${id}`)).json()) as { imageCount: number; indexing: unknown };
+			return library.indexing === null ? library.imageCount : -1;
+		})
+		.toBe(images);
+	return id;
+}
+
+export async function imageIds(page: Page, libraryId: string): Promise<Record<string, number>> {
+	const listed = (await (await page.request.get(`/api/libraries/${libraryId}/images`)).json()) as { images: { id: number; fileName: string }[] };
+	return Object.fromEntries(listed.images.map((image) => [image.fileName, image.id]));
+}

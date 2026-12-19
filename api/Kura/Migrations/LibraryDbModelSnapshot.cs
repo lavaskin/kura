@@ -17,6 +17,45 @@ namespace Kura.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("Kura.Data.Category", b =>
+                {
+                    b.Property<int>("CategoryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Colour")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("CategoryId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("category", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.CategoryPrefix", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Name");
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("category_prefix", (string)null);
+                });
+
             modelBuilder.Entity("Kura.Data.DeletedImage", b =>
                 {
                     b.Property<string>("Sha256")
@@ -60,6 +99,9 @@ namespace Kura.Migrations
                     b.Property<int>("MediaType")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Rating")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Sha256")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -81,6 +123,27 @@ namespace Kura.Migrations
                     b.ToTable("image", (string)null);
                 });
 
+            modelBuilder.Entity("Kura.Data.ImageTag", b =>
+                {
+                    b.Property<int>("ImageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Implied")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("Source")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ImageId", "TagId");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("image_tag", (string)null);
+                });
+
             modelBuilder.Entity("Kura.Data.LibraryFile", b =>
                 {
                     b.Property<int>("FileId")
@@ -89,6 +152,9 @@ namespace Kura.Migrations
 
                     b.Property<DateTime>("DateModified")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("Ignored")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int?>("ImageId")
                         .HasColumnType("INTEGER");
@@ -116,6 +182,114 @@ namespace Kura.Migrations
                     b.ToTable("file", (string)null);
                 });
 
+            modelBuilder.Entity("Kura.Data.LibrarySettings", b =>
+                {
+                    b.Property<int>("LibrarySettingsId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DefaultCategoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Ratings")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("LibrarySettingsId");
+
+                    b.HasIndex("DefaultCategoryId");
+
+                    b.ToTable("library_settings", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.Tag", b =>
+                {
+                    b.Property<int>("TagId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("DateAdded")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("TagId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("tag", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.TagAlias", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Name");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("tag_alias", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.TagImplication", b =>
+                {
+                    b.Property<int>("TagId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ImpliedTagId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("TagId", "ImpliedTagId");
+
+                    b.HasIndex("ImpliedTagId");
+
+                    b.ToTable("tag_implication", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.CategoryPrefix", b =>
+                {
+                    b.HasOne("Kura.Data.Category", "Category")
+                        .WithMany("Prefixes")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("Kura.Data.ImageTag", b =>
+                {
+                    b.HasOne("Kura.Data.Image", "Image")
+                        .WithMany("Tags")
+                        .HasForeignKey("ImageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Kura.Data.Tag", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Image");
+
+                    b.Navigation("Tag");
+                });
+
             modelBuilder.Entity("Kura.Data.LibraryFile", b =>
                 {
                     b.HasOne("Kura.Data.Image", "Image")
@@ -126,9 +300,73 @@ namespace Kura.Migrations
                     b.Navigation("Image");
                 });
 
+            modelBuilder.Entity("Kura.Data.LibrarySettings", b =>
+                {
+                    b.HasOne("Kura.Data.Category", "DefaultCategory")
+                        .WithMany()
+                        .HasForeignKey("DefaultCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DefaultCategory");
+                });
+
+            modelBuilder.Entity("Kura.Data.Tag", b =>
+                {
+                    b.HasOne("Kura.Data.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("Kura.Data.TagAlias", b =>
+                {
+                    b.HasOne("Kura.Data.Tag", "Tag")
+                        .WithMany("Aliases")
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tag");
+                });
+
+            modelBuilder.Entity("Kura.Data.TagImplication", b =>
+                {
+                    b.HasOne("Kura.Data.Tag", "ImpliedTag")
+                        .WithMany()
+                        .HasForeignKey("ImpliedTagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Kura.Data.Tag", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ImpliedTag");
+
+                    b.Navigation("Tag");
+                });
+
+            modelBuilder.Entity("Kura.Data.Category", b =>
+                {
+                    b.Navigation("Prefixes");
+                });
+
             modelBuilder.Entity("Kura.Data.Image", b =>
                 {
                     b.Navigation("Files");
+
+                    b.Navigation("Tags");
+                });
+
+            modelBuilder.Entity("Kura.Data.Tag", b =>
+                {
+                    b.Navigation("Aliases");
                 });
 #pragma warning restore 612, 618
         }

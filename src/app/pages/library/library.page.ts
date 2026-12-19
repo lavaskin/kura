@@ -1,34 +1,35 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
-import { EmptyState } from '@app/components/empty-state/empty-state';
-import { LoadError } from '@app/components/load-error/load-error';
-import { LibrariesService } from '@app/services/libraries.service';
+import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
+import { CategoriesService } from '@app/services/categories.service';
 import { CountPipe } from '@app/shared/count-pipe';
+import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideFolderX, lucideSettings } from '@ng-icons/lucide';
+import { lucideFileWarning, lucideSettings, lucideTags } from '@ng-icons/lucide';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { GridToolbar } from './grid-toolbar';
 import { ImageGrid } from './image-grid';
 import { ImageList } from './image-list';
-import { UnreadableFiles } from './unreadable-files';
+import { SearchBox } from './search-box';
 
 @Component({
 	selector: 'kura-library-page',
 	imports: [
 		CountPipe,
+		DecimalPipe,
 		RouterLink,
 		RouterOutlet,
 		NgIcon,
-		EmptyState,
-		LoadError,
+		LibraryFallback,
 		GridToolbar,
 		ImageGrid,
-		UnreadableFiles,
+		SearchBox,
+		HlmBadgeImports,
 		HlmButtonImports,
-		HlmSkeletonImports,
 	],
-	providers: [ImageList, provideIcons({ lucideFolderX, lucideSettings })],
+	providers: [ImageList, provideIcons({ lucideFileWarning, lucideSettings, lucideTags })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-0 flex-1 flex-col' },
 	templateUrl: './library.page.html',
@@ -36,16 +37,11 @@ import { UnreadableFiles } from './unreadable-files';
 export class LibraryPage {
 	readonly id = input.required<string>();
 
-	private readonly service = inject(LibrariesService);
-
 	protected readonly list = inject(ImageList);
-	protected readonly libraries = this.service.libraries;
-	protected readonly library = computed(() =>
-		this.libraries.hasValue() ? this.libraries.value().find((library) => library.id === this.id()) : undefined,
-	);
+	protected readonly library = injectOpenLibrary(this.id);
 
 	constructor() {
-		effect(() => this.service.openId.set(this.id()));
-		inject(DestroyRef).onDestroy(() => this.service.openId.set(null));
+		const categories = inject(CategoriesService);
+		effect(() => categories.of(this.id()));
 	}
 }

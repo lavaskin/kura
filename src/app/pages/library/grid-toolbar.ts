@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { SelectionActions } from '@app/components/selection-actions/selection-actions';
 import { MediaType } from '@app/models/library-image';
-import { BrowseQuery, browseQueryParams, ImageSort, MEDIA_TYPES, newSeed, Shown, SHOWN } from '@app/shared/browse-query';
-import { CountPipe } from '@app/shared/count-pipe';
+import { BrowseQuery, browseQueryParams, changeQuery, ImageSort, MEDIA_LABELS, MEDIA_TYPES, newSeed, orderOf, Shown, SHOWN, SORT_LABELS } from '@app/shared/browse-query';
+import { withoutOrder } from '@app/shared/search';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
 	lucideArchive,
@@ -22,16 +23,6 @@ import { THUMBNAIL_SIZES, ThumbnailSize, ThumbnailSizes } from './thumbnail-size
 
 type Toggled<T> = T | T[] | null | undefined;
 
-const SORT_LABELS: Record<ImageSort, string> = {
-	newest: 'Newest added',
-	oldest: 'Oldest added',
-	modified: 'Recently modified',
-	size: 'Largest files',
-	resolution: 'Highest resolution',
-	random: 'Random',
-};
-
-const MEDIA_LABELS: Record<MediaType, string> = { image: 'Pictures', animation: 'Animations', video: 'Videos' };
 const SHOWN_LABELS: Record<Shown, string> = { all: 'All', inbox: 'Inbox', archived: 'Archived' };
 const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 	small: { icon: 'lucideGrid3x3', label: 'Small thumbnails' },
@@ -41,7 +32,7 @@ const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 
 @Component({
 	selector: 'kura-grid-toolbar',
-	imports: [NgIcon, CountPipe, HlmButtonImports, HlmDropdownMenuImports, HlmToggleGroupImports],
+	imports: [NgIcon, SelectionActions, HlmButtonImports, HlmDropdownMenuImports, HlmToggleGroupImports],
 	providers: [
 		provideIcons({
 			lucideArchive,
@@ -69,13 +60,14 @@ export class GridToolbar {
 	protected readonly mediaTypes = MEDIA_TYPES.map((value) => ({ value, label: MEDIA_LABELS[value] }));
 	protected readonly shown = SHOWN.map((value) => ({ value, label: SHOWN_LABELS[value] }));
 	protected readonly thumbnailSizes = THUMBNAIL_SIZES.map((value) => ({ value, ...SIZE_OPTIONS[value] }));
-	protected readonly sortLabel = computed(() => SORT_LABELS[this.query().sort]);
+	protected readonly order = computed(() => orderOf(this.query()));
+	protected readonly sortLabel = computed(() => SORT_LABELS[this.order()]);
 	protected readonly selected = this.list.selectedImages;
 	protected readonly anyInInbox = computed(() => this.selected().some((image) => !image.archived));
 	protected readonly anyArchived = computed(() => this.selected().some((image) => image.archived));
 
 	protected sortBy(sort: ImageSort): void {
-		this.change({ sort, seed: sort === 'random' && this.query().sort !== 'random' ? newSeed() : this.query().seed });
+		this.change({ sort, search: withoutOrder(this.query().search) });
 	}
 
 	protected reshuffle(): void {
@@ -97,7 +89,7 @@ export class GridToolbar {
 	private change(change: Partial<BrowseQuery>): void {
 		void this.router.navigate([], {
 			relativeTo: this.route,
-			queryParams: browseQueryParams({ ...this.query(), ...change }),
+			queryParams: browseQueryParams(changeQuery(this.query(), change)),
 			queryParamsHandling: 'merge',
 			replaceUrl: true,
 		});

@@ -43,6 +43,7 @@ The theme is `src/theme.css` (sizes) and the tokens in `src/styles.css` (colours
 | `--input` | `border-input`, `bg-input` | Form fields |
 | `--ring` | `ring-ring` | Focus rings |
 | `--radius` | `rounded-sm` to `rounded-4xl` | Corners, each a step of `--radius` |
+| `--tag-orange` and the other nine tag colours | `text-tag-orange`, `bg-tag-orange`, … | A tag's name, and its colour's swatch: see [Colour](#colour) |
 
 `text-*-foreground` goes with its `bg-*` (`bg-primary text-primary-foreground`).
 
@@ -60,7 +61,7 @@ No other sizes, and no bracket ones. Weights: 400 for text, 500 for spartan's ti
 
 ## Spacing and layout
 
-- **The top bar** is `h-14`, with `px-4` and a bottom border, on every page. At its left is kura's mark as the link home: the kanji 蔵 (kura, a storehouse) in dark red on a pastel red tile, `public/favicon.svg` (the tab's icon too) at `size-8`, with `alt="kura"`.
+- **The top bar** is `h-14`, with `px-4` and a bottom border, on every page. At its left is kura's mark as the link home: the kanji 蔵 (kura, a storehouse) in dark red on a pastel red tile, `public/favicon.svg` (the tab's icon too, and through the manifest the installed app's) at `size-8`, with `alt="kura"`.
 - **A library's grid fills the page below its toolbar and scrolls by itself,** so the page's title and the toolbar stay in view. The window doesn't scroll: `main` does, for pages taller than it.
 - **The viewer covers the whole window,** top bar included, with a bar of its own the same height: the way back to the grid at its left, the image's actions at its right, and its info in a panel down the right side.
 - **Spacing is Tailwind's scale** (`gap-2`, `p-4`): no bracket sizes. Between blocks on a page, `gap-6`; inside a panel, `gap-4`; between a label and its field, `gap-2`.
@@ -72,8 +73,22 @@ Colour only where it means something.
 
 - **Primary (pastel red) is for what you can click as the main action and what's selected or in progress:** the main button on a page or dialog, a selected image or tag, a progress bar, the focus ring.
 - **Destructive (a strong red) is the only status colour:** errors, and actions that delete. It's deeper and more saturated than primary, so a main button and a delete button are told apart at a glance.
-- **Everything else is the surfaces and text above,** greys with primary's hue at a very low chroma, so they read as a warm charcoal beside it rather than a blue-grey. No decorative tints, gradients or per-card colours. Tag categories get colours of their own when tags arrive, listed here.
-- **Contrast:** text in primary or destructive keeps at least 4.5:1 on the page and on a card, and so does `primary-foreground` on primary. Check a new value for any of them against both.
+- **Everything else is the surfaces and text above,** greys with primary's hue at a very low chroma, so they read as a warm charcoal beside it rather than a blue-grey. No decorative tints, gradients or per-card colours.
+- **A tag's name is in its category's colour** wherever a tag shows (`TagLink`, a tag's page title, the tag field's suggestions), and so is a category's name where one is chosen and its prefixes in the library's settings, and nothing else. Each category has one of ten colours, tokens named for the colour rather than a category, so a library's categories choose from a set that's known to stay readable, and two can share one. They're pastels at primary's lightness with no red among them, so none is read as primary or destructive. The text class for each is in `COLOUR_TEXT` and its swatch's, where a colour is chosen, in `COLOUR_SWATCHES` (`src/app/shared/tags.ts`), since Tailwind only finds class names written out in full. Danbooru's five start in Danbooru's colours, but artist is orange rather than red.
+
+  | Colour | Utility | Danbooru's five start with |
+  |---|---|---|
+  | Orange | `text-tag-orange` | artist |
+  | Yellow | `text-tag-yellow` | meta |
+  | Lime | `text-tag-lime` | |
+  | Green | `text-tag-green` | character |
+  | Teal | `text-tag-teal` | |
+  | Cyan | `text-tag-cyan` | |
+  | Blue | `text-tag-blue` | general |
+  | Indigo | `text-tag-indigo` | |
+  | Purple | `text-tag-purple` | series |
+  | Pink | `text-tag-pink` | |
+- **Contrast:** text in primary or destructive keeps at least 4.5:1 on the page and on a card, and so does `primary-foreground` on primary. Every tag colour keeps it on the page, a card, a popover and `muted` (a hovered row), since a tag's name shows on all four. Check a new value against each surface it's shown on.
 
 ## Components
 
@@ -83,6 +98,11 @@ Colour only where it means something.
 - **Shared components** (`src/app/components/`), used rather than a hand-built copy:
   - `EmptyState`: an icon, a title and a description in the middle of the page, with any actions projected under them. Every empty page and "nothing here" state uses it. Its title is the page's `h1`, or an `h2` (`[level]="2"`) when it's part of a page that has its own title.
   - `LoadError`: an `EmptyState` saying what couldn't load, with the API's message and a Try again button. Every load that can fail shows it, with `(retry)` loading again, and takes the same `[level]`.
+  - `TagLink`: a tag's name in its category's colour, linking to a search of its library for it (in the grid's sort and filters when it's given them, as the viewer does), and a pencil linking to its page. Every tag listed is one.
+  - `TagField`: a field that adds a tag as you type, with suggestions from the library's tags and their aliases. Every place a tag is typed uses it.
+  - `CategoryPicker`: a button showing the category chosen, in its colour, that opens a menu of the library's categories, each in its colour. Every place a tag's category is chosen uses it. Categories are chosen from menus, the tags page's filter too (a menu of checkboxes), never a toggle group: a library can have any number of them, and a toggle group's joined buttons break apart when they wrap onto a second line.
+  - `LibraryFallback`: what a library's page shows while its library isn't there: placeholders while the list of libraries loads, then "Library not found" or a `LoadError`. Every page under `/libraries/{id}` uses it in the branch where its library is missing (`grid` for the library's own page, whose placeholders are its grid's).
+  - `SelectionActions`: how many are selected ("2 files selected"), with the actions for them projected beside it. Every toolbar that acts on what's selected shows it while anything is, each action disabled when nothing selected is one it applies to.
 - **Icons are Lucide,** through `@ng-icons/lucide`, provided by the component that shows them (`providers: [provideIcons({ … })]`). An icon next to text is `aria-hidden`.
 
 ## Focus
@@ -107,12 +127,24 @@ Everything you can click or type in shows a focus ring when it's reached by the 
   | image | one picture, animation or video, told apart by its contents | post, item, media |
   | picture | an image that's a still, not an animation or a video | photo, still |
   | file | a copy of an image on disk | |
+  | unreadable file | a file in the library kura couldn't read, so it has no image; kura reads it again whenever it changes | broken file, error |
+  | ignore | keep an unreadable file as it is, without kura counting it as a problem, until it changes | dismiss, hide |
   | inbox | where new images land until they're sorted; the rest are archived | |
   | tag | a name an image is tagged with | label, keyword |
+  | category | one of a library's kinds of tag (Danbooru's artist, series, character, general and meta to start with): the kind of thing a tag names | type (that's an image's picture, animation or video) |
+  | prefix | what's typed before a tag's name, with a colon, to make it in a category: the category's name or another of its prefixes (`character:`, `char:`) | |
+  | default | the category a tag typed without a prefix goes in | |
+  | alias | another name that stands for a tag: typing it uses the tag | synonym |
+  | parent, child | a tag's parents are the tags it implies, its children the tags that imply it | |
+  | implied | a tag an image has because another of its tags implies it | inherited |
+  | rating | general, sensitive, questionable or explicit, or unrated, in a library with ratings on | |
+  | search | what's typed in a library's search box, and finding the images it matches | query |
+  | term | one word of a search: a tag, or one of kura's own like `rating:e` or `order:random` | metatag, keyword |
+  | safe mode | hiding questionable and explicit images everywhere, the switch in the top bar | NSFW filter |
   | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
-  | trash | the desktop's trash, where deleting an image sends its files | bin, recycle bin |
+  | trash | the desktop's trash, where deleting sends files | bin, recycle bin |
 
-- **Delete** means sending an image's files to the trash: kura never deletes a file outright, and its words never suggest it might. An image whose contents come back after being deleted is "Deleted before".
+- **Delete** means sending an image's files, or an unreadable file, to the trash: kura never deletes a file outright, and its words never suggest it might. An image whose contents come back after being deleted is "Deleted before".
 - **Errors** say what couldn't happen: "Couldn't …". The API's error bodies are written for the person using kura and shown as they are.
 - **"…" not three dots.**
 - **The app's name is "kura",** in lowercase, everywhere.

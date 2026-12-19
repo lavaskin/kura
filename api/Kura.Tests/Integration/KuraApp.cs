@@ -3,10 +3,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Kura.Desktop;
 using Kura.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Kura.Tests.Integration;
 
@@ -23,7 +25,7 @@ public sealed class KuraApp : IAsyncDisposable
 	private readonly KuraFactory _factory = new();
 	private readonly WebApplicationFactory<Program> _app;
 
-	public KuraApp(string? configFolder = null, string? pauseCommand = null, TimeProvider? time = null)
+	public KuraApp(string? configFolder = null, string? pauseCommand = null, TimeProvider? time = null, string? sessionBus = null)
 	{
 		_app = _factory.WithWebHostBuilder(builder =>
 		{
@@ -40,6 +42,11 @@ public sealed class KuraApp : IAsyncDisposable
 			if (time is not null)
 			{
 				builder.ConfigureTestServices(services => services.AddSingleton(time));
+			}
+
+			if (sessionBus is not null)
+			{
+				builder.UseSetting(DesktopSession.BusSetting, sessionBus);
 			}
 		});
 		Client = _app.CreateClient();
@@ -62,6 +69,8 @@ public sealed class KuraApp : IAsyncDisposable
 
 	public string TrashFolder => _factory.TrashFolder;
 
+	public void StopApplication() => _app.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+
 	public async Task<List<ImageResponse>> Images(string libraryId, string query = "")
 	{
 		var images = new List<ImageResponse>();
@@ -81,8 +90,74 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<ImageDetailsResponse> Details(string libraryId, int imageId, string query = "") =>
 		(await Client.GetFromJsonAsync<ImageDetailsResponse>($"/api/libraries/{libraryId}/images/{imageId}?{query}", Json))!;
 
+	public Task<HttpResponseMessage> ChangeImages(string libraryId, ChangeImagesRequest change) =>
+		Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/images", change, Json);
+
 	public async Task<List<UnreadableFileResponse>> Unreadable(string libraryId) =>
 		(await Client.GetFromJsonAsync<List<UnreadableFileResponse>>($"/api/libraries/{libraryId}/unreadable", Json))!;
+
+	public static (int Unreadable, int Ignored) UnreadableCounts(LibraryResponse library) => (library.UnreadableCount, library.IgnoredCount);
+
+	public Task<HttpResponseMessage> IgnoreUnreadable(string libraryId, IReadOnlyList<int>? ids, bool ignored = true) =>
+		Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/unreadable", new ChangeUnreadableFilesRequest(ids, ignored), Json);
+
+	public Task<HttpResponseMessage> DeleteUnreadable(string libraryId, IReadOnlyList<int>? ids) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/unreadable/delete", new DeleteUnreadableFilesRequest(ids), Json);
+
+	public Task<HttpResponseMessage> RetryUnreadable(string libraryId, IReadOnlyList<int>? ids) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/unreadable/retry", new RetryUnreadableFilesRequest(ids), Json);
+
+	public Task<HttpResponseMessage> AddTag(string libraryId, int imageId, string name) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/tags", new AddImageTagRequest(name), Json);
+
+	public async Task<ImageTagsResponse> Tag(string libraryId, int imageId, string name) =>
+		await Succeeded<ImageTagsResponse>(await AddTag(libraryId, imageId, name));
+
+	public async Task<ImageTagsResponse> Untag(string libraryId, int imageId, int tagId) =>
+		await Succeeded<ImageTagsResponse>(await Client.DeleteAsync($"/api/libraries/{libraryId}/images/{imageId}/tags/{tagId}"));
+
+	public Task<HttpResponseMessage> AddParent(string libraryId, int tagId, string name) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}/parents", new AddImplicationRequest(name), Json);
+
+	public Task<HttpResponseMessage> AddChild(string libraryId, int tagId, string name) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}/children", new AddImplicationRequest(name), Json);
+
+	public async Task Imply(string libraryId, int tagId, string parent)
+	{
+		var response = await AddParent(libraryId, tagId, parent);
+		Assert.True(response.StatusCode == HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+	}
+
+	public async Task<TagListResponse> Tags(string libraryId, string query = "") =>
+		(await Client.GetFromJsonAsync<TagListResponse>($"/api/libraries/{libraryId}/tags?{query}", Json))!;
+
+	public async Task<TagResponse> FindTag(string libraryId, string name) =>
+		(await Client.GetFromJsonAsync<TagResponse>($"/api/libraries/{libraryId}/tags/find?name={Uri.EscapeDataString(name)}", Json))!;
+
+	public async Task<TagDetailsResponse> TagDetails(string libraryId, int tagId) =>
+		(await Client.GetFromJsonAsync<TagDetailsResponse>($"/api/libraries/{libraryId}/tags/{tagId}", Json))!;
+
+	public Task<HttpResponseMessage> ChangeTag(string libraryId, int tagId, ChangeTagRequest change) =>
+		Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}", change, Json);
+
+	public async Task<List<CategoryResponse>> Categories(string libraryId) =>
+		(await Client.GetFromJsonAsync<List<CategoryResponse>>($"/api/libraries/{libraryId}/categories", Json))!;
+
+	public async Task<Dictionary<string, int>> CategoryIds(string libraryId) =>
+		(await Categories(libraryId)).ToDictionary(c => c.Name, c => c.Id);
+
+	public static async Task<T> Succeeded<T>(HttpResponseMessage response)
+	{
+		Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+		return (await response.Content.ReadFromJsonAsync<T>(Json))!;
+	}
+
+	public static async Task<string> Refused(HttpResponseMessage response, HttpStatusCode status)
+	{
+		string body = await response.Content.ReadAsStringAsync();
+		Assert.True(response.StatusCode == status, $"Expected {status}, got {response.StatusCode}: {body}");
+		return JsonSerializer.Deserialize<ErrorResponse>(body, Json)!.Error;
+	}
 
 	public Task<LibraryResponse> Indexed(string libraryId, int images) =>
 		Eventually(() => Library(libraryId), library => library.Indexing is null && library.ImageCount == images, $"{images} images indexed");

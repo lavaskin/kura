@@ -1,0 +1,83 @@
+import { MEDIA_LABELS, MEDIA_TYPES, SORT_LABELS } from '@app/shared/browse-query';
+import { ORDERS } from '@app/shared/search';
+import { RATING_LABELS, RATINGS } from '@app/shared/tags';
+
+export interface TermCompletion {
+	term: string;
+	label: string;
+	finished: boolean;
+}
+
+interface Choice {
+	value: string;
+	label: string;
+}
+
+interface KeyedTerm {
+	key: string;
+	label: string;
+	values?: readonly Choice[];
+	commas?: boolean;
+	hint?: string;
+}
+
+const KEYED: readonly KeyedTerm[] = [
+	{
+		key: 'rating',
+		label: 'Rated',
+		values: [...RATINGS.map((rating) => ({ value: rating, label: RATING_LABELS[rating] })), { value: 'none', label: RATING_LABELS.unrated }],
+		commas: true,
+	},
+	{
+		key: 'type',
+		label: 'Pictures, animations or videos',
+		values: MEDIA_TYPES.map((type) => ({ value: type, label: MEDIA_LABELS[type] })),
+		commas: true,
+	},
+	{ key: 'width', label: 'Width in pixels', hint: 'A width in pixels, like width:>2000, width:<=1080 or width:1000..2000.' },
+	{ key: 'height', label: 'Height in pixels', hint: 'A height in pixels, like height:>2000, height:<=1080 or height:1000..2000.' },
+	{ key: 'size', label: 'File size', hint: 'A file size, like size:>5mb, size:<=500kb or size:1mb..2mb.' },
+	{ key: 'tagcount', label: 'How many tags', hint: 'How many tags, like tagcount:<3, tagcount:>=10 or tagcount:5..10.' },
+	{ key: 'folder', label: 'In a folder', hint: 'A folder in the library and the folders in it, like folder:"genshin/hu tao".' },
+	{ key: 'order', label: 'The order', values: Object.entries(ORDERS).map(([value, sort]) => ({ value, label: SORT_LABELS[sort] })) },
+];
+
+const STATUSES: readonly TermCompletion[] = [
+	{ term: 'inbox', label: 'In the inbox', finished: true },
+	{ term: 'archived', label: 'Archived', finished: true },
+];
+
+function keyed(word: string): KeyedTerm | undefined {
+	const colon = word.indexOf(':');
+	if (colon <= 0) return undefined;
+	const key = word.slice(0, colon).toLowerCase();
+	return KEYED.find((term) => term.key === key);
+}
+
+export function termCompletions(word: string, ratings: boolean): TermCompletion[] {
+	const typed = word.toLowerCase();
+	if (typed.indexOf(':') > 0) {
+		const term = keyed(typed);
+		if (!term?.values || (term.key === 'rating' && !ratings)) return [];
+		const value = typed.slice(term.key.length + 1);
+		const listed = term.commas ? value.slice(0, value.lastIndexOf(',') + 1) : '';
+		const last = value.slice(listed.length);
+		return term.values
+			.filter((choice) => choice.value.startsWith(last))
+			.map((choice) => ({ term: `${term.key}:${listed}${choice.value}`, label: choice.label, finished: true }));
+	}
+	if (typed.length < 2) return [];
+	return [
+		...KEYED.filter((other) => ratings || other.key !== 'rating').map((other) => ({ term: `${other.key}:`, label: other.label, finished: false })),
+		...STATUSES,
+	].filter((completion) => completion.term.startsWith(typed) && completion.term !== typed);
+}
+
+export function termHint(word: string): string | null {
+	return keyed(word)?.hint ?? null;
+}
+
+export function isTerm(word: string): boolean {
+	const typed = word.toLowerCase();
+	return typed.indexOf(':') > 0 ? keyed(typed) !== undefined : STATUSES.some((status) => status.term === typed);
+}

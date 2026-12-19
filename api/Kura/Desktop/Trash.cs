@@ -93,7 +93,7 @@ public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 		string info = Path.Combine(trash, "info");
 		string contents = string.Create(CultureInfo.InvariantCulture, $"""
 			[Trash Info]
-			Path={string.Join('/', originalPath.Split('/').Select(Uri.EscapeDataString))}
+			Path={FolderPaths.UriEscaped(originalPath)}
 			DeletionDate={time.GetLocalNow():yyyy-MM-ddTHH:mm:ss}
 
 			""");

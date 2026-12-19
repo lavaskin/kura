@@ -1,4 +1,8 @@
-@if (list.error()) {
+@if (list.searchError()) {
+	<kura-empty-state icon="lucideSearchX" title="Couldn't search" [level]="2" description="Change the search above, or clear it to see every image.">
+		<a hlmBtn variant="outline" [routerLink]="[]" [queryParams]="{ q: null }" queryParamsHandling="merge">Clear the search</a>
+	</kura-empty-state>
+} @else if (list.error()) {
 	<kura-load-error title="Couldn't load the images" [error]="list.error()" [level]="2" (retry)="list.reload()" />
 } @else if (!list.loaded()) {
 	<ul class="grid grid-cols-6 gap-2 xl:grid-cols-8 2xl:grid-cols-10">
@@ -7,13 +11,12 @@
 		}
 	</ul>
 } @else if (list.images().length === 0) {
-	@if (list.query().media.length > 0 || list.query().show !== 'all') {
-		<kura-empty-state
-			icon="lucideImages"
-			title="No images match"
-			[level]="2"
-			description="None of this library's images match the filters you chose. Change them to see others."
-		/>
+	@if (filtered()) {
+		<kura-empty-state icon="lucideImages" title="No images match" [level]="2" [description]="nothingMatches()">
+			@if (list.query().search) {
+				<a hlmBtn variant="outline" [routerLink]="[]" [queryParams]="{ q: null }" queryParamsHandling="merge">Clear the search</a>
+			}
+		</kura-empty-state>
 	} @else {
 		<kura-empty-state
 			icon="lucideImages"
@@ -47,7 +50,7 @@
 					[id]="'image-' + image.id"
 					[routerLink]="['images', image.id]"
 					queryParamsHandling="preserve"
-					[state]="fromGrid"
+					[state]="closeGoesBack"
 					(click)="clicked($event, image)"
 				>
 					<img class="size-full object-contain" loading="lazy" decoding="async" [src]="thumbnail(image)" [alt]="image.fileName" />

@@ -14,13 +14,29 @@ export interface Library {
 	error: string | null;
 	imageCount: number;
 	unreadableCount: number;
+	ignoredCount: number;
 	indexing: Indexing | null;
+	indexedAt: string | null;
 	newestImageId: number;
+	ratings: boolean;
+}
+
+export interface LibraryChange {
+	ratings?: boolean;
+}
+
+export interface ChosenFolder {
+	path: string | null;
 }
 
 export interface UnreadableFile {
+	id: number;
 	path: string;
 	reason: string;
+	size: number;
+	modified: string;
+	ignored: boolean;
+	retryable: boolean;
 }
 
 export type SnapshotKind = 'daily' | 'beforeMigration';

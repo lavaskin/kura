@@ -15,3 +15,16 @@
 	--text-title: 1.5rem;
 	--text-title--line-height: calc(2 / 1.5);
 }
+
+@theme inline {
+	--color-tag-orange: var(--tag-orange);
+	--color-tag-yellow: var(--tag-yellow);
+	--color-tag-lime: var(--tag-lime);
+	--color-tag-green: var(--tag-green);
+	--color-tag-teal: var(--tag-teal);
+	--color-tag-cyan: var(--tag-cyan);
+	--color-tag-blue: var(--tag-blue);
+	--color-tag-indigo: var(--tag-indigo);
+	--color-tag-purple: var(--tag-purple);
+	--color-tag-pink: var(--tag-pink);
+}

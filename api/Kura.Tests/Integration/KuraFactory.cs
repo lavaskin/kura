@@ -1,3 +1,4 @@
+using Kura.Desktop;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -14,6 +15,10 @@ public sealed class KuraFactory : WebApplicationFactory<Program>
 	public KuraFactory()
 	{
 		File.WriteAllText(Path.Combine(_webRoot.Path, "index.html"), $"<!doctype html><title>{IndexMarker}</title>");
+		File.WriteAllText(Path.Combine(_webRoot.Path, "favicon.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+		File.WriteAllText(Path.Combine(_webRoot.Path, "manifest.webmanifest"), "{}");
+		File.WriteAllText(Path.Combine(_webRoot.Path, "chunk-Cm625MJ-.js"), "");
+		File.WriteAllText(Path.Combine(_webRoot.Path, "styles-XHTEVSOY.css"), "");
 	}
 
 	public string TrashFolder => _trash.Path;
@@ -24,6 +29,7 @@ public sealed class KuraFactory : WebApplicationFactory<Program>
 		builder.UseWebRoot(_webRoot.Path);
 		builder.UseSetting("Kura:ConfigFolder", _config.Path);
 		builder.UseSetting("Kura:TrashFolder", _trash.Path);
+		builder.UseSetting(DesktopSession.BusSetting, "");
 	}
 
 	protected override void Dispose(bool disposing)

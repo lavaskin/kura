@@ -86,8 +86,22 @@
 			<dd>Back to the grid</dd>
 		</div>
 		<div class="flex gap-4">
-			<dt class="w-12 shrink-0 text-muted-foreground">+ − 0</dt>
+			<dt class="w-12 shrink-0 text-muted-foreground">+ − F</dt>
 			<dd>Zoom in, out and fit</dd>
+		</div>
+		<div class="flex gap-4">
+			<dt class="w-12 shrink-0 text-muted-foreground">T</dt>
+			<dd>Add a tag</dd>
+		</div>
+		@if (ratings()) {
+			<div class="flex gap-4">
+				<dt class="w-12 shrink-0 text-muted-foreground">1–4 0</dt>
+				<dd>Rate general to explicit, or unrated</dd>
+			</div>
+		}
+		<div class="flex gap-4">
+			<dt class="w-12 shrink-0 text-muted-foreground">Ctrl+Z</dt>
+			<dd>Undo the last change</dd>
 		</div>
 		<div class="flex gap-4">
 			<dt class="w-12 shrink-0 text-muted-foreground">A</dt>

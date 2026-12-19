@@ -1,0 +1,44 @@
+<div class="flex flex-col gap-1">
+	<h2 id="categories-heading" class="text-sm font-semibold">Categories</h2>
+	<p class="text-sm text-muted-foreground">
+		The kinds of tag in this library, in the order its tags are grouped in. Typing a category's name or one of its prefixes
+		before a tag (character:hu_tao) makes the tag in that category, and one typed without goes in the default.
+	</p>
+</div>
+@if (categories().ready()) {
+	@let list = categories().list();
+	<ul class="flex flex-col divide-y">
+		@for (category of list; track category.id; let index = $index, last = $last) {
+			<li kura-category-row [categories]="categories()" [category]="category" [index]="index" [last]="last"></li>
+		}
+	</ul>
+	<form class="flex flex-col gap-2" (submit)="add($event)">
+		<label hlmLabel for="new-category-name">New category</label>
+		<div class="flex items-center gap-4">
+			<input
+				hlmInput
+				class="w-48"
+				id="new-category-name"
+				autocomplete="off"
+				spellcheck="false"
+				placeholder="body_style"
+				[value]="name()"
+				[forceInvalid]="!!error()"
+				(input)="edit($event)"
+			/>
+			<kura-colour-picker label="Colour of the new category" [(colour)]="colour" />
+			<button hlmBtn variant="outline" type="submit" [disabled]="adding() || !name().trim()">Add category</button>
+		</div>
+		@if (error()) {
+			<p class="text-sm text-destructive">{{ error() }}</p>
+		}
+	</form>
+} @else if (categories().error()) {
+	<kura-load-error title="Couldn't load the categories" [error]="categories().error()" [level]="2" (retry)="categories().reload()" />
+} @else {
+	<div class="flex flex-col gap-2">
+		@for (row of placeholders; track row) {
+			<hlm-skeleton class="h-9 w-full" />
+		}
+	</div>
+}

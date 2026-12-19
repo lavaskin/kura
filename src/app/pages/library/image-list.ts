@@ -1,13 +1,16 @@
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-images-dialog';
-import { LibraryImage } from '@app/models/library-image';
+import { LibraryImage, Rating } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
-import { browseQueryFrom, browseQueryKey } from '@app/shared/browse-query';
-import { Selection } from './selection';
+import { browseQueryFrom, browseQueryKey, orderOf } from '@app/shared/browse-query';
+import { SafeMode } from '@app/shared/safe-mode';
+import { Selection } from '@app/shared/selection';
+import { RecentSearches } from './recent-searches';
 
 const CATCH_UP_PAGE = 500;
 
@@ -15,11 +18,13 @@ const CATCH_UP_PAGE = 500;
 export class ImageList {
 	private readonly service = inject(ImagesService);
 	private readonly deleteImages = injectDeleteImages();
+	private readonly recentSearches = inject(RecentSearches);
+	private readonly safeMode = inject(SafeMode);
 	private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 
 	readonly library = inject(LibrariesService).open;
 	readonly libraryId = computed(() => this.library()?.id ?? null);
-	readonly query = computed(() => browseQueryFrom(this.queryParams()), {
+	readonly query = computed(() => browseQueryFrom(this.queryParams(), this.safeMode.appliesTo(this.library())), {
 		equal: (a, b) => browseQueryKey(a) === browseQueryKey(b),
 	});
 	private readonly unavailable = computed(() => this.library()?.state === 'unavailable');
@@ -28,6 +33,12 @@ export class ImageList {
 	readonly images = signal<LibraryImage[]>([]);
 	readonly loaded = signal(false);
 	readonly error = signal<unknown>(null);
+	readonly searchError = computed(() => {
+		const error = this.error();
+		return error instanceof HttpErrorResponse && error.status === HttpStatusCode.BadRequest && this.query().search !== ''
+			? apiErrorMessage(error)
+			: null;
+	});
 	readonly loadingMore = signal(false);
 	readonly newer = signal<LibraryImage[]>([]);
 	readonly newerMore = signal(false);
@@ -37,7 +48,7 @@ export class ImageList {
 	readonly selection = new Selection(() => this.images().map((image) => image.id));
 	readonly selectedImages = computed(() => this.images().filter((image) => this.selection.ids().has(image.id)));
 	readonly viewerOpen = signal(false);
-	readonly lastViewed = signal<number | null>(null);
+	readonly lastViewed = signal<{ id: number; query: string } | null>(null);
 	readonly acting = signal(false);
 	readonly actionError = signal<string | null>(null);
 
@@ -77,7 +88,7 @@ export class ImageList {
 	}
 
 	showNewer(): Promise<void> {
-		if (this.query().sort === 'newest' && !this.newerMore()) {
+		if (orderOf(this.query()) === 'newest' && !this.newerMore()) {
 			const newer = this.newer();
 			this.images.update((images) => [...newer, ...images]);
 			this.newer.set([]);
@@ -118,6 +129,14 @@ export class ImageList {
 		} else {
 			this.images.update((images) => images.map((image) => (changed.has(image.id) ? { ...image, archived } : image)));
 		}
+	}
+
+	async rate(ids: readonly number[], rating: Rating): Promise<void> {
+		const id = this.libraryId();
+		if (id === null) return;
+		await this.service.rate(id, [...ids], rating);
+		const changed = new Set(ids);
+		this.images.update((images) => images.map((image) => (changed.has(image.id) ? { ...image, rating } : image)));
 	}
 
 	async archiveSelected(archived: boolean): Promise<void> {
@@ -177,6 +196,7 @@ export class ImageList {
 			this.newer.set([]);
 			this.newerMore.set(false);
 			this.loaded.set(true);
+			if (query.search !== '') this.recentSearches.add(id, query.search);
 		} catch (error) {
 			if (generation === this.generation) this.error.set(error);
 		}
