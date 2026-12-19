@@ -21,6 +21,7 @@ const MEDIA_TYPE_LABELS: Record<MediaType, string> = { image: 'Picture', animati
 })
 export class ImageInfo {
 	readonly details = input.required<ImageDetails>();
+	readonly ratings = input.required<boolean>();
 	readonly showInFolder = output<ImageFile>();
 
 	protected readonly mediaTypes = MEDIA_TYPE_LABELS;

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
-import { TagCategory } from '@app/models/tag';
-import { CATEGORY_CHOICES, CATEGORY_COLOURS } from '@app/shared/tags';
+import { Category } from '@app/models/category';
+import { categoryLabel, COLOUR_TEXT } from '@app/shared/tags';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 
 @Component({
@@ -9,30 +9,32 @@ import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<hlm-toggle-group
+			class="flex-wrap"
 			type="single"
 			variant="outline"
 			size="sm"
 			[attr.aria-labelledby]="labelledBy()"
 			[nullable]="false"
-			[value]="category()"
+			[value]="categoryId()"
 			(valueChange)="choose($event)"
 		>
-			@for (choice of choices; track choice.value) {
-				<button hlmToggleGroupItem type="button" [value]="choice.value">
-					<span [class]="colours[choice.value]">{{ choice.label }}</span>
+			@for (category of categories(); track category.id) {
+				<button hlmToggleGroupItem type="button" [value]="category.id">
+					<span [class]="colours[category.colour]">{{ label(category.name) }}</span>
 				</button>
 			}
 		</hlm-toggle-group>
 	`,
 })
 export class CategoryPicker {
-	readonly category = model.required<TagCategory>();
+	readonly categories = input.required<readonly Category[]>();
+	readonly categoryId = model.required<number | undefined>();
 	readonly labelledBy = input.required<string>();
 
-	protected readonly choices = CATEGORY_CHOICES;
-	protected readonly colours = CATEGORY_COLOURS;
+	protected readonly colours = COLOUR_TEXT;
+	protected readonly label = categoryLabel;
 
-	protected choose(category: TagCategory | TagCategory[] | null | undefined): void {
-		if (typeof category === 'string') this.category.set(category);
+	protected choose(categoryId: number | number[] | null | undefined): void {
+		if (typeof categoryId === 'number') this.categoryId.set(categoryId);
 	}
 }

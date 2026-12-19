@@ -1,12 +1,12 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Tag, TagCategory, TagChange, TagCompletion, TagDetails, TagList, TagSort } from '@app/models/tag';
+import { Tag, TagChange, TagCompletion, TagDetails, TagList, TagSort } from '@app/models/tag';
 import { libraryUrl } from '@app/shared/api';
 import { firstValueFrom } from 'rxjs';
 
 export interface TagListRequest {
 	search: string;
-	categories: readonly TagCategory[];
+	categories: readonly number[];
 	sort: TagSort;
 	offset?: number;
 	limit?: number;
@@ -25,8 +25,8 @@ export class TagsService {
 		return firstValueFrom(this.http.get<TagList>(`${libraryUrl(libraryId)}/tags`, { params }));
 	}
 
-	create(libraryId: string, name: string, category: TagCategory): Promise<Tag> {
-		return firstValueFrom(this.http.post<Tag>(`${libraryUrl(libraryId)}/tags`, { name, category }));
+	create(libraryId: string, name: string, categoryId: number | undefined): Promise<Tag> {
+		return firstValueFrom(this.http.post<Tag>(`${libraryUrl(libraryId)}/tags`, { name, categoryId }));
 	}
 
 	autocomplete(libraryId: string, typed: string): Promise<TagCompletion[]> {

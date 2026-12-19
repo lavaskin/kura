@@ -1,20 +1,35 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { LibrariesService } from '@app/services/libraries.service';
+import { apiErrorMessage } from '@app/shared/api';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft, lucideDatabaseBackup } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmSwitchImports } from '@spartan-ng/helm/switch';
+import { CategorySettings } from './category-settings';
 
 @Component({
 	selector: 'kura-library-settings-page',
-	imports: [DatePipe, BytesPipe, RouterLink, NgIcon, EmptyState, LibraryFallback, LoadError, HlmButtonImports, HlmSkeletonImports],
+	imports: [
+		DatePipe,
+		BytesPipe,
+		RouterLink,
+		NgIcon,
+		EmptyState,
+		LibraryFallback,
+		LoadError,
+		CategorySettings,
+		HlmButtonImports,
+		HlmSkeletonImports,
+		HlmSwitchImports,
+	],
 	providers: [provideIcons({ lucideArrowLeft, lucideDatabaseBackup })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
@@ -36,4 +51,14 @@ export class LibrarySettingsPage {
 		},
 		loader: ({ params }) => this.service.snapshots(params.id),
 	});
+	protected readonly ratingsError = signal<string | null>(null);
+
+	protected async setRatings(id: string, ratings: boolean): Promise<void> {
+		this.ratingsError.set(null);
+		try {
+			await this.service.change(id, { ratings });
+		} catch (error) {
+			this.ratingsError.set(apiErrorMessage(error));
+		}
+	}
 }

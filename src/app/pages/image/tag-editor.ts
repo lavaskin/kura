@@ -1,10 +1,11 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { TagField } from '@app/components/tag-field/tag-field';
 import { TagLink } from '@app/components/tag-link/tag-link';
 import { Rating } from '@app/models/library-image';
 import { ImageTag } from '@app/models/tag';
-import { CATEGORY_LABELS, RATING_LABELS, RATINGS, TAG_CATEGORIES } from '@app/shared/tags';
+import { CategoriesService } from '@app/services/categories.service';
+import { categoryLabel, RATING_LABELS, RATINGS } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -23,6 +24,7 @@ export class TagEditor {
 	readonly libraryId = input.required<string>();
 	readonly tags = input.required<readonly ImageTag[]>();
 	readonly rating = input.required<Rating>();
+	readonly ratings = input.required<boolean>();
 	readonly error = input<string | null>(null);
 	readonly added = output<string>();
 	readonly removed = output<ImageTag>();
@@ -32,15 +34,24 @@ export class TagEditor {
 	readonly rated = output<Rating>();
 
 	private readonly field = viewChild.required(TagField);
+	private readonly categories = inject(CategoriesService);
 
-	protected readonly categoryLabels = CATEGORY_LABELS;
-	protected readonly ratings = RATINGS;
+	protected readonly choices = RATINGS;
 	protected readonly ratingLabels = RATING_LABELS;
-	protected readonly groups = computed(() =>
-		TAG_CATEGORIES.map((category) => ({ category, tags: this.tags().filter((tag) => tag.category === category) })).filter(
-			(group) => group.tags.length > 0,
-		),
-	);
+	protected readonly groups = computed(() => {
+		const categories = this.categories.of(this.libraryId()).byId();
+		const groups: { categoryId: number; label: string; tags: ImageTag[] }[] = [];
+		for (const tag of this.tags()) {
+			const last = groups.at(-1);
+			if (last?.categoryId === tag.categoryId) {
+				last.tags.push(tag);
+			} else {
+				const category = categories.get(tag.categoryId);
+				groups.push({ categoryId: tag.categoryId, label: category ? categoryLabel(category.name) : '', tags: [tag] });
+			}
+		}
+		return groups;
+	});
 
 	focus(): void {
 		this.field().focus();

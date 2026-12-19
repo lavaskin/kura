@@ -20,14 +20,15 @@ import { LibraryFallback } from '@app/components/library-fallback/library-fallba
 import { LoadError } from '@app/components/load-error/load-error';
 import { TagField } from '@app/components/tag-field/tag-field';
 import { TagLink } from '@app/components/tag-link/tag-link';
-import { Tag, TagCategory, TagDetails } from '@app/models/tag';
+import { Tag, TagDetails } from '@app/models/tag';
 import { CLOSE_GOES_BACK } from '@app/pages/image/viewer-state';
+import { CategoriesService } from '@app/services/categories.service';
 import { ImagesService } from '@app/services/images.service';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
-import { CATEGORY_COLOURS, CATEGORY_LABELS } from '@app/shared/tags';
+import { categoryLabel, COLOUR_TEXT } from '@app/shared/tags';
 import { pageTitle } from '@app/shared/title-strategy';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft, lucideImages, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
@@ -74,6 +75,7 @@ export class TagPage {
 	private readonly title = inject(Title);
 	private readonly mergeTags = injectMergeTags();
 	private readonly deleteTag = injectDeleteTag();
+	private readonly categoriesService = inject(CategoriesService);
 
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
@@ -100,14 +102,14 @@ export class TagPage {
 	});
 
 	protected readonly name = linkedSignal(this.saved((details) => details.tag.name, ''));
-	protected readonly category = linkedSignal<TagCategory>(this.saved((details) => details.tag.category, 'general'));
+	protected readonly categoryId = linkedSignal(this.saved<number | undefined>((details) => details.tag.categoryId, undefined));
 	protected readonly description = linkedSignal(this.saved((details) => details.description, ''));
 	protected readonly changed = computed(() => {
 		const details = this.current();
 		return (
 			details !== undefined &&
 			(this.name().trim() !== details.tag.name ||
-				this.category() !== details.tag.category ||
+				this.categoryId() !== details.tag.categoryId ||
 				this.description().trim() !== details.description)
 		);
 	});
@@ -119,8 +121,19 @@ export class TagPage {
 	protected readonly parentError = signal<string | null>(null);
 	protected readonly childError = signal<string | null>(null);
 
-	protected readonly categoryLabels = CATEGORY_LABELS;
-	protected readonly colours = CATEGORY_COLOURS;
+	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
+	protected readonly category = computed(() => {
+		const details = this.current();
+		return details ? this.categories().byId().get(details.tag.categoryId) : undefined;
+	});
+	protected readonly categoryName = computed(() => {
+		const category = this.category();
+		return category ? categoryLabel(category.name) : '';
+	});
+	protected readonly colour = computed(() => {
+		const category = this.category();
+		return category ? COLOUR_TEXT[category.colour] : '';
+	});
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 	protected readonly previewSize = PREVIEW;
 	protected readonly previewPlaceholders = Array.from({ length: 8 }, (_, i) => i);
@@ -170,7 +183,7 @@ export class TagPage {
 			this.show(
 				await this.tags.change(libraryId, details.tag.id, {
 					name,
-					category: this.category(),
+					categoryId: this.categoryId(),
 					description: this.description(),
 				}),
 				false,
@@ -247,7 +260,7 @@ export class TagPage {
 		} else {
 			this.details.set(details);
 			this.name.set(details.tag.name);
-			this.category.set(details.tag.category);
+			this.categoryId.set(details.tag.categoryId);
 			this.description.set(details.description);
 		}
 	}

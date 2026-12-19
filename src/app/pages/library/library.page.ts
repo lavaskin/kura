@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
+import { CategoriesService } from '@app/services/categories.service';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -24,4 +25,9 @@ export class LibraryPage {
 
 	protected readonly list = inject(ImageList);
 	protected readonly library = injectOpenLibrary(this.id);
+
+	constructor() {
+		const categories = inject(CategoriesService);
+		effect(() => categories.of(this.id()));
+	}
 }
