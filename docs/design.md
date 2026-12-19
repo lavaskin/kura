@@ -63,7 +63,7 @@ No other sizes, and no bracket ones. Weights: 400 for text, 500 for spartan's ti
 
 - **The top bar** is `h-14`, with `px-4` and a bottom border, on every page. At its left is kura's mark as the link home: the kanji 蔵 (kura, a storehouse) in dark red on a pastel red tile, `public/favicon.svg` (the tab's icon too, and through the manifest the installed app's) at `size-8`, with `alt="kura"`.
 - **A library's grid fills the page below its toolbar and scrolls by itself,** so the page's title and the toolbar stay in view. The window doesn't scroll: `main` does, for pages taller than it.
-- **The viewer covers the whole window,** top bar included, with a bar of its own the same height: the way back to the grid at its left, the image's actions at its right, and its info in a panel down the right side.
+- **The viewer and triage cover the whole window,** top bar included, each with a bar of its own the same height: the way back to the grid at its left, then its title in `text-sm` (the image's file name, or Triage beside it), the image's actions at its right, and a panel down the right side. The title is the bar's size rather than `text-title`, since the bar is all the page has above its image: triage's is still its page's `h1`, and the viewer's an `h2` over the grid's page.
 - **Spacing is Tailwind's scale** (`gap-2`, `p-4`): no bracket sizes. Between blocks on a page, `gap-6`; inside a panel, `gap-4`; between a label and its field, `gap-2`.
 - **kura is a desktop tool:** it's built for a window 1,280px wide and up, and nothing scrolls sideways at that width. A phone layout comes with using kura from other devices.
 
