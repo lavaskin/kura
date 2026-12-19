@@ -161,6 +161,34 @@ test("on the tags page, the parent and child fields leave out what can't be adde
 	await expect(page.getByRole('main')).toContainText('Character · 0 images');
 });
 
+test("an image opened from a tag's page steps through the tag's images, and Esc goes back to the tag's page (regression: previous and next were the whole library's)", async ({ page, kura }) => {
+	const folder = await kura.folder('genshin');
+	await kura.images(folder, 'frame-%03d.png', 5);
+	const libraryId = await addLibrary(page, folder, 5);
+	const images = await imageIds(page, libraryId);
+	const newest = Object.keys(images).sort((a, b) => images[b] - images[a]);
+	const tagged = [newest[0], newest[2], newest[4]];
+	let tagId = 0;
+	for (const file of tagged) {
+		const response = await page.request.post(`/api/libraries/${libraryId}/images/${images[file]}/tags`, { data: { name: 'bikini' } });
+		tagId = ((await response.json()) as { tagId: number }).tagId;
+	}
+	await page.goto(`/libraries/genshin/tags/${tagId}`);
+	const viewer = page.getByRole('dialog');
+
+	await page.getByRole('region', { name: 'Images' }).getByRole('link', { name: tagged[0] }).click();
+
+	await expect(viewer.getByRole('heading', { name: tagged[0] })).toBeVisible();
+	await page.keyboard.press('ArrowRight');
+	await expect(viewer.getByRole('heading', { name: tagged[1] })).toBeVisible();
+	await page.keyboard.press('ArrowRight');
+	await expect(viewer.getByRole('heading', { name: tagged[2] })).toBeVisible();
+	await page.keyboard.press('ArrowLeft');
+	await expect(viewer.getByRole('heading', { name: tagged[1] })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page).toHaveTitle('bikini | kura');
+});
+
 test("a tag's unsaved changes stay while its aliases and implications change, and Save shows the name as saved (regression: adding a parent before saving put the category back to general, and a name saved in other capitals stayed as typed)", async ({ page, kura }) => {
 	const folder = await kura.folder('archive');
 	await kura.image(folder, 'asuna.png', 'navy');

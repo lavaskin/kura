@@ -4,6 +4,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+
+- An image opened from a tag's page steps through the tag's images, rather than the whole library's (#59).
+
 ## [0.4.0] - 2026-12-19
 
 ### Added
