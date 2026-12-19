@@ -110,23 +110,23 @@
 				<hlm-skeleton class="h-8 w-24" />
 				<hlm-skeleton class="h-8 w-24" />
 			} @else {
-				<ul class="flex min-w-0 items-center gap-2 overflow-x-auto">
+				<ul class="flex min-w-0 items-center gap-2">
 					@for (preset of presets(); track preset.key) {
-						<li>
+						@let on = given().has(preset.tag.id);
+						<li class="min-w-0 max-w-48">
 							<button
 								hlmBtn
+								class="max-w-full"
 								variant="outline"
 								size="sm"
 								type="button"
-								[attr.aria-pressed]="given().has(preset.tag.id)"
+								[attr.aria-pressed]="on"
 								[disabled]="!image()"
 								(click)="togglePreset(preset.key)"
 							>
 								<span class="text-xs text-muted-foreground">{{ preset.key }}</span>
-								<span [class]="categories().colour(preset.tag.categoryId)">{{ preset.tag.name }}</span>
-								@if (given().has(preset.tag.id)) {
-									<ng-icon class="text-primary" name="lucideCheck" aria-hidden="true" />
-								}
+								<span class="truncate" [class]="categories().colour(preset.tag.categoryId)">{{ preset.tag.name }}</span>
+								<ng-icon class="text-primary" name="lucideCheck" aria-hidden="true" [class.invisible]="!on" />
 							</button>
 						</li>
 					} @empty {
