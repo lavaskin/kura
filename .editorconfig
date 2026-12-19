@@ -10,7 +10,7 @@ trim_trailing_whitespace = true
 [*.ts]
 quote_type = single
 
-[*.json]
+[*.{json,webmanifest}]
 indent_style = space
 indent_size = 2
 

@@ -61,7 +61,7 @@ No other sizes, and no bracket ones. Weights: 400 for text, 500 for spartan's ti
 
 ## Spacing and layout
 
-- **The top bar** is `h-14`, with `px-4` and a bottom border, on every page. At its left is kura's mark as the link home: the kanji 蔵 (kura, a storehouse) in dark red on a pastel red tile, `public/favicon.svg` (the tab's icon too) at `size-8`, with `alt="kura"`.
+- **The top bar** is `h-14`, with `px-4` and a bottom border, on every page. At its left is kura's mark as the link home: the kanji 蔵 (kura, a storehouse) in dark red on a pastel red tile, `public/favicon.svg` (the tab's icon too, and through the manifest the installed app's) at `size-8`, with `alt="kura"`.
 - **A library's grid fills the page below its toolbar and scrolls by itself,** so the page's title and the toolbar stay in view. The window doesn't scroll: `main` does, for pages taller than it.
 - **The viewer covers the whole window,** top bar included, with a bar of its own the same height: the way back to the grid at its left, the image's actions at its right, and its info in a panel down the right side.
 - **Spacing is Tailwind's scale** (`gap-2`, `p-4`): no bracket sizes. Between blocks on a page, `gap-6`; inside a panel, `gap-4`; between a label and its field, `gap-2`.

@@ -11,7 +11,8 @@
     "test:api": "dotnet test api",
     "e2e": "playwright test",
     "check:css": "node scripts/check-plain-css.mjs && node scripts/check-classes.mjs",
-    "check:comments": "node scripts/check-comments.mjs"
+    "check:comments": "node scripts/check-comments.mjs",
+    "icons": "node scripts/render-icons.mjs"
   },
   "prettier": {
     "printWidth": 100,

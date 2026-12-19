@@ -42,6 +42,8 @@ deploy/deploy.sh install
 
 It clones the repo into `~/.local/share/kura/src`, builds and publishes `main` into a release folder at idle priority, starts kura on `http://127.0.0.1:5080`, and enables two user units: `kura.service` (the app, started at login and restarted whenever it stops) and `kura-deploy.timer`, which runs `kura-deploy.service` 5 minutes after the last check finished. If the build fails or kura doesn't start, nothing is installed and the commit is held: fix it on `main` and run it again. Running it again is harmless. It keeps the branch and port it was installed with unless it's given others, and applies changed settings straight away.
 
+To give kura a window of its own, install it from the browser at that address (Install page as app, in Chrome's or Brave's menu): it's installed as kura, with its mark, and opens on Libraries.
+
 | Path (under `~/.local/share/kura`) | What |
 |---|---|
 | `src/` | The clone the deploys build in, checked out at the last commit built |
