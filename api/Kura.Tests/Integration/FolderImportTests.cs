@@ -73,10 +73,22 @@ public sealed class FolderImportTests : LibraryFolderTest
 		Assert.Empty((await kura.Details(library.Id, images["batch.png"].Id)).Tags);
 		Assert.Equal(["genshin_impact"], (await kura.TagDetails(library.Id, (await kura.FindTag(library.Id, "raiden")).Id)).Parents.Select(t => t.Name));
 		Assert.Equal(["evangelion"], (await kura.TagDetails(library.Id, (await kura.FindTag(library.Id, "mari_(evangelion)")).Id)).Parents.Select(t => t.Name));
+
+		var again = await kura.Review(library.Id);
+		var lewd = again.Names.Single(n => n.Name == "_lewd");
+		var remembered = again.Folders.ToDictionary(f => f.Path);
+
+		Assert.Equal((true, true, 0), (lewd.Same, lewd.Decided, lewd.Gives.Tags.Count));
+		Assert.Equal([Rating.Questionable, Rating.Explicit], lewd.Gives.Ratings);
+		Assert.False(again.Names.Single(n => n.Name == "mari").Decided);
+		Assert.Equal(FolderOrigin.Corrected, remembered["genshin"].Origin);
+		Assert.Equal([(await kura.FindTag(library.Id, "genshin_impact")).Id], remembered["genshin"].Gives.Tags.Select(t => t.Id));
+		Assert.Equal((FolderOrigin.Corrected, true), (remembered["_tosort"].Origin, remembered["_tosort"].Gives.Inbox));
+		Assert.Equal(FolderOrigin.InInbox, remembered["_tosort/batch"].Origin);
 	}
 
 	[Fact]
-	public async Task A_new_file_in_a_folder_whose_images_all_share_tags_gets_them_and_importing_again_only_adds_tags()
+	public async Task A_new_file_in_a_folder_whose_images_all_share_tags_gets_them_and_importing_again_starts_from_the_last_imports_choices_and_only_adds_tags()
 	{
 		foreach (var (file, seed) in new[] { ("a.png", 1), ("b.png", 2), ("c.png", 3) })
 		{
@@ -108,7 +120,7 @@ public sealed class FolderImportTests : LibraryFolderTest
 
 		TestMedia.Image(LibraryFolder, "genshin/zhongli/zhongli.png", 7);
 		await kura.ImagesWhen(library.Id, list => list.Count == 7, "the new folder's file indexed");
-		await kura.Import(library.Id, choices);
+		await kura.Import(library.Id, new ImportRequest(null, null, null, null, Implications: true));
 		var imported = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
 
 		Assert.Equal(["genshin", "zhongli"], (await kura.Details(library.Id, imported["zhongli.png"].Id)).Tags.Select(t => t.Name));

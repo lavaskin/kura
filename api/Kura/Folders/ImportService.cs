@@ -20,7 +20,7 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 		return new ImportReviewResponse(
 			choices.Levels,
 			choices.Nested,
-			[.. review.Names.Select(n => new ImportNameResponse(n.Name, n.Folders, n.Same, Respond(n.Gives)))],
+			[.. review.Names.Select(n => new ImportNameResponse(n.Name, n.Folders, n.Same, n.Decided, Respond(n.Gives)))],
 			[
 				.. review.Folders.Select(f => new ImportFolderResponse(
 					f.Path,
@@ -52,6 +52,7 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 			await ImplyAsync(db, choices.Levels, review, tags, cancellation);
 		}
 
+		await RememberAsync(db, review, tags, cancellation);
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
 		library.Import(new ImportPlan(review.Folders.Select(f => new PlannedFolder(
@@ -93,6 +94,7 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 		var names = await TagNames.OfLibraryAsync(db, cancellation);
 		var existing = await ExistingAsync(db, cancellation);
 		var known = categories.Select(c => c.CategoryId).ToHashSet();
+		var remembered = request.Names is null || request.Folders is null ? await RememberedAsync(db, settings.Ratings, cancellation) : [];
 
 		ChosenGives Chosen(FolderGivesRequest? gives, string subject)
 		{
@@ -123,23 +125,43 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 		}
 
 		var decisions = new Dictionary<string, NameDecision>(StringComparer.Ordinal);
-		foreach (var name in (request.Names ?? []).Where(name => name.Name is not null))
+		if (request.Names is { } decided)
 		{
-			decisions[FolderReviewer.KeyOf(name.Name!)] = new NameDecision(
-				name.Same,
-				name.Gives is null ? null : Chosen(name.Gives, $"every folder named {name.Name}"));
+			foreach (var name in decided.Where(name => name.Name is not null))
+			{
+				decisions[FolderReviewer.KeyOf(name.Name!)] = new NameDecision(
+					name.Same,
+					name.Gives is null ? null : Chosen(name.Gives, $"every folder named {name.Name}"));
+			}
+		}
+		else
+		{
+			foreach (var choice in remembered.Where(c => c.Kind == ImportChoiceKind.Name))
+			{
+				decisions[choice.Key] = new NameDecision(choice.Same, choice.Same ? Remembered(choice) : null);
+			}
 		}
 
 		var corrections = new Dictionary<string, ChosenGives>(StringComparer.Ordinal);
-		foreach (var folder in request.Folders ?? [])
+		if (request.Folders is { } folders)
 		{
-			string path = (folder.Path ?? "").Trim('/');
-			if (!onDisk.ContainsKey(path))
+			foreach (var folder in folders)
 			{
-				throw RefusedException.BadRequest($"{refusal}: there's no folder {path} in this library.");
-			}
+				string path = (folder.Path ?? "").Trim('/');
+				if (!onDisk.ContainsKey(path))
+				{
+					throw RefusedException.BadRequest($"{refusal}: there's no folder {path} in this library.");
+				}
 
-			corrections[path] = Chosen(folder.Gives, path == LibraryFolders.Root ? "the library's own folder" : path);
+				corrections[path] = Chosen(folder.Gives, path == LibraryFolders.Root ? "the library's own folder" : path);
+			}
+		}
+		else
+		{
+			foreach (var choice in remembered.Where(c => c.Kind == ImportChoiceKind.Correction && onDisk.ContainsKey(c.Key)))
+			{
+				corrections[choice.Key] = Remembered(choice);
+			}
 		}
 
 		var choices = new ImportChoices(levels, request.Nested ?? settings.NestedLevels, decisions, corrections);
@@ -161,6 +183,23 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 
 		return [.. chosen];
 	}
+
+	private static async Task<List<ImportChoice>> RememberedAsync(LibraryDb db, bool ratings, CancellationToken cancellation)
+	{
+		var remembered = await db.ImportChoices.AsNoTracking()
+			.Include(c => c.Tags)
+			.ThenInclude(t => t.Tag)
+			.ToListAsync(cancellation);
+		if (!ratings)
+		{
+			remembered.ForEach(choice => choice.Ratings = RatingSet.None);
+		}
+
+		return remembered;
+	}
+
+	private static ChosenGives Remembered(ImportChoice choice) =>
+		new([.. choice.Tags.Select(t => new TypedTag(t.Tag!.Name, t.Tag.CategoryId))], choice.Ratings, choice.Inbox);
 
 	private async Task<Dictionary<string, Tag>> MakeTagsAsync(LibraryDb db, Review review, CancellationToken cancellation)
 	{
@@ -219,6 +258,24 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 		db.TagImplications.AddRange(added.Select(i => new TagImplication { TagId = i.Tag, ImpliedTagId = i.Implies }));
 		await db.SaveChangesAsync(cancellation);
 		await library.RecomputeImpliedAsync(graph, affected, cancellation);
+	}
+
+	private static async Task RememberAsync(LibraryDb db, Review review, Dictionary<string, Tag> tags, CancellationToken cancellation)
+	{
+		await db.ImportChoices.ExecuteDeleteAsync(cancellation);
+		db.ImportChoices.AddRange(review.Names
+			.Where(n => n.Decided)
+			.Select(n => Remember(ImportChoiceKind.Name, n.Key, n.Same, n.Same ? n.Gives : FolderGives.Nothing, tags)));
+		db.ImportChoices.AddRange(review.Folders
+			.Where(f => f.Origin == FolderOrigin.Corrected)
+			.Select(f => Remember(ImportChoiceKind.Correction, f.Path, false, f.Gives, tags)));
+	}
+
+	private static ImportChoice Remember(ImportChoiceKind kind, string key, bool same, FolderGives gives, Dictionary<string, Tag> tags)
+	{
+		var choice = new ImportChoice { Kind = kind, Key = key, Same = same, Ratings = gives.Ratings, Inbox = gives.Inbox };
+		choice.Tags.AddRange(gives.Tags.Select(t => new ImportChoiceTag { Tag = tags[t.Name] }));
+		return choice;
 	}
 
 	private static async Task<Dictionary<string, PlannedTag>> ExistingAsync(LibraryDb db, CancellationToken cancellation)

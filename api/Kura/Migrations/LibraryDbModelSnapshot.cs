@@ -147,6 +147,51 @@ namespace Kura.Migrations
                     b.ToTable("image_tag", (string)null);
                 });
 
+            modelBuilder.Entity("Kura.Data.ImportChoice", b =>
+                {
+                    b.Property<int>("ImportChoiceId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Inbox")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Ratings")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Same")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ImportChoiceId");
+
+                    b.HasIndex("Kind", "Key")
+                        .IsUnique();
+
+                    b.ToTable("import_choice", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.ImportChoiceTag", b =>
+                {
+                    b.Property<int>("ImportChoiceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ImportChoiceId", "TagId");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("import_choice_tag", (string)null);
+                });
+
             modelBuilder.Entity("Kura.Data.LibraryFile", b =>
                 {
                     b.Property<int>("FileId")
@@ -296,6 +341,25 @@ namespace Kura.Migrations
                     b.Navigation("Tag");
                 });
 
+            modelBuilder.Entity("Kura.Data.ImportChoiceTag", b =>
+                {
+                    b.HasOne("Kura.Data.ImportChoice", "Choice")
+                        .WithMany("Tags")
+                        .HasForeignKey("ImportChoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Kura.Data.Tag", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Choice");
+
+                    b.Navigation("Tag");
+                });
+
             modelBuilder.Entity("Kura.Data.LibraryFile", b =>
                 {
                     b.HasOne("Kura.Data.Image", "Image")
@@ -367,6 +431,11 @@ namespace Kura.Migrations
                 {
                     b.Navigation("Files");
 
+                    b.Navigation("Tags");
+                });
+
+            modelBuilder.Entity("Kura.Data.ImportChoice", b =>
+                {
                     b.Navigation("Tags");
                 });
 
