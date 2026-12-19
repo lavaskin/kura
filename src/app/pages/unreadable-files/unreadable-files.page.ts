@@ -60,12 +60,12 @@ export class UnreadableFilesPage {
 
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
-	private readonly changes = computed(() => {
+	private readonly listChanges = computed(() => {
 		const library = this.library();
 		if (!library) return null;
 		return {
 			id: library.id,
-			key: [library.state, library.unreadableCount, library.ignoredCount, library.indexing === null].join(':'),
+			version: [library.state, library.unreadableCount, library.ignoredCount, library.indexedAt].join(':'),
 		};
 	});
 
@@ -89,11 +89,11 @@ export class UnreadableFilesPage {
 	protected readonly actionError = signal<string | null>(null);
 
 	constructor() {
-		let seen: { id: string; key: string } | null = null;
+		let seen: { id: string; version: string } | null = null;
 		effect(() => {
-			const changes = this.changes();
+			const changes = this.listChanges();
 			if (changes === null) return;
-			if (seen?.id === changes.id && seen.key !== changes.key) untracked(() => this.files.reload());
+			if (seen?.id === changes.id && seen.version !== changes.version) untracked(() => this.files.reload());
 			seen = changes;
 		});
 	}

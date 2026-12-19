@@ -43,7 +43,7 @@ The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_
 
 | Endpoint | What |
 |---|---|
-| `GET /api/libraries` | Every library, with its state, image count, how many files it couldn't read that aren't ignored (`unreadableCount`) and that are (`ignoredCount`), indexing progress and whether its ratings are on |
+| `GET /api/libraries` | Every library, with its state, image count, how many files it couldn't read that aren't ignored (`unreadableCount`) and that are (`ignoredCount`), indexing progress, when its last pass that read or removed files finished (`indexedAt`) and whether its ratings are on |
 | `GET /api/libraries/{id}` | One library, as in the list (the site's page titles use it) |
 | `POST /api/libraries` | Adds a folder as a library (`{ "path": "~/Pictures" }`) |
 | `PATCH /api/libraries/{id}` | Turns its ratings on or off (`{ "ratings": false }`), and returns it |

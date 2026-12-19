@@ -10,5 +10,6 @@ public sealed record LibraryResponse(
 	int UnreadableCount,
 	int IgnoredCount,
 	IndexingResponse? Indexing,
+	DateTime? IndexedAt,
 	int NewestImageId,
 	bool Ratings);

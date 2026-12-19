@@ -171,7 +171,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 
 		if ((gone.Count > 0 || toRead.Count > 0) && library.Status.State == LibraryState.Ready)
 		{
-			await library.RefreshAsync(db, cancellation);
+			await library.RefreshAfterPassAsync(db, cancellation);
 		}
 	}
 

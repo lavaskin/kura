@@ -150,15 +150,10 @@ public sealed class Library : IAsyncDisposable
 		}
 	}
 
-	public async Task RefreshAsync(LibraryDb db, CancellationToken cancellation)
-	{
-		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
-		int images = await shown.CountAsync(cancellation);
-		int newest = await shown.MaxAsync(i => (int?)i.ImageId, cancellation) ?? 0;
-		int unreadable = await db.Files.CountAsync(f => f.Problem != null && !f.Ignored, cancellation);
-		int ignored = await db.Files.CountAsync(f => f.Problem != null && f.Ignored, cancellation);
-		Update(status => status with { ImageCount = images, UnreadableCount = unreadable, IgnoredCount = ignored, NewestImageId = newest });
-	}
+	public Task RefreshAsync(LibraryDb db, CancellationToken cancellation) => CountAsync(db, null, cancellation);
+
+	public Task RefreshAfterPassAsync(LibraryDb db, CancellationToken cancellation) =>
+		CountAsync(db, _time.GetUtcNow().UtcDateTime, cancellation);
 
 	public async ValueTask DisposeAsync()
 	{
@@ -266,6 +261,23 @@ public sealed class Library : IAsyncDisposable
 		{
 			_ = Snapshots.MakeDailyIfDueAsync();
 		}
+	}
+
+	private async Task CountAsync(LibraryDb db, DateTime? indexedAt, CancellationToken cancellation)
+	{
+		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
+		int images = await shown.CountAsync(cancellation);
+		int newest = await shown.MaxAsync(i => (int?)i.ImageId, cancellation) ?? 0;
+		int unreadable = await db.Files.CountAsync(f => f.Problem != null && !f.Ignored, cancellation);
+		int ignored = await db.Files.CountAsync(f => f.Problem != null && f.Ignored, cancellation);
+		Update(status => status with
+		{
+			ImageCount = images,
+			UnreadableCount = unreadable,
+			IgnoredCount = ignored,
+			NewestImageId = newest,
+			IndexedAt = indexedAt ?? status.IndexedAt,
+		});
 	}
 
 	private LibraryStatus Unavailable(string reason) =>
