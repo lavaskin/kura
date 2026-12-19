@@ -7,7 +7,7 @@ namespace Kura.Tests.Integration;
 public sealed class PresetTests : LibraryFolderTest
 {
 	[Fact]
-	public async Task Presets_put_one_tag_on_each_key_from_1_to_9_and_follow_it_through_a_merge_and_a_delete()
+	public async Task Presets_put_one_tag_on_each_key_from_1_to_9_and_follow_it_through_a_rename_a_merge_and_a_delete()
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
@@ -39,7 +39,11 @@ public sealed class PresetTests : LibraryFolderTest
 		Assert.Equal([(1, "hu_tao"), (9, "hair")], Keys(await Presets(kura, library.Id)));
 		Assert.Equal(hair, (await Presets(kura, library.Id))[1].Tag.Id);
 
-		Assert.Equal([(9, "hair")], Keys(await KuraApp.Succeeded<List<PresetResponse>>(await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/presets/1"))));
+		await KuraApp.Succeeded<TagDetailsResponse>(await kura.ChangeTag(library.Id, hair, new ChangeTagRequest("short_hair", null, null, null)));
+
+		Assert.Equal([(1, "hu_tao"), (9, "short_hair")], Keys(await Presets(kura, library.Id)));
+
+		Assert.Equal([(9, "short_hair")], Keys(await KuraApp.Succeeded<List<PresetResponse>>(await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/presets/1"))));
 		Assert.Equal(HttpStatusCode.NoContent, (await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/tags/{hair}")).StatusCode);
 
 		Assert.Empty(await Presets(kura, library.Id));
