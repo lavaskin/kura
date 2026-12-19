@@ -98,7 +98,7 @@ A tag is a lowercase name in one of its library's categories, with aliases that 
 
 ### Search
 
-A library's page has a search box above its grid, and the search is the `q` in its address, so Back and links work and the viewer's previous and next follow it. The API reads it (`Search/SearchParser.cs`) and adds it to the grid's own filters (ADR 0012). Terms are separated by spaces, combine with AND, and any but `order:` can be excluded with `-`; `~` terms match any of them. Quotes keep spaces in a term.
+A library's page has a search box above its grid, and the search is the `q` in its address, so Back and links work and the viewer's previous and next follow it. The API reads it (`Search/SearchParser.cs`) and adds it to the grid's own filters, which share their predicates with the search's terms (`Search/ImageFilters.cs`) (ADR 0012). Terms are separated by spaces, combine with AND, and any but `order:` can be excluded with `-`; `~` terms match any of them. Quotes keep spaces in a term.
 
 | Term | Finds |
 |---|---|
@@ -111,7 +111,7 @@ A library's page has a search box above its grid, and the search is the `q` in i
 | `folder:"blue archive/asuna"` | Images with a file in that folder or below it, in any case |
 | `order:added`, `order:added_asc`, `order:modified`, `order:size`, `order:resolution`, `order:random`, `order:tagcount` | The order, replacing the sort menu's |
 
-The box suggests tags (with their categories and counts) and terms for the word being typed, from `GET …/tags/autocomplete` and the site's own list, and the empty box offers the library's last 10 searches, kept in the browser. Safe mode, the switch in the top bar, is kept in the browser too and sent as `safe=true` wherever images are listed. A tag clicked anywhere searches for it; the pencil beside it opens its page.
+The box suggests tags (with their categories and counts) and terms for the word being typed, from `GET …/tags/autocomplete` and the site's own list of terms (`shared/search-terms.ts`, which a new term is added to as well as to the parser), and the empty box offers the library's last 10 searches, kept in the browser. Safe mode, the switch in the top bar, is kept in the browser too and sent as `safe=true` wherever images are listed. A tag clicked anywhere searches for it, keeping the grid's sort and filters when it's clicked in the viewer; the pencil beside it opens its page.
 
 ### Changing a library's database
 
