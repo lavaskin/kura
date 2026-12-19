@@ -18,5 +18,8 @@ export class TypedTagName {
 	readonly tag = input.required<TypedTag>();
 
 	private readonly categoriesService = inject(CategoriesService);
-	protected readonly colour = computed(() => this.categoriesService.of(this.libraryId()).colour(this.tag().categoryId));
+	protected readonly colour = computed(() => {
+		const categoryId = this.tag().categoryId;
+		return categoryId === null ? '' : this.categoriesService.of(this.libraryId()).colour(categoryId);
+	});
 }

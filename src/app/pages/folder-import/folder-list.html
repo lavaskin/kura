@@ -15,7 +15,7 @@
 							variant="ghost"
 							size="icon-xs"
 							type="button"
-							[attr.aria-label]="(open().has(folder.path) ? 'Fold ' : 'Open ') + folder.path"
+							[attr.aria-label]="'Folders inside ' + folder.path"
 							[attr.aria-expanded]="open().has(folder.path)"
 							(click)="toggle(folder)"
 						>
@@ -30,8 +30,8 @@
 				<span class="w-24 shrink-0 text-muted-foreground">{{ folder.files | count: 'file' }}</span>
 				<span class="flex min-w-0 flex-1 flex-col gap-1">
 					<kura-folder-summary [libraryId]="libraryId()" [gives]="folder.gives" />
-					@if (origins[folder.origin]) {
-						<span class="text-xs text-muted-foreground">{{ origins[folder.origin] }}</span>
+					@if (originOf(folder); as origin) {
+						<span class="text-xs text-muted-foreground">{{ origin }}</span>
 					}
 				</span>
 				<button

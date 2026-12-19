@@ -5,7 +5,7 @@ import { TagsService } from '@app/services/tags.service';
 import { libraryUrl } from '@app/shared/api';
 import { firstValueFrom } from 'rxjs';
 
-const NO_CHOICES: ImportChoices = { levels: null, nested: null, names: [], folders: [], implications: false };
+const LAST_IMPORTS_CHOICES: ImportChoices = { levels: null, nested: null, names: null, folders: null, implications: false };
 
 function givesRequest(gives: FolderGives | null): object | null {
 	return gives && { tags: gives.tags.map((tag) => ({ name: tag.name, categoryId: tag.categoryId })), ratings: gives.ratings, inbox: gives.inbox };
@@ -14,8 +14,8 @@ function givesRequest(gives: FolderGives | null): object | null {
 function choicesRequest(choices: ImportChoices): object {
 	return {
 		...choices,
-		names: choices.names.map((name) => ({ ...name, gives: givesRequest(name.gives) })),
-		folders: choices.folders.map((folder) => ({ ...folder, gives: givesRequest(folder.gives) })),
+		names: choices.names?.map((name) => ({ ...name, gives: givesRequest(name.gives) })) ?? null,
+		folders: choices.folders?.map((folder) => ({ ...folder, gives: givesRequest(folder.gives) })) ?? null,
 	};
 }
 
@@ -24,7 +24,7 @@ export class FolderImportService {
 	private readonly http = inject(HttpClient);
 	private readonly tags = inject(TagsService);
 
-	review(libraryId: string, choices: ImportChoices = NO_CHOICES): Promise<ImportReview> {
+	review(libraryId: string, choices: ImportChoices = LAST_IMPORTS_CHOICES): Promise<ImportReview> {
 		return firstValueFrom(this.http.post<ImportReview>(`${libraryUrl(libraryId)}/import/review`, choicesRequest(choices)));
 	}
 

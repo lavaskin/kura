@@ -6,11 +6,11 @@ import { lucideChevronDown, lucideChevronRight, lucideFolder, lucidePencil } fro
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { FolderSummary } from './folder-summary';
 
-const ORIGINS: Record<FolderOrigin, string> = {
-	suggested: '',
-	name: 'From its name',
-	corrected: 'Corrected',
-	inInbox: 'In an inbox folder',
+const ORIGINS: Record<FolderOrigin, (folder: ImportFolder) => string> = {
+	suggested: () => '',
+	name: (folder) => `As every folder named ${folder.name}`,
+	corrected: () => 'Corrected',
+	inInbox: () => 'In an inbox folder',
 };
 
 function topOf(path: string): string {
@@ -31,7 +31,6 @@ export class FolderList {
 	readonly disabled = input(false);
 	readonly edit = output<ImportFolder>();
 
-	protected readonly origins = ORIGINS;
 	protected readonly open = signal<ReadonlySet<string>>(new Set());
 	private readonly inside = computed(() => {
 		const counts = new Map<string, number>();
@@ -45,6 +44,10 @@ export class FolderList {
 		return this.folders().filter((folder) => folder.depth <= 1 || open.has(topOf(folder.path)));
 	});
 	protected readonly allOpen = computed(() => [...this.inside().keys()].every((top) => this.open().has(top)));
+
+	protected originOf(folder: ImportFolder): string {
+		return ORIGINS[folder.origin](folder);
+	}
 
 	protected insideOf(folder: ImportFolder): number {
 		return folder.depth === 1 ? (this.inside().get(folder.path) ?? 0) : 0;

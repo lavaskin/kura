@@ -16,7 +16,7 @@ export interface TagList {
 export interface TypedTag {
 	id: number | null;
 	name: string;
-	categoryId: number;
+	categoryId: number | null;
 }
 
 export interface TagCompletion extends Tag {

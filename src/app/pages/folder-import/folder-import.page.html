@@ -7,9 +7,10 @@
 			</a>
 			<h1 class="text-title font-semibold">Import from folders</h1>
 			<p class="text-sm text-muted-foreground">
-				kura can tag {{ library.name }}'s images from the folders they're in. Here's what each folder gives from its name:
-				correct anything that's wrong, then import. Images in folders that give them tags are archived with those tags,
-				the rest wait in the inbox, and importing only ever adds tags, so it can be run again later.
+				kura can tag {{ library.name }}'s images from the folders they're in. Here's what each folder gives, from its name
+				or from the last import: correct anything that's wrong, then import. Images in folders that give them tags are
+				archived with those tags, the rest wait in the inbox, and importing only ever adds tags, so it can be run again
+				later.
 			</p>
 		</div>
 		@if (loadError()) {
@@ -18,30 +19,27 @@
 			<section
 				kura-folder-levels
 				[libraryId]="library.id"
-				[levels]="review.levels"
-				[nested]="review.nested"
+				[levels]="shownLevels()"
+				[nested]="shownNested()"
 				[disabled]="importing()"
 				(changed)="changeLevels(library.id, $event)"
 				(nestedChanged)="changeNested(library.id, $event)"
 			></section>
-			@if (review.names.length > 0) {
+			@if (shownNames().length > 0) {
 				<section
 					kura-repeated-names
 					[libraryId]="library.id"
-					[names]="review.names"
+					[names]="shownNames()"
 					[disabled]="importing()"
 					(same)="chooseSame(library.id, $event.name, $event.same)"
 					(edit)="editName(library.id, library.ratings, $event)"
 				></section>
 			}
-			@if (implying(); as implying) {
-				<label hlmLabel class="font-normal">
+			@if (implication(); as implication) {
+				<label hlmLabel>
 					<hlm-checkbox [checked]="implications()" (checkedChange)="implications.set($event)" />
-					Make each {{ implying.child }} tag imply the {{ implying.parent }} tag of the folder above it
+					{{ implication }}
 				</label>
-			}
-			@if (reviewError()) {
-				<p class="text-sm text-destructive">{{ reviewError() }}</p>
 			}
 			<kura-folder-list
 				[libraryId]="library.id"
@@ -49,12 +47,14 @@
 				[disabled]="importing()"
 				(edit)="editFolder(library.id, library.ratings, $event)"
 			/>
-			@if (importError()) {
-				<p class="text-sm text-destructive">{{ importError() }}</p>
-			}
-			<div class="sticky bottom-0 flex justify-end gap-2 border-t bg-background py-4">
+			<div class="sticky bottom-0 flex items-center justify-end gap-2 border-t bg-background py-4">
+				@if (reviewError() ?? importError(); as error) {
+					<p class="mr-auto text-sm text-destructive">{{ error }}</p>
+				}
 				<a hlmBtn variant="outline" [routerLink]="['/libraries', library.id]">Skip</a>
-				<button hlmBtn type="button" [disabled]="importing() || reviewing()" (click)="import(library.id)">Import</button>
+				<button hlmBtn type="button" [disabled]="importing() || reviewing() || reviewError() !== null" (click)="import(library.id)">
+					Import
+				</button>
 			</div>
 		} @else {
 			<hlm-skeleton class="h-36 w-full" />

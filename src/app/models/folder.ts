@@ -22,6 +22,7 @@ export interface ImportName {
 	name: string;
 	folders: number;
 	same: boolean;
+	decided: boolean;
 	gives: FolderGives;
 }
 
@@ -32,10 +33,15 @@ export interface ImportReview {
 	folders: ImportFolder[];
 }
 
+export interface NameChoice {
+	same: boolean;
+	gives: FolderGives | null;
+}
+
 export interface ImportChoices {
 	levels: number[] | null;
 	nested: boolean | null;
-	names: { name: string; same: boolean; gives: FolderGives | null }[];
-	folders: { path: string; gives: FolderGives }[];
+	names: ({ name: string } & NameChoice)[] | null;
+	folders: { path: string; gives: FolderGives }[] | null;
 	implications: boolean;
 }

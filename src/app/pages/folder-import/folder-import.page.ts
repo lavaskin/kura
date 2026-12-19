@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { Router, RouterLink } from '@angular/router';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
-import { FolderGives, ImportChoices, ImportFolder, ImportName, ImportReview } from '@app/models/folder';
+import { FolderGives, ImportChoices, ImportFolder, ImportName, ImportReview, NameChoice } from '@app/models/folder';
 import { CategoriesService } from '@app/services/categories.service';
 import { FolderImportService } from '@app/services/folder-import.service';
 import { apiErrorMessage } from '@app/shared/api';
@@ -18,11 +18,6 @@ import { injectFolderDialog } from './folder-dialog';
 import { FolderLevels } from './folder-levels';
 import { FolderList } from './folder-list';
 import { RepeatedNames } from './repeated-names';
-
-interface NameChoice {
-	same: boolean;
-	gives: FolderGives | null;
-}
 
 @Component({
 	selector: 'kura-folder-import-page',
@@ -58,8 +53,8 @@ export class FolderImportPage {
 
 	private readonly levels = signal<number[] | null>(null);
 	private readonly nested = signal<boolean | null>(null);
-	private readonly names = signal<ReadonlyMap<string, NameChoice>>(new Map());
-	private readonly corrections = signal<ReadonlyMap<string, FolderGives>>(new Map());
+	private readonly names = signal<ReadonlyMap<string, NameChoice> | null>(null);
+	private readonly corrections = signal<ReadonlyMap<string, FolderGives> | null>(null);
 	protected readonly implications = signal(true);
 
 	protected readonly review = signal<ImportReview | null>(null);
@@ -68,13 +63,17 @@ export class FolderImportPage {
 	protected readonly ready = computed(() => this.review() !== null && this.categories().ready());
 	protected readonly loadError = computed(() => (this.review() === null ? this.error() : null) ?? this.categories().failed());
 	protected readonly reviewError = computed(() => (this.review() !== null && this.error() ? apiErrorMessage(this.error()) : null));
-	protected readonly implying = computed(() => {
-		const review = this.review();
-		if (!review?.nested) return null;
-		const [first, second] = review.levels;
-		const parent = first === undefined ? undefined : this.categories().byId().get(first);
-		const child = second === undefined ? undefined : this.categories().byId().get(second);
-		return parent && child ? { parent: categoryWords(parent.name), child: categoryWords(child.name) } : null;
+	protected readonly shownLevels = computed(() => this.levels() ?? this.review()?.levels ?? []);
+	protected readonly shownNested = computed(() => this.nested() ?? this.review()?.nested ?? true);
+	protected readonly shownNames = computed(() =>
+		(this.review()?.names ?? []).map((name) => ({ ...name, same: this.names()?.get(name.name)?.same ?? name.same })),
+	);
+	protected readonly implication = computed(() => {
+		const levels = this.shownLevels();
+		if (!this.shownNested() || levels.length < 2) return null;
+		if (levels.length > 2) return 'Make the tag of each folder at a level below the top imply the tag of the folder above it';
+		const [parent, child] = levels.map((level) => this.categories().byId().get(level));
+		return parent && child ? `Make each ${categoryWords(child.name)} tag imply the ${categoryWords(parent.name)} tag of the folder above it` : null;
 	});
 	protected readonly importing = signal(false);
 	protected readonly importError = signal<string | null>(null);
@@ -88,8 +87,9 @@ export class FolderImportPage {
 			untracked(() => {
 				this.levels.set(null);
 				this.nested.set(null);
-				this.names.set(new Map());
-				this.corrections.set(new Map());
+				this.names.set(null);
+				this.corrections.set(null);
+				this.implications.set(true);
 				this.review.set(null);
 				void this.load(libraryId);
 			});
@@ -113,7 +113,7 @@ export class FolderImportPage {
 	}
 
 	protected chooseSame(libraryId: string, name: ImportName, same: boolean): void {
-		this.names.update((names) => new Map(names).set(name.name, { same, gives: names.get(name.name)?.gives ?? null }));
+		this.names.update((names) => new Map(names).set(name.name, { same, gives: names?.get(name.name)?.gives ?? null }));
 		void this.load(libraryId);
 	}
 
@@ -125,7 +125,7 @@ export class FolderImportPage {
 			inboxHint: 'Their images, and those in the folders inside them, wait in the inbox to be sorted.',
 			gives: name.gives,
 			ratingsOn,
-			corrected: false,
+			corrected: (this.names()?.get(name.name)?.gives ?? null) !== null,
 			save: (gives) => {
 				this.names.update((names) => new Map(names).set(name.name, { same: true, gives }));
 				void this.load(libraryId);
@@ -163,7 +163,7 @@ export class FolderImportPage {
 		this.importing.set(true);
 		this.importError.set(null);
 		try {
-			await this.service.import(libraryId, { ...this.choices(), implications: this.implying() !== null && this.implications() });
+			await this.service.import(libraryId, this.choices());
 			await this.router.navigate(['/libraries', libraryId]);
 		} catch (error) {
 			this.importError.set(apiErrorMessage(error));
@@ -173,12 +173,14 @@ export class FolderImportPage {
 	}
 
 	private choices(): ImportChoices {
+		const names = this.names();
+		const corrections = this.corrections();
 		return {
 			levels: this.levels(),
 			nested: this.nested(),
-			names: [...this.names()].map(([name, choice]) => ({ name, ...choice })),
-			folders: [...this.corrections()].map(([path, gives]) => ({ path, gives })),
-			implications: false,
+			names: names && [...names].map(([name, choice]) => ({ name, ...choice })),
+			folders: corrections && [...corrections].map(([path, gives]) => ({ path, gives })),
+			implications: this.implication() !== null && this.implications(),
 		};
 	}
 
@@ -188,7 +190,17 @@ export class FolderImportPage {
 		this.error.set(null);
 		try {
 			const review = await this.service.review(libraryId, this.choices());
-			if (generation === this.generation) this.review.set(review);
+			if (generation !== this.generation) return;
+			this.names.update(
+				(names) =>
+					names ??
+					new Map(review.names.filter((name) => name.decided).map((name) => [name.name, { same: name.same, gives: name.same ? name.gives : null }])),
+			);
+			this.corrections.update(
+				(corrections) =>
+					corrections ?? new Map(review.folders.filter((folder) => folder.origin === 'corrected').map((folder) => [folder.path, folder.gives])),
+			);
+			this.review.set(review);
 		} catch (error) {
 			if (generation === this.generation) this.error.set(error);
 		} finally {

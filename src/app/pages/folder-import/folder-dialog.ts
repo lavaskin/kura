@@ -83,5 +83,5 @@ export class FolderDialog {
 
 export function injectFolderDialog(): (context: FolderDialogContext) => void {
 	const dialogs = inject(HlmDialogService);
-	return (context) => dialogs.open<void, FolderDialogContext>(FolderDialog, { context });
+	return (context) => dialogs.open<void, FolderDialogContext>(FolderDialog, { context, autoFocus: '#folder-dialog-tag' });
 }

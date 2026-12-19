@@ -19,6 +19,7 @@ export class CategoryPicker {
 	readonly categories = input.required<readonly Category[]>();
 	readonly categoryId = model.required<number | undefined>();
 	readonly labelledBy = input.required<string>();
+	readonly disabled = input(false);
 
 	protected readonly id = `category-picker-${++pickers}`;
 	protected readonly chosen = computed(() => this.categories().find((category) => category.id === this.categoryId()));

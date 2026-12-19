@@ -14,6 +14,7 @@
 					[labelledBy]="'folder-level-' + $index"
 					[categories]="categories().list()"
 					[categoryId]="level"
+					[disabled]="disabled()"
 					(categoryIdChange)="set($index, $event)"
 				/>
 				<button

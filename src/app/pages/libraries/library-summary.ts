@@ -13,10 +13,15 @@ import { CountPipe } from '@app/shared/count-pipe';
 		@let current = library();
 		@if (current.state === 'unavailable') {
 			<span class="text-xs text-destructive">{{ current.error }}</span>
-		} @else if (indexing(); as work) {
-			<kura-background-progress [work]="work" />
-		} @else if (importing(); as work) {
-			<kura-background-progress [work]="work" />
+		} @else if (indexing() || importing()) {
+			<div class="flex flex-col items-end gap-1">
+				@if (indexing(); as work) {
+					<kura-background-progress [work]="work" />
+				}
+				@if (importing(); as work) {
+					<kura-background-progress [work]="work" />
+				}
+			</div>
 		} @else {
 			<span class="text-xs text-muted-foreground">{{ current.imageCount | count: 'image' }}</span>
 		}

@@ -29,7 +29,7 @@ export class ImageList {
 	});
 	private readonly unavailable = computed(() => this.library()?.state === 'unavailable');
 	private readonly newestImageId = computed(() => this.library()?.newestImageId ?? 0);
-	private readonly imported = computed(() => ({ id: this.library()?.id, at: this.library()?.importedAt ?? null }), {
+	private readonly imported = computed(() => ({ id: this.library()?.id ?? null, at: this.library()?.importedAt ?? null }), {
 		equal: (a, b) => a.id === b.id && a.at === b.at,
 	});
 
@@ -58,6 +58,7 @@ export class ImageList {
 	private generation = 0;
 	private shown: { id: string; query: string } | null = null;
 	private seenNewest = 0;
+	private seenImportedAt: string | null = null;
 	private nextPage: Promise<void> | null = null;
 	private refreshing: Promise<void> | null = null;
 	private fetchingNewer = false;
@@ -74,12 +75,10 @@ export class ImageList {
 				}
 			});
 		});
-		let seenImported: { id: string | undefined; at: string | null } | undefined;
 		effect(() => {
 			const imported = this.imported();
 			untracked(() => {
-				if (seenImported !== undefined && seenImported.id === imported.id && seenImported.at !== imported.at && this.loaded()) void this.reload();
-				seenImported = imported;
+				if (imported.id === this.shown?.id && imported.at !== this.seenImportedAt) void this.loadFirstPage();
 			});
 		});
 		effect(() => {
@@ -196,6 +195,7 @@ export class ImageList {
 		const generation = ++this.generation;
 		this.shown = { id, query: browseQueryKey(query) };
 		this.seenNewest = this.newestImageId();
+		this.seenImportedAt = this.imported().at;
 		this.next.set(null);
 		this.nextPage = null;
 		this.loadingMore.set(false);
