@@ -47,6 +47,28 @@ public sealed class SiteTests(KuraFactory factory) : IClassFixture<KuraFactory>
 	}
 
 	[Theory]
+	[InlineData("/favicon.svg")]
+	[InlineData("/manifest.webmanifest")]
+	public async Task A_file_whose_name_stays_the_same_between_releases_is_never_cached_regression_a_new_releases_icon_kept_the_last_ones(string path)
+	{
+		var response = await _client.GetAsync(path);
+
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+		Assert.True(response.Headers.CacheControl?.NoCache);
+	}
+
+	[Theory]
+	[InlineData("/chunk-Cm625MJ-.js")]
+	[InlineData("/styles-XHTEVSOY.css")]
+	public async Task A_built_file_named_for_its_contents_can_be_kept_since_a_new_release_names_it_differently(string path)
+	{
+		var response = await _client.GetAsync(path);
+
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+		Assert.Null(response.Headers.CacheControl);
+	}
+
+	[Theory]
 	[InlineData("GET", "/api")]
 	[InlineData("GET", "/api/nothing-here")]
 	[InlineData("GET", "/api/status/extra")]
