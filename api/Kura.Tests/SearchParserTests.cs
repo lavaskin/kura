@@ -19,15 +19,18 @@ public sealed class SearchParserTests
 		{ @"\m/", new TagCondition(@"\m/") },
 		{ "\"long hair\"", new TagCondition("long_hair") },
 		{ "long_*", new WildcardCondition("long_*") },
+		{ "*", new WildcardCondition("*") },
 		{ "character:*", new WildcardCondition("character:*") },
 		{ "rating:g", new RatingCondition([Rating.General]) },
 		{ "Rating:Q,e", new RatingCondition([Rating.Questionable, Rating.Explicit]) },
 		{ "rating:sensitive", new RatingCondition([Rating.Sensitive]) },
 		{ "rating:none", new RatingCondition([Rating.Unrated]) },
+		{ "rating:unrated", new RatingCondition([Rating.Unrated]) },
 		{ "inbox", new ArchivedCondition(false) },
 		{ "archived", new ArchivedCondition(true) },
 		{ "type:image", new MediaCondition([MediaType.Image]) },
 		{ "type:animation,video", new MediaCondition([MediaType.Animation, MediaType.Video]) },
+		{ "type:picture", new MediaCondition([MediaType.Image]) },
 		{ "width:>2000", new NumberCondition(NumberField.Width, 2001, null) },
 		{ "width:>=2000", new NumberCondition(NumberField.Width, 2000, null) },
 		{ "height:<=1080", new NumberCondition(NumberField.Height, null, 1080) },
@@ -66,7 +69,7 @@ public sealed class SearchParserTests
 	[Fact]
 	public void Terms_split_on_spaces_outside_quotes_and_each_can_be_excluded_or_one_of_either()
 	{
-		var search = SearchParser.Parse("  hu_tao -swimsuit ~raiden_shogun\t~yae_miko -rating:e -\"folder:a b\"  ");
+		var search = SearchParser.Parse("  hu_tao -swimsuit ~raiden_shogun\t~yae_miko -rating:e ~type:video ~inbox -\"folder:a b\"  ");
 
 		Assert.Equal(
 			[
@@ -75,6 +78,8 @@ public sealed class SearchParserTests
 				("~raiden_shogun", TermMode.Either),
 				("~yae_miko", TermMode.Either),
 				("-rating:e", TermMode.Excluded),
+				("~type:video", TermMode.Either),
+				("~inbox", TermMode.Either),
 				("-\"folder:a b\"", TermMode.Excluded),
 			],
 			search.Terms.Select(t => (t.Text, t.Mode)));

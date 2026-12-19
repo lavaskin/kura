@@ -78,6 +78,7 @@ public sealed class SearchTests : LibraryFolderTest
 		await Change(kura, library.Id, new ChangeImagesRequest([all["big.png"].Id], Archived: null, Rating.Explicit));
 		await Change(kura, library.Id, new ChangeImagesRequest([all["small.png"].Id], Archived: null, Rating.General));
 		await Change(kura, library.Id, new ChangeImagesRequest([all["square.png"].Id], Archived: null, Rating.Questionable));
+		await Change(kura, library.Id, new ChangeImagesRequest([all["moving.gif"].Id], Archived: null, Rating.Sensitive));
 		await Change(kura, library.Id, new ChangeImagesRequest([all["clip.mp4"].Id], Archived: true, Rating: null));
 		await kura.Tag(library.Id, all["big.png"].Id, "sky");
 		await kura.Tag(library.Id, all["big.png"].Id, "cloud");
@@ -85,12 +86,16 @@ public sealed class SearchTests : LibraryFolderTest
 
 		Assert.Equal(["big.png"], await Found(kura, library.Id, "rating:e"));
 		Assert.Equal(["big.png", "small.png"], await Found(kura, library.Id, "rating:g,explicit"));
-		Assert.Equal(["clip.mp4", "moving.gif"], await Found(kura, library.Id, "rating:none"));
+		Assert.Equal(["moving.gif"], await Found(kura, library.Id, "rating:s"));
+		Assert.Equal(["clip.mp4"], await Found(kura, library.Id, "rating:none"));
+		Assert.Equal(["clip.mp4"], await Found(kura, library.Id, "rating:unrated"));
+		Assert.Equal(["big.png", "clip.mp4"], await Found(kura, library.Id, "~rating:e ~type:video"));
 		Assert.Equal(["clip.mp4", "moving.gif", "small.png"], await Found(kura, library.Id, "-rating:e -rating:q"));
 		Assert.Equal(["clip.mp4"], await Found(kura, library.Id, "archived"));
 		Assert.Equal(["clip.mp4"], await Found(kura, library.Id, "-inbox"));
 		Assert.Equal(["big.png", "moving.gif", "small.png", "square.png"], await Found(kura, library.Id, "inbox"));
 		Assert.Equal(["clip.mp4", "moving.gif"], await Found(kura, library.Id, "type:video,animation"));
+		Assert.Equal(["big.png", "small.png", "square.png"], await Found(kura, library.Id, "type:picture"));
 		Assert.Equal(["big.png"], await Found(kura, library.Id, "width:>=300"));
 		Assert.Equal(["small.png", "square.png"], await Found(kura, library.Id, "width:50..100 height:<=100 type:image"));
 		var largest = all.Values.MaxBy(i => i.Size)!;
@@ -112,8 +117,15 @@ public sealed class SearchTests : LibraryFolderTest
 			(await kura.Images(library.Id, "&sort=resolution")).Select(i => i.FileName),
 			(await kura.Images(library.Id, "&sort=oldest&q=order:resolution")).Select(i => i.FileName));
 
-		Assert.Equal(["clip.mp4", "moving.gif", "small.png"], Names(await kura.Images(library.Id, "&safe=true")));
+		var safe = await kura.Images(library.Id, "&safe=true");
+		Assert.Equal(["clip.mp4", "moving.gif", "small.png"], Names(safe));
 		Assert.Empty(await kura.Images(library.Id, "&safe=true&q=rating:e"));
+		var between = await kura.Details(library.Id, safe[1].Id, "safe=true");
+		Assert.Equal((safe[0].Id, safe[2].Id), (between.Previous?.Id, between.Next?.Id));
+		Assert.Equal(all["big.png"].Id, (await kura.Details(library.Id, all["big.png"].Id, "safe=true")).Image.Id);
+		int sky = (await kura.FindTag(library.Id, "sky")).Id;
+		Assert.Equal(["big.png"], Names(await kura.Images(library.Id, $"&tag={sky}")));
+		Assert.Empty(await kura.Images(library.Id, $"&tag={sky}&safe=true"));
 		var ratingsOff = await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false), KuraApp.Json);
 		Assert.Equal(HttpStatusCode.OK, ratingsOff.StatusCode);
 		Assert.Equal(5, (await kura.Images(library.Id, "&safe=true")).Count);
