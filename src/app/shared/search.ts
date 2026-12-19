@@ -4,6 +4,7 @@ export interface SearchToken {
 	start: number;
 	end: number;
 	text: string;
+	unquoted: string;
 }
 
 export interface SearchWord {
@@ -30,6 +31,10 @@ export const ORDERS: Readonly<Record<string, ImageSort>> = {
 };
 
 const ORDER = 'order:';
+
+function known<T>(values: Readonly<Record<string, T>>, key: string): T | null {
+	return Object.hasOwn(values, key) ? values[key] : null;
+}
 
 const TERMS: readonly TermCompletion[] = [
 	{ term: 'rating:', label: 'Rated', finished: false },
@@ -86,27 +91,29 @@ export function searchTokens(text: string): SearchToken[] {
 		}
 		const start = i;
 		let quoted = false;
+		let unquoted = '';
 		while (i < text.length && (quoted || !/\s/.test(text[i]))) {
 			if (text[i] === '"') quoted = !quoted;
-			else if (quoted && text[i] === '\\' && (text[i + 1] === '"' || text[i + 1] === '\\')) i++;
+			else if (quoted && text[i] === '\\' && (text[i + 1] === '"' || text[i + 1] === '\\')) unquoted += text[++i];
+			else unquoted += text[i];
 			i++;
 		}
-		tokens.push({ start, end: i, text: text.slice(start, i) });
+		tokens.push({ start, end: i, text: text.slice(start, i), unquoted });
 	}
 	return tokens;
 }
 
 export function searchOrder(text: string): ImageSort | null {
 	for (const token of searchTokens(text)) {
-		const term = token.text.toLowerCase();
-		if (term.startsWith(ORDER)) return ORDERS[term.slice(ORDER.length)] ?? null;
+		const term = token.unquoted.toLowerCase();
+		if (term.startsWith(ORDER)) return known(ORDERS, term.slice(ORDER.length).trim());
 	}
 	return null;
 }
 
 export function withoutOrder(text: string): string {
 	return searchTokens(text)
-		.filter((token) => !token.text.toLowerCase().startsWith(ORDER))
+		.filter((token) => !token.unquoted.toLowerCase().startsWith(ORDER))
 		.map((token) => token.text)
 		.join(' ');
 }
@@ -135,7 +142,7 @@ export function termCompletions(word: string, ratings: boolean): TermCompletion[
 		const value = typed.slice(colon + 1);
 		const listed = key === 'order' ? '' : value.slice(0, value.lastIndexOf(',') + 1);
 		const last = value.slice(listed.length);
-		return (VALUES[key] ?? [])
+		return (known(VALUES, key) ?? [])
 			.filter((choice) => choice.value.startsWith(last))
 			.map((choice) => ({ term: `${key}:${listed}${choice.value}`, label: choice.label, finished: true }));
 	}
@@ -145,14 +152,14 @@ export function termCompletions(word: string, ratings: boolean): TermCompletion[
 
 export function termHint(word: string): string | null {
 	const colon = word.indexOf(':');
-	return colon > 0 ? (HINTS[word.slice(0, colon).toLowerCase()] ?? null) : null;
+	return colon > 0 ? known(HINTS, word.slice(0, colon).toLowerCase()) : null;
 }
 
 export function isTerm(word: string): boolean {
 	const typed = word.toLowerCase();
 	const colon = typed.indexOf(':');
 	const key = typed.slice(0, colon);
-	return colon > 0 ? key in VALUES || key in HINTS : TERMS.some((term) => term.finished && term.term === typed);
+	return colon > 0 ? Object.hasOwn(VALUES, key) || Object.hasOwn(HINTS, key) : TERMS.some((term) => term.finished && term.term === typed);
 }
 
 export function searchTermFor(name: string): string {

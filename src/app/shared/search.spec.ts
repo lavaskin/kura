@@ -1,4 +1,4 @@
-import { replaceWord, searchOrder, searchTermFor, searchTokens, termCompletions, withoutOrder, wordAt } from './search';
+import { isTerm, replaceWord, searchOrder, searchTermFor, searchTokens, termCompletions, termHint, withoutOrder, wordAt } from './search';
 
 describe('searchTokens', () => {
 	it('splits on spaces outside quotes, where an escaped quote stays inside', () => {
@@ -21,6 +21,11 @@ describe('searchOrder and withoutOrder', () => {
 		expect(searchOrder('hu_tao order:added_asc')).toBe('oldest');
 		expect(searchOrder('hu_tao order:sideways')).toBeNull();
 		expect(withoutOrder(text)).toBe('hu_tao folder:"order:size"');
+	});
+
+	it('read an order in quotes as the API does, which once left the sort menu showing another order', () => {
+		expect(searchOrder('hu_tao "order:random"')).toBe('random');
+		expect(withoutOrder('hu_tao "Order:Random"')).toBe('hu_tao');
 	});
 });
 
@@ -53,6 +58,13 @@ describe('termCompletions', () => {
 		expect(termCompletions('rating:e', false)).toEqual([]);
 		expect(termCompletions('Order:r', true).map((term) => term.term)).toEqual(['order:resolution', 'order:random']);
 		expect(termCompletions('width:', true)).toEqual([]);
+	});
+
+	it("knows only kura's own terms, where constructor: once threw reading the object's prototype", () => {
+		expect(termCompletions('constructor:', true)).toEqual([]);
+		expect(termHint('__proto__:')).toBeNull();
+		expect(isTerm('toString:')).toBe(false);
+		expect(searchOrder('order:constructor')).toBeNull();
 	});
 });
 
