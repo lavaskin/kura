@@ -106,7 +106,7 @@ public sealed class SearchTests : LibraryFolderTest
 		Assert.Equal(["small.png"], await Found(kura, library.Id, "folder:\"blue archive\""));
 		Assert.Equal(["small.png"], await Found(kura, library.Id, "folder:\"Blue Archive/asuna/\""));
 		Assert.Equal(["big.png", "clip.mp4", "moving.gif", "small.png"], await Found(kura, library.Id, "-folder:other"));
-		Assert.Contains("blue arch", await Refused(kura, library.Id, "folder:\"blue arch\""));
+		Assert.Contains("folder:\"blue arch\"", await Refused(kura, library.Id, "-folder:\"blue arch\""));
 		Assert.Contains("rating:x", await Refused(kura, library.Id, "rating:x"));
 
 		var byTags = await kura.Images(library.Id, "&sort=oldest&q=order:tagcount");

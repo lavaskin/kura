@@ -68,7 +68,7 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 			case NumberCondition number:
 				return Predicates.Between(ValueOf(number.Field), number.Min, number.Max);
 			case FolderCondition folder:
-				return await FolderAsync(folder.Folder, cancellation);
+				return await FolderAsync(folder.Folder, term, cancellation);
 			default:
 				throw new ArgumentOutOfRangeException(nameof(term), term.Condition, "A search term kura has no filter for.");
 		}
@@ -110,12 +110,12 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 		return i => i.Tags.Any(t => ids.Contains(t.TagId));
 	}
 
-	private async Task<Expression<Func<Image, bool>>> FolderAsync(string folder, CancellationToken cancellation)
+	private async Task<Expression<Func<Image, bool>>> FolderAsync(string folder, SearchTerm term, CancellationToken cancellation)
 	{
 		string like = $"{Escaped(LibraryDb.Lower(folder))}/%";
 		if (!await db.Files.AnyAsync(f => !f.Missing && f.ImageId != null && EF.Functions.Like(LibraryDb.Lower(f.Path), like, Escape), cancellation))
 		{
-			throw SearchRefused.Because($"there's no folder called {folder} in this library.");
+			throw SearchRefused.Because($"no folder in this library matches {term.WithoutOperator}.");
 		}
 
 		return i => i.Files.Any(f => !f.Missing && EF.Functions.Like(LibraryDb.Lower(f.Path), like, Escape));

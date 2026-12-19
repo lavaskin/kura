@@ -118,6 +118,7 @@ public sealed class SearchParserTests
 	[InlineData("width:1.5", "width:1.5")]
 	[InlineData("width:2000..1000", "width:2000..1000")]
 	[InlineData("width:>99999999999999999999", "width:>99999999999999999999")]
+	[InlineData("tagcount:<0", "tagcount:<0")]
 	[InlineData("size:5tb", "size:5tb")]
 	[InlineData("folder:", "folder:")]
 	[InlineData("folder:\"/\"", "folder:\"/\"")]

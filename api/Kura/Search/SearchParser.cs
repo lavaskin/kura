@@ -191,10 +191,10 @@ public static partial class SearchParser
 
 			return text switch
 			{
-				_ when text.StartsWith(">=", StringComparison.Ordinal) => new(field, (long)decimal.Ceiling(Amount(text[2..])), null),
-				_ when text.StartsWith("<=", StringComparison.Ordinal) => new(field, null, (long)decimal.Floor(Amount(text[2..]))),
-				_ when text.StartsWith('>') => new(field, checked((long)decimal.Floor(Amount(text[1..])) + 1), null),
-				_ when text.StartsWith('<') => new(field, null, checked((long)decimal.Ceiling(Amount(text[1..])) - 1)),
+				_ when text.StartsWith(">=", StringComparison.Ordinal) => Within(raw, field, (long)decimal.Ceiling(Amount(text[2..])), null),
+				_ when text.StartsWith("<=", StringComparison.Ordinal) => Within(raw, field, null, (long)decimal.Floor(Amount(text[2..]))),
+				_ when text.StartsWith('>') => Within(raw, field, checked((long)decimal.Floor(Amount(text[1..])) + 1), null),
+				_ when text.StartsWith('<') => Within(raw, field, null, checked((long)decimal.Ceiling(Amount(text[1..])) - 1)),
 				_ => Exactly(raw, field, Amount(text.StartsWith('=') ? text[1..] : text)),
 			};
 		}
@@ -205,12 +205,14 @@ public static partial class SearchParser
 	}
 
 	private static NumberCondition Exactly(string raw, NumberField field, decimal amount) =>
-		Within(raw, field, (long)decimal.Ceiling(amount), (long)decimal.Floor(amount));
+		amount != decimal.Truncate(amount)
+			? throw SearchRefused.Because($"{raw} isn't a whole number of bytes, so no file can be that size. Give a range, like size:1mb..2mb.")
+			: Within(raw, field, (long)amount, (long)amount);
 
 	private static NumberCondition Within(string raw, NumberField field, long? min, long? max) =>
-		min > max
-			? throw SearchRefused.Because($"{raw} isn't a whole number of bytes, so no file can be that size. Give a range, like size:1mb..2mb.")
-			: new(field, min, max);
+		max < 0 ? throw SearchRefused.Because($"nothing is less than 0, so no image matches {raw}.")
+		: min > max ? throw SearchRefused.Because($"{raw} has no whole number of bytes in it, so no file can be that size.")
+		: new(field, min, max);
 
 	private static decimal? Whole(string amount) =>
 		WholeNumber().IsMatch(amount) && decimal.TryParse(amount, NumberStyles.None, CultureInfo.InvariantCulture, out decimal whole) ? whole : null;
