@@ -1,4 +1,5 @@
 import { A11yModule } from '@angular/cdk/a11y';
+import { Dialog } from '@angular/cdk/dialog';
 import { DecimalPipe } from '@angular/common';
 import {
 	afterNextRender,
@@ -87,6 +88,7 @@ interface Ended {
 		'aria-modal': 'true',
 		'aria-labelledby': 'triage-title',
 		tabindex: '-1',
+		'(click)': 'clicked($event)',
 	},
 	templateUrl: './triage.page.html',
 })
@@ -98,6 +100,7 @@ export class TriagePage {
 	private readonly presetsService = inject(PresetsService);
 	private readonly categoriesService = inject(CategoriesService);
 	private readonly editPresets = injectPresetsDialog();
+	private readonly dialogs = inject(Dialog);
 	private readonly tagEditor = viewChild(TagEditor);
 	private readonly stage = viewChild(ImageStage);
 
@@ -229,6 +232,11 @@ export class TriagePage {
 
 	protected focusTagField(): void {
 		this.tagEditor()?.focus();
+	}
+
+	protected clicked(event: MouseEvent): void {
+		const button = event.target instanceof Element && event.target.closest('button') !== null;
+		if (button && event.detail > 0 && this.dialogs.openDialogs.length === 0) this.host.focus();
 	}
 
 	private async move(task: () => Promise<void>): Promise<void> {

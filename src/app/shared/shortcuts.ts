@@ -7,7 +7,7 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 function pressesControl(event: KeyboardEvent): boolean {
-	return (event.key === 'Enter' || event.key === ' ') && event.target instanceof Element && event.target.matches(':is(button, a[href]):focus-visible');
+	return (event.key === 'Enter' || event.key === ' ') && event.target instanceof Element && event.target.matches('button, a[href]');
 }
 
 export function onShortcut(handle: (event: KeyboardEvent) => boolean): void {

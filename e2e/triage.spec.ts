@@ -209,6 +209,39 @@ test('triage keys pressed while a change is still being sent: Enter after closin
 	await expect(triage.getByText('1 done, 1 left')).toBeVisible();
 });
 
+test('triage after a click with the mouse: Enter archives and Space does nothing, whatever was clicked (regression: the button clicked kept the focus, so Enter and Space pressed it again: a click on a preset then Enter took its tag back off, and a click on Delete then Enter deleted the next image too)', async ({ page, kura }) => {
+	const folder = await kura.folder('clicked');
+	await kura.image(folder, 'a.png', 'red', '400x300');
+	await kura.image(folder, 'b.png', 'blue', '300x200');
+	await kura.image(folder, 'c.png', 'green', '200x200');
+	const libraryId = await addLibrary(page, folder, 3);
+	expect((await page.request.put(`/api/libraries/${libraryId}/presets/1`, { data: { name: 'long_hair' } })).ok()).toBe(true);
+	await page.goto(`/libraries/${libraryId}?q=inbox%20order:resolution`);
+	await page.getByRole('link', { name: 'Triage' }).click();
+	const triage = page.getByRole('dialog', { name: 'Triage' });
+	await expect(triage.getByRole('img', { name: 'a.png' })).toBeVisible();
+
+	await triage.getByRole('button', { name: /long_hair/ }).click();
+	await expect(triage.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
+	await page.keyboard.press(' ');
+	await page.keyboard.press('Enter');
+	await expect(triage.getByRole('img', { name: 'b.png' })).toBeVisible();
+	await expect(triage.getByText('1 done, 2 left')).toBeVisible();
+
+	await triage.getByRole('button', { name: 'Delete' }).click();
+	await expect(triage.getByRole('img', { name: 'c.png' })).toBeVisible();
+	await page.keyboard.press(' ');
+	await page.keyboard.press('Enter');
+	await expect(triage.getByRole('heading', { name: 'All done' })).toBeVisible();
+	expect(existsSync(path.join(kura.trash, 'files', 'b.png'))).toBe(true);
+	expect(existsSync(path.join(folder, 'c.png'))).toBe(true);
+
+	await page.goto(`/libraries/${libraryId}?q=archived%20long_hair`);
+	await expectTiles(page, ['a.png']);
+	await page.goto(`/libraries/${libraryId}?q=archived%20-long_hair`);
+	await expectTiles(page, ['c.png']);
+});
+
 test('triage with no search goes through what the grid shows, oldest first: every image from All, the inbox from Inbox and the archived images from Archived', async ({ page, kura }) => {
 	const folder = await kura.folder('shown');
 	await kura.image(folder, 'a.png', 'red', '400x300');
