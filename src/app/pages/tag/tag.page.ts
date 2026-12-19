@@ -81,7 +81,7 @@ export class TagPage {
 
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
-	private readonly safe = computed(() => this.safeMode.appliesTo(this.library()));
+	protected readonly safe = computed(() => this.safeMode.appliesTo(this.library()));
 
 	protected readonly details = resource({
 		params: () => {
@@ -104,6 +104,11 @@ export class TagPage {
 				: undefined;
 		},
 		loader: ({ params }) => this.images.tagged(params.libraryId, params.tagId, PREVIEW, params.safe),
+	});
+	protected readonly previewShown = computed(() => {
+		const count = this.current()?.tag.count ?? 0;
+		const shown = this.preview.hasValue() ? this.preview.value().images.length : 0;
+		return shown > 0 && shown < count ? shown : null;
 	});
 	protected readonly search = computed(() => searchTermFor(this.current()?.tag.name ?? ''));
 
@@ -131,7 +136,6 @@ export class TagPage {
 	protected readonly shown = computed(() => (this.categories().ready() ? this.current() : undefined));
 	protected readonly loadError = computed(() => this.details.error() ?? this.categories().failed());
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
-	protected readonly previewSize = PREVIEW;
 	protected readonly previewPlaceholders = Array.from({ length: 8 }, (_, i) => i);
 
 	constructor() {

@@ -153,8 +153,10 @@
 				<div class="flex items-center justify-between gap-4">
 					<h2 id="images-heading" class="text-sm font-semibold">Images</h2>
 					<div class="flex items-center gap-4">
-						@if (details.tag.count > previewSize) {
-							<p class="text-sm text-muted-foreground">The newest {{ previewSize }} of {{ details.tag.count | count: 'image' }}</p>
+						@if (previewShown(); as shown) {
+							<p class="text-sm text-muted-foreground">
+								The newest {{ shown }} of {{ details.tag.count | count: 'image' }}{{ safe() ? ', leaving out questionable and explicit ones' : '' }}
+							</p>
 						}
 						<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id]" [queryParams]="{ q: search() }">
 							<ng-icon name="lucideSearch" aria-hidden="true" />
@@ -163,7 +165,14 @@
 					</div>
 				</div>
 				@if (preview.hasValue()) {
-					@if (preview.value().images.length === 0) {
+					@if (preview.value().images.length === 0 && safe() && details.tag.count > 0) {
+						<kura-empty-state
+							icon="lucideImages"
+							title="No images shown"
+							[level]="2"
+							description="Safe mode hides questionable and explicit images, and every image with this tag is one. Turn it off in the top bar to see them."
+						/>
+					} @else if (preview.value().images.length === 0) {
 						<kura-empty-state
 							icon="lucideImages"
 							title="No images yet"
