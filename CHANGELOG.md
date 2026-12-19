@@ -4,6 +4,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
 ### Added
 
 - Choose a library's folder in the desktop's own folder picker, from Choose… in the add library dialog, rather than typing its path (#38).
@@ -62,6 +64,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.2.0...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.3.0...dev
+[0.3.0]: https://github.com/lavaskin/kura/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/lavaskin/kura/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/lavaskin/kura/releases/tag/v0.1.0
