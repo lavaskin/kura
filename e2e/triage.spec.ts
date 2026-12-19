@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { type Page } from '@playwright/test';
+import { type Page, type Request } from '@playwright/test';
 import { addLibrary, expect, test } from './fixtures';
 
 async function expectTiles(page: Page, fileNames: string[]): Promise<void> {
@@ -77,7 +77,8 @@ test('triaging an inbox from the keyboard: presets, a typed tag, a rating, copyi
 	await expect(triage.getByRole('img', { name: 'd.png' })).toBeVisible();
 	await page.keyboard.press('Enter');
 	await expect(triage.getByRole('heading', { name: "That's the last image" })).toBeVisible();
-	await triage.getByRole('button', { name: 'Start from the top' }).click();
+	await triage.getByRole('button', { name: 'Start from the top' }).focus();
+	await page.keyboard.press('Enter');
 	await expect(triage.getByRole('img', { name: 'c.png' })).toBeVisible();
 	await page.keyboard.press('Enter');
 	await expect(triage.getByRole('heading', { name: 'All done' })).toBeVisible();
@@ -90,4 +91,81 @@ test('triaging an inbox from the keyboard: presets, a typed tag, a rating, copyi
 	await expectTiles(page, ['b.png']);
 	await page.goto('/libraries/inbox?q=archived%20-*');
 	await expectTiles(page, ['c.png', 'd.png']);
+});
+
+test('triage keys pressed faster than it loads: a preset pressed twice comes off again, and Ctrl+Z straight after Enter brings the image back (regression: both acted on the image as it was when the key was pressed)', async ({ page, kura }) => {
+	const folder = await kura.folder('quick');
+	await kura.image(folder, 'a.png', 'red', '400x300');
+	await kura.image(folder, 'b.png', 'blue', '300x200');
+	const libraryId = await addLibrary(page, folder, 2);
+	expect((await page.request.put(`/api/libraries/${libraryId}/presets/1`, { data: { name: 'long_hair' } })).ok()).toBe(true);
+	await page.goto(`/libraries/${libraryId}?q=inbox%20order:resolution`);
+	await page.getByRole('link', { name: 'Triage' }).click();
+	const triage = page.getByRole('dialog', { name: 'Triage' });
+	await expect(triage.getByRole('img', { name: 'a.png' })).toBeVisible();
+	await expect(triage.getByRole('button', { name: /long_hair/, pressed: false })).toBeVisible();
+
+	const untagged = page.waitForResponse((response) => response.request().method() === 'DELETE' && /\/images\/\d+\/tags\/\d+$/.test(response.url()));
+	await page.keyboard.press('1');
+	await page.keyboard.press('1');
+	await untagged;
+	await expect(triage.getByRole('button', { name: /long_hair/, pressed: false })).toBeVisible();
+	await expect(triage.getByRole('link', { name: 'long_hair', exact: true })).toBeHidden();
+
+	let release = (): void => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	let heldRequest = (_: Request): void => {};
+	const nextLoading = new Promise<Request>((resolve) => (heldRequest = resolve));
+	await page.route(
+		(url) => /\/images\/\d+$/.test(url.pathname) && url.searchParams.has('remaining'),
+		async (route) => {
+			heldRequest(route.request());
+			await held;
+			await route.continue();
+		},
+		{ times: 1 },
+	);
+	const unarchived = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.request().postDataJSON()?.archived === false);
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('ControlOrMeta+z');
+	await unarchived;
+	release();
+	await (await nextLoading).response();
+
+	await expect(triage.getByRole('img', { name: 'a.png' })).toBeVisible();
+	await expect(triage.getByText('0 done, 2 left')).toBeVisible();
+	await page.keyboard.press('Enter');
+	await expect(triage.getByRole('img', { name: 'b.png' })).toBeVisible();
+	await expect(triage.getByText('1 done, 1 left')).toBeVisible();
+});
+
+test('triage with no search goes through what the grid shows, oldest first: every image from All, the inbox from Inbox and the archived images from Archived', async ({ page, kura }) => {
+	const folder = await kura.folder('shown');
+	await kura.image(folder, 'a.png', 'red', '400x300');
+	await kura.image(folder, 'b.png', 'blue', '300x200');
+	await kura.image(folder, 'c.png', 'green', '200x200');
+	const libraryId = await addLibrary(page, folder, 3);
+	const { images } = (await (await page.request.get(`/api/libraries/${libraryId}/images`)).json()) as { images: { id: number; fileName: string }[] };
+	const archived = images.find((image) => image.fileName === 'c.png')!.id;
+	expect((await page.request.patch(`/api/libraries/${libraryId}/images`, { data: { ids: [archived], archived: true } })).ok()).toBe(true);
+	const triage = page.getByRole('dialog', { name: 'Triage' });
+
+	await page.goto(`/libraries/${libraryId}?show=archived`);
+	await page.getByRole('link', { name: 'Triage' }).click();
+	await expect(triage.getByRole('img', { name: 'c.png' })).toBeVisible();
+	await expect(triage.getByText('0 done, 1 left')).toBeVisible();
+	await page.keyboard.press('Enter');
+	await expect(triage.getByRole('heading', { name: "That's the last image" })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page).toHaveURL(/show=archived/);
+
+	await page.goto(`/libraries/${libraryId}?show=inbox`);
+	await page.getByRole('link', { name: 'Triage' }).click();
+	await expect(triage.getByText('0 done, 2 left')).toBeVisible();
+	await expect(triage.getByRole('img', { name: 'c.png' })).toBeHidden();
+	await page.keyboard.press('Escape');
+
+	await page.goto(`/libraries/${libraryId}`);
+	await page.getByRole('link', { name: 'Triage' }).click();
+	await expect(triage.getByText('0 done, 3 left')).toBeVisible();
 });
