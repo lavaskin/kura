@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { ActivatedRoute, Router } from '@angular/router';
 import { SelectionActions } from '@app/components/selection-actions/selection-actions';
 import { MediaType } from '@app/models/library-image';
-import { BrowseQuery, browseQueryParams, ImageSort, MEDIA_TYPES, newSeed, orderOf, Shown, SHOWN } from '@app/shared/browse-query';
+import { BrowseQuery, browseQueryParams, changeQuery, ImageSort, MEDIA_TYPES, newSeed, orderOf, Shown, SHOWN } from '@app/shared/browse-query';
 import { withoutOrder } from '@app/shared/search';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -78,8 +78,7 @@ export class GridToolbar {
 	protected readonly anyArchived = computed(() => this.selected().some((image) => image.archived));
 
 	protected sortBy(sort: ImageSort): void {
-		const query = this.query();
-		this.change({ sort, search: withoutOrder(query.search), seed: sort === 'random' && this.order() !== 'random' ? newSeed() : query.seed });
+		this.change({ sort, search: withoutOrder(this.query().search) });
 	}
 
 	protected reshuffle(): void {
@@ -101,7 +100,7 @@ export class GridToolbar {
 	private change(change: Partial<BrowseQuery>): void {
 		void this.router.navigate([], {
 			relativeTo: this.route,
-			queryParams: browseQueryParams({ ...this.query(), ...change }),
+			queryParams: browseQueryParams(changeQuery(this.query(), change)),
 			queryParamsHandling: 'merge',
 			replaceUrl: true,
 		});

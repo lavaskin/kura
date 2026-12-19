@@ -3,8 +3,8 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 import { IndexingProgress } from '@app/components/indexing-progress/indexing-progress';
 import { LibrarySwitcher } from '@app/components/library-switcher/library-switcher';
 import { LibrariesService } from '@app/services/libraries.service';
-import { SafeModeService } from '@app/services/safe-mode.service';
 import { StatusService } from '@app/services/status.service';
+import { SafeMode } from '@app/shared/safe-mode';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
@@ -19,5 +19,5 @@ import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 export class App {
 	protected readonly status = inject(StatusService).status;
 	protected readonly indexing = inject(LibrariesService).indexing;
-	protected readonly safeMode = inject(SafeModeService);
+	protected readonly safeMode = inject(SafeMode);
 }

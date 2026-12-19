@@ -16,7 +16,7 @@ function stored(libraryId: string): string[] {
 }
 
 @Injectable({ providedIn: 'root' })
-export class RecentSearchesService {
+export class RecentSearches {
 	private readonly libraries = new Map<string, WritableSignal<string[]>>();
 
 	of(libraryId: string): Signal<readonly string[]> {

@@ -6,11 +6,11 @@ import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-
 import { LibraryImage, Rating } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
-import { RecentSearchesService } from '@app/services/recent-searches.service';
-import { SafeModeService } from '@app/services/safe-mode.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { browseQueryFrom, browseQueryKey, orderOf } from '@app/shared/browse-query';
+import { SafeMode } from '@app/shared/safe-mode';
 import { Selection } from '@app/shared/selection';
+import { RecentSearches } from './recent-searches';
 
 const CATCH_UP_PAGE = 500;
 
@@ -18,13 +18,13 @@ const CATCH_UP_PAGE = 500;
 export class ImageList {
 	private readonly service = inject(ImagesService);
 	private readonly deleteImages = injectDeleteImages();
-	private readonly recentSearches = inject(RecentSearchesService);
-	private readonly safeMode = inject(SafeModeService);
+	private readonly recentSearches = inject(RecentSearches);
+	private readonly safeMode = inject(SafeMode);
 	private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 
 	readonly library = inject(LibrariesService).open;
 	readonly libraryId = computed(() => this.library()?.id ?? null);
-	readonly query = computed(() => browseQueryFrom(this.queryParams(), this.safeMode.on() && this.library()?.ratings === true), {
+	readonly query = computed(() => browseQueryFrom(this.queryParams(), this.safeMode.appliesTo(this.library())), {
 		equal: (a, b) => browseQueryKey(a) === browseQueryKey(b),
 	});
 	private readonly unavailable = computed(() => this.library()?.state === 'unavailable');

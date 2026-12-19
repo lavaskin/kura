@@ -31,7 +31,7 @@ export function orderOf(query: Pick<BrowseQuery, 'sort' | 'search'>): ImageSort 
 	return searchOrder(query.search) ?? query.sort;
 }
 
-export function browseQueryFrom(params: ParamMap, safe = false): BrowseQuery {
+export function browseQueryFrom(params: ParamMap, safe: boolean): BrowseQuery {
 	const sort = oneOf(SORTS, params.get('sort'), DEFAULT_QUERY.sort);
 	const search = (params.get('q') ?? '').trim();
 	const seed = Number.parseInt(params.get('seed') ?? '', 10);
@@ -44,6 +44,11 @@ export function browseQueryFrom(params: ParamMap, safe = false): BrowseQuery {
 		search,
 		safe,
 	};
+}
+
+export function changeQuery(query: BrowseQuery, change: Partial<BrowseQuery>): BrowseQuery {
+	const next = { ...query, ...change };
+	return orderOf(next) === 'random' && orderOf(query) !== 'random' ? { ...next, seed: newSeed() } : next;
 }
 
 export function browseQueryParams(query: BrowseQuery): Params {

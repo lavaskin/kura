@@ -16,8 +16,7 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 import { TagCompletion } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
-import { RecentSearchesService } from '@app/services/recent-searches.service';
-import { BrowseQuery, browseQueryParams, DEFAULT_QUERY, newSeed, orderOf } from '@app/shared/browse-query';
+import { browseQueryParams, changeQuery, DEFAULT_QUERY } from '@app/shared/browse-query';
 import { isTerm, replaceWord, searchOrder, searchTermFor, termCompletions, termHint, wordAt } from '@app/shared/search';
 import { injectTagCompletions } from '@app/shared/tag-completions';
 import { BrnAutocomplete } from '@spartan-ng/brain/autocomplete';
@@ -25,6 +24,7 @@ import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { ImageList } from './image-list';
+import { RecentSearches } from './recent-searches';
 
 interface Suggestion {
 	id: string;
@@ -49,7 +49,7 @@ export class SearchBox {
 
 	protected readonly list = inject(ImageList);
 	private readonly categoriesService = inject(CategoriesService);
-	private readonly recentSearches = inject(RecentSearchesService);
+	private readonly recentSearches = inject(RecentSearches);
 	private readonly router = inject(Router);
 	private readonly route = inject(ActivatedRoute);
 	private readonly injector = inject(Injector);
@@ -161,8 +161,7 @@ export class SearchBox {
 	private submit(): void {
 		const search = this.text().trim();
 		const query = this.list.query();
-		const next: BrowseQuery = { ...query, search, sort: searchOrder(search) ? DEFAULT_QUERY.sort : query.sort };
-		if (orderOf(next) === 'random' && orderOf(query) !== 'random') next.seed = newSeed();
+		const next = changeQuery(query, { search, sort: searchOrder(search) ? DEFAULT_QUERY.sort : query.sort });
 		this.autocomplete()?.close();
 		this.text.set(search);
 		void this.router.navigate([], { relativeTo: this.route, queryParams: browseQueryParams(next), queryParamsHandling: 'merge' });

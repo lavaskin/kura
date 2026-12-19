@@ -24,11 +24,11 @@ import { Tag, TagDetails } from '@app/models/tag';
 import { CLOSE_GOES_BACK } from '@app/pages/image/viewer-state';
 import { CategoriesService } from '@app/services/categories.service';
 import { ImagesService } from '@app/services/images.service';
-import { SafeModeService } from '@app/services/safe-mode.service';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
+import { SafeMode } from '@app/shared/safe-mode';
 import { searchTermFor } from '@app/shared/search';
 import { pageTitle } from '@app/shared/title-strategy';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -77,11 +77,11 @@ export class TagPage {
 	private readonly mergeTags = injectMergeTags();
 	private readonly deleteTag = injectDeleteTag();
 	private readonly categoriesService = inject(CategoriesService);
-	private readonly safeMode = inject(SafeModeService);
+	private readonly safeMode = inject(SafeMode);
 
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
-	private readonly safe = computed(() => this.safeMode.on() && this.library()?.ratings === true);
+	private readonly safe = computed(() => this.safeMode.appliesTo(this.library()));
 
 	protected readonly details = resource({
 		params: () => {
