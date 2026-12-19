@@ -16,7 +16,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Turn a library's ratings off from its settings, for images where general to explicit means nothing; its images keep the ratings they had for when they're turned back on (#39).
 - Installing kura as an app from the browser gives it kura's name and mark, in a window the colour of its pages (#36).
 - A library's unreadable files have a page of their own, where each can be shown in its folder, deleted to the trash, ignored until it changes, or tried again, such as after installing ffmpeg (#41).
-- Search a library from the box above its grid with Danbooru-style searches: tags and their aliases (finding where they're implied too), `-` to exclude, `~` for either-or, `*` wildcards, and terms for rating, inbox or archived, type, width, height, file size, tag count, folder and order (#7).
+- Search a library from the box above its grid with Danbooru-style searches of its tags, ratings, types, sizes, folders and more (#7).
 - The search box suggests tags and terms as you type, and offers your last 10 searches when it's empty (#7).
 - The search is in the library's address, so Back goes to the search before and the viewer's arrows step through what it found (#7).
 - Clicking a tag anywhere searches for it, and the pencil beside it opens its page (#7).
