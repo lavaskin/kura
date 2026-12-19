@@ -62,7 +62,7 @@ public sealed class CategoryTests : LibraryFolderTest
 		Assert.Empty(renamedOntoPrefix[^1].Prefixes);
 		Assert.Equal(
 			"Couldn't change body: make another category the default instead.",
-			await KuraApp.Refused(await Change(kura, library.Id, bodyStyle.Id, new ChangeCategoryRequest(null, null, null, false)), HttpStatusCode.BadRequest));
+			await KuraApp.Refused(await Change(kura, library.Id, bodyStyle.Id, new ChangeCategoryRequest(null, null, null, false)), HttpStatusCode.Conflict));
 		Assert.Equal(
 			"Couldn't find that category.",
 			await KuraApp.Refused(await Change(kura, library.Id, 99, new ChangeCategoryRequest("nothing", null, null, null)), HttpStatusCode.NotFound));

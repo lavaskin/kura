@@ -60,7 +60,7 @@ public sealed class CategoryService(LibraryService libraries)
 			}
 			else if (settings.DefaultCategoryId == categoryId)
 			{
-				throw RefusedException.BadRequest($"{refusal}: make another category the default instead.");
+				throw RefusedException.Conflict($"{refusal}: make another category the default instead.");
 			}
 		}
 
