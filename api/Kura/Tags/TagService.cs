@@ -248,11 +248,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 			throw RefusedException.Conflict($"{Refusal}: {await PathAsync(db, loop, cancellation)} would make a loop.");
 		}
 
-		var affected = await tags.ImagesGivenAsync(graph.AndImplying(implication.Tag), cancellation);
-		db.TagImplications.Add(new TagImplication { TagId = implication.Tag, ImpliedTagId = implication.Implies });
-		await db.SaveChangesAsync(cancellation);
-		graph.Add(implication);
-		await tags.RecomputeImpliedAsync(graph, affected, cancellation);
+		await tags.AddImplicationsAsync(graph, [implication], cancellation);
 		await transaction.CommitAsync(cancellation);
 	}
 

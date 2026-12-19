@@ -1,11 +1,12 @@
 using Kura.Data;
+using Kura.Indexing;
 using Kura.Libraries;
 using Kura.Tags;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Folders;
 
-public sealed class FolderImport(Library library, TimeProvider time, ILogger<FolderImport> logger) : IAsyncDisposable
+public sealed class Importer(Library library, Indexer indexer, TimeProvider time, ILogger<Importer> logger) : IAsyncDisposable
 {
 	private const int Batch = 500;
 	private static readonly TimeSpan CatchUpEvery = TimeSpan.FromSeconds(2);
@@ -89,8 +90,8 @@ public sealed class FolderImport(Library library, TimeProvider time, ILogger<Fol
 					return;
 				}
 
-				var indexed = library.UntilIndexed;
-				bool caughtUp = indexed.IsCompleted;
+				var idle = indexer.Idle;
+				bool caughtUp = idle.IsCompleted;
 				var (batch, left) = await ApplyBatchAsync(plan, after, cancellation);
 				if (batch.Count > 0)
 				{
@@ -109,7 +110,7 @@ public sealed class FolderImport(Library library, TimeProvider time, ILogger<Fol
 					break;
 				}
 
-				await Task.WhenAny(indexed, Task.Delay(CatchUpEvery, time, cancellation));
+				await Task.WhenAny(idle, Task.Delay(CatchUpEvery, time, cancellation));
 				cancellation.ThrowIfCancellationRequested();
 			}
 
@@ -117,7 +118,7 @@ public sealed class FolderImport(Library library, TimeProvider time, ILogger<Fol
 		}
 		finally
 		{
-			library.SetImporting(null, imported: finished);
+			library.EndImporting(finished);
 		}
 	}
 
@@ -147,17 +148,11 @@ public sealed class FolderImport(Library library, TimeProvider time, ILogger<Fol
 			.ToLookup(f => f.ImageId, f => f.Path);
 		bool ratings = await db.RatingsOnAsync(cancellation);
 		var tracked = await db.Images.Where(i => images.Contains(i.ImageId)).ToListAsync(cancellation);
-		var rows = (await db.ImageTags.Where(t => images.Contains(t.ImageId)).ToListAsync(cancellation)).ToLookup(t => t.ImageId);
-		var tags = new LibraryTags(db, time);
-		var tagged = new List<int>();
+		var given = new Dictionary<int, IReadOnlySet<int>>();
 		foreach (var image in tracked.Where(image => files.Contains(image.ImageId)))
 		{
 			var gives = plan.ForFiles(files[image.ImageId]);
-			if (tags.GiveFromFolders(image.ImageId, gives.Tags, rows[image.ImageId]))
-			{
-				tagged.Add(image.ImageId);
-			}
-
+			given[image.ImageId] = gives.Tags;
 			if (ratings && image.Rating == Rating.Unrated)
 			{
 				image.Rating = Ratings.Lowest(gives.Ratings);
@@ -166,11 +161,7 @@ public sealed class FolderImport(Library library, TimeProvider time, ILogger<Fol
 			image.Archived |= gives.Sorted;
 		}
 
-		await db.SaveChangesAsync(cancellation);
-		if (tagged.Count > 0)
-		{
-			await tags.RecomputeImpliedAsync(await tags.GraphAsync(cancellation), tagged, cancellation);
-		}
+		await new LibraryTags(db, time).GiveFromFoldersAsync(given, cancellation);
 	}
 
 	private static IQueryable<Image> Shown(LibraryDb db) => db.Images.Where(i => i.Files.Any(f => !f.Missing));

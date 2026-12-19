@@ -1,4 +1,5 @@
 using System.IO.Enumeration;
+using Kura.Folders;
 
 namespace Kura.Indexing;
 
@@ -47,7 +48,7 @@ public static class FolderScan
 
 	public static Dictionary<string, int> Folders(string root)
 	{
-		var counts = new Dictionary<string, int>(StringComparer.Ordinal) { [""] = 0 };
+		var counts = new Dictionary<string, int>(StringComparer.Ordinal) { [LibraryFolders.Root] = 0 };
 		var entries = new FileSystemEnumerable<(string Path, bool Folder)>(
 			root,
 			(ref FileSystemEntry entry) => (Path.GetRelativePath(root, entry.ToFullPath()), entry.IsDirectory),
@@ -66,7 +67,7 @@ public static class FolderScan
 			}
 			else
 			{
-				string parent = Path.GetDirectoryName(path) ?? "";
+				string parent = LibraryFolders.FolderOf(path);
 				counts[parent] = counts.GetValueOrDefault(parent) + 1;
 			}
 		}

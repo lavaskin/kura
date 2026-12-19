@@ -107,7 +107,7 @@ public sealed partial class FolderReviewer(int defaultCategory, Func<string, Pla
 		string parent = LibraryFolders.ParentOf(folder)!;
 		int depth = LibraryFolders.DepthOf(folder);
 		bool levelled = depth <= levels.Count
-			&& (depth == 1 || !choices.Nested || Shape(parent).Tags.Any(tag => tag.CategoryId == levels[depth - 2]));
+			&& (depth == 1 || !choices.Nested || Suggestion(parent).Tags.Any(tag => tag.CategoryId == levels[depth - 2]));
 		int category = levelled ? levels[depth - 1] : defaultCategory;
 		if (choices.Corrections.TryGetValue(folder, out var corrected))
 		{
@@ -149,11 +149,11 @@ public sealed partial class FolderReviewer(int defaultCategory, Func<string, Pla
 
 		FolderGives Gives(string other) => reviewed.TryGetValue(other, out var done) ? done.Gives : FolderGives.Nothing;
 
-		FolderGives Shape(string other) => reviewed.TryGetValue(other, out var done) ? done.Suggested ?? done.Gives : FolderGives.Nothing;
+		FolderGives Suggestion(string other) => reviewed.TryGetValue(other, out var done) ? done.Suggested ?? done.Gives : FolderGives.Nothing;
 
 		string Qualifier()
 		{
-			var tags = Shape(parent).Tags;
+			var tags = Suggestion(parent).Tags;
 			var above = depth - 2 < levels.Count ? tags.FirstOrDefault(tag => tag.CategoryId == levels[depth - 2]) : null;
 			return (above ?? tags.FirstOrDefault())?.Name ?? Cleaned(LibraryFolders.NameOf(parent));
 		}

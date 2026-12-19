@@ -1,5 +1,4 @@
 using Kura.Data;
-using Kura.Http;
 using Kura.Indexing;
 using Kura.Libraries;
 using Kura.Models;
@@ -52,7 +51,7 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 			await ImplyAsync(db, choices.Levels, review, tags, cancellation);
 		}
 
-		await RememberAsync(db, review, tags, cancellation);
+		await LastImport.SaveAsync(db, review, tags, cancellation);
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
 		library.Import(new ImportPlan(review.Folders.Select(f => new PlannedFolder(
@@ -88,118 +87,22 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 	{
 		var settings = await db.Settings.AsNoTracking().SingleAsync(cancellation);
 		var categories = await db.Categories.AsNoTracking().ToListAsync(cancellation);
-		var levels = request.Levels is { } chosen
-			? Levels(chosen, categories, refusal)
-			: [.. categories.Where(c => c.FolderLevel != null).OrderBy(c => c.FolderLevel).Select(c => c.CategoryId)];
 		var names = await TagNames.OfLibraryAsync(db, cancellation);
 		var existing = await ExistingAsync(db, cancellation);
-		var known = categories.Select(c => c.CategoryId).ToHashSet();
-		var remembered = request.Names is null || request.Folders is null ? await RememberedAsync(db, settings.Ratings, cancellation) : [];
-
-		ChosenGives Chosen(FolderGivesRequest? gives, string subject)
-		{
-			var ratings = gives?.Ratings ?? [];
-			if (ratings.Contains(Rating.Unrated))
-			{
-				throw RefusedException.BadRequest($"{refusal}: {subject} can only be rated general, sensitive, questionable or explicit.");
-			}
-
-			if (ratings.Count > 0 && !settings.Ratings)
-			{
-				throw RefusedException.Conflict($"{refusal}: ratings are off in this library. Turn them on in its settings.");
-			}
-
-			var tags = new List<TypedTag>();
-			foreach (var tag in gives?.Tags ?? [])
-			{
-				var typed = names.Read(tag.Name, refusal);
-				if (tag.CategoryId is { } id && !known.Contains(id))
-				{
-					throw RefusedException.BadRequest($"{refusal}: there's no such category in this library.");
-				}
-
-				tags.Add(typed with { CategoryId = typed.CategoryId ?? tag.CategoryId });
-			}
-
-			return new ChosenGives(tags, Ratings.SetOf(ratings), gives?.Inbox ?? false);
-		}
-
-		var decisions = new Dictionary<string, NameDecision>(StringComparer.Ordinal);
-		if (request.Names is { } decided)
-		{
-			foreach (var name in decided.Where(name => name.Name is not null))
-			{
-				decisions[FolderReviewer.KeyOf(name.Name!)] = new NameDecision(
-					name.Same,
-					name.Gives is null ? null : Chosen(name.Gives, $"every folder named {name.Name}"));
-			}
-		}
-		else
-		{
-			foreach (var choice in remembered.Where(c => c.Kind == ImportChoiceKind.Name))
-			{
-				decisions[choice.Key] = new NameDecision(choice.Same, choice.Same ? Remembered(choice) : null);
-			}
-		}
-
-		var corrections = new Dictionary<string, ChosenGives>(StringComparer.Ordinal);
-		if (request.Folders is { } folders)
-		{
-			foreach (var folder in folders)
-			{
-				string path = (folder.Path ?? "").Trim('/');
-				if (!onDisk.ContainsKey(path))
-				{
-					throw RefusedException.BadRequest($"{refusal}: there's no folder {path} in this library.");
-				}
-
-				corrections[path] = Chosen(folder.Gives, path == LibraryFolders.Root ? "the library's own folder" : path);
-			}
-		}
-		else
-		{
-			foreach (var choice in remembered.Where(c => c.Kind == ImportChoiceKind.Correction && onDisk.ContainsKey(c.Key)))
-			{
-				corrections[choice.Key] = Remembered(choice);
-			}
-		}
-
-		var choices = new ImportChoices(levels, request.Nested ?? settings.NestedLevels, decisions, corrections);
+		var read = new ImportChoicesReader(settings, categories.Select(c => c.CategoryId).ToHashSet(), names, refusal);
+		var last = request.Names is null || request.Folders is null
+			? await LastImport.ReadAsync(db, settings.Ratings, onDisk, cancellation)
+			: LastImportChoices.None;
+		var choices = new ImportChoices(
+			request.Levels is { } levels
+				? read.Levels(levels)
+				: [.. categories.Where(c => c.FolderLevel != null).OrderBy(c => c.FolderLevel).Select(c => c.CategoryId)],
+			request.Nested ?? settings.NestedLevels,
+			request.Names is { } decided ? read.Names(decided) : last.Names,
+			request.Folders is { } folders ? read.Corrections(folders, onDisk) : last.Corrections);
 		var reviewer = new FolderReviewer(settings.DefaultCategoryId, name => existing.GetValueOrDefault(name), name => names.WhyNot(name) is null);
 		return (reviewer.Review([.. onDisk.Keys.Order(TreeOrder.Instance)], choices), choices);
 	}
-
-	private static List<int> Levels(IReadOnlyList<int> chosen, List<Category> categories, string refusal)
-	{
-		if (chosen.Distinct().Count() != chosen.Count)
-		{
-			throw RefusedException.BadRequest($"{refusal}: a category can only be one folder level.");
-		}
-
-		if (chosen.Any(id => categories.All(c => c.CategoryId != id)))
-		{
-			throw RefusedException.BadRequest($"{refusal}: there's no such category in this library.");
-		}
-
-		return [.. chosen];
-	}
-
-	private static async Task<List<ImportChoice>> RememberedAsync(LibraryDb db, bool ratings, CancellationToken cancellation)
-	{
-		var remembered = await db.ImportChoices.AsNoTracking()
-			.Include(c => c.Tags)
-			.ThenInclude(t => t.Tag)
-			.ToListAsync(cancellation);
-		if (!ratings)
-		{
-			remembered.ForEach(choice => choice.Ratings = RatingSet.None);
-		}
-
-		return remembered;
-	}
-
-	private static ChosenGives Remembered(ImportChoice choice) =>
-		new([.. choice.Tags.Select(t => new TypedTag(t.Tag!.Name, t.Tag.CategoryId))], choice.Ratings, choice.Inbox);
 
 	private async Task<Dictionary<string, Tag>> MakeTagsAsync(LibraryDb db, Review review, CancellationToken cancellation)
 	{
@@ -249,33 +152,10 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 			}
 		}
 
-		if (added.Count == 0)
+		if (added.Count > 0)
 		{
-			return;
+			await library.AddImplicationsAsync(graph, added, cancellation);
 		}
-
-		var affected = await library.ImagesGivenAsync([.. added.SelectMany(i => graph.AndImplying(i.Tag)).Distinct()], cancellation);
-		db.TagImplications.AddRange(added.Select(i => new TagImplication { TagId = i.Tag, ImpliedTagId = i.Implies }));
-		await db.SaveChangesAsync(cancellation);
-		await library.RecomputeImpliedAsync(graph, affected, cancellation);
-	}
-
-	private static async Task RememberAsync(LibraryDb db, Review review, Dictionary<string, Tag> tags, CancellationToken cancellation)
-	{
-		await db.ImportChoices.ExecuteDeleteAsync(cancellation);
-		db.ImportChoices.AddRange(review.Names
-			.Where(n => n.Decided)
-			.Select(n => Remember(ImportChoiceKind.Name, n.Key, n.Same, n.Same ? n.Gives : FolderGives.Nothing, tags)));
-		db.ImportChoices.AddRange(review.Folders
-			.Where(f => f.Origin == FolderOrigin.Corrected)
-			.Select(f => Remember(ImportChoiceKind.Correction, f.Path, false, f.Gives, tags)));
-	}
-
-	private static ImportChoice Remember(ImportChoiceKind kind, string key, bool same, FolderGives gives, Dictionary<string, Tag> tags)
-	{
-		var choice = new ImportChoice { Kind = kind, Key = key, Same = same, Ratings = gives.Ratings, Inbox = gives.Inbox };
-		choice.Tags.AddRange(gives.Tags.Select(t => new ImportChoiceTag { Tag = tags[t.Name] }));
-		return choice;
 	}
 
 	private static async Task<Dictionary<string, PlannedTag>> ExistingAsync(LibraryDb db, CancellationToken cancellation)

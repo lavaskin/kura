@@ -14,7 +14,10 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 	public async Task<int?> ExistingCategoryAsync(int? categoryId, string refusal, CancellationToken cancellation) =>
 		categoryId is not { } id ? null
 		: await db.Categories.AnyAsync(c => c.CategoryId == id, cancellation) ? id
-		: throw RefusedException.BadRequest($"{refusal}: there's no such category in this library.");
+		: throw NoSuchCategory(refusal);
+
+	public static RefusedException NoSuchCategory(string refusal) =>
+		RefusedException.BadRequest($"{refusal}: there's no such category in this library.");
 
 	public IQueryable<TagResponse> Responses(IQueryable<Tag> tags) => tags.Select(t => new TagResponse(
 		t.TagId,
@@ -67,29 +70,57 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		return tag;
 	}
 
-	public bool GiveFromFolders(int imageId, IReadOnlySet<int> tags, IEnumerable<ImageTag> rows)
+	public async Task GiveFromFoldersAsync(IReadOnlyDictionary<int, IReadOnlySet<int>> given, CancellationToken cancellation)
 	{
-		bool changed = false;
-		var had = rows.ToDictionary(row => row.TagId);
-		foreach (int tag in tags)
+		var images = given.Keys.ToList();
+		var rows = (await db.ImageTags.Where(t => images.Contains(t.ImageId)).ToListAsync(cancellation)).ToLookup(t => t.ImageId);
+		var tagged = new List<int>();
+		foreach (var (imageId, tags) in given)
 		{
-			if (!had.TryGetValue(tag, out var row))
+			var had = rows[imageId].ToDictionary(row => row.TagId);
+			bool changed = false;
+			foreach (int tag in tags)
 			{
-				db.ImageTags.Add(new ImageTag { ImageId = imageId, TagId = tag, Source = TagSource.Folder });
-				changed = true;
+				if (!had.TryGetValue(tag, out var row))
+				{
+					db.ImageTags.Add(new ImageTag { ImageId = imageId, TagId = tag, Source = TagSource.Folder });
+					changed = true;
+				}
+				else if (row.Source is null)
+				{
+					row.Source = TagSource.Folder;
+					changed = true;
+				}
 			}
-			else if (row.Source is null)
+
+			if (changed)
 			{
-				row.Source = TagSource.Folder;
-				changed = true;
+				tagged.Add(imageId);
 			}
 		}
 
-		return changed;
+		await db.SaveChangesAsync(cancellation);
+		if (tagged.Count > 0)
+		{
+			await RecomputeImpliedAsync(await GraphAsync(cancellation), tagged, cancellation);
+		}
 	}
 
 	public async Task<TagGraph> GraphAsync(CancellationToken cancellation) =>
 		new(await db.TagImplications.Select(i => new Implication(i.TagId, i.ImpliedTagId)).ToListAsync(cancellation));
+
+	public async Task AddImplicationsAsync(TagGraph graph, IReadOnlyCollection<Implication> implications, CancellationToken cancellation)
+	{
+		foreach (var implication in implications)
+		{
+			graph.Add(implication);
+		}
+
+		var affected = await ImagesGivenAsync([.. implications.SelectMany(i => graph.AndImplying(i.Tag)).Distinct()], cancellation);
+		db.TagImplications.AddRange(implications.Select(i => new TagImplication { TagId = i.Tag, ImpliedTagId = i.Implies }));
+		await db.SaveChangesAsync(cancellation);
+		await RecomputeImpliedAsync(graph, affected, cancellation);
+	}
 
 	public Task<List<int>> ImagesGivenAsync(IReadOnlyCollection<int> tags, CancellationToken cancellation) =>
 		db.ImageTags

@@ -52,17 +52,11 @@ public static class Neighbours
 			image.Rating = others.Min(o => o.Rating);
 		}
 
-		var tags = new LibraryTags(db, time);
 		if (shared.Count > 0)
 		{
 			image.Archived |= others.All(o => o.Archived);
-			tags.GiveFromFolders(image.ImageId, shared.ToHashSet(), await db.ImageTags.Where(t => t.ImageId == image.ImageId).ToListAsync(cancellation));
 		}
 
-		await db.SaveChangesAsync(cancellation);
-		if (shared.Count > 0)
-		{
-			await tags.RecomputeImpliedAsync(await tags.GraphAsync(cancellation), [image.ImageId], cancellation);
-		}
+		await new LibraryTags(db, time).GiveFromFoldersAsync(new Dictionary<int, IReadOnlySet<int>> { [image.ImageId] = shared.ToHashSet() }, cancellation);
 	}
 }

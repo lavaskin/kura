@@ -16,8 +16,6 @@ public static class LibraryFolders
 
 	public static int DepthOf(string folder) => folder == Root ? 0 : folder.Count(c => c == '/') + 1;
 
-	public static bool IsDirectlyIn(string filePath, string folder) => FolderOf(filePath) == folder;
-
 	public static IReadOnlyList<string> Chain(string folder)
 	{
 		var chain = new List<string> { Root };

@@ -18,7 +18,7 @@ public sealed class Library : IAsyncDisposable
 	private readonly ILogger<Library> _logger;
 	private readonly ILogger<FolderWatcher> _watcherLogger;
 	private readonly Indexer _indexer;
-	private readonly FolderImport _import;
+	private readonly Importer _importer;
 	private readonly ITimer _checkThere;
 	private readonly SemaphoreSlim _opening = new(1, 1);
 	private readonly SemaphoreSlim _settingRatings = new(1, 1);
@@ -38,7 +38,7 @@ public sealed class Library : IAsyncDisposable
 		_logger = loggers.CreateLogger<Library>();
 		_watcherLogger = loggers.CreateLogger<FolderWatcher>();
 		_indexer = new Indexer(this, work, reader, time, loggers.CreateLogger<Indexer>());
-		_import = new FolderImport(this, time, loggers.CreateLogger<FolderImport>());
+		_importer = new Importer(this, _indexer, time, loggers.CreateLogger<Importer>());
 		_checkThere = time.CreateTimer(_ => CheckStillThere(), null, CheckThereEvery, CheckThereEvery);
 	}
 
@@ -138,14 +138,14 @@ public sealed class Library : IAsyncDisposable
 
 	public void ReadAgain(IReadOnlyCollection<string> paths) => _indexer.RequestReadAgain(paths);
 
-	public Task UntilIndexed => _indexer.Idle;
+	public void Import(ImportPlan plan) => _importer.Start(plan);
 
-	public void Import(ImportPlan plan) => _import.Start(plan);
+	public void SetImporting(ImportProgress progress) => Update(status => status with { Importing = progress });
 
-	public void SetImporting(ImportProgress? progress, bool imported = false) => Update(status => status with
+	public void EndImporting(bool finished) => Update(status => status with
 	{
-		Importing = progress,
-		ImportedAt = imported ? _time.GetUtcNow().UtcDateTime : status.ImportedAt,
+		Importing = null,
+		ImportedAt = finished ? _time.GetUtcNow().UtcDateTime : status.ImportedAt,
 	});
 
 	public async Task SetRatingsAsync(bool ratings, CancellationToken cancellation)
@@ -182,7 +182,7 @@ public sealed class Library : IAsyncDisposable
 			await _checkThere.DisposeAsync();
 			await Snapshots.DisposeAsync();
 			_watcher?.Dispose();
-			await _import.DisposeAsync();
+			await _importer.DisposeAsync();
 			await _indexer.DisposeAsync();
 			SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(DatabasePath)));
 		}
