@@ -108,7 +108,8 @@ export class TagPage {
 	protected readonly previewShown = computed(() => {
 		const count = this.current()?.tag.count ?? 0;
 		const shown = this.preview.hasValue() ? this.preview.value().images.length : 0;
-		return shown > 0 && shown < count ? shown : null;
+		if (shown === 0 || shown >= count) return null;
+		return { shown, hidden: this.safe() && shown < PREVIEW ? count - shown : null };
 	});
 	protected readonly search = computed(() => searchTermFor(this.current()?.tag.name ?? ''));
 

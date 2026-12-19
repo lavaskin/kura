@@ -155,7 +155,11 @@
 					<div class="flex items-center gap-4">
 						@if (previewShown(); as shown) {
 							<p class="text-sm text-muted-foreground">
-								The newest {{ shown }} of {{ details.tag.count | count: 'image' }}{{ safe() ? ', leaving out questionable and explicit ones' : '' }}
+								@if (shown.hidden !== null) {
+									{{ shown.shown }} of {{ details.tag.count | count: 'image' }}, as safe mode hides the other {{ shown.hidden }}
+								} @else {
+									The newest {{ shown.shown }} of {{ details.tag.count | count: 'image' }}{{ safe() ? ', leaving out any safe mode hides' : '' }}
+								}
 							</p>
 						}
 						<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id]" [queryParams]="{ q: search() }">
