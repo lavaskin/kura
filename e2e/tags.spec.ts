@@ -1,10 +1,4 @@
-import { type Page } from '@playwright/test';
-import { addLibrary, expect, test } from './fixtures';
-
-async function imageIds(page: Page, libraryId: string): Promise<Record<string, number>> {
-	const listed = (await (await page.request.get(`/api/libraries/${libraryId}/images`)).json()) as { images: { id: number; fileName: string }[] };
-	return Object.fromEntries(listed.images.map((image) => [image.fileName, image.id]));
-}
+import { addLibrary, expect, imageIds, test } from './fixtures';
 
 test('tagging an image in the viewer: a new tag in a category, one completed as typed, a rating from the keys, and undoing', async ({ page, kura }) => {
 	const folder = await kura.folder('genshin');
