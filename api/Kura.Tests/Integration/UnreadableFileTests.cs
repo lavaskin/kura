@@ -72,19 +72,21 @@ public sealed class UnreadableFileTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task An_ignored_file_leaves_the_count_across_restarts_until_it_changes_and_is_still_unreadable()
+	[UnsupportedOSPlatform("windows")]
+	public async Task An_ignored_file_stays_ignored_when_read_again_unchanged_after_a_restart_until_it_changes_and_is_still_unreadable()
 	{
-		string ignored = TestMedia.Garbage(LibraryFolder, "a.jpg");
+		string ignored = TestMedia.Image(LibraryFolder, "a.png", 1);
+		File.SetUnixFileMode(ignored, UnixFileMode.None);
 		TestMedia.Garbage(LibraryFolder, "b.jpg");
 		var first = Start();
 		var library = await first.AddLibrary(LibraryFolder);
 		await KuraApp.Eventually(() => first.Library(library.Id), l => l is { Indexing: null, UnreadableCount: 2 }, "two unreadable files");
-		int a = (await first.Unreadable(library.Id)).Single(f => f.Path == "a.jpg").Id;
+		int a = (await first.Unreadable(library.Id)).Single(f => f.Path == "a.png").Id;
 
 		Assert.Equal(HttpStatusCode.NoContent, (await first.IgnoreUnreadable(library.Id, [a])).StatusCode);
 
 		Assert.Equal((1, 1), KuraApp.UnreadableCounts(await first.Library(library.Id)));
-		Assert.Equal([("b.jpg", false), ("a.jpg", true)], (await first.Unreadable(library.Id)).Select(f => (f.Path, f.Ignored)));
+		Assert.Equal([("b.jpg", false), ("a.png", true)], (await first.Unreadable(library.Id)).Select(f => (f.Path, f.Ignored)));
 		Assert.Equal(HttpStatusCode.NoContent, (await first.IgnoreUnreadable(library.Id, [a], ignored: false)).StatusCode);
 		Assert.Equal((2, 0), KuraApp.UnreadableCounts(await first.Library(library.Id)));
 		await first.IgnoreUnreadable(library.Id, [a]);
@@ -92,10 +94,13 @@ public sealed class UnreadableFileTests : LibraryFolderTest
 
 		var second = Start();
 
-		await KuraApp.Eventually(() => second.Library(library.Id), l => l.Indexing is null && KuraApp.UnreadableCounts(l) == (1, 1), "the file still ignored");
-		Assert.Equal([("b.jpg", false), ("a.jpg", true)], (await second.Unreadable(library.Id)).Select(f => (f.Path, f.Ignored)));
-		File.WriteAllBytes(ignored, [0xFF, 0xD8, 0xFF]);
+		var readAgain = await KuraApp.Eventually(() => second.Library(library.Id), l => l is { Indexing: null, IndexedAt: not null }, "the file it isn't allowed to read read again");
+		Assert.Equal((1, 1), KuraApp.UnreadableCounts(readAgain));
+		Assert.Equal([("b.jpg", false), ("a.png", true)], (await second.Unreadable(library.Id)).Select(f => (f.Path, f.Ignored)));
+		File.SetUnixFileMode(ignored, UnixFileMode.UserWrite);
+		File.AppendAllText(ignored, "changed");
+		File.SetUnixFileMode(ignored, UnixFileMode.None);
 		await KuraApp.Eventually(() => second.Library(library.Id), l => l.Indexing is null && KuraApp.UnreadableCounts(l) == (2, 0), "the changed file counted again");
-		Assert.Equal([("a.jpg", false), ("b.jpg", false)], (await second.Unreadable(library.Id)).Select(f => (f.Path, f.Ignored)));
+		Assert.Equal([("a.png", false), ("b.jpg", false)], (await second.Unreadable(library.Id)).Select(f => (f.Path, f.Ignored)));
 	}
 }

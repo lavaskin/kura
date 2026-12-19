@@ -1,5 +1,6 @@
 using System.Net;
 using System.Runtime.Versioning;
+using Kura.Desktop;
 using Kura.Indexing;
 
 namespace Kura.Tests.Integration;
@@ -85,7 +86,7 @@ public sealed class UnreadableFileActionTests : LibraryFolderTest
 
 		var showing = await kura.Client.PostAsync($"/api/libraries/{library.Id}/files/{garbage}/show-in-folder", null);
 
-		Assert.Equal(HttpStatusCode.BadGateway, showing.StatusCode);
+		Assert.EndsWith(DesktopSession.NoSession, await KuraApp.Refused(showing, HttpStatusCode.BadGateway));
 		Assert.Equal(HttpStatusCode.NoContent, (await kura.IgnoreUnreadable(library.Id, [imageFile, 999])).StatusCode);
 		Assert.Equal((1, 0), KuraApp.UnreadableCounts(await kura.Library(library.Id)));
 		Assert.Equal(HttpStatusCode.Accepted, (await kura.RetryUnreadable(library.Id, [imageFile])).StatusCode);
