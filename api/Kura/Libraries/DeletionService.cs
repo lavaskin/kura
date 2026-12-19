@@ -60,14 +60,14 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		await db.SaveChangesAsync(CancellationToken.None);
 		await library.RefreshAsync(db, CancellationToken.None);
 		int forgotten = Math.Max(0, deleted.Count - RecentlyDeleted.Kept);
-		foreach (var image in deleted.Take(forgotten))
-		{
-			DeleteThumbnail(library, image.Image.Sha256, keep: false);
-		}
-
 		foreach (var image in deleted.Skip(forgotten))
 		{
-			library.RecentlyDeleted.Remember(image with { Thumbnail = DeleteThumbnail(library, image.Image.Sha256, keep: true) });
+			library.RecentlyDeleted.Remember(image with { Thumbnail = ReadThumbnail(library, image.Image.Sha256) });
+		}
+
+		foreach (var image in deleted)
+		{
+			DeleteThumbnail(library, image.Image.Sha256);
 		}
 
 		if (kept > 0)
@@ -92,7 +92,7 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		var left = new List<TrashProblem>();
 		foreach (var image in trashed)
 		{
-			var restored = await RestoreAsync(library, image!, cancellation);
+			var restored = await RestoreOneAsync(library, image!, cancellation);
 			if (restored.Refusal is { } refusal)
 			{
 				refusals.Add(refusal);
@@ -112,7 +112,7 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		return new RestoreImagesResponse(left.Count == 0 ? null : LibraryTrash.BroughtBackWithout(ids.Count, left));
 	}
 
-	private async Task<Restored> RestoreAsync(Library library, TrashedImage trashed, CancellationToken cancellation)
+	private async Task<Restored> RestoreOneAsync(Library library, TrashedImage trashed, CancellationToken cancellation)
 	{
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
@@ -228,23 +228,36 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		return all;
 	}
 
-	private byte[]? DeleteThumbnail(Library library, string sha256, bool keep)
+	private byte[]? ReadThumbnail(Library library, string sha256)
 	{
-		byte[]? thumbnail = null;
 		try
 		{
-			thumbnail = keep ? library.Thumbnails.Read(sha256) : null;
-			library.Thumbnails.Delete(sha256);
+			return library.Thumbnails.Read(sha256);
 		}
 		catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+		{
+			return null;
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+		{
+			logger.LogWarning(e, "Couldn't keep the thumbnail of a deleted image to bring back in the library at {Root}", library.Root);
+			return null;
+		}
+	}
+
+	private void DeleteThumbnail(Library library, string sha256)
+	{
+		try
+		{
+			library.Thumbnails.Delete(sha256);
+		}
+		catch (DirectoryNotFoundException)
 		{
 		}
 		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
 		{
 			logger.LogWarning(e, "Couldn't delete the thumbnail of a deleted image in the library at {Root}", library.Root);
 		}
-
-		return thumbnail;
 	}
 
 	private void RestoreThumbnail(Library library, string sha256, byte[] thumbnail)

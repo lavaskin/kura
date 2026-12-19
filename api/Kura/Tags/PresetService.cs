@@ -8,8 +8,8 @@ namespace Kura.Tags;
 
 public sealed class PresetService(LibraryService libraries, TimeProvider time)
 {
-	public const int FirstKey = 1;
-	public const int LastKey = 9;
+	private const int FirstKey = 1;
+	private const int LastKey = 9;
 
 	public async Task<IReadOnlyList<PresetResponse>> ListAsync(string libraryId, CancellationToken cancellation)
 	{
