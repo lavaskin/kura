@@ -25,7 +25,6 @@ import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { onShortcut } from '@app/shared/shortcuts';
-import { ratingKey } from '@app/shared/keys';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
 	lucideArchive,
@@ -41,6 +40,7 @@ import { injectImageEdits } from './image-edits';
 import { ImageInfo } from './image-info';
 import { ImageStage } from './image-stage';
 import { TagEditor } from './tag-editor';
+import { viewerAction, ViewerAction } from './viewer-keys';
 import { injectBackToGrid, ViewerState } from './viewer-state';
 
 const INFO_KEY = 'kura.viewerInfo';
@@ -107,19 +107,7 @@ export class ImagePage {
 			untracked(() => void this.load(id, imageId, query));
 		});
 		effect(() => localStorage.setItem(INFO_KEY, this.showInfo() ? 'shown' : 'hidden'));
-		onShortcut((event) => {
-			if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'z') {
-				void this.undo();
-				return true;
-			}
-			if (event.ctrlKey || event.metaKey || event.altKey) return false;
-			const rating = ratingKey(event);
-			if (rating) {
-				if (this.ratings()) void this.edits.rate(rating, true);
-				return true;
-			}
-			return this.shortcut(event.key);
-		});
+		onShortcut((event) => this.shortcut(viewerAction(event)));
 	}
 
 	protected reload(): void {
@@ -219,42 +207,43 @@ export class ImagePage {
 		}
 	}
 
-	private shortcut(key: string): boolean {
+	private shortcut(action: ViewerAction | null): boolean {
 		const details = this.details();
-		switch (key) {
-			case 'ArrowLeft':
+		switch (action?.kind) {
+			case 'previous':
 				this.step(details?.previous);
 				return true;
-			case 'ArrowRight':
+			case 'next':
 				this.step(details?.next);
 				return true;
-			case 'Escape':
+			case 'close':
 				this.close();
 				return true;
-			case '+':
-			case '=':
+			case 'zoomIn':
 				this.stage().zoomIn();
 				return true;
-			case '-':
+			case 'zoomOut':
 				this.stage().zoomOut();
 				return true;
-			case 'f':
-			case 'F':
+			case 'fit':
 				this.stage().fit();
 				return true;
-			case 't':
-			case 'T':
+			case 'tag':
 				this.focusTagField();
 				return true;
-			case 'a':
-			case 'A':
+			case 'rate':
+				if (this.ratings()) void this.edits.rate(action.rating, true);
+				return true;
+			case 'undo':
+				void this.undo();
+				return true;
+			case 'archive':
 				void this.toggleArchived();
 				return true;
-			case 'i':
-			case 'I':
+			case 'info':
 				this.showInfo.update((shown) => !shown);
 				return true;
-			case 'Delete':
+			case 'delete':
 				void this.delete();
 				return true;
 			default:

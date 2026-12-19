@@ -1,6 +1,7 @@
-import { triageAction, TriageKey } from './triage-keys';
+import { PressedKey } from '@app/shared/keys';
+import { triageAction } from './triage-keys';
 
-function key(key: string, code = '', held: Partial<Pick<TriageKey, 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey'>> = {}): TriageKey {
+function key(key: string, code = '', held: Partial<Pick<PressedKey, 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey'>> = {}): PressedKey {
 	return { key, code, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...held };
 }
 

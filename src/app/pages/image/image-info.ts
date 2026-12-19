@@ -5,25 +5,14 @@ import { ImageDetails, ImageFile, MediaType } from '@app/models/library-image';
 import { AspectRatioPipe } from '@app/shared/aspect-ratio-pipe';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
-import { KeyHint, keysWith, RATING_HINT } from '@app/shared/keys';
+import { keysWith } from '@app/shared/keys';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFolderOpen } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { VIEWER_KEYS } from './viewer-keys';
 
 const MEDIA_TYPE_LABELS: Record<MediaType, string> = { image: 'Picture', animation: 'Animation', video: 'Video' };
-
-const KEYS: readonly KeyHint[] = [
-	{ keys: '← →', does: 'Previous and next' },
-	{ keys: 'Esc', does: 'Back to the grid' },
-	{ keys: '+ − F', does: 'Zoom in, out and fit' },
-	{ keys: 'T', does: 'Add a tag' },
-	RATING_HINT,
-	{ keys: 'Ctrl+Z', does: 'Undo the last change' },
-	{ keys: 'A', does: 'Archive or move to inbox' },
-	{ keys: 'I', does: 'Show or hide this panel' },
-	{ keys: 'Delete', does: 'Delete' },
-];
 
 @Component({
 	selector: 'kura-image-info',
@@ -39,5 +28,5 @@ export class ImageInfo {
 	readonly showInFolder = output<ImageFile>();
 
 	protected readonly mediaTypes = MEDIA_TYPE_LABELS;
-	protected readonly keys = computed(() => keysWith(KEYS, this.ratings()));
+	protected readonly keys = computed(() => keysWith(VIEWER_KEYS, this.ratings()));
 }
