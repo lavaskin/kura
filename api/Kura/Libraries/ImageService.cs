@@ -47,7 +47,12 @@ public sealed partial class ImageService(
 		return new ImagePageResponse(page, images.Count > take ? query.PositionOf(page[^1]).Token : null);
 	}
 
-	public async Task<ImageDetailsResponse> DetailsAsync(string libraryId, int imageId, ImageListRequest list, CancellationToken cancellation)
+	public async Task<ImageDetailsResponse> DetailsAsync(
+		string libraryId,
+		int imageId,
+		ImageListRequest list,
+		ImageDetailsRequest details,
+		CancellationToken cancellation)
 	{
 		var query = new ImageQuery(list);
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
@@ -68,13 +73,15 @@ public sealed partial class ImageService(
 
 		var position = query.PositionOf(image);
 		var shown = await query.ShownAsync(db, libraryTags, cancellation);
-		var next = await query.InOrder(query.Past(shown, position))
+		var after = query.Past(shown, position);
+		var next = await query.InOrder(after)
 			.Select(ImageQuery.Response)
 			.FirstOrDefaultAsync(cancellation);
 		var previous = await query.InOrder(query.Past(shown, position, backwards: true), backwards: true)
 			.Select(ImageQuery.Response)
 			.FirstOrDefaultAsync(cancellation);
-		return new ImageDetailsResponse(image, files, tags, previous, next);
+		int? remaining = details.Remaining ? await after.CountAsync(cancellation) : null;
+		return new ImageDetailsResponse(image, files, tags, previous, next, remaining);
 	}
 
 	public async Task<Original> OriginalAsync(string libraryId, string sha256, CancellationToken cancellation)
@@ -137,23 +144,31 @@ public sealed partial class ImageService(
 		var remembered = await db.DeletedImages
 			.Where(d => hashes.Contains(d.Sha256))
 			.ToDictionaryAsync(d => d.Sha256, cancellation);
+		var given = (await db.ImageTags
+			.Where(t => ids.Contains(t.ImageId) && t.Source != null)
+			.Select(t => new { t.ImageId, t.TagId, Source = t.Source!.Value })
+			.ToListAsync(cancellation))
+			.ToLookup(t => t.ImageId, t => new GivenTag(t.TagId, t.Source));
 
 		var now = time.GetUtcNow().UtcDateTime;
-		var deleted = new List<string>();
+		var deleted = new List<TrashedImage>();
 		var problems = new List<TrashProblem>();
 		int kept = 0;
 		foreach (var image in images)
 		{
-			if (!TrashFiles(library, image.Files.Where(f => !f.Missing), problems))
+			var trashed = new List<TrashedFile>();
+			if (!TrashFiles(library, image.Files.Where(f => !f.Missing), problems, trashed))
 			{
 				kept++;
 				continue;
 			}
 
+			DateTime? deletedBeforeAt = null;
 			db.Files.RemoveRange(image.Files);
 			db.Images.Remove(image);
 			if (remembered.TryGetValue(image.Sha256, out var before))
 			{
+				deletedBeforeAt = before.DateDeleted;
 				before.DateDeleted = now;
 			}
 			else
@@ -161,19 +176,49 @@ public sealed partial class ImageService(
 				db.DeletedImages.Add(new DeletedImage { Sha256 = image.Sha256, DateDeleted = now });
 			}
 
-			deleted.Add(image.Sha256);
+			deleted.Add(new TrashedImage(TrashedImage.Copy(image), trashed, [.. given[image.ImageId]], deletedBeforeAt, null));
 		}
 
 		await db.SaveChangesAsync(CancellationToken.None);
 		await library.RefreshAsync(db, CancellationToken.None);
-		foreach (string sha256 in deleted)
+		foreach (var image in deleted)
 		{
-			ForgetThumbnail(library, sha256);
+			library.RecentlyDeleted.Remember(image with { Thumbnail = ForgetThumbnail(library, image.Image.Sha256) });
 		}
 
 		if (kept > 0)
 		{
 			throw LibraryTrash.CouldntDelete("image", kept, images.Count, problems);
+		}
+	}
+
+	public async Task RestoreAsync(string libraryId, RestoreImagesRequest request, CancellationToken cancellation)
+	{
+		var ids = ChosenIds.From(request.Ids, "Couldn't bring the images back");
+		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		var trashed = ids.Select(library.RecentlyDeleted.Find).ToList();
+		if (trashed.Contains(null))
+		{
+			string which = ids.Count == 1 ? "the image" : "the images";
+			throw RefusedException.NotFound(
+				$"Couldn't bring {which} back: kura forgets where deleted images' files went when it restarts. Look for them in the trash.");
+		}
+
+		var refusals = new List<string>();
+		foreach (var image in trashed)
+		{
+			if (await RestoreAsync(library, image!, cancellation) is { } refusal)
+			{
+				refusals.Add(refusal);
+			}
+		}
+
+		await using var db = library.OpenDb();
+		await library.RefreshAsync(db, CancellationToken.None);
+		if (refusals.Count > 0)
+		{
+			string things = ids.Count == 1 ? "the image" : $"{refusals.Count} of the images";
+			throw RefusedException.Conflict($"Couldn't bring {things} back: {refusals[0]}");
 		}
 	}
 
@@ -189,12 +234,92 @@ public sealed partial class ImageService(
 		await fileManager.ShowAsync(full);
 	}
 
-	private bool TrashFiles(Library library, IEnumerable<LibraryFile> files, List<TrashProblem> problems)
+	private async Task<string?> RestoreAsync(Library library, TrashedImage trashed, CancellationToken cancellation)
+	{
+		await using var db = library.OpenDb();
+		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+		if (await db.Images.AnyAsync(i => i.Sha256 == trashed.Image.Sha256 || i.ImageId == trashed.Image.ImageId, cancellation))
+		{
+			library.RecentlyDeleted.Forget(trashed.Image.ImageId);
+			return "an image with the same contents is in the library again.";
+		}
+
+		var tagIds = trashed.Tags.Select(t => t.TagId).ToList();
+		var stillTags = await db.Tags.Where(t => tagIds.Contains(t.TagId)).Select(t => t.TagId).ToListAsync(cancellation);
+		var deletedBefore = await db.DeletedImages.SingleOrDefaultAsync(d => d.Sha256 == trashed.Image.Sha256, cancellation);
+		var graph = await new LibraryTags(db, time).GraphAsync(cancellation);
+		var paths = trashed.Files.Select(f => f.Path).ToList();
+		var stale = await db.Files.Where(f => paths.Contains(f.Path)).ToDictionaryAsync(f => f.Path, StringComparer.Ordinal, cancellation);
+
+		var image = db.Images.Add(TrashedImage.Copy(trashed.Image)).Entity;
+		var back = new List<TrashedFile>();
+		TrashProblem? problem = null;
+		foreach (var file in trashed.Files)
+		{
+			if (trash.Restore(library, file.Path, file.Trashed) is { } couldnt)
+			{
+				problem ??= couldnt;
+				continue;
+			}
+
+			back.Add(file);
+			var row = stale.GetValueOrDefault(file.Path) ?? db.Files.Add(new LibraryFile { Path = file.Path }).Entity;
+			row.Image = image;
+			row.Size = file.Size;
+			row.DateModified = file.DateModified;
+			row.Missing = false;
+			row.Problem = null;
+			row.Ignored = false;
+		}
+
+		if (back.Count == 0)
+		{
+			return problem is null ? "its files weren't moved to the trash." : LibraryTrash.WhyNotBack(problem);
+		}
+
+		try
+		{
+			db.ImageTags.AddRange(trashed.Tags
+				.Where(t => stillTags.Contains(t.TagId))
+				.Select(t => new ImageTag { Image = image, TagId = t.TagId, Source = t.Source }));
+			if (deletedBefore is not null && trashed.DeletedBeforeAt is { } before)
+			{
+				deletedBefore.DateDeleted = before;
+			}
+			else if (deletedBefore is not null)
+			{
+				db.DeletedImages.Remove(deletedBefore);
+			}
+
+			await db.SaveChangesAsync(CancellationToken.None);
+			await new LibraryTags(db, time).RecomputeImpliedAsync(graph, [image.ImageId], CancellationToken.None);
+			if (trashed.Thumbnail is { } thumbnail)
+			{
+				RestoreThumbnail(library, trashed.Image.Sha256, thumbnail);
+			}
+
+			await transaction.CommitAsync(CancellationToken.None);
+		}
+		catch
+		{
+			foreach (var file in back)
+			{
+				trash.Send(library, file.Path);
+			}
+
+			throw;
+		}
+
+		library.RecentlyDeleted.Forget(trashed.Image.ImageId);
+		return null;
+	}
+
+	private bool TrashFiles(Library library, IEnumerable<LibraryFile> files, List<TrashProblem> problems, List<TrashedFile> trashed)
 	{
 		bool all = true;
 		foreach (var file in files)
 		{
-			if (trash.Send(library, file.Path) is { } problem)
+			if (trash.Send(library, file.Path, out string? to) is { } problem)
 			{
 				problems.Add(problem);
 				all = false;
@@ -202,21 +327,44 @@ public sealed partial class ImageService(
 			else
 			{
 				file.Missing = true;
+				if (to is not null)
+				{
+					trashed.Add(new TrashedFile(file.Path, file.Size, file.DateModified, to));
+				}
 			}
 		}
 
 		return all;
 	}
 
-	private void ForgetThumbnail(Library library, string sha256)
+	private byte[]? ForgetThumbnail(Library library, string sha256)
 	{
+		byte[]? thumbnail = null;
 		try
 		{
+			thumbnail = library.Thumbnails.Read(sha256);
 			library.Thumbnails.Delete(sha256);
+		}
+		catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+		{
 		}
 		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
 		{
 			logger.LogWarning(e, "Couldn't delete the thumbnail of a deleted image in the library at {Root}", library.Root);
+		}
+
+		return thumbnail;
+	}
+
+	private void RestoreThumbnail(Library library, string sha256, byte[] thumbnail)
+	{
+		try
+		{
+			library.Thumbnails.Save(sha256, thumbnail);
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+		{
+			logger.LogWarning(e, "Couldn't put back the thumbnail of an image brought back from the trash in the library at {Root}", library.Root);
 		}
 	}
 

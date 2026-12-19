@@ -311,6 +311,22 @@ namespace Kura.Migrations
                     b.ToTable("tag_implication", (string)null);
                 });
 
+            modelBuilder.Entity("Kura.Data.TriagePreset", b =>
+                {
+                    b.Property<int>("Key")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Key");
+
+                    b.HasIndex("TagId")
+                        .IsUnique();
+
+                    b.ToTable("triage_preset", (string)null);
+                });
+
             modelBuilder.Entity("Kura.Data.CategoryPrefix", b =>
                 {
                     b.HasOne("Kura.Data.Category", "Category")
@@ -418,6 +434,17 @@ namespace Kura.Migrations
                         .IsRequired();
 
                     b.Navigation("ImpliedTag");
+
+                    b.Navigation("Tag");
+                });
+
+            modelBuilder.Entity("Kura.Data.TriagePreset", b =>
+                {
+                    b.HasOne("Kura.Data.Tag", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Tag");
                 });

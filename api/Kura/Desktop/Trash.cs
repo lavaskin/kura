@@ -9,6 +9,9 @@ namespace Kura.Desktop;
 public sealed class NoTrashException(string mountPoint, Exception inner)
 	: IOException($"there's no trash kura can use on {mountPoint}", inner);
 
+public sealed class FileTakenException(string path)
+	: IOException($"there's a file at {path} already");
+
 public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 {
 	private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
@@ -65,6 +68,37 @@ public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 		}
 
 		throw new NoTrashException(mountPoint, unusable!);
+	}
+
+	public bool Restore(string trashed, string path)
+	{
+		if (OperatingSystem.IsWindows())
+		{
+			throw new PlatformNotSupportedException("kura's trash is the freedesktop one.");
+		}
+
+		if (!File.Exists(trashed))
+		{
+			throw new FileNotFoundException($"There's no file at {trashed}.", trashed);
+		}
+
+		if (File.Exists(path) || Directory.Exists(path))
+		{
+			throw new FileTakenException(path);
+		}
+
+		Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+		Rename(trashed, path);
+		string infoFile = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(trashed)!)!, "info", $"{Path.GetFileName(trashed)}.trashinfo");
+		try
+		{
+			File.Delete(infoFile);
+			return true;
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+		{
+			return false;
+		}
 	}
 
 	[UnsupportedOSPlatform("windows")]

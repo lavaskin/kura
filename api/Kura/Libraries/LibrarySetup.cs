@@ -27,6 +27,7 @@ public static class LibrarySetup
 		services.AddSingleton<TagService>();
 		services.AddSingleton<ImageTagService>();
 		services.AddSingleton<CategoryService>();
+		services.AddSingleton<PresetService>();
 		services.AddSingleton<ImportService>();
 		return services;
 	}

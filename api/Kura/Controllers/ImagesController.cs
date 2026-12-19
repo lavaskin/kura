@@ -21,8 +21,13 @@ public sealed class ImagesController(ImageService images, ImageTagService imageT
 		images.PageAsync(libraryId, list, paging, cancellation);
 
 	[HttpGet("images/{imageId:int}")]
-	public Task<ImageDetailsResponse> Details(string libraryId, int imageId, [FromQuery] ImageListRequest list, CancellationToken cancellation) =>
-		images.DetailsAsync(libraryId, imageId, list, cancellation);
+	public Task<ImageDetailsResponse> Details(
+		string libraryId,
+		int imageId,
+		[FromQuery] ImageListRequest list,
+		[FromQuery] ImageDetailsRequest details,
+		CancellationToken cancellation) =>
+		images.DetailsAsync(libraryId, imageId, list, details, cancellation);
 
 	[HttpPatch("images")]
 	public async Task<IActionResult> Change(string libraryId, ChangeImagesRequest request, CancellationToken cancellation)
@@ -35,6 +40,13 @@ public sealed class ImagesController(ImageService images, ImageTagService imageT
 	public async Task<IActionResult> Delete(string libraryId, DeleteImagesRequest request, CancellationToken cancellation)
 	{
 		await images.DeleteAsync(libraryId, request, cancellation);
+		return NoContent();
+	}
+
+	[HttpPost("images/restore")]
+	public async Task<IActionResult> Restore(string libraryId, RestoreImagesRequest request, CancellationToken cancellation)
+	{
+		await images.RestoreAsync(libraryId, request, cancellation);
 		return NoContent();
 	}
 

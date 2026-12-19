@@ -15,7 +15,9 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		await RefuseUnlessImageAsync(db, imageId, cancellation);
 		var tags = new LibraryTags(db, time);
-		var tag = await tags.FindOrCreateAsync(request.Name, "Couldn't add the tag", cancellation);
+		var tag = request.TagId is { } tagId
+			? await db.Tags.SingleOrDefaultAsync(t => t.TagId == tagId, cancellation) ?? throw RefusedException.NotFound("Couldn't find that tag.")
+			: await tags.FindOrCreateAsync(request.Name, "Couldn't add the tag", cancellation);
 		var row = await db.ImageTags.SingleOrDefaultAsync(t => t.ImageId == imageId && t.TagId == tag.TagId, cancellation)
 			?? db.ImageTags.Add(new ImageTag { ImageId = imageId, TagId = tag.TagId }).Entity;
 		row.Source ??= TagSource.Hand;

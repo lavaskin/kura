@@ -54,6 +54,8 @@ public sealed class Library : IAsyncDisposable
 
 	public Snapshots Snapshots { get; }
 
+	public RecentlyDeleted RecentlyDeleted { get; } = new();
+
 	public LibraryStatus Status
 	{
 		get
