@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 
-test("adding a library imports its folders as tags after a review with a name decided once and a correction, and a file saved later into a folder whose images share tags gets them", async ({ page, kura }) => {
+test("adding a library imports its folders as tags after a review with a name decided once and a correction, a file saved later into a folder whose images share tags gets them, and the review opened again starts from the import's choices", async ({ page, kura }) => {
 	const folder = await kura.folder('anime');
 	await kura.image(folder, 'genshin/hutao/hu-tao.png', 'maroon', '300x200');
 	await kura.image(folder, 'genshin/hutao/hu-tao-2.png', 'brown', '310x200');
@@ -37,8 +37,8 @@ test("adding a library imports its folders as tags after a review with a name de
 	await page.keyboard.press('Enter');
 	await expect(dialog.getByRole('list', { name: 'Its tags' })).toContainText('genshin_impact');
 	await dialog.getByRole('button', { name: 'Save' }).click();
-	await page.getByRole('button', { name: 'Open genshin' }).click();
-	await expect(folders.filter({ hasText: 'From its name' })).toHaveCount(2);
+	await page.getByRole('button', { name: 'Folders inside genshin' }).click();
+	await expect(folders.filter({ hasText: 'As every folder named _lewd' })).toHaveCount(2);
 	await page.getByRole('button', { name: 'Import', exact: true }).click();
 
 	await expect(page).toHaveURL('/libraries/anime');
@@ -64,5 +64,10 @@ test("adding a library imports its folders as tags after a review with a name de
 	await page.keyboard.press('Escape');
 	await page.getByRole('link', { name: 'Settings' }).click();
 	await page.getByRole('link', { name: 'Import from folders' }).click();
+
 	await expect(page).toHaveURL('/libraries/anime/import');
+	await expect(folders.filter({ hasText: '_tosort' })).toContainText('Inbox');
+	await expect(folders.filter({ hasText: '_tosort' })).toContainText('Corrected');
+	await expect(folders.filter({ hasText: 'genshin' }).first()).toContainText('genshin_impact');
+	await expect(names.filter({ hasText: '_lewd' })).toContainText('Questionable or explicit');
 });
