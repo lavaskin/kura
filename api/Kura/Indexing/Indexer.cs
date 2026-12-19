@@ -18,6 +18,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	private readonly HashSet<string> _paths = new(StringComparer.Ordinal);
 	private readonly HashSet<string> _readAgain = new(StringComparer.Ordinal);
 	private bool _fullPass;
+	private int _expected;
 	private TaskCompletionSource _idle = Finished();
 	private Task? _loop;
 
@@ -49,10 +50,20 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		}
 	}
 
-	public void RequestPaths(IEnumerable<string> paths)
+	public void ExpectPaths()
 	{
 		lock (_requests)
 		{
+			_expected++;
+			Busy();
+		}
+	}
+
+	public void RequestExpectedPaths(IEnumerable<string> paths)
+	{
+		lock (_requests)
+		{
+			_expected--;
 			_paths.UnionWith(paths);
 			Wake();
 		}
@@ -86,13 +97,17 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		return finished;
 	}
 
-	private void Wake()
+	private void Busy()
 	{
 		if (_idle.Task.IsCompleted)
 		{
 			_idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 		}
+	}
 
+	private void Wake()
+	{
+		Busy();
 		if (_wake.CurrentCount == 0)
 		{
 			_wake.Release();
@@ -136,7 +151,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 
 			lock (_requests)
 			{
-				if (!_fullPass && _paths.Count == 0)
+				if (!_fullPass && _paths.Count == 0 && _expected == 0)
 				{
 					_idle.TrySetResult();
 				}
@@ -194,6 +209,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 
 		if (settling.Count > 0)
 		{
+			ExpectPaths();
 			_ = RequestLaterAsync(settling, cancellation);
 		}
 
@@ -330,7 +346,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		try
 		{
 			await Task.Delay(Settle, time, cancellation);
-			RequestPaths(paths);
+			RequestExpectedPaths(paths);
 		}
 		catch (OperationCanceledException)
 		{

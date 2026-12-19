@@ -234,6 +234,22 @@ public sealed class FolderImportTests : LibraryFolderTest
 	}
 
 	[Fact]
+	public async Task Importing_straight_after_a_file_is_saved_waits_for_the_folder_watcher_to_pass_it_on_and_tags_it()
+	{
+		TestMedia.Image(LibraryFolder, "genshin/hutao/a.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+
+		TestMedia.Image(LibraryFolder, "genshin/zhongli/zhongli.png", 2);
+		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
+		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
+
+		Assert.Equal(["genshin", "zhongli"], (await kura.Details(library.Id, images["zhongli.png"].Id)).Tags.Select(t => t.Name));
+		Assert.True(images["zhongli.png"].Archived);
+	}
+
+	[Fact]
 	public async Task A_tag_deleted_while_the_import_waits_for_indexing_is_left_out_rather_than_stopping_the_import()
 	{
 		string waiting = Path.Combine(ConfigFolder, "game-running");
