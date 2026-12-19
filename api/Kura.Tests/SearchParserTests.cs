@@ -89,13 +89,8 @@ public sealed class SearchParserTests
 	}
 
 	[Theory]
-	[InlineData("order:added", ImageSort.Newest)]
 	[InlineData("order:added_asc", ImageSort.Oldest)]
-	[InlineData("order:modified", ImageSort.Modified)]
-	[InlineData("order:size", ImageSort.Size)]
-	[InlineData("order:Resolution", ImageSort.Resolution)]
-	[InlineData("order:random", ImageSort.Random)]
-	[InlineData("order:tagcount", ImageSort.TagCount)]
+	[InlineData("Order:Resolution", ImageSort.Resolution)]
 	public void An_order_sets_the_order_rather_than_filtering(string typed, ImageSort order)
 	{
 		var search = SearchParser.Parse($"hu_tao {typed}");

@@ -52,6 +52,7 @@ public sealed class SearchTests : LibraryFolderTest
 		Assert.Equal(["a.png", "b.png", "c.png"], await Found(kura, library.Id, "*_hair"));
 		Assert.Equal(["a.png", "d.png"], await Found(kura, library.Id, "hut*"));
 		Assert.Equal(["a.png", "b.png", "c.png", "d.png"], await Found(kura, library.Id, "character:*"));
+		Assert.Equal(["a.png", "b.png", "c.png", "d.png"], await Found(kura, library.Id, "*"));
 		Assert.Equal(["e.png"], await Found(kura, library.Id, "-character:*"));
 		Assert.Equal(["e.png"], await Found(kura, library.Id, "-*"));
 
@@ -116,6 +117,9 @@ public sealed class SearchTests : LibraryFolderTest
 		Assert.Equal(
 			(await kura.Images(library.Id, "&sort=resolution")).Select(i => i.FileName),
 			(await kura.Images(library.Id, "&sort=oldest&q=order:resolution")).Select(i => i.FileName));
+		Assert.Equal(
+			(await kura.Images(library.Id, "&sort=random&seed=7")).Select(i => i.FileName),
+			(await kura.Images(library.Id, "&seed=7&q=order:random")).Select(i => i.FileName));
 
 		var safe = await kura.Images(library.Id, "&safe=true");
 		Assert.Equal(["clip.mp4", "moving.gif", "small.png"], Names(safe));
@@ -133,7 +137,7 @@ public sealed class SearchTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task A_folder_matches_in_any_case_beyond_ascii_and_a_tag_term_naming_nothing_is_refused_naming_it_as_typed()
+	public async Task A_folder_matches_in_any_case_beyond_ascii_and_a_tag_term_naming_nothing_is_refused_naming_it_as_typed_regression_folders_ignored_case_only_in_ascii_and_a_missing_tag_was_named_without_its_prefix()
 	{
 		TestMedia.Image(LibraryFolder, "Ébauches/Hu Tao/a.png", 1);
 		TestMedia.Image(LibraryFolder, "other/b.png", 2);
