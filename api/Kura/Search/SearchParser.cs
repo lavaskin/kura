@@ -1,0 +1,288 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using Kura.Data;
+using Kura.Http;
+using Kura.Models;
+using Kura.Tags;
+
+namespace Kura.Search;
+
+public static partial class SearchParser
+{
+	public static readonly IReadOnlyList<string> Keys = ["rating", "type", "width", "height", "size", "tagcount", "folder", "order"];
+
+	public static readonly IReadOnlyList<string> Statuses = ["inbox", "archived"];
+
+	private static readonly Dictionary<string, Rating> Ratings = new()
+	{
+		["g"] = Rating.General,
+		["general"] = Rating.General,
+		["s"] = Rating.Sensitive,
+		["sensitive"] = Rating.Sensitive,
+		["q"] = Rating.Questionable,
+		["questionable"] = Rating.Questionable,
+		["e"] = Rating.Explicit,
+		["explicit"] = Rating.Explicit,
+		["none"] = Rating.Unrated,
+		["unrated"] = Rating.Unrated,
+	};
+
+	private static readonly Dictionary<string, MediaType> Types = new()
+	{
+		["image"] = MediaType.Image,
+		["picture"] = MediaType.Image,
+		["animation"] = MediaType.Animation,
+		["video"] = MediaType.Video,
+	};
+
+	private static readonly Dictionary<string, ImageSort> Orders = new()
+	{
+		["added"] = ImageSort.Newest,
+		["added_asc"] = ImageSort.Oldest,
+		["modified"] = ImageSort.Modified,
+		["size"] = ImageSort.Size,
+		["resolution"] = ImageSort.Resolution,
+		["random"] = ImageSort.Random,
+		["tagcount"] = ImageSort.TagCount,
+	};
+
+	private static readonly Dictionary<string, (NumberField Field, string Examples)> Numbers = new()
+	{
+		["width"] = (NumberField.Width, "width:>2000, width:<=1080 or width:1000..2000"),
+		["height"] = (NumberField.Height, "height:>2000, height:<=1080 or height:1000..2000"),
+		["size"] = (NumberField.Size, "size:>5mb, size:<=500kb or size:1mb..2mb"),
+		["tagcount"] = (NumberField.TagCount, "tagcount:<3, tagcount:>=10 or tagcount:5..10"),
+	};
+
+	private static readonly Dictionary<string, int> SizeUnits = new()
+	{
+		[""] = 0,
+		["b"] = 0,
+		["k"] = 1,
+		["kb"] = 1,
+		["m"] = 2,
+		["mb"] = 2,
+		["g"] = 3,
+		["gb"] = 3,
+	};
+
+	public static SearchQuery Parse(string? text)
+	{
+		var terms = new List<SearchTerm>();
+		string? ordered = null;
+		ImageSort? order = null;
+		foreach (var (raw, unquoted) in Split(text ?? ""))
+		{
+			var mode = raw[0] switch
+			{
+				'-' => TermMode.Excluded,
+				'~' => TermMode.Either,
+				_ => TermMode.Required,
+			};
+			string content = mode == TermMode.Required ? unquoted : unquoted[1..];
+			if (content.Length > 0 && content[0] is '-' or '~' && mode != TermMode.Required)
+			{
+				throw Refused($"{raw} has more than one - or ~ before it.");
+			}
+
+			int colon = content.IndexOf(':');
+			string key = colon > 0 ? content[..colon].ToLowerInvariant() : "";
+			string value = colon > 0 ? content[(colon + 1)..] : "";
+			if (key == "order")
+			{
+				if (mode != TermMode.Required)
+				{
+					throw Refused($"{raw} can't have {raw[0]} before it, since a search has one order.");
+				}
+
+				if (ordered is not null)
+				{
+					throw Refused($"a search can only have one order, and this one has {ordered} and {raw}.");
+				}
+
+				order = Listed(raw, value, Orders, "an order", "The orders are added, added_asc, modified, size, resolution, random and tagcount", single: true)[0];
+				ordered = raw;
+				continue;
+			}
+
+			terms.Add(new SearchTerm(raw, mode, ConditionOf(raw, content, key, value)));
+		}
+
+		return new SearchQuery(terms, order);
+	}
+
+	private static Condition ConditionOf(string raw, string content, string key, string value)
+	{
+		if (key == "rating")
+		{
+			return new RatingCondition(Listed(
+				raw,
+				value,
+				Ratings,
+				"a rating",
+				"A rating is g, s, q or e, the word for one (general, sensitive, questionable or explicit), or none for unrated"));
+		}
+
+		if (key == "type")
+		{
+			return new MediaCondition(Listed(raw, value, Types, "a type", "A type is image, animation or video"));
+		}
+
+		if (key == "folder")
+		{
+			return Folder(raw, value);
+		}
+
+		if (Numbers.TryGetValue(key, out var number))
+		{
+			return Number(raw, value, number.Field, number.Examples);
+		}
+
+		string name = TagNames.Normalise(content);
+		if (name.Length == 0)
+		{
+			throw Refused($"{raw} has nothing to search for.");
+		}
+
+		return Statuses.Contains(name) ? new ArchivedCondition(name == "archived")
+			: name.Contains('*') ? new WildcardCondition(name)
+			: new TagCondition(name);
+	}
+
+	private static List<T> Listed<T>(string raw, string value, Dictionary<string, T> known, string what, string kinds, bool single = false)
+	{
+		string[] parts = single ? [value.Trim().ToLowerInvariant()] : value.ToLowerInvariant().Split(',', StringSplitOptions.TrimEntries);
+		var listed = new List<T>();
+		foreach (string part in parts)
+		{
+			if (!known.TryGetValue(part, out T? item))
+			{
+				string which = part.Length == 0 ? $"{raw} is missing {what}"
+					: parts.Length == 1 ? $"{raw} isn't {what}"
+					: $"{part} in {raw} isn't {what}";
+				throw Refused($"{which}. {kinds}.");
+			}
+
+			listed.Add(item);
+		}
+
+		return [.. listed.Distinct()];
+	}
+
+	private static NumberCondition Number(string raw, string value, NumberField field, string examples)
+	{
+		var bad = Refused($"{raw} isn't {(field == NumberField.Size ? "a size" : "a number")} kura can read. Give one like {examples}.");
+		string text = value.Trim().ToLowerInvariant();
+		decimal Amount(string amount) => (field == NumberField.Size ? Bytes(amount) : Whole(amount)) ?? throw bad;
+		try
+		{
+			int range = text.IndexOf("..", StringComparison.Ordinal);
+			if (range >= 0)
+			{
+				string low = text[..range];
+				string high = text[(range + 2)..];
+				if (low.Length == 0 && high.Length == 0)
+				{
+					throw bad;
+				}
+
+				long? min = low.Length == 0 ? null : (long)decimal.Ceiling(Amount(low));
+				long? max = high.Length == 0 ? null : (long)decimal.Floor(Amount(high));
+				return min > max ? throw Refused($"{raw} has its larger number first.") : new NumberCondition(field, min, max);
+			}
+
+			return text switch
+			{
+				_ when text.StartsWith(">=", StringComparison.Ordinal) => new(field, (long)decimal.Ceiling(Amount(text[2..])), null),
+				_ when text.StartsWith("<=", StringComparison.Ordinal) => new(field, null, (long)decimal.Floor(Amount(text[2..]))),
+				_ when text.StartsWith('>') => new(field, checked((long)decimal.Floor(Amount(text[1..])) + 1), null),
+				_ when text.StartsWith('<') => new(field, null, checked((long)decimal.Ceiling(Amount(text[1..])) - 1)),
+				_ => Exactly(field, Amount(text.StartsWith('=') ? text[1..] : text)),
+			};
+		}
+		catch (OverflowException)
+		{
+			throw bad;
+		}
+	}
+
+	private static NumberCondition Exactly(NumberField field, decimal amount) =>
+		new(field, (long)decimal.Ceiling(amount), (long)decimal.Floor(amount));
+
+	private static decimal? Whole(string amount) =>
+		WholeNumber().IsMatch(amount) && decimal.TryParse(amount, NumberStyles.None, CultureInfo.InvariantCulture, out decimal whole) ? whole : null;
+
+	private static decimal? Bytes(string amount)
+	{
+		var match = Size().Match(amount);
+		return match.Success && decimal.TryParse(match.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal number)
+			? number * (decimal)Math.Pow(1024, SizeUnits[match.Groups[2].Value])
+			: null;
+	}
+
+	private static FolderCondition Folder(string raw, string value)
+	{
+		string folder = value.Trim().Trim('/');
+		while (folder.StartsWith("./", StringComparison.Ordinal))
+		{
+			folder = folder[2..].TrimStart('/');
+		}
+
+		return folder is "" or "." ? throw Refused($"{raw} needs a folder, like folder:\"genshin/hu tao\".") : new FolderCondition(folder);
+	}
+
+	private static IEnumerable<(string Raw, string Unquoted)> Split(string text)
+	{
+		int i = 0;
+		while (i < text.Length)
+		{
+			if (char.IsWhiteSpace(text[i]))
+			{
+				i++;
+				continue;
+			}
+
+			int start = i;
+			var unquoted = new StringBuilder();
+			bool quoted = false;
+			for (; i < text.Length && (quoted || !char.IsWhiteSpace(text[i])); i++)
+			{
+				char c = text[i];
+				if (c == '"')
+				{
+					quoted = !quoted;
+				}
+				else if (quoted && c == '\\' && i + 1 < text.Length && text[i + 1] is '"' or '\\')
+				{
+					unquoted.Append(text[++i]);
+				}
+				else
+				{
+					unquoted.Append(c);
+				}
+			}
+
+			string raw = text[start..i];
+			if (quoted)
+			{
+				throw Refused($"the \" in {raw} isn't closed.");
+			}
+
+			if (unquoted.Length == 0)
+			{
+				throw Refused($"{raw} has nothing to search for.");
+			}
+
+			yield return (raw, unquoted.ToString());
+		}
+	}
+
+	internal static RefusedException Refused(string why) => RefusedException.BadRequest($"Couldn't search: {why}");
+
+	[GeneratedRegex(@"^\d+$")]
+	private static partial Regex WholeNumber();
+
+	[GeneratedRegex(@"^(\d+(?:\.\d+)?|\.\d+)(b|kb?|mb?|gb?)?$")]
+	private static partial Regex Size();
+}

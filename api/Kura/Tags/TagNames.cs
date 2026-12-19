@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Kura.Data;
 using Kura.Http;
+using Kura.Search;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Tags;
@@ -39,11 +40,15 @@ public sealed partial class TagNames(IReadOnlyDictionary<string, int> prefixes)
 	public string? WhyNot(string name) =>
 		name.Length == 0 ? "a tag needs a name."
 		: Unsearchable(name, "a tag's name") is { } why ? why
+		: SearchParser.Statuses.Contains(name) ? $"a tag's name can't be {name}, which searches use."
+		: SearchParser.Keys.FirstOrDefault(key => name.StartsWith($"{key}:", StringComparison.Ordinal)) is { } key
+			? $"a tag's name can't start with {key}:, which searches use."
 		: Parse(name).CategoryId is not null ? $"a tag's name can't start with {name[..(name.IndexOf(':') + 1)]}, which sets a tag's category."
 		: null;
 
 	private static string? WhyNotPrefixed(string name, string whose) =>
 		name.Contains(':') ? $"{whose} can't have a :, which comes after it when it's typed before a tag."
+		: SearchParser.Keys.Contains(name) ? $"{whose} can't be {name}, which searches use."
 		: Unsearchable(name, whose);
 
 	private static string? Unsearchable(string name, string whose) =>

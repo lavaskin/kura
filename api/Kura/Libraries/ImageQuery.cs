@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Linq.Expressions;
 using Kura.Data;
 using Kura.Models;
+using Kura.Search;
 
 namespace Kura.Libraries;
 
@@ -37,11 +38,14 @@ public sealed class ImageQuery
 		DateTime.SpecifyKind(i.DateAdded, DateTimeKind.Utc),
 		DateTime.SpecifyKind(i.Files.Where(f => !f.Missing).Max(f => (DateTime?)f.DateModified) ?? default, DateTimeKind.Utc),
 		Path.GetFileName(i.Files.Where(f => !f.Missing).OrderBy(f => f.FileId).Select(f => f.Path).First()),
-		i.Files.Count(f => !f.Missing));
+		i.Files.Count(f => !f.Missing),
+		i.Tags.Count());
 
 	private readonly MediaType[] _media;
 	private readonly bool? _archived;
 	private readonly int? _tag;
+	private readonly SearchQuery _search;
+	private readonly bool _safe;
 	private readonly SortKey _key;
 
 	public ImageQuery(ImageListRequest request)
@@ -49,8 +53,10 @@ public sealed class ImageQuery
 		_media = request.Media?.Distinct().ToArray() ?? [];
 		_archived = request.Archived;
 		_tag = request.Tag;
+		_search = SearchParser.Parse(request.Q);
+		_safe = request.Safe == true;
 		int seed = request.Seed ?? 0;
-		_key = (request.Sort ?? ImageSort.Newest) switch
+		_key = (_search.Order ?? request.Sort ?? ImageSort.Newest) switch
 		{
 			ImageSort.Oldest => new SortKey<int>(i => i.ImageId, descending: false, image => image.Id, key => checked((int)key)),
 			ImageSort.Modified => new SortKey<DateTime?>(
@@ -69,13 +75,14 @@ public sealed class ImageQuery
 				descending: false,
 				image => LibraryDb.Shuffle(image.Id, seed),
 				key => key),
+			ImageSort.TagCount => new SortKey<int>(i => i.Tags.Count(), descending: true, image => image.TagCount, key => checked((int)key)),
 			_ => new SortKey<int>(i => i.ImageId, descending: true, image => image.Id, key => checked((int)key)),
 		};
 	}
 
-	public IQueryable<Image> Shown(IQueryable<Image> images)
+	public async Task<IQueryable<Image>> ShownAsync(LibraryDb db, TimeProvider time, CancellationToken cancellation)
 	{
-		var shown = images.Where(i => i.Files.Any(f => !f.Missing));
+		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
 		if (_media.Length > 0)
 		{
 			var media = _media;
@@ -90,6 +97,11 @@ public sealed class ImageQuery
 		if (_tag is { } tag)
 		{
 			shown = shown.Where(i => i.Tags.Any(t => t.TagId == tag));
+		}
+
+		foreach (var matches in await new SearchFilter(db, time).PredicatesAsync(_search, _safe, cancellation))
+		{
+			shown = shown.Where(matches);
 		}
 
 		return shown;
@@ -130,12 +142,12 @@ public sealed class ImageQuery
 		public override IQueryable<Image> Past(IQueryable<Image> images, ImagePosition position, bool backwards)
 		{
 			var image = key.Parameters[0];
-			var value = Captured(fromPosition(position.Key));
+			var value = Predicates.Captured(fromPosition(position.Key));
 			var id = Expression.Property(image, nameof(Image.ImageId));
 			Func<Expression, Expression, BinaryExpression> beyond = descending != backwards ? Expression.LessThan : Expression.GreaterThan;
 			var past = Expression.OrElse(
 				beyond(key.Body, value),
-				Expression.AndAlso(Expression.Equal(key.Body, value), beyond(id, Captured(position.Id))));
+				Expression.AndAlso(Expression.Equal(key.Body, value), beyond(id, Predicates.Captured(position.Id))));
 			return images.Where(Expression.Lambda<Func<Image, bool>>(past, image));
 		}
 
@@ -153,10 +165,5 @@ public sealed class ImageQuery
 				return false;
 			}
 		}
-
-		private static MemberExpression Captured<T>(T value) =>
-			Expression.Property(Expression.Constant(new Box<T>(value)), nameof(Box<T>.Value));
 	}
-
-	private sealed record Box<T>(T Value);
 }
