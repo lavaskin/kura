@@ -8,15 +8,16 @@ import { CategoriesService } from '@app/services/categories.service';
 import { BrowseQuery } from '@app/shared/browse-query';
 import { RATING_LABELS, RATINGS } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideX } from '@ng-icons/lucide';
+import { lucideLink, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 
 @Component({
 	selector: 'kura-tag-editor',
-	imports: [DecimalPipe, NgIcon, TagField, TagLink, HlmButtonImports, HlmLabelImports, HlmToggleGroupImports],
-	providers: [provideIcons({ lucideX })],
+	imports: [DecimalPipe, NgIcon, TagField, TagLink, HlmButtonImports, HlmLabelImports, HlmToggleGroupImports, HlmTooltipImports],
+	providers: [provideIcons({ lucideLink, lucideX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './tag-editor.html',
