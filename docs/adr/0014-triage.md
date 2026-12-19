@@ -16,7 +16,7 @@ Triage is its own route rather than a child of the library's page like the viewe
 
 ## The number keys are read by the key pressed, so Shift rates whatever it types
 
-Presets are on 1 to 9 and ratings on Shift with 1 to 4 (0 for unrated), and a number key is read by which key it is (`code`, `Digit4`) rather than what it types (`key`): Shift+4 types `$` on a US keyboard, `4` on a French one, where the unshifted key types `'`. Reading `key` alone would make Shift+4 toggle preset 4 on one layout and do nothing on another. A number key that means nothing as pressed (Shift with 5 to 9) is taken as what it types, so `/` still adds a tag where the layout puts it on Shift+7. `src/app/pages/triage/triage-keys.ts` (`triageAction`)
+Presets are on 1 to 9 and ratings on Shift with 1 to 4 (0 for unrated), in the viewer as in triage, so a rating's key is the same on both and the plain numbers, pressed far more often while sorting, go to presets; in the viewer they do nothing. A number key is read by which key it is (`code`, `Digit4`) rather than what it types (`key`): Shift+4 types `$` on a US keyboard, `4` on a French one, where the unshifted key types `'`. Reading `key` alone would make Shift+4 toggle preset 4 on one layout and do nothing on another. A number key that means nothing as pressed (Shift with 5 to 9) is taken as what it types, so `/` still adds a tag where the layout puts it on Shift+7. `src/app/shared/keys.ts` (`numberKey`, `ratingKey`), `src/app/pages/triage/triage-keys.ts` (`triageAction`), `src/app/pages/image/image.page.ts`
 
 ## Keys pressed while the next image loads are dropped
 
