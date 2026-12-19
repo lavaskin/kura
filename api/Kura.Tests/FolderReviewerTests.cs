@@ -106,21 +106,24 @@ public sealed class FolderReviewerTests
 	[Fact]
 	public void Sibling_folders_whose_names_are_alike_are_both_reviewed_rather_than_failing_the_review()
 	{
-		var tags = Tags(Review([Series, Character], true, ["Genshin", "genshin", "genshin/hu tao", "genshin/hu_tao"]));
+		var review = Review([Series, Character], true, ["Genshin", "genshin", "genshin/hu tao", "genshin/hu_tao"]);
+		var tags = Tags(review);
 
-		Assert.Equal($"new {Series}:genshin", tags["Genshin"]);
+		Assert.Equal($"new {Series}:genshin", Described(review.Names.Single(n => n.Key == "genshin").Suggested));
+		Assert.Equal(tags["Genshin"], tags["genshin"]);
 		Assert.Equal(tags["genshin/hu tao"], tags["genshin/hu_tao"]);
 	}
 
 	[Fact]
-	public void A_repeated_name_at_a_nested_level_starts_as_different_in_each_and_is_qualified_with_its_parents_tag_and_any_other_as_the_same_everywhere()
+	public void A_repeated_name_at_a_nested_level_starts_as_different_in_each_and_is_qualified_with_its_parents_tag_and_any_other_as_the_same_everywhere_giving_nothing_until_decided()
 	{
 		string[] folders = ["blue archive", "blue archive/mari", "blue archive/_lewd", "evangelion", "evangelion/mari", "genshin", "genshin/hutao", "genshin/hutao/_lewd", "genshin/raiden", "genshin/raiden/_lewd", "hsr", "hsr/robin", "one piece", "one piece/robin"];
 
 		var review = Review([Series, Character], true, folders);
 		var names = review.Names.ToDictionary(n => n.Key);
 		var tags = Tags(review);
-		var same = Tags(Review([Series, Character], true, folders, new() { ["mari"] = new NameDecision(true, null) }));
+		var same = Tags(Review([Series, Character], true, folders, new() { ["mari"] = new NameDecision(true, Typed("mari")) }));
+		var toggled = Tags(Review([Series, Character], true, folders, new() { ["mari"] = new NameDecision(true, null) }));
 		var corrected = Tags(Review([Series, Character], true, folders, corrections: new() { ["hsr"] = Typed("honkai_star_rail") }));
 
 		Assert.Equal(["_lewd", "mari", "robin"], review.Names.Select(n => n.Key));
@@ -128,9 +131,12 @@ public sealed class FolderReviewerTests
 		Assert.True(names["_lewd"].Same);
 		Assert.Equal($"new {Character}:mari_(blue_archive)", tags["blue archive/mari"]);
 		Assert.Equal($"new {Character}:mari_(evangelion)", tags["evangelion/mari"]);
-		Assert.Equal($"new {General}:lewd", tags["genshin/hutao/_lewd"]);
-		Assert.Equal(FolderOrigin.Name, review.Folders.Single(f => f.Path == "blue archive/_lewd").Origin);
+		Assert.False(names["_lewd"].Decided);
+		Assert.Equal($"new {General}:lewd", Described(names["_lewd"].Suggested));
+		Assert.Equal("", tags["genshin/hutao/_lewd"]);
+		Assert.Equal(FolderOrigin.Undecided, review.Folders.Single(f => f.Path == "blue archive/_lewd").Origin);
 		Assert.Equal($"new {Character}:mari", same["evangelion/mari"]);
+		Assert.Equal("", toggled["evangelion/mari"]);
 		Assert.Equal($"new {Character}:robin_(honkai_star_rail)", corrected["hsr/robin"]);
 	}
 
@@ -145,14 +151,19 @@ public sealed class FolderReviewerTests
 	}
 
 	[Fact]
-	public void A_name_the_same_everywhere_suggests_its_tag_in_the_category_of_the_level_most_of_its_folders_are_at()
+	public void A_name_the_same_everywhere_suggests_its_tag_in_the_category_of_the_level_most_of_its_folders_are_at_and_the_folders_inside_it_wait_for_it_to_be_decided()
 	{
-		var review = Review([Series, Character], true, ["frieren", "frieren/fern", "frieren/frieren", "_lewd", "genshin", "genshin/_lewd", "genshin/hutao", "genshin/hutao/_lewd", "genshin/raiden", "genshin/raiden/_lewd"]);
-		var tags = Tags(review);
+		string[] folders = ["frieren", "frieren/fern", "frieren/frieren", "_lewd", "genshin", "genshin/_lewd", "genshin/hutao", "genshin/hutao/_lewd", "genshin/raiden", "genshin/raiden/_lewd"];
 
-		Assert.Equal($"new {Series}:frieren", tags["frieren"]);
-		Assert.Equal($"new {Character}:fern", tags["frieren/fern"]);
-		Assert.Equal($"new {General}:lewd", tags["genshin/_lewd"]);
+		var review = Review([Series, Character], true, folders);
+		var names = review.Names.ToDictionary(n => n.Key);
+		var tags = Tags(review);
+		var decided = Tags(Review([Series, Character], true, folders, new() { ["frieren"] = new NameDecision(true, Typed("frieren")) }));
+
+		Assert.Equal($"new {Series}:frieren", Described(names["frieren"].Suggested));
+		Assert.Equal($"new {General}:lewd", Described(names["_lewd"].Suggested));
+		Assert.Equal(("", ""), (tags["frieren"], tags["frieren/fern"]));
+		Assert.Equal(($"new {Series}:frieren", $"new {Character}:fern"), (decided["frieren"], decided["frieren/fern"]));
 	}
 
 	[Fact]
@@ -179,7 +190,7 @@ public sealed class FolderReviewerTests
 	}
 
 	[Fact]
-	public void Folders_inside_an_inbox_folder_suggest_nothing_even_with_a_repeated_name_until_the_name_is_decided()
+	public void Folders_inside_an_inbox_folder_or_one_whose_name_isnt_decided_suggest_nothing_even_with_a_repeated_name_until_the_name_is_decided()
 	{
 		string[] folders = ["_tosort", "_tosort/batch", "genshin", "genshin/_tosort", "genshin/_tosort/batch"];
 		var toSort = new NameDecision(true, new ChosenGives([], RatingSet.None, true));
@@ -188,9 +199,12 @@ public sealed class FolderReviewerTests
 		var undecided = Tags(Review([Series, Character], true, folders, new() { ["_tosort"] = toSort }));
 		var decided = Tags(Review([Series, Character], true, folders, new() { ["_tosort"] = toSort, ["batch"] = batch }));
 
+		var neither = Review([Series, Character], true, ["_tosort", "_tosort/8_30_26_batch", "genshin", "genshin/_tosort"]).Folders.ToDictionary(f => f.Path);
+
 		Assert.Equal("", undecided["_tosort/batch"]);
 		Assert.Equal("", undecided["genshin/_tosort/batch"]);
 		Assert.Equal($"new {General}:batch", decided["genshin/_tosort/batch"]);
+		Assert.Equal((FolderOrigin.InUndecided, 0), (neither["_tosort/8_30_26_batch"].Origin, neither["_tosort/8_30_26_batch"].Gives.Tags.Count));
 	}
 
 	[Fact]

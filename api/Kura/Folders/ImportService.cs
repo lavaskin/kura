@@ -20,7 +20,7 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 		return new ImportReviewResponse(
 			choices.Levels,
 			choices.Nested,
-			[.. review.Names.Select(n => new ImportNameResponse(n.Name, n.Folders, n.Same, n.Decided, Respond(n.Gives)))],
+			[.. review.Names.Select(n => new ImportNameResponse(n.Name, n.Folders, n.Same, n.Decided, Respond(n.Gives), Respond(n.Suggested)))],
 			[
 				.. review.Folders.Select(f => new ImportFolderResponse(
 					f.Path,

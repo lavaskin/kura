@@ -2,7 +2,7 @@
 	<h2 id="repeated-names-heading" class="text-sm font-semibold">Names in more than one folder</h2>
 	<p class="text-sm text-muted-foreground">
 		Say once what each of these means. The same everywhere gives every folder with the name the same tags, rating or
-		inbox; different in each lets each folder suggest its own.
+		inbox, once you've said what with the pencil; different in each lets each folder suggest its own.
 	</p>
 </div>
 <ul class="flex flex-col divide-y">
@@ -24,7 +24,11 @@
 				<button hlmToggleGroupItem type="button" value="different">Different in each</button>
 			</hlm-toggle-group>
 			@if (name.same) {
-				<kura-folder-summary class="flex-1" [libraryId]="libraryId()" [gives]="name.gives" />
+				@if (name.decided) {
+					<kura-folder-summary class="flex-1" [libraryId]="libraryId()" [gives]="name.gives" />
+				} @else {
+					<span class="flex-1 text-xs text-muted-foreground">Not decided yet: gives nothing</span>
+				}
 				<button
 					hlmBtn
 					variant="ghost"

@@ -11,6 +11,8 @@ const ORIGINS: Record<FolderOrigin, (folder: ImportFolder) => string> = {
 	name: (folder) => `As every folder named ${folder.name}`,
 	corrected: () => 'Corrected',
 	inInbox: () => 'In an inbox folder',
+	undecided: (folder) => `Not decided: what every folder named ${folder.name} gives`,
+	inUndecided: () => "In a folder whose name isn't decided",
 };
 
 function topOf(path: string): string {

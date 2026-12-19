@@ -32,7 +32,8 @@ public sealed class ImportPlan
 			inbox |= planned.Inbox && (link != LibraryFolders.Root || folder == LibraryFolders.Root);
 		}
 
-		return new ImageGives(tags, ratings, !inbox && tags.Count > 0);
+		bool meant = _folders.TryGetValue(folder, out var own) && (own.Tags.Count > 0 || own.Ratings != RatingSet.None);
+		return new ImageGives(tags, ratings, !inbox && meant && tags.Count > 0);
 	}
 
 	public ImageGives ForFiles(IEnumerable<string> filePaths)

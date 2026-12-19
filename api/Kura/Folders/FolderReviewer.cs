@@ -27,11 +27,16 @@ public enum FolderOrigin
 	Name,
 	Corrected,
 	InInbox,
+	Undecided,
+	InUndecided,
 }
 
-public sealed record ReviewedFolder(string Path, FolderGives Gives, FolderOrigin Origin);
+public sealed record ReviewedFolder(string Path, FolderGives Gives, FolderOrigin Origin)
+{
+	public FolderGives? Suggested { get; init; }
+}
 
-public sealed record RepeatedName(string Key, string Name, int Folders, bool Same, bool Decided, FolderGives Gives);
+public sealed record RepeatedName(string Key, string Name, int Folders, bool Same, bool Decided, FolderGives Gives, FolderGives Suggested);
 
 public sealed record Review(IReadOnlyList<RepeatedName> Names, IReadOnlyList<ReviewedFolder> Folders);
 
@@ -102,7 +107,7 @@ public sealed partial class FolderReviewer(int defaultCategory, Func<string, Pla
 		string parent = LibraryFolders.ParentOf(folder)!;
 		int depth = LibraryFolders.DepthOf(folder);
 		bool levelled = depth <= levels.Count
-			&& (depth == 1 || !choices.Nested || Gives(parent).Tags.Any(tag => tag.CategoryId == levels[depth - 2]));
+			&& (depth == 1 || !choices.Nested || Shape(parent).Tags.Any(tag => tag.CategoryId == levels[depth - 2]));
 		int category = levelled ? levels[depth - 1] : defaultCategory;
 		if (choices.Corrections.TryGetValue(folder, out var corrected))
 		{
@@ -111,14 +116,20 @@ public sealed partial class FolderReviewer(int defaultCategory, Func<string, Pla
 
 		var repeated = byKey.GetValueOrDefault(KeyOf(LibraryFolders.NameOf(folder)));
 		bool inInbox = LibraryFolders.Chain(parent).Skip(1).Any(above => Gives(above).Inbox);
-		if (repeated is { Same: true } && (repeated.Decided || !inInbox))
+		if (repeated is { Same: true })
 		{
-			return new ReviewedFolder(folder, repeated.Gives, FolderOrigin.Name);
+			return repeated.Decided ? new ReviewedFolder(folder, repeated.Gives, FolderOrigin.Name)
+				: new ReviewedFolder(folder, FolderGives.Nothing, inInbox ? FolderOrigin.InInbox : FolderOrigin.Undecided) { Suggested = repeated.Suggested };
 		}
 
 		if (inInbox)
 		{
 			return new ReviewedFolder(folder, FolderGives.Nothing, FolderOrigin.InInbox);
+		}
+
+		if (LibraryFolders.Chain(parent).Skip(1).Any(above => reviewed.GetValueOrDefault(above)?.Origin is FolderOrigin.Undecided or FolderOrigin.InUndecided))
+		{
+			return new ReviewedFolder(folder, FolderGives.Nothing, FolderOrigin.InUndecided);
 		}
 
 		if (parts is not null)
@@ -138,9 +149,11 @@ public sealed partial class FolderReviewer(int defaultCategory, Func<string, Pla
 
 		FolderGives Gives(string other) => reviewed.TryGetValue(other, out var done) ? done.Gives : FolderGives.Nothing;
 
+		FolderGives Shape(string other) => reviewed.TryGetValue(other, out var done) ? done.Suggested ?? done.Gives : FolderGives.Nothing;
+
 		string Qualifier()
 		{
-			var tags = Gives(parent).Tags;
+			var tags = Shape(parent).Tags;
 			var above = depth - 2 < levels.Count ? tags.FirstOrDefault(tag => tag.CategoryId == levels[depth - 2]) : null;
 			return (above ?? tags.FirstOrDefault())?.Name ?? Cleaned(LibraryFolders.NameOf(parent));
 		}
@@ -167,10 +180,10 @@ public sealed partial class FolderReviewer(int defaultCategory, Func<string, Pla
 					int category = usual <= levels.Count ? levels[usual - 1] : defaultCategory;
 					string name = LibraryFolders.NameOf(group.First());
 					var decided = choices.Names.GetValueOrDefault(group.Key);
-					var gives = decided?.Gives is { } chosen ? Resolved(chosen, category)
-						: TagFrom(name, category) is { } tag ? FolderGives.Nothing with { Tags = [tag] }
-						: FolderGives.Nothing;
-					return new RepeatedName(group.Key, name, group.Count(), decided?.Same ?? !different, decided is not null, gives);
+					bool same = decided?.Same ?? !different;
+					var suggested = TagFrom(name, category) is { } tag ? FolderGives.Nothing with { Tags = [tag] } : FolderGives.Nothing;
+					var gives = same && decided?.Gives is { } chosen ? Resolved(chosen, category) : FolderGives.Nothing;
+					return new RepeatedName(group.Key, name, group.Count(), same, decided is not null && (!same || decided.Gives is not null), gives, suggested);
 				})
 				.OrderBy(name => name.Key, StringComparer.Ordinal),
 		];
@@ -185,7 +198,7 @@ public sealed partial class FolderReviewer(int defaultCategory, Func<string, Pla
 	{
 		var categories = new Dictionary<string, int>(StringComparer.Ordinal);
 		var folders = review.Folders.Select(folder => folder with { Gives = OneEach(folder.Gives) }).ToList();
-		return new Review([.. review.Names.Select(name => name with { Gives = OneEach(name.Gives) })], folders);
+		return new Review([.. review.Names.Select(name => name with { Gives = OneEach(name.Gives), Suggested = OneEach(name.Suggested) })], folders);
 
 		FolderGives OneEach(FolderGives gives) => gives with
 		{

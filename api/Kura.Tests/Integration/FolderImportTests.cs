@@ -42,8 +42,9 @@ public sealed class FolderImportTests : LibraryFolderTest
 		Assert.Equal([("genshin", categories["series"])], folders["genshin"].Gives.Tags.Select(t => (t.Name, t.CategoryId)));
 		Assert.Equal(["mari_(blue_archive)"], folders["blue archive/mari"].Gives.Tags.Select(t => t.Name));
 		Assert.Equal(["hutao", "raiden"], folders["genshin/hutao_raiden"].Gives.Tags.Select(t => t.Name));
-		Assert.Equal(["lewd"], folders["genshin/hutao/_lewd"].Gives.Tags.Select(t => t.Name));
-		Assert.Equal(FolderOrigin.Name, folders["genshin/hutao/_lewd"].Origin);
+		Assert.Empty(folders["genshin/hutao/_lewd"].Gives.Tags);
+		Assert.Equal(FolderOrigin.Undecided, folders["genshin/hutao/_lewd"].Origin);
+		Assert.Equal(["lewd"], review.Names.Single(n => n.Name == "_lewd").Suggested.Tags.Select(t => t.Name));
 
 		var choices = new ImportRequest(
 			null,

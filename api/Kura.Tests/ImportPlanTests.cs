@@ -32,6 +32,15 @@ public sealed class ImportPlanTests
 	}
 
 	[Fact]
+	public void An_image_is_sorted_only_when_the_folder_its_directly_in_gives_it_something()
+	{
+		Assert.True(Plan.For("genshin/hutao").Sorted);
+		Assert.True(Plan.For("genshin/hutao/_lewd").Sorted);
+		Assert.False(Plan.For("genshin/hutao/unplanned").Sorted);
+		Assert.False(Plan.For("genshin/hutao/_lewd/unplanned").Sorted);
+	}
+
+	[Fact]
 	public void An_inbox_folder_keeps_the_folders_inside_it_in_the_inbox_but_the_librarys_own_folder_only_its_loose_files()
 	{
 		Assert.False(Plan.For("genshin/_tosort/batch").Sorted);

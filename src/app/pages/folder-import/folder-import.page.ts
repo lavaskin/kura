@@ -68,6 +68,7 @@ export class FolderImportPage {
 	protected readonly shownNames = computed(() =>
 		(this.review()?.names ?? []).map((name) => ({ ...name, same: this.names()?.get(name.name)?.same ?? name.same })),
 	);
+	protected readonly undecided = computed(() => this.shownNames().filter((name) => name.same && !name.decided).length);
 	protected readonly implication = computed(() => {
 		const levels = this.shownLevels();
 		if (!this.shownNested() || levels.length < 2) return null;
@@ -123,7 +124,7 @@ export class FolderImportPage {
 			title: `Every folder named ${name.name}`,
 			description: `The ${name.folders} folders named ${name.name}, and the folders inside them, give their images these tags and rating.`,
 			inboxHint: 'Their images, and those in the folders inside them, wait in the inbox to be sorted.',
-			gives: name.gives,
+			gives: name.decided ? name.gives : name.suggested,
 			ratingsOn,
 			corrected: (this.names()?.get(name.name)?.gives ?? null) !== null,
 			save: (gives) => {
