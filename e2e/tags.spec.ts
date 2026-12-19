@@ -86,7 +86,7 @@ test('Enter adds the tag typed, not a suggestion the mouse is over, even with th
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toHaveCount(0);
 });
 
-test('on the tags page, an implication gives images the tag it implies, renaming onto another tag merges them, deleting takes a tag off its images, and a new tag goes in the category chosen', async ({ page, kura }) => {
+test("on the tags page, the parent and child fields leave out what can't be added, an implication gives images the tag it implies, renaming onto another tag merges them, deleting takes a tag off its images, and a new tag goes in the category chosen", async ({ page, kura }) => {
 	const folder = await kura.folder('teyvat');
 	await kura.image(folder, 'first.png', 'maroon', '300x200');
 	await kura.image(folder, 'second.png', 'olive', '200x200');
@@ -109,6 +109,11 @@ test('on the tags page, an implication gives images the tag it implies, renaming
 	await page.getByRole('link', { name: 'Edit hu_tao' }).click();
 	await expect(page).toHaveTitle('hu_tao | kura');
 	await page.getByRole('combobox', { name: 'Add a parent' }).click();
+	await page.keyboard.type('hu');
+	await expect(page.getByRole('option', { name: /hutao/ })).toBeVisible();
+	await expect(page.getByRole('option', { name: /hu_tao/ })).toHaveCount(0);
+	await page.keyboard.press('Backspace');
+	await page.keyboard.press('Backspace');
 	await page.keyboard.type('series:genshin_impact');
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('region', { name: 'Parents' }).getByRole('link', { name: 'genshin_impact', exact: true })).toBeVisible();

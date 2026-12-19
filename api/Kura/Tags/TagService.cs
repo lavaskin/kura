@@ -38,28 +38,36 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		return new TagListResponse(await page.ToListAsync(cancellation), await matching.CountAsync(cancellation));
 	}
 
-	public async Task<IReadOnlyList<TagCompletionResponse>> AutocompleteAsync(string libraryId, string? typed, CancellationToken cancellation)
+	public async Task<IReadOnlyList<TagCompletionResponse>> AutocompleteAsync(
+		string libraryId,
+		TagCompletionRequest request,
+		CancellationToken cancellation)
 	{
-		if (TagNames.Normalise(typed).Length == 0)
+		if (TagNames.Normalise(request.Q).Length == 0)
 		{
 			return [];
 		}
 
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
-		string start = (await TagNames.OfLibraryAsync(db, cancellation)).Parse(typed).Name;
+		string start = (await TagNames.OfLibraryAsync(db, cancellation)).Parse(request.Q).Name;
 		if (start.Length == 0)
 		{
 			return [];
 		}
 
 		string word = $"_{start}";
-		var matches = db.Tags
-			.Where(t => t.Name.StartsWith(start) || t.Name.Contains(word))
+		IQueryable<Tag> tagsMatching = db.Tags.Where(t => t.Name.StartsWith(start) || t.Name.Contains(word));
+		IQueryable<TagAlias> aliasesMatching = db.TagAliases.Where(a => a.Name.StartsWith(start) || a.Name.Contains(word));
+		if (await LeftOutAsync(db, request, cancellation) is { } leftOut)
+		{
+			tagsMatching = tagsMatching.Where(t => !leftOut.Contains(t.TagId));
+			aliasesMatching = aliasesMatching.Where(a => !leftOut.Contains(a.TagId));
+		}
+
+		var matches = tagsMatching
 			.Select(t => new { Match = t.Name, t.TagId, Alias = (string?)null })
-			.Concat(db.TagAliases
-				.Where(a => a.Name.StartsWith(start) || a.Name.Contains(word))
-				.Select(a => new { Match = a.Name, a.TagId, Alias = (string?)a.Name }));
+			.Concat(aliasesMatching.Select(a => new { Match = a.Name, a.TagId, Alias = (string?)a.Name }));
 		var ranked = await matches
 			.OrderByDescending(m => m.Match == start)
 			.ThenByDescending(m => m.Match.StartsWith(start))
@@ -360,6 +368,28 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 				.OrderBy(t => t.Name))
 			.ToListAsync(cancellation);
 		return new TagDetailsResponse(tag, details.Description, [.. details.Aliases.Order(StringComparer.Ordinal)], parents, children);
+	}
+
+	private async Task<List<int>?> LeftOutAsync(LibraryDb db, TagCompletionRequest request, CancellationToken cancellation)
+	{
+		if (request.ParentOf is null && request.ChildOf is null)
+		{
+			return null;
+		}
+
+		var graph = await new LibraryTags(db, time).GraphAsync(cancellation);
+		var leftOut = new HashSet<int>();
+		if (request.ParentOf is int child)
+		{
+			leftOut.UnionWith(graph.CantBecomeParentsOf(child));
+		}
+
+		if (request.ChildOf is int parent)
+		{
+			leftOut.UnionWith(graph.CantBecomeChildrenOf(parent));
+		}
+
+		return [.. leftOut];
 	}
 
 	private static async Task<string> PathAsync(LibraryDb db, IReadOnlyList<int> loop, CancellationToken cancellation)

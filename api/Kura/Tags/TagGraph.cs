@@ -62,10 +62,23 @@ public sealed class TagGraph
 		return tags;
 	}
 
+	public HashSet<int> CantBecomeParentsOf(int tag)
+	{
+		var tags = AndImplying(tag);
+		tags.UnionWith(Edges(_parents, tag));
+		return tags;
+	}
+
+	public HashSet<int> CantBecomeChildrenOf(int tag)
+	{
+		var tags = ImpliedBy([tag]);
+		tags.Add(tag);
+		tags.UnionWith(Edges(_children, tag));
+		return tags;
+	}
+
 	public IReadOnlyList<int>? LoopIfAdded(Implication implication) =>
-		implication.Tag == implication.Implies
-			? [implication.Tag, implication.Tag]
-			: PathBetween(implication.Implies, implication.Tag) is { } back ? [implication.Tag, .. back] : null;
+		PathBetween(implication.Implies, implication.Tag) is { } back ? [implication.Tag, .. back] : null;
 
 	public Merging Merge(int from, int into)
 	{

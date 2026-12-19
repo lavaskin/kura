@@ -113,7 +113,13 @@
 					}
 					<div class="flex flex-col gap-2">
 						<label hlmLabel class="sr-only" for="tag-parent">Add a parent</label>
-						<kura-tag-field inputId="tag-parent" placeholder="Add a parent…" [libraryId]="library.id" (added)="addParent($event)" />
+						<kura-tag-field
+							inputId="tag-parent"
+							placeholder="Add a parent…"
+							[libraryId]="library.id"
+							[parentOf]="details.tag.id"
+							(added)="addParent($event)"
+						/>
 						@if (parentError()) {
 							<p class="text-sm text-destructive">{{ parentError() }}</p>
 						}
@@ -139,7 +145,13 @@
 					}
 					<div class="flex flex-col gap-2">
 						<label hlmLabel class="sr-only" for="tag-child">Add a child</label>
-						<kura-tag-field inputId="tag-child" placeholder="Add a child…" [libraryId]="library.id" (added)="addChild($event)" />
+						<kura-tag-field
+							inputId="tag-child"
+							placeholder="Add a child…"
+							[libraryId]="library.id"
+							[childOf]="details.tag.id"
+							(added)="addChild($event)"
+						/>
 						@if (childError()) {
 							<p class="text-sm text-destructive">{{ childError() }}</p>
 						}

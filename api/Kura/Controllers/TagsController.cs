@@ -20,8 +20,11 @@ public sealed class TagsController(TagService tags) : ControllerBase
 	}
 
 	[HttpGet("autocomplete")]
-	public Task<IReadOnlyList<TagCompletionResponse>> Autocomplete(string libraryId, string? q, CancellationToken cancellation) =>
-		tags.AutocompleteAsync(libraryId, q, cancellation);
+	public Task<IReadOnlyList<TagCompletionResponse>> Autocomplete(
+		string libraryId,
+		[FromQuery] TagCompletionRequest request,
+		CancellationToken cancellation) =>
+		tags.AutocompleteAsync(libraryId, request, cancellation);
 
 	[HttpGet("find")]
 	public Task<TagResponse> Find(string libraryId, string? name, CancellationToken cancellation) =>

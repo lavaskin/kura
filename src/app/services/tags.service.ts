@@ -12,6 +12,11 @@ export interface TagListRequest {
 	limit?: number;
 }
 
+export interface TagCompletionLinking {
+	parentOf?: number;
+	childOf?: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TagsService {
 	private readonly http = inject(HttpClient);
@@ -29,10 +34,11 @@ export class TagsService {
 		return firstValueFrom(this.http.post<Tag>(`${libraryUrl(libraryId)}/tags`, { name, categoryId }));
 	}
 
-	autocomplete(libraryId: string, typed: string): Promise<TagCompletion[]> {
-		return firstValueFrom(
-			this.http.get<TagCompletion[]>(`${libraryUrl(libraryId)}/tags/autocomplete`, { params: { q: typed } }),
-		);
+	autocomplete(libraryId: string, typed: string, linking: TagCompletionLinking = {}): Promise<TagCompletion[]> {
+		let params = new HttpParams().set('q', typed);
+		if (linking.parentOf !== undefined) params = params.set('parentOf', linking.parentOf);
+		if (linking.childOf !== undefined) params = params.set('childOf', linking.childOf);
+		return firstValueFrom(this.http.get<TagCompletion[]>(`${libraryUrl(libraryId)}/tags/autocomplete`, { params }));
 	}
 
 	find(libraryId: string, name: string): Promise<Tag> {

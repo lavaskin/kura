@@ -31,6 +31,8 @@ export class TagField {
 	readonly libraryId = input.required<string>();
 	readonly inputId = input.required<string>();
 	readonly placeholder = input('Add a tag…');
+	readonly parentOf = input<number>();
+	readonly childOf = input<number>();
 	readonly added = output<string>();
 	readonly removeLast = output<void>();
 	readonly undo = output<void>();
@@ -44,7 +46,9 @@ export class TagField {
 	protected readonly text = signal('');
 	private readonly completer = injectTagCompletions(() => {
 		const typed = this.text().trim();
-		return typed ? { libraryId: this.libraryId(), typed, wordStart: 0 } : null;
+		return typed
+			? { libraryId: this.libraryId(), typed, wordStart: 0, parentOf: this.parentOf(), childOf: this.childOf() }
+			: null;
 	});
 	protected readonly completions = this.completer.tags;
 	protected readonly loading = this.completer.loading;
