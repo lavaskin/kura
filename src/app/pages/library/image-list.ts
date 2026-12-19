@@ -29,6 +29,9 @@ export class ImageList {
 	});
 	private readonly unavailable = computed(() => this.library()?.state === 'unavailable');
 	private readonly newestImageId = computed(() => this.library()?.newestImageId ?? 0);
+	private readonly imported = computed(() => ({ id: this.library()?.id, at: this.library()?.importedAt ?? null }), {
+		equal: (a, b) => a.id === b.id && a.at === b.at,
+	});
 
 	readonly images = signal<LibraryImage[]>([]);
 	readonly loaded = signal(false);
@@ -69,6 +72,14 @@ export class ImageList {
 				if (id !== this.shown?.id || query !== this.shown.query || unavailable !== (this.error() !== null)) {
 					void this.reload();
 				}
+			});
+		});
+		let seenImported: { id: string | undefined; at: string | null } | undefined;
+		effect(() => {
+			const imported = this.imported();
+			untracked(() => {
+				if (seenImported !== undefined && seenImported.id === imported.id && seenImported.at !== imported.at && this.loaded()) void this.reload();
+				seenImported = imported;
 			});
 		});
 		effect(() => {

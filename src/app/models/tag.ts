@@ -1,4 +1,4 @@
-export type TagSource = 'hand' | 'folderRule' | 'suggestion';
+export type TagSource = 'hand' | 'folder' | 'suggestion';
 export type TagSort = 'count' | 'name';
 
 export interface Tag {

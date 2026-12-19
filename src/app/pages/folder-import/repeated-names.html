@@ -1,0 +1,43 @@
+<div class="flex flex-col gap-1">
+	<h2 id="repeated-names-heading" class="text-sm font-semibold">Names in more than one folder</h2>
+	<p class="text-sm text-muted-foreground">
+		Say once what each of these means. The same everywhere gives every folder with the name the same tags, rating or
+		inbox; different in each lets each folder suggest its own.
+	</p>
+</div>
+<ul class="flex flex-col divide-y">
+	@for (name of names(); track name.name) {
+		<li class="flex items-center gap-4 py-2 text-sm">
+			<span class="w-48 shrink-0 truncate" [title]="name.name">{{ name.name }}</span>
+			<span class="w-24 shrink-0 text-muted-foreground">{{ name.folders | count: 'folder' }}</span>
+			<hlm-toggle-group
+				type="single"
+				variant="outline"
+				size="sm"
+				[attr.aria-label]="'What ' + name.name + ' means'"
+				[disabled]="disabled()"
+				[value]="name.same ? 'same' : 'different'"
+				(valueChange)="choose(name, $event)"
+			>
+				<button hlmToggleGroupItem type="button" value="same">Same everywhere</button>
+				<button hlmToggleGroupItem type="button" value="different">Different in each</button>
+			</hlm-toggle-group>
+			@if (name.same) {
+				<kura-folder-summary class="flex-1" [libraryId]="libraryId()" [gives]="name.gives" />
+				<button
+					hlmBtn
+					variant="ghost"
+					size="icon-sm"
+					type="button"
+					[attr.aria-label]="'Correct every folder named ' + name.name"
+					[disabled]="disabled()"
+					(click)="edit.emit(name)"
+				>
+					<ng-icon name="lucidePencil" aria-hidden="true" />
+				</button>
+			} @else {
+				<span class="flex-1 text-xs text-muted-foreground">Each folder suggests its own</span>
+			}
+		</li>
+	}
+</ul>

@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpStatusCode, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { ChosenFolder, Indexing, Library, LibraryChange, SnapshotList } from '@app/models/library';
+import { ChosenFolder, Importing, Indexing, Library, LibraryChange, SnapshotList } from '@app/models/library';
 import { API } from '@app/shared/api';
 import { firstValueFrom, map, Observable } from 'rxjs';
 
@@ -24,6 +24,15 @@ export class LibrariesService {
 			done: busy.reduce((total, indexing) => total + indexing.done, 0),
 			found: busy.reduce((total, indexing) => total + indexing.found, 0),
 			paused: busy.some((indexing) => indexing.paused),
+		};
+	});
+
+	readonly importing = computed<Importing | null>(() => {
+		const busy = (this.libraries.hasValue() ? this.libraries.value() : []).flatMap((library) => library.importing ?? []);
+		if (busy.length === 0) return null;
+		return {
+			done: busy.reduce((total, importing) => total + importing.done, 0),
+			images: busy.reduce((total, importing) => total + importing.images, 0),
 		};
 	});
 
