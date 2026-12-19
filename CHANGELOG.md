@@ -14,10 +14,15 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Make a tag from the tags page, in the category it belongs in, before tagging anything with it (#6).
 - Each library has tag categories of its own, starting with Danbooru's five: add, rename, recolour and reorder them, give them prefixes, choose the default and delete them, moving their tags, from the library's settings (#39).
 - Turn a library's ratings off from its settings, for images where general to explicit means nothing; its images keep the ratings they had for when they're turned back on (#39).
+- Installing kura as an app from the browser gives it kura's name and mark, in a window the colour of its pages (#36).
 
 ### Changed
 
 - The viewer fits the image again with `F` rather than `0`, which now makes an image unrated (#6).
+
+### Fixed
+
+- A new release's icon shows straight away, rather than the browser keeping the last one's (#36).
 
 ## [0.2.0] - 2026-12-18
 
