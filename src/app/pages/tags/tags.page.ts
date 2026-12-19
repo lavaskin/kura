@@ -158,11 +158,6 @@ export class TagsPage {
 		this.change({ sort });
 	}
 
-	protected categoryName(tag: Tag): string {
-		const category = this.categories().byId().get(tag.categoryId);
-		return category ? categoryLabel(category.name) : '';
-	}
-
 	private change(change: Partial<TagQuery>): void {
 		const query = { ...this.query(), ...change };
 		void this.router.navigate([], {

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 import { CategoryColour } from '@app/models/category';
-import { CATEGORY_COLOURS, COLOUR_LABELS, COLOUR_SWATCHES } from '@app/shared/tags';
+import { COLOUR_LABELS, COLOUR_SWATCHES, TAG_COLOURS } from '@app/shared/tags';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 
 @Component({
@@ -29,7 +29,7 @@ export class ColourPicker {
 	readonly colour = model.required<CategoryColour>();
 	readonly label = input.required<string>();
 
-	protected readonly choices = CATEGORY_COLOURS;
+	protected readonly choices = TAG_COLOURS;
 	protected readonly labels = COLOUR_LABELS;
 	protected readonly swatches = COLOUR_SWATCHES;
 

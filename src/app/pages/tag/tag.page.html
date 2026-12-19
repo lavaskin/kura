@@ -8,9 +8,9 @@
 			@if (current(); as details) {
 				<div class="flex w-full items-end justify-between gap-4">
 					<div class="flex min-w-0 flex-col gap-1">
-						<h1 class="text-title font-semibold break-all" [class]="colour()">{{ details.tag.name }}</h1>
+						<h1 class="text-title font-semibold break-all" [class]="categories().colour(details.tag.categoryId)">{{ details.tag.name }}</h1>
 						<p class="text-sm text-muted-foreground">
-							{{ categoryName() }} · {{ details.tag.count | count: 'image' }}
+							{{ categories().label(details.tag.categoryId) }} · {{ details.tag.count | count: 'image' }}
 						</p>
 					</div>
 					<button hlmBtn class="shrink-0" variant="destructive" size="sm" type="button" (click)="delete()">

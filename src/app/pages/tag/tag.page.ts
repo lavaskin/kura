@@ -28,7 +28,6 @@ import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
-import { categoryLabel, COLOUR_TEXT } from '@app/shared/tags';
 import { pageTitle } from '@app/shared/title-strategy';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft, lucideImages, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
@@ -122,18 +121,6 @@ export class TagPage {
 	protected readonly childError = signal<string | null>(null);
 
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
-	protected readonly category = computed(() => {
-		const details = this.current();
-		return details ? this.categories().byId().get(details.tag.categoryId) : undefined;
-	});
-	protected readonly categoryName = computed(() => {
-		const category = this.category();
-		return category ? categoryLabel(category.name) : '';
-	});
-	protected readonly colour = computed(() => {
-		const category = this.category();
-		return category ? COLOUR_TEXT[category.colour] : '';
-	});
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 	protected readonly previewSize = PREVIEW;
 	protected readonly previewPlaceholders = Array.from({ length: 8 }, (_, i) => i);

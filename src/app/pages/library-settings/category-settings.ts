@@ -3,7 +3,7 @@ import { LoadError } from '@app/components/load-error/load-error';
 import { CategoryColour } from '@app/models/category';
 import { CategoriesService } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
-import { CATEGORY_COLOURS } from '@app/shared/tags';
+import { TAG_COLOURS } from '@app/shared/tags';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -27,7 +27,7 @@ export class CategorySettings {
 	protected readonly name = signal('');
 	protected readonly colour = linkedSignal<CategoryColour>(() => {
 		const used = new Set(this.categories().list().map((category) => category.colour));
-		return CATEGORY_COLOURS.find((colour) => !used.has(colour)) ?? CATEGORY_COLOURS[0];
+		return TAG_COLOURS.find((colour) => !used.has(colour)) ?? TAG_COLOURS[0];
 	});
 	protected readonly error = signal<string | null>(null);
 	protected readonly adding = signal(false);

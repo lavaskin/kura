@@ -5,7 +5,7 @@ import { TagLink } from '@app/components/tag-link/tag-link';
 import { Rating } from '@app/models/library-image';
 import { ImageTag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
-import { categoryLabel, RATING_LABELS, RATINGS } from '@app/shared/tags';
+import { RATING_LABELS, RATINGS } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -39,15 +39,14 @@ export class TagEditor {
 	protected readonly choices = RATINGS;
 	protected readonly ratingLabels = RATING_LABELS;
 	protected readonly groups = computed(() => {
-		const categories = this.categories.of(this.libraryId()).byId();
+		const categories = this.categories.of(this.libraryId());
 		const groups: { categoryId: number; label: string; tags: ImageTag[] }[] = [];
 		for (const tag of this.tags()) {
 			const last = groups.at(-1);
 			if (last?.categoryId === tag.categoryId) {
 				last.tags.push(tag);
 			} else {
-				const category = categories.get(tag.categoryId);
-				groups.push({ categoryId: tag.categoryId, label: category ? categoryLabel(category.name) : '', tags: [tag] });
+				groups.push({ categoryId: tag.categoryId, label: categories.label(tag.categoryId), tags: [tag] });
 			}
 		}
 		return groups;

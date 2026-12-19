@@ -4,6 +4,7 @@ import { Category, CategoryChange, CategoryColour } from '@app/models/category';
 import { LibraryState } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
 import { libraryUrl } from '@app/shared/api';
+import { categoryLabel, COLOUR_TEXT } from '@app/shared/tags';
 import { firstValueFrom, Observable } from 'rxjs';
 
 export class LibraryCategories {
@@ -19,6 +20,16 @@ export class LibraryCategories {
 		private readonly http: HttpClient,
 		private readonly url: string,
 	) {}
+
+	colour(categoryId: number): string {
+		const category = this.byId().get(categoryId);
+		return category ? COLOUR_TEXT[category.colour] : '';
+	}
+
+	label(categoryId: number): string {
+		const category = this.byId().get(categoryId);
+		return category ? categoryLabel(category.name) : '';
+	}
 
 	async reload(): Promise<void> {
 		try {

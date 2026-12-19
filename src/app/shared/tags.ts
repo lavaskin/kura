@@ -1,7 +1,7 @@
 import { CategoryColour } from '@app/models/category';
 import { Rating } from '@app/models/library-image';
 
-export const CATEGORY_COLOURS = [
+export const TAG_COLOURS = [
 	'orange',
 	'yellow',
 	'lime',

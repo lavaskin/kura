@@ -15,7 +15,7 @@ import {
 import { TagCompletion } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { TagsService } from '@app/services/tags.service';
-import { categoryWords, COLOUR_TEXT } from '@app/shared/tags';
+import { categoryWords } from '@app/shared/tags';
 import { BrnAutocomplete } from '@spartan-ng/brain/autocomplete';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
@@ -41,7 +41,7 @@ export class TagField {
 	private readonly categoriesService = inject(CategoriesService);
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	private readonly autocomplete = viewChild(BrnAutocomplete);
-	private readonly categories = computed(() => this.categoriesService.of(this.libraryId()));
+	protected readonly categories = computed(() => this.categoriesService.of(this.libraryId()));
 
 	protected readonly text = signal('');
 	protected readonly completions = signal<TagCompletion[]>([]);
@@ -87,11 +87,6 @@ export class TagField {
 
 	focus(): void {
 		this.host.querySelector('input')?.focus();
-	}
-
-	protected colourOf(completion: TagCompletion): string {
-		const category = this.categories().byId().get(completion.categoryId);
-		return category ? COLOUR_TEXT[category.colour] : '';
 	}
 
 	protected pick(completion: TagCompletion | null | undefined): void {

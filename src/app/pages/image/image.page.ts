@@ -81,7 +81,7 @@ export class ImagePage {
 	readonly imageId = input.required<number, unknown>({ transform: numberAttribute });
 
 	private readonly service = inject(ImagesService);
-	private readonly libraries = inject(LibrariesService).libraries;
+	private readonly library = inject(LibrariesService).open;
 	private readonly list = inject(ImageList);
 	private readonly router = inject(Router);
 	private readonly location = inject(Location);
@@ -104,9 +104,7 @@ export class ImagePage {
 		return `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
 	});
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
-	protected readonly ratings = computed(
-		() => this.libraries.hasValue() && this.libraries.value().find((library) => library.id === this.id())?.ratings === true,
-	);
+	protected readonly ratings = computed(() => this.library()?.ratings === true);
 
 	private readonly injector = inject(Injector);
 	private generation = 0;

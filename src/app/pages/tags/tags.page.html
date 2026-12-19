@@ -68,7 +68,7 @@
 				@for (tag of tags(); track tag.id) {
 					<li class="flex items-center gap-4 px-4 py-2 text-sm">
 						<kura-tag-link class="flex-1" [libraryId]="library.id" [tag]="tag" />
-						<span class="w-32 shrink-0 truncate text-muted-foreground">{{ categoryName(tag) }}</span>
+						<span class="w-32 shrink-0 truncate text-muted-foreground">{{ categories().label(tag.categoryId) }}</span>
 						<span class="w-28 shrink-0 text-right text-muted-foreground">{{ tag.count | count: 'image' }}</span>
 					</li>
 				}
