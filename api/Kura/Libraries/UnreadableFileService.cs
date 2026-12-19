@@ -51,18 +51,22 @@ public sealed class UnreadableFileService(LibraryService libraries, LibraryTrash
 		var files = await Unreadable(db)
 			.Where(f => ids.Contains(f.FileId))
 			.OrderBy(f => f.Path)
+			.Select(f => new { f.FileId, f.Path })
 			.ToListAsync(cancellation);
 
 		var problems = new List<TrashProblem>();
+		var trashed = new List<int>();
 		foreach (var file in files)
 		{
 			if (trash.TrySend(library, file.Path, problems))
 			{
-				db.Files.Remove(file);
+				trashed.Add(file.FileId);
 			}
 		}
 
-		await db.SaveChangesAsync(CancellationToken.None);
+		await Unreadable(db)
+			.Where(f => trashed.Contains(f.FileId))
+			.ExecuteDeleteAsync(CancellationToken.None);
 		await library.RefreshAsync(db, CancellationToken.None);
 		if (problems.Count > 0)
 		{

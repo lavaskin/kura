@@ -11,7 +11,7 @@ public sealed class TestClock(DateTimeOffset start) : TimeProvider
 		start.ToUniversalTime() + System.GetElapsedTime(_startedAt) + TimeSpan.FromTicks(Interlocked.Read(ref _skippedTicks));
 
 	public override long GetTimestamp() =>
-		System.GetTimestamp() + Interlocked.Read(ref _skippedTicks) * TimestampFrequency / TimeSpan.TicksPerSecond;
+		System.GetTimestamp() + (long)((Int128)Interlocked.Read(ref _skippedTicks) * TimestampFrequency / TimeSpan.TicksPerSecond);
 
 	public void Skip(TimeSpan by) => Interlocked.Add(ref _skippedTicks, by.Ticks);
 }

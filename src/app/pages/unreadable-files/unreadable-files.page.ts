@@ -96,6 +96,11 @@ export class UnreadableFilesPage {
 			if (seen?.id === changes.id && seen.version !== changes.version) untracked(() => this.files.reload());
 			seen = changes;
 		});
+		effect(() => {
+			const listed = new Set(this.list().map((file) => file.id));
+			const gone = [...untracked(this.selection.ids)].filter((id) => !listed.has(id));
+			if (gone.length > 0) untracked(() => this.selection.remove(gone));
+		});
 	}
 
 	protected selectAll(checked: boolean): void {
@@ -137,10 +142,10 @@ export class UnreadableFilesPage {
 		this.acting.set(true);
 		try {
 			await action(id, ids);
+			this.selection.clear();
 		} catch (error) {
 			this.actionError.set(apiErrorMessage(error));
 		} finally {
-			this.selection.clear();
 			this.acting.set(false);
 			this.files.reload();
 		}
