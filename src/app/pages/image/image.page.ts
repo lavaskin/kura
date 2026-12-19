@@ -26,7 +26,7 @@ import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { onShortcut } from '@app/shared/shortcuts';
-import { RATING_KEYS } from '@app/shared/tags';
+import { ratingKey } from '@app/shared/keys';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
 	lucideArchive,
@@ -113,7 +113,13 @@ export class ImagePage {
 				void this.undo();
 				return true;
 			}
-			return event.ctrlKey || event.metaKey || event.altKey ? false : this.shortcut(event.key);
+			if (event.ctrlKey || event.metaKey || event.altKey) return false;
+			const rating = ratingKey(event);
+			if (rating) {
+				if (this.ratings()) void this.rate(rating, true);
+				return true;
+			}
+			return this.shortcut(event.key);
 		});
 	}
 
@@ -310,10 +316,6 @@ export class ImagePage {
 				void this.delete();
 				return true;
 			default:
-				if (key in RATING_KEYS && this.ratings()) {
-					void this.rate(RATING_KEYS[key], true);
-					return true;
-				}
 				return false;
 		}
 	}

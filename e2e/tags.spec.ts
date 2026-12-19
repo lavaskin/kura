@@ -1,6 +1,6 @@
 import { addLibrary, expect, imageIds, test } from './fixtures';
 
-test('tagging an image in the viewer: a new tag in a category, one completed as typed, a rating from the keys, and undoing', async ({ page, kura }) => {
+test('tagging an image in the viewer: a new tag in a category, one completed as typed, a rating from Shift and its number key (a number alone rates nothing), and undoing', async ({ page, kura }) => {
 	const folder = await kura.folder('genshin');
 	await kura.image(folder, 'hu-tao.png', 'maroon', '300x200');
 	await kura.image(folder, 'raiden.png', 'purple', '200x200');
@@ -24,7 +24,8 @@ test('tagging an image in the viewer: a new tag in a category, one completed as 
 	await page.keyboard.press('Escape');
 	await expect(field).not.toBeFocused();
 	await page.keyboard.press('1');
-	await page.keyboard.press('4');
+	await page.keyboard.press('Shift+Digit1');
+	await page.keyboard.press('Shift+Digit4');
 	await expect(viewer.getByRole('button', { name: 'Explicit', pressed: true })).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(viewer.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
@@ -32,7 +33,7 @@ test('tagging an image in the viewer: a new tag in a category, one completed as 
 	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toHaveCount(0);
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
-	await page.keyboard.press('2');
+	await page.keyboard.press('Shift+Digit2');
 	await expect(viewer.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
 
 	await page.reload();

@@ -1,9 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-
-export interface KeyHint {
-	keys: string;
-	does: string;
-}
+import { KeyHint } from '@app/shared/keys';
 
 @Component({
 	selector: 'kura-key-list',

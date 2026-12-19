@@ -31,6 +31,7 @@ import { ImagesService } from '@app/services/images.service';
 import { PresetsService } from '@app/services/presets.service';
 import { browseQueryFrom, browseQueryKey } from '@app/shared/browse-query';
 import { CountPipe } from '@app/shared/count-pipe';
+import { keysWith } from '@app/shared/keys';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { SafeMode } from '@app/shared/safe-mode';
 import { onShortcut } from '@app/shared/shortcuts';
@@ -46,7 +47,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { PresetsBar } from './presets-bar';
 import { injectPresetsDialog } from './presets-dialog';
-import { RATING_HINT, TRIAGE_KEYS, triageAction } from './triage-keys';
+import { TRIAGE_KEYS, triageAction } from './triage-keys';
 
 const TRIAGE_SEARCH = 'inbox order:added_asc';
 
@@ -113,7 +114,7 @@ export class TriagePage {
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
 	protected readonly ready = computed(() => this.library() !== undefined);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
-	protected readonly keys = computed(() => TRIAGE_KEYS.filter((hint) => hint !== RATING_HINT || this.ratings()));
+	protected readonly keys = computed(() => keysWith(TRIAGE_KEYS, this.ratings()));
 	protected readonly query = computed(
 		() => {
 			const query = browseQueryFrom(this.queryParams(), this.safeMode.appliesTo(this.library()));
