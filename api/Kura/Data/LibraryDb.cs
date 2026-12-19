@@ -25,6 +25,12 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public DbSet<ImageTag> ImageTags => Set<ImageTag>();
 
+	public DbSet<Category> Categories => Set<Category>();
+
+	public DbSet<CategoryPrefix> CategoryPrefixes => Set<CategoryPrefix>();
+
+	public DbSet<LibrarySettings> Settings => Set<LibrarySettings>();
+
 	public static LibraryDb Open(string databasePath) => new(new DbContextOptionsBuilder<LibraryDb>()
 		.UseSqlite(ConnectionString(databasePath))
 		.AddInterceptors(Functions)

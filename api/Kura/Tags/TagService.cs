@@ -27,7 +27,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 
 		if (request.Category is { Length: > 0 } categories)
 		{
-			matching = matching.Where(t => categories.Contains(t.Category));
+			matching = matching.Where(t => categories.Contains(t.CategoryId));
 		}
 
 		int skip = Math.Max(0, request.Offset ?? 0);
@@ -40,14 +40,19 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 
 	public async Task<IReadOnlyList<TagCompletionResponse>> AutocompleteAsync(string libraryId, string? typed, CancellationToken cancellation)
 	{
-		string start = TagNames.Parse(typed).Name;
-		if (start.Length == 0)
+		if (TagNames.Normalise(typed).Length == 0)
 		{
 			return [];
 		}
 
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
+		string start = (await TagNames.OfLibraryAsync(db, cancellation)).Parse(typed).Name;
+		if (start.Length == 0)
+		{
+			return [];
+		}
+
 		string word = $"_{start}";
 		var matches = db.Tags
 			.Where(t => t.Name.StartsWith(start) || t.Name.Contains(word))
@@ -66,7 +71,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		var chosen = ranked.DistinctBy(m => m.TagId).Take(Completions).ToList();
 		var ids = chosen.Select(m => m.TagId).ToList();
 		var tags = await new LibraryTags(db, time).Responses(db.Tags.Where(t => ids.Contains(t.TagId))).ToDictionaryAsync(t => t.Id, cancellation);
-		return [.. chosen.Select(m => new TagCompletionResponse(m.TagId, tags[m.TagId].Name, tags[m.TagId].Category, tags[m.TagId].Count, m.Alias))];
+		return [.. chosen.Select(m => new TagCompletionResponse(m.TagId, tags[m.TagId].Name, tags[m.TagId].CategoryId, tags[m.TagId].Count, m.Alias))];
 	}
 
 	public async Task<TagResponse> FindAsync(string libraryId, string? name, CancellationToken cancellation)
@@ -81,22 +86,25 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 	public async Task<TagResponse> CreateAsync(string libraryId, CreateTagRequest request, CancellationToken cancellation)
 	{
 		const string Refusal = "Couldn't make the tag";
-		var (name, typedCategory) = TagNames.Parse(request.Name);
-		TagNames.Required(name, Refusal);
-
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tags = new LibraryTags(db, time);
+		var names = await tags.NamesAsync(cancellation);
+		var (name, typedCategory) = names.Parse(request.Name);
+		names.Required(name, Refusal);
 		if (await tags.FindAsync(name, cancellation) is { } taken)
 		{
 			throw RefusedException.Conflict($"{Refusal}: {Taken(name, taken)}");
 		}
 
-		var tag = tags.Add(name, typedCategory ?? request.Category ?? TagCategory.General);
+		int category = typedCategory
+			?? await tags.CategoryAsync(request.CategoryId, Refusal, cancellation)
+			?? await tags.DefaultCategoryAsync(cancellation);
+		var tag = tags.Add(name, category);
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
-		return new TagResponse(tag.TagId, tag.Name, tag.Category, 0);
+		return new TagResponse(tag.TagId, tag.Name, tag.CategoryId, 0);
 	}
 
 	public async Task<TagDetailsResponse> DetailsAsync(string libraryId, int tagId, CancellationToken cancellation)
@@ -121,7 +129,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 
 		if (result == tag)
 		{
-			tag.Category = request.Category ?? tag.Category;
+			tag.CategoryId = await tags.CategoryAsync(request.CategoryId, $"Couldn't change {tag.Name}", cancellation) ?? tag.CategoryId;
 			tag.Description = request.Description?.Trim() ?? tag.Description;
 		}
 
@@ -156,7 +164,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tag = await db.Tags.SingleOrDefaultAsync(t => t.TagId == tagId, cancellation) ?? throw NotFound();
 		const string Refusal = "Couldn't add the alias";
-		string name = TagNames.Required(TagNames.Normalise(request.Name), Refusal);
+		string name = (await TagNames.OfLibraryAsync(db, cancellation)).Required(TagNames.Normalise(request.Name), Refusal);
 		if (name == tag.Name)
 		{
 			throw RefusedException.BadRequest($"{Refusal}: {name} is the tag's own name.");
@@ -263,7 +271,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 	private async Task<Tag> RenameAsync(LibraryDb db, LibraryTags tags, Tag tag, string name, bool merge, CancellationToken cancellation)
 	{
 		string refusal = $"Couldn't rename {tag.Name}";
-		TagNames.Required(name, refusal);
+		(await tags.NamesAsync(cancellation)).Required(name, refusal);
 		if (name == tag.Name)
 		{
 			return tag;

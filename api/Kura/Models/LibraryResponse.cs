@@ -9,4 +9,5 @@ public sealed record LibraryResponse(
 	int ImageCount,
 	int UnreadableCount,
 	IndexingResponse? Indexing,
-	int NewestImageId);
+	int NewestImageId,
+	bool Ratings);

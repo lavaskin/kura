@@ -1,5 +1,3 @@
-using Kura.Data;
-
 namespace Kura.Models;
 
-public sealed record CreateTagRequest(string? Name, TagCategory? Category);
+public sealed record CreateTagRequest(string? Name, int? CategoryId);

@@ -62,6 +62,17 @@ public sealed class LibraryService(
 
 	public SnapshotListResponse Snapshots(string id) => Find(id).Snapshots.List();
 
+	public async Task<LibraryResponse> ChangeAsync(string id, ChangeLibraryRequest request, CancellationToken cancellation)
+	{
+		var library = await FindOpenAsync(id, cancellation);
+		if (request.Ratings is { } ratings)
+		{
+			await library.SetRatingsAsync(ratings, cancellation);
+		}
+
+		return Respond(library);
+	}
+
 	public async Task<LibraryResponse> AddAsync(string? path, CancellationToken cancellation)
 	{
 		string folder = FolderFrom(path);
@@ -168,7 +179,8 @@ public sealed class LibraryService(
 			status.ImageCount,
 			status.UnreadableCount,
 			status.Indexing is { } progress ? new IndexingResponse(progress.Done, progress.Found, pause.Paused) : null,
-			status.NewestImageId);
+			status.NewestImageId,
+			status.Ratings);
 	}
 
 	private static string FolderFrom(string? path)

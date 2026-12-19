@@ -132,6 +132,13 @@ public sealed class Library : IAsyncDisposable
 
 	public void SetProgress(IndexingProgress? progress) => Update(status => status with { Indexing = progress });
 
+	public async Task SetRatingsAsync(bool ratings, CancellationToken cancellation)
+	{
+		await using var db = OpenDb();
+		await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.Ratings, ratings), cancellation);
+		Update(status => status with { Ratings = ratings });
+	}
+
 	public async Task RefreshAsync(LibraryDb db, CancellationToken cancellation)
 	{
 		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
@@ -182,6 +189,8 @@ public sealed class Library : IAsyncDisposable
 
 			await db.Database.MigrateAsync(cancellation);
 			await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellation);
+			bool ratings = await db.Settings.Select(s => s.Ratings).SingleAsync(cancellation);
+			Update(status => status with { Ratings = ratings });
 			await RefreshAsync(db, cancellation);
 			return null;
 		}
