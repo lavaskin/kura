@@ -1,4 +1,4 @@
-import { isTerm, replaceWord, searchOrder, searchTermFor, searchTokens, termCompletions, termHint, withoutOrder, wordAt } from './search';
+import { replaceWord, searchOrder, searchTermFor, searchTokens, withoutOrder, wordAt } from './search';
 
 describe('searchTokens', () => {
 	it('splits on spaces outside quotes, where an escaped quote stays inside', () => {
@@ -23,9 +23,13 @@ describe('searchOrder and withoutOrder', () => {
 		expect(withoutOrder(text)).toBe('hu_tao folder:"order:size"');
 	});
 
-	it('read an order in quotes as the API does, which once left the sort menu showing another order', () => {
+	it('read an order in quotes as the API does (regression: the sort menu showed another order than the one searched for)', () => {
 		expect(searchOrder('hu_tao "order:random"')).toBe('random');
 		expect(withoutOrder('hu_tao "Order:Random"')).toBe('hu_tao');
+	});
+
+	it("know only kura's own orders (regression: order:constructor read the object's prototype)", () => {
+		expect(searchOrder('order:constructor')).toBeNull();
 	});
 });
 
@@ -45,26 +49,6 @@ describe('wordAt and replaceWord', () => {
 
 		expect(word).toEqual({ start: 7, end: 7, operator: '', word: '' });
 		expect(replaceWord('hu_tao ', word, 'inbox', true)).toEqual({ text: 'hu_tao inbox ', caret: 13 });
-	});
-});
-
-describe('termCompletions', () => {
-	it("completes terms after two letters, a term's values after its colon and the last of a list, and rating only with ratings on", () => {
-		expect(termCompletions('i', true)).toEqual([]);
-		expect(termCompletions('in', true).map((term) => term.term)).toEqual(['inbox']);
-		expect(termCompletions('ra', true).map((term) => term.term)).toEqual(['rating:']);
-		expect(termCompletions('ra', false)).toEqual([]);
-		expect(termCompletions('rating:q,e', true).map((term) => term.term)).toEqual(['rating:q,explicit']);
-		expect(termCompletions('rating:e', false)).toEqual([]);
-		expect(termCompletions('Order:r', true).map((term) => term.term)).toEqual(['order:resolution', 'order:random']);
-		expect(termCompletions('width:', true)).toEqual([]);
-	});
-
-	it("knows only kura's own terms, where constructor: once threw reading the object's prototype", () => {
-		expect(termCompletions('constructor:', true)).toEqual([]);
-		expect(termHint('__proto__:')).toBeNull();
-		expect(isTerm('toString:')).toBe(false);
-		expect(searchOrder('order:constructor')).toBeNull();
 	});
 });
 

@@ -1,9 +1,9 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ImageDetails, ImagePage, Rating } from '@app/models/library-image';
 import { ImageTags } from '@app/models/tag';
 import { libraryUrl } from '@app/shared/api';
-import { browseApiParams, BrowseQuery } from '@app/shared/browse-query';
+import { browseApiParams, BrowseQuery, DEFAULT_QUERY } from '@app/shared/browse-query';
 import { firstValueFrom } from 'rxjs';
 
 export interface PageRequest {
@@ -25,8 +25,7 @@ export class ImagesService {
 	}
 
 	tagged(libraryId: string, tagId: number, limit: number, safe: boolean): Promise<ImagePage> {
-		let params = new HttpParams().set('tag', tagId).set('limit', limit);
-		if (safe) params = params.set('safe', true);
+		const params = browseApiParams({ ...DEFAULT_QUERY, safe }).set('tag', tagId).set('limit', limit);
 		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params }));
 	}
 

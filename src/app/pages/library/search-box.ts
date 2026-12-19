@@ -16,8 +16,9 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 import { TagCompletion } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
-import { browseQueryParams, changeQuery, DEFAULT_QUERY } from '@app/shared/browse-query';
-import { isTerm, replaceWord, searchOrder, searchTermFor, termCompletions, termHint, wordAt } from '@app/shared/search';
+import { browseQueryParams, withSearch } from '@app/shared/browse-query';
+import { replaceWord, searchTermFor, wordAt } from '@app/shared/search';
+import { isTerm, termCompletions, termHint } from '@app/shared/search-terms';
 import { injectTagCompletions } from '@app/shared/tag-completions';
 import { BrnAutocomplete } from '@spartan-ng/brain/autocomplete';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
@@ -33,8 +34,7 @@ interface Suggestion {
 	tag: TagCompletion | null;
 	result: string;
 	caret: number;
-	runs: boolean;
-	continues: boolean;
+	then: 'search' | 'suggest' | 'type';
 }
 
 @Component({
@@ -76,35 +76,32 @@ export class SearchBox {
 	protected readonly suggestions = computed<Suggestion[]>(() => {
 		const text = this.text();
 		if (this.showingRecent()) {
-			return this.recent().map((search) => ({
+			return this.recent().map((search): Suggestion => ({
 				id: `recent ${search}`,
 				text: search,
 				label: null,
 				tag: null,
 				result: search,
 				caret: search.length,
-				runs: true,
-				continues: false,
+				then: 'search',
 			}));
 		}
 		const word = this.word();
-		const terms = termCompletions(word.word, this.ratings()).map((term) => ({
+		const terms = termCompletions(word.word, this.ratings()).map((term): Suggestion => ({
 			id: `term ${term.term}`,
 			text: term.term,
 			label: term.label,
 			tag: null,
 			...this.replaced(text, term.term, term.finished),
-			runs: false,
-			continues: !term.finished,
+			then: term.finished ? 'type' : 'suggest',
 		}));
-		const tags = this.completer.tags().map((tag) => ({
+		const tags = this.completer.tags().map((tag): Suggestion => ({
 			id: `tag ${tag.id}`,
 			text: tag.name,
 			label: null,
 			tag,
 			...this.replaced(text, searchTermFor(tag.name), true),
-			runs: false,
-			continues: false,
+			then: 'type',
 		}));
 		return [...terms, ...tags];
 	});
@@ -151,17 +148,16 @@ export class SearchBox {
 		}
 		this.text.set(suggestion.result);
 		this.caret.set(suggestion.caret);
-		if (suggestion.runs) {
+		if (suggestion.then === 'search') {
 			this.submit();
-		} else if (suggestion.continues) {
+		} else if (suggestion.then === 'suggest') {
 			afterNextRender(() => this.autocomplete()?.open(), { injector: this.injector });
 		}
 	}
 
 	private submit(): void {
 		const search = this.text().trim();
-		const query = this.list.query();
-		const next = changeQuery(query, { search, sort: searchOrder(search) ? DEFAULT_QUERY.sort : query.sort });
+		const next = withSearch(this.list.query(), search);
 		this.autocomplete()?.close();
 		this.text.set(search);
 		void this.router.navigate([], { relativeTo: this.route, queryParams: browseQueryParams(next), queryParamsHandling: 'merge' });

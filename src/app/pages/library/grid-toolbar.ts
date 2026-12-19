@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { ActivatedRoute, Router } from '@angular/router';
 import { SelectionActions } from '@app/components/selection-actions/selection-actions';
 import { MediaType } from '@app/models/library-image';
-import { BrowseQuery, browseQueryParams, changeQuery, ImageSort, MEDIA_TYPES, newSeed, orderOf, Shown, SHOWN } from '@app/shared/browse-query';
+import { BrowseQuery, browseQueryParams, changeQuery, ImageSort, MEDIA_LABELS, MEDIA_TYPES, newSeed, orderOf, Shown, SHOWN, SORT_LABELS } from '@app/shared/browse-query';
 import { withoutOrder } from '@app/shared/search';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -23,17 +23,6 @@ import { THUMBNAIL_SIZES, ThumbnailSize, ThumbnailSizes } from './thumbnail-size
 
 type Toggled<T> = T | T[] | null | undefined;
 
-const SORT_LABELS: Record<ImageSort, string> = {
-	newest: 'Newest added',
-	oldest: 'Oldest added',
-	modified: 'Recently modified',
-	size: 'Largest files',
-	resolution: 'Highest resolution',
-	random: 'Random',
-	tagcount: 'Most tags',
-};
-
-const MEDIA_LABELS: Record<MediaType, string> = { image: 'Pictures', animation: 'Animations', video: 'Videos' };
 const SHOWN_LABELS: Record<Shown, string> = { all: 'All', inbox: 'Inbox', archived: 'Archived' };
 const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 	small: { icon: 'lucideGrid3x3', label: 'Small thumbnails' },

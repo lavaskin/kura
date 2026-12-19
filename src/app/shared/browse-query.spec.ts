@@ -1,5 +1,5 @@
 import { convertToParamMap } from '@angular/router';
-import { browseQueryFrom, browseQueryParams, DEFAULT_QUERY } from './browse-query';
+import { BrowseQuery, browseQueryFrom, browseQueryParams, DEFAULT_QUERY, withSearch } from './browse-query';
 
 describe('browseQueryFrom', () => {
 	it('reads back what it wrote into the address', () => {
@@ -27,5 +27,14 @@ describe('browseQueryFrom', () => {
 		const params = convertToParamMap({ sort: 'random', seed: String(2 ** 31) });
 
 		expect(browseQueryFrom(params, false)).toEqual({ ...DEFAULT_QUERY, sort: 'random', seed: 0 });
+	});
+});
+
+describe('withSearch', () => {
+	it("replaces the search and keeps the grid's other choices, but not its sort when the search has an order of its own", () => {
+		const browsing: BrowseQuery = { ...DEFAULT_QUERY, sort: 'size', media: ['video'], show: 'inbox', search: 'hu_tao order:random', seed: 9 };
+
+		expect(withSearch(browsing, 'raiden_shogun')).toEqual({ ...browsing, search: 'raiden_shogun' });
+		expect(withSearch(browsing, 'raiden_shogun order:tagcount')).toEqual({ ...browsing, sort: 'newest', search: 'raiden_shogun order:tagcount' });
 	});
 });

@@ -107,11 +107,12 @@ export class ImageGrid {
 	protected readonly nothingMatches = computed(() => {
 		const query = this.list.query();
 		const filters = this.filtering(query);
-		if (!filters && query.search === '') {
+		const searched = query.search !== '';
+		if (!filters && !searched) {
 			return "Safe mode hides this library's questionable and explicit images, and it has no others yet. Turn it off in the top bar to see them.";
 		}
-		const chosen = query.search === '' ? 'the filters you chose' : filters ? 'the search and filters you chose' : 'the search';
-		const change = `Change ${chosen === 'the search' ? 'it' : 'them'} to see others`;
+		const chosen = !searched ? 'the filters you chose' : filters ? 'the search and filters you chose' : 'the search';
+		const change = `Change ${searched && !filters ? 'it' : 'them'} to see others`;
 		return query.safe
 			? `None of this library's images match ${chosen}. ${change}, or turn off safe mode, which hides questionable and explicit images.`
 			: `None of this library's images match ${chosen}. ${change}.`;

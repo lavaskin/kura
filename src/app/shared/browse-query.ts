@@ -10,6 +10,18 @@ export const SHOWN = ['all', 'inbox', 'archived'] as const;
 export type ImageSort = (typeof SORTS)[number];
 export type Shown = (typeof SHOWN)[number];
 
+export const SORT_LABELS: Readonly<Record<ImageSort, string>> = {
+	newest: 'Newest added',
+	oldest: 'Oldest added',
+	modified: 'Recently modified',
+	size: 'Largest files',
+	resolution: 'Highest resolution',
+	random: 'Random',
+	tagcount: 'Most tags',
+};
+
+export const MEDIA_LABELS: Readonly<Record<MediaType, string>> = { image: 'Pictures', animation: 'Animations', video: 'Videos' };
+
 export interface BrowseQuery {
 	sort: ImageSort;
 	seed: number;
@@ -49,6 +61,10 @@ export function browseQueryFrom(params: ParamMap, safe: boolean): BrowseQuery {
 export function changeQuery(query: BrowseQuery, change: Partial<BrowseQuery>): BrowseQuery {
 	const next = { ...query, ...change };
 	return orderOf(next) === 'random' && orderOf(query) !== 'random' ? { ...next, seed: newSeed() } : next;
+}
+
+export function withSearch(query: BrowseQuery, search: string): BrowseQuery {
+	return changeQuery(query, { search, sort: searchOrder(search) ? DEFAULT_QUERY.sort : query.sort });
 }
 
 export function browseQueryParams(query: BrowseQuery): Params {
