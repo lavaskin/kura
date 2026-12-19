@@ -133,6 +133,8 @@ Everything you can click or type in shows a focus ring when it's reached by the 
   | unreadable file | a file in the library kura couldn't read, so it has no image; kura reads it again whenever it changes | broken file, error |
   | ignore | keep an unreadable file as it is, without kura counting it as a problem, until it changes | dismiss, hide |
   | inbox | where new images land until they're sorted; the rest are archived | |
+  | triage | going through a search one image at a time from the keyboard, archiving or deleting each | review |
+  | preset | a tag on one of the number keys 1 to 9 in triage, which puts it on the image or takes it off | hotkey, shortcut |
   | import from folders | tagging a library's images, once, from the folders they're in, after reviewing what each folder gives | folder rules, sync |
   | inbox folder | a folder whose images wait in the inbox when the folders are imported, like `_tosort` | |
   | folder level | one of the categories a library's folders name, top level first: series, then character | |
