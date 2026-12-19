@@ -40,7 +40,7 @@ Deleting an image forgets it ([above](#a-deleted-image-is-forgotten-but-its-hash
 
 ## An image's file is served by its hash, in byte ranges
 
-The viewer loads an image's file from `/api/libraries/{id}/originals/{sha256}`, the first of its files that isn't missing, with range requests so a large video can seek without downloading it all. It has the hash in its address for the same reason thumbnails do ([0009](0009-libraries-and-indexing.md)), so it's cached for good, and the viewer loads the next and previous images (not videos) in the background so stepping through is instant. `api/Kura/Controllers/ImagesController.cs` (`Original`), `src/app/pages/image/image.page.ts` (`load`)
+The viewer loads an image's file from `/api/libraries/{id}/originals/{sha256}`, the first of its files that isn't missing, with range requests so a large video can seek without downloading it all. It has the hash in its address for the same reason thumbnails do ([0009](0009-libraries-and-indexing.md)), so it's cached for good, and the viewer loads the next and previous images (not videos) in the background so stepping through is instant. `api/Kura/Controllers/ImagesController.cs` (`Original`), `src/app/components/image-stage/image-stage.ts`
 
 ## Show in folder asks the desktop's file manager over D-Bus
 

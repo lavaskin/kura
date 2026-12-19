@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SelectionActions } from '@app/components/selection-actions/selection-actions';
-import { CLOSE_GOES_BACK } from '@app/pages/image/viewer-state';
 import { MediaType } from '@app/models/library-image';
+import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryParams, changeQuery, ImageSort, MEDIA_LABELS, MEDIA_TYPES, newSeed, orderOf, Shown, SHOWN, SORT_LABELS } from '@app/shared/browse-query';
 import { withoutOrder } from '@app/shared/search';
 import { NgIcon, provideIcons } from '@ng-icons/core';

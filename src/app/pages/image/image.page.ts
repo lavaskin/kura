@@ -17,13 +17,17 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-images-dialog';
+import { ImageStage } from '@app/components/image-stage/image-stage';
 import { LoadError } from '@app/components/load-error/load-error';
+import { TagEditor } from '@app/components/tag-editor/tag-editor';
 import { ImageDetails, ImageFile, LibraryImage } from '@app/models/library-image';
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
+import { injectImageEdits } from '@app/shared/image-edits';
 import { onShortcut } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -36,12 +40,8 @@ import {
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { injectImageEdits } from './image-edits';
 import { ImageInfo } from './image-info';
-import { ImageStage } from './image-stage';
-import { TagEditor } from './tag-editor';
 import { viewerAction, ViewerAction } from './viewer-keys';
-import { injectBackToGrid, ViewerState } from './viewer-state';
 
 const INFO_KEY = 'kura.viewerInfo';
 
@@ -122,7 +122,7 @@ export class ImagePage {
 		void this.router.navigate(['/libraries', this.id(), 'images', imageId], {
 			queryParamsHandling: 'preserve',
 			replaceUrl: true,
-			state: { closeGoesBack: (this.location.getState() as ViewerState | null)?.closeGoesBack ?? false },
+			state: { closeGoesBack: (this.location.getState() as BackToGridState | null)?.closeGoesBack ?? false },
 		});
 	}
 
