@@ -6,8 +6,11 @@
 			</button>
 			<div class="flex min-w-0 items-baseline gap-2">
 				<h1 id="triage-title" class="shrink-0 text-sm font-semibold">Triage</h1>
-				<p class="min-w-0 truncate text-sm text-muted-foreground">{{ image()?.fileName ?? query().search }}</p>
+				<p class="min-w-0 truncate text-sm text-muted-foreground">{{ image()?.fileName ?? queue().label }}</p>
 			</div>
+			@if (image()?.archived && query().show === 'all') {
+				<span hlmBadge class="shrink-0" variant="secondary"><ng-icon name="lucideArchive" aria-hidden="true" />Archived</span>
+			}
 			@if (edits.error(); as error) {
 				<p class="min-w-0 truncate text-sm text-destructive" [title]="error">{{ error }}</p>
 			}
@@ -34,7 +37,7 @@
 						<kura-empty-state
 							icon="lucideCircleCheck"
 							title="That's the last image"
-							[description]="'Starting from the top goes through what still matches ' + query().search + ' again. ' + (done() | count: 'image') + ' done this session.'"
+							[description]="'Starting from the top goes through ' + queue().again + ' again. ' + (done() | count: 'image') + ' done this session.'"
 							[level]="2"
 						>
 							<button hlmBtn type="button" (click)="start()">Start from the top</button>
@@ -45,9 +48,7 @@
 							icon="lucideInbox"
 							[title]="done() > 0 ? 'All done' : 'Nothing to triage'"
 							[description]="
-								done() > 0
-									? 'No more images match ' + query().search + '. ' + (done() | count: 'image') + ' done this session.'
-									: 'No images match ' + query().search + '.'
+								done() > 0 ? queue().noMore + ' ' + (done() | count: 'image') + ' done this session.' : queue().none
 							"
 							[level]="2"
 						>

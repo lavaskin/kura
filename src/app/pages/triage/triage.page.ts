@@ -42,13 +42,13 @@ import {
 	lucideInbox,
 	lucideTrash2,
 } from '@ng-icons/lucide';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { PresetsBar } from './presets-bar';
 import { injectPresetsDialog } from './presets-dialog';
 import { TRIAGE_KEYS, triageAction } from './triage-keys';
-
-const TRIAGE_SEARCH = 'inbox order:added_asc';
+import { queueWords, triageQuery } from './triage-queue';
 
 const RECENT_TAGS = 10;
 
@@ -70,6 +70,7 @@ interface Ended {
 		LoadError,
 		PresetsBar,
 		TagEditor,
+		HlmBadgeImports,
 		HlmButtonImports,
 		HlmSkeletonImports,
 	],
@@ -111,13 +112,10 @@ export class TriagePage {
 	protected readonly ready = computed(() => this.library() !== undefined);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 	protected readonly keys = computed(() => keysWith(TRIAGE_KEYS, this.ratings()));
-	protected readonly query = computed(
-		() => {
-			const query = browseQueryFrom(this.queryParams(), this.safeMode.appliesTo(this.library()));
-			return query.search === '' ? { ...query, search: TRIAGE_SEARCH } : query;
-		},
-		{ equal: (a, b) => browseQueryKey(a) === browseQueryKey(b) },
-	);
+	protected readonly query = computed(() => triageQuery(browseQueryFrom(this.queryParams(), this.safeMode.appliesTo(this.library()))), {
+		equal: (a, b) => browseQueryKey(a) === browseQueryKey(b),
+	});
+	protected readonly queue = computed(() => queueWords(this.query()));
 
 	protected readonly details = signal<ImageDetails | null>(null);
 	protected readonly edits = injectImageEdits(this.id, this.details);
