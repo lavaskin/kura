@@ -6,7 +6,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Added
 
-- Triage: go through the inbox, or any search, one image at a time from the keyboard, archiving, deleting, tagging and rating each, from the Triage button above the grid (#9).
+- Triage: go through the images the grid shows one at a time from the keyboard, archiving, deleting, tagging and rating each, from the Triage button above it (#9).
 - Presets put up to nine of a library's tags on the number keys in triage, each key putting its tag on the image or taking it off (#9).
 - Triage copies the previous image's tags and rating with one key, and shows the tags typed recently to add with a click (#9).
 - Undo in triage takes back an archive or a delete too, bringing a deleted image back from the trash with its tags and rating (#9).
