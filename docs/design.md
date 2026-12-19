@@ -102,6 +102,7 @@ Colour only where it means something.
   - `TagField`: a field that adds a tag as you type, with suggestions from the library's tags and their aliases. Every place a tag is typed uses it.
   - `CategoryPicker`: a button showing the category chosen, in its colour, that opens a menu of the library's categories, each in its colour. Every place a tag's category is chosen uses it. Categories are chosen from menus, the tags page's filter too (a menu of checkboxes), never a toggle group: a library can have any number of them, and a toggle group's joined buttons break apart when they wrap onto a second line.
   - `LibraryFallback`: what a library's page shows while its library isn't there: placeholders while the list of libraries loads, then "Library not found" or a `LoadError`. Every page under `/libraries/{id}` uses it in the branch where its library is missing (`grid` for the library's own page, whose placeholders are its grid's).
+  - `SelectionActions`: how many are selected ("2 files selected"), with the actions for them projected beside it. Every toolbar that acts on what's selected shows it while anything is, each action disabled when nothing selected is one it applies to.
 - **Icons are Lucide,** through `@ng-icons/lucide`, provided by the component that shows them (`providers: [provideIcons({ … })]`). An icon next to text is `aria-hidden`.
 
 ## Focus

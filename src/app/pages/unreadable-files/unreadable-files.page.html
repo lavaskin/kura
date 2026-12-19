@@ -30,13 +30,12 @@
 								(checkedChange)="selectAll($event)"
 							/>
 							@if (selected().length > 0) {
-								<span class="text-sm font-semibold">{{ selected().length | count: 'file' }} selected</span>
-								<div class="flex items-center gap-2">
+								<kura-selection-actions noun="file" [selected]="selected().length">
 									<button hlmBtn variant="outline" size="sm" type="button" [disabled]="acting() || !anyRetryable()" (click)="retry()">
 										<ng-icon name="lucideRotateCw" aria-hidden="true" />
 										Try again
 									</button>
-									<button hlmBtn variant="outline" size="sm" type="button" [disabled]="acting() || !anyCounted()" (click)="ignore(true)">
+									<button hlmBtn variant="outline" size="sm" type="button" [disabled]="acting() || !anyNotIgnored()" (click)="ignore(true)">
 										<ng-icon name="lucideEyeOff" aria-hidden="true" />
 										Ignore
 									</button>
@@ -48,7 +47,7 @@
 										<ng-icon name="lucideTrash2" aria-hidden="true" />
 										Delete
 									</button>
-								</div>
+								</kura-selection-actions>
 							} @else {
 								<span class="text-sm text-muted-foreground">{{ files.value().length | count: 'file' }}</span>
 							}

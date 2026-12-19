@@ -17,6 +17,7 @@ import { LoadError } from '@app/components/load-error/load-error';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BytesPipe } from '@app/shared/bytes-pipe';
+import { count } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning } from '@ng-icons/lucide';
@@ -62,12 +63,12 @@ export class LibrarySettingsPage {
 		},
 		loader: ({ params }) => this.service.snapshots(params.id),
 	});
+	protected readonly unreadableTotal = computed(() => (this.library()?.unreadableCount ?? 0) + (this.library()?.ignoredCount ?? 0));
 	protected readonly unreadableSummary = computed(() => {
-		const library = this.library();
-		const ignored = library?.ignoredCount ?? 0;
-		const total = (library?.unreadableCount ?? 0) + ignored;
+		const total = this.unreadableTotal();
+		const ignored = this.library()?.ignoredCount ?? 0;
 		if (total === 0) return 'kura has read every file in this library.';
-		const couldnt = `kura couldn't read ${formatNumber(total, this.locale)} ${total === 1 ? 'file' : 'files'} in this library`;
+		const couldnt = `kura couldn't read ${count(total, this.locale, 'file')} in this library`;
 		if (ignored === 0) return `${couldnt}.`;
 		if (ignored === total) return `${couldnt}, and ${total === 1 ? "it's" : "they're"} ignored.`;
 		return `${couldnt}, and ${formatNumber(ignored, this.locale)} of them ${ignored === 1 ? 'is' : 'are'} ignored.`;

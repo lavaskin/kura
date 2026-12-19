@@ -1,7 +1,6 @@
 <div class="flex h-9 items-center gap-4">
 	@if (selected().length > 0) {
-		<span class="text-sm font-semibold">{{ selected().length | count: 'image' }} selected</span>
-		<div class="flex items-center gap-2">
+		<kura-selection-actions noun="image" [selected]="selected().length">
 			<button hlmBtn variant="outline" size="sm" type="button" [disabled]="list.acting() || !anyInInbox()" (click)="list.archiveSelected(true)">
 				<ng-icon name="lucideArchive" aria-hidden="true" />
 				Archive
@@ -14,7 +13,7 @@
 				<ng-icon name="lucideTrash2" aria-hidden="true" />
 				Delete
 			</button>
-		</div>
+		</kura-selection-actions>
 	} @else {
 		<div class="flex items-center gap-2">
 			<button hlmBtn variant="outline" size="sm" type="button" [hlmDropdownMenuTrigger]="sortMenu" align="start">

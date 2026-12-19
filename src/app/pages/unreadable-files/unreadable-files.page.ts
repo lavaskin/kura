@@ -4,14 +4,15 @@ import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
+import { SelectionActions } from '@app/components/selection-actions/selection-actions';
 import { UnreadableFile } from '@app/models/library';
-import { Selection } from '@app/pages/library/selection';
 import { ImagesService } from '@app/services/images.service';
 import { UnreadableFilesService } from '@app/services/unreadable-files.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
+import { Selection } from '@app/shared/selection';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
 	lucideArrowLeft,
@@ -40,6 +41,7 @@ type FileAction = (libraryId: string, ids: number[]) => Promise<void>;
 		EmptyState,
 		LibraryFallback,
 		LoadError,
+		SelectionActions,
 		HlmBadgeImports,
 		HlmButtonImports,
 		HlmCheckboxImports,
@@ -83,7 +85,7 @@ export class UnreadableFilesPage {
 	protected readonly allSelected = computed(() => this.list().length > 0 && this.selected().length === this.list().length);
 	protected readonly someSelected = computed(() => this.selected().length > 0 && !this.allSelected());
 	protected readonly anyRetryable = computed(() => this.selected().some((file) => file.retryable));
-	protected readonly anyCounted = computed(() => this.selected().some((file) => !file.ignored));
+	protected readonly anyNotIgnored = computed(() => this.selected().some((file) => !file.ignored));
 	protected readonly anyIgnored = computed(() => this.selected().some((file) => file.ignored));
 	protected readonly acting = signal(false);
 	protected readonly actionError = signal<string | null>(null);

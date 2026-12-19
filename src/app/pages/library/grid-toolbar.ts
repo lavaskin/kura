@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { SelectionActions } from '@app/components/selection-actions/selection-actions';
 import { MediaType } from '@app/models/library-image';
 import { BrowseQuery, browseQueryParams, ImageSort, MEDIA_TYPES, newSeed, Shown, SHOWN } from '@app/shared/browse-query';
-import { CountPipe } from '@app/shared/count-pipe';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
 	lucideArchive,
@@ -41,7 +41,7 @@ const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 
 @Component({
 	selector: 'kura-grid-toolbar',
-	imports: [NgIcon, CountPipe, HlmButtonImports, HlmDropdownMenuImports, HlmToggleGroupImports],
+	imports: [NgIcon, SelectionActions, HlmButtonImports, HlmDropdownMenuImports, HlmToggleGroupImports],
 	providers: [
 		provideIcons({
 			lucideArchive,

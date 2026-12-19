@@ -15,7 +15,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	private readonly SemaphoreSlim _wake = new(0);
 	private readonly Lock _requests = new();
 	private readonly HashSet<string> _paths = new(StringComparer.Ordinal);
-	private readonly HashSet<string> _again = new(StringComparer.Ordinal);
+	private readonly HashSet<string> _readAgain = new(StringComparer.Ordinal);
 	private bool _fullPass;
 	private Task? _loop;
 
@@ -50,7 +50,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		lock (_requests)
 		{
 			_paths.UnionWith(paths);
-			_again.UnionWith(paths);
+			_readAgain.UnionWith(paths);
 			Wake();
 		}
 	}
@@ -83,20 +83,20 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 				await _wake.WaitAsync(cancellation);
 				bool full;
 				string[] paths;
-				HashSet<string> again;
+				HashSet<string> readAgain;
 				lock (_requests)
 				{
 					full = _fullPass;
 					paths = [.. _paths];
-					again = new HashSet<string>(_again, StringComparer.Ordinal);
+					readAgain = new HashSet<string>(_readAgain, StringComparer.Ordinal);
 					_fullPass = false;
 					_paths.Clear();
-					_again.Clear();
+					_readAgain.Clear();
 				}
 
 				if (full || paths.Length > 0)
 				{
-					await PassAsync(full, paths, again, cancellation);
+					await PassAsync(full, paths, readAgain, cancellation);
 				}
 			}
 			catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -111,7 +111,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		}
 	}
 
-	private async Task PassAsync(bool full, IReadOnlyCollection<string> paths, IReadOnlySet<string> again, CancellationToken cancellation)
+	private async Task PassAsync(bool full, IReadOnlyCollection<string> paths, IReadOnlySet<string> readAgain, CancellationToken cancellation)
 	{
 		if (library.Status.State != LibraryState.Ready)
 		{
@@ -146,7 +146,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		var now = time.GetUtcNow().UtcDateTime;
 		var toRead = new List<DiskFile>();
 		var settling = new List<string>();
-		foreach (var file in onDisk.Values.Where(file => NeedsReading(file, known.GetValueOrDefault(file.Path), full, again)))
+		foreach (var file in onDisk.Values.Where(file => NeedsReading(file, known.GetValueOrDefault(file.Path), full, readAgain)))
 		{
 			var age = now - file.Modified;
 			if (age >= TimeSpan.Zero && age < Settle)
@@ -175,12 +175,12 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		}
 	}
 
-	private bool NeedsReading(DiskFile file, KnownFile? known, bool full, IReadOnlySet<string> again) =>
+	private bool NeedsReading(DiskFile file, KnownFile? known, bool full, IReadOnlySet<string> readAgain) =>
 		known is null
 		|| known.Missing
 		|| known.Size != file.Size
 		|| known.DateModified != file.Modified
-		|| ((full || again.Contains(file.Path)) && known.Problem is { } problem && !problem.IsInFile())
+		|| ((full || readAgain.Contains(file.Path)) && known.Problem is { } problem && !problem.IsInFile())
 		|| (full && known.Sha256 is not null && !library.Thumbnails.Exists(known.Sha256));
 
 	private static async Task MarkGoneAsync(LibraryDb db, List<int> gone, CancellationToken cancellation)

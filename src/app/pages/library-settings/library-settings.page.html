@@ -38,7 +38,7 @@
 					<h2 id="unreadable-heading" class="text-sm font-semibold">Unreadable files</h2>
 					<p class="text-sm text-muted-foreground">{{ unreadableSummary() }}</p>
 				</div>
-				@if (library.unreadableCount + library.ignoredCount > 0) {
+				@if (unreadableTotal() > 0) {
 					<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', library.id, 'unreadable']">
 						<ng-icon name="lucideFileWarning" aria-hidden="true" />
 						Show the files
