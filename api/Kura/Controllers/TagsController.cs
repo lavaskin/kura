@@ -27,6 +27,10 @@ public sealed class TagsController(TagService tags) : ControllerBase
 	public Task<TagResponse> Find(string libraryId, string? name, CancellationToken cancellation) =>
 		tags.FindAsync(libraryId, name, cancellation);
 
+	[HttpGet("resolve")]
+	public Task<TypedTagResponse> Resolve(string libraryId, string? name, CancellationToken cancellation) =>
+		tags.ResolveAsync(libraryId, name, cancellation);
+
 	[HttpGet("{tagId:int}")]
 	public Task<TagDetailsResponse> Details(string libraryId, int tagId, CancellationToken cancellation) =>
 		tags.DetailsAsync(libraryId, tagId, cancellation);

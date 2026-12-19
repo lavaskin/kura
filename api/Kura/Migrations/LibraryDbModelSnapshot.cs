@@ -26,6 +26,9 @@ namespace Kura.Migrations
                     b.Property<int>("Colour")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("FolderLevel")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -188,6 +191,9 @@ namespace Kura.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("DefaultCategoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("NestedLevels")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("Ratings")

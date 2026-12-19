@@ -83,6 +83,18 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		return await tags.Responses(db.Tags.Where(t => t.TagId == tag.TagId)).SingleAsync(cancellation);
 	}
 
+	public async Task<TypedTagResponse> ResolveAsync(string libraryId, string? name, CancellationToken cancellation)
+	{
+		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		await using var db = library.OpenDb();
+		var tags = new LibraryTags(db, time);
+		var names = await tags.NamesAsync(cancellation);
+		var (typed, category) = names.Parse(name);
+		return await tags.FindAsync(names.Required(typed, "Couldn't add the tag"), cancellation) is { } tag
+			? new TypedTagResponse(tag.TagId, tag.Name, tag.CategoryId)
+			: new TypedTagResponse(null, typed, category ?? await db.DefaultCategoryIdAsync(cancellation));
+	}
+
 	public async Task<TagResponse> CreateAsync(string libraryId, CreateTagRequest request, CancellationToken cancellation)
 	{
 		const string Refusal = "Couldn't make the tag";

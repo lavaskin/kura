@@ -1,0 +1,3 @@
+namespace Kura.Models;
+
+public sealed record ImportNameResponse(string Name, int Folders, bool Same, FolderGivesResponse Gives);

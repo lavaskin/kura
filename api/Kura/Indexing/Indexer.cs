@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Kura.Data;
+using Kura.Folders;
 using Kura.Libraries;
 using Kura.Models;
 using Microsoft.EntityFrameworkCore;
@@ -234,7 +235,9 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	private async Task ApplyAsync(LibraryDb db, FileReading reading, ConcurrentDictionary<string, bool> knownHashes, CancellationToken cancellation)
 	{
 		db.ChangeTracker.Clear();
+		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var file = await db.Files.SingleOrDefaultAsync(f => f.Path == reading.File.Path, cancellation);
+		Image? landed = null;
 		bool unchanged = file is not null && file.Size == reading.File.Size && file.DateModified == reading.File.Modified;
 		if (reading.Hashes is not { } hashes)
 		{
@@ -260,6 +263,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 					DurationSeconds = media.DurationSeconds,
 					DateAdded = time.GetUtcNow().UtcDateTime,
 				}).Entity;
+				landed = image;
 			}
 			else if (file is null)
 			{
@@ -277,6 +281,12 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		file.DateModified = reading.File.Modified;
 		file.Missing = false;
 		await db.SaveChangesAsync(cancellation);
+		if (landed is not null)
+		{
+			await Neighbours.GiveAsync(db, time, landed, file.Path, cancellation);
+		}
+
+		await transaction.CommitAsync(cancellation);
 		if (reading.Hashes is { } saved)
 		{
 			knownHashes.TryAdd(saved.Sha256, true);

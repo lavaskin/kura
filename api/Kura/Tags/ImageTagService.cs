@@ -18,7 +18,7 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 		var tag = await tags.FindOrCreateAsync(request.Name, "Couldn't add the tag", cancellation);
 		var row = await db.ImageTags.SingleOrDefaultAsync(t => t.ImageId == imageId && t.TagId == tag.TagId, cancellation)
 			?? db.ImageTags.Add(new ImageTag { ImageId = imageId, TagId = tag.TagId }).Entity;
-		row.Source = TagSource.Hand;
+		row.Source ??= TagSource.Hand;
 		await db.SaveChangesAsync(cancellation);
 		await tags.RecomputeImpliedAsync(await tags.GraphAsync(cancellation), [imageId], cancellation);
 		await transaction.CommitAsync(cancellation);

@@ -12,4 +12,6 @@ public sealed record LibraryResponse(
 	IndexingResponse? Indexing,
 	DateTime? IndexedAt,
 	int NewestImageId,
-	bool Ratings);
+	bool Ratings,
+	ImportingResponse? Importing,
+	DateTime? ImportedAt);

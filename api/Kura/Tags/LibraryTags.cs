@@ -49,14 +49,19 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 	public Tag Add(string name, int categoryId) =>
 		db.Tags.Add(new Tag { Name = name, CategoryId = categoryId, DateAdded = time.GetUtcNow().UtcDateTime }).Entity;
 
-	public async Task<Tag> FindOrCreateAsync(string? typed, string refusal, CancellationToken cancellation)
+	public Task<Tag> FindOrCreateAsync(string? typed, string refusal, CancellationToken cancellation) =>
+		FindOrCreateAsync(typed, null, refusal, cancellation);
+
+	public async Task<Tag> FindOrCreateAsync(string? typed, int? categoryId, string refusal, CancellationToken cancellation)
 	{
 		var names = await NamesAsync(cancellation);
 		var (name, category) = names.Parse(typed);
 		var tag = await FindAsync(names.Required(name, refusal), cancellation);
 		if (tag is null)
 		{
-			tag = Add(name, category ?? await db.DefaultCategoryIdAsync(cancellation));
+			tag = Add(name, category
+				?? await ExistingCategoryAsync(categoryId, refusal, cancellation)
+				?? await db.DefaultCategoryIdAsync(cancellation));
 			await db.SaveChangesAsync(cancellation);
 		}
 
