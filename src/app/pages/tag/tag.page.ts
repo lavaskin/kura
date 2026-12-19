@@ -121,6 +121,8 @@ export class TagPage {
 	protected readonly childError = signal<string | null>(null);
 
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
+	protected readonly shown = computed(() => (this.categories().ready() ? this.current() : undefined));
+	protected readonly loadError = computed(() => this.details.error() ?? this.categories().failed());
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 	protected readonly previewSize = PREVIEW;
 	protected readonly previewPlaceholders = Array.from({ length: 8 }, (_, i) => i);
@@ -134,6 +136,11 @@ export class TagPage {
 			this.parentError.set(null);
 			this.childError.set(null);
 		});
+	}
+
+	protected retry(): void {
+		if (this.details.error()) this.details.reload();
+		if (this.categories().failed()) void this.categories().reload();
 	}
 
 	protected thumbnail(sha256: string): string {

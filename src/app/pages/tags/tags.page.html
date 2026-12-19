@@ -8,10 +8,10 @@
 			<div class="flex w-full items-end justify-between gap-4">
 				<h1 class="text-title font-semibold">Tags</h1>
 				<div class="flex items-center gap-4">
-					@if (loaded()) {
+					@if (ready()) {
 						<p class="text-sm text-muted-foreground">{{ total() | count: 'tag' }}</p>
 					}
-					<button hlmBtn type="button" (click)="makeTag()">
+					<button hlmBtn type="button" [disabled]="!categories().ready()" (click)="makeTag()">
 						<ng-icon name="lucidePlus" aria-hidden="true" />
 						New tag
 					</button>
@@ -30,7 +30,15 @@
 				[value]="query().search"
 				(input)="search($event)"
 			/>
-			<button hlmBtn variant="outline" size="sm" type="button" [hlmDropdownMenuTrigger]="categoryMenu" align="start">
+			<button
+				hlmBtn
+				variant="outline"
+				size="sm"
+				type="button"
+				[disabled]="!categories().ready()"
+				[hlmDropdownMenuTrigger]="categoryMenu"
+				align="start"
+			>
 				<ng-icon name="lucideListFilter" aria-hidden="true" />
 				{{ categoryFilter() }}
 			</button>
@@ -39,9 +47,9 @@
 				{{ sortLabel() }}
 			</button>
 		</div>
-		@if (error()) {
-			<kura-load-error title="Couldn't load the tags" [error]="error()" [level]="2" (retry)="reload()" />
-		} @else if (!loaded()) {
+		@if (loadError()) {
+			<kura-load-error title="Couldn't load the tags" [error]="loadError()" [level]="2" (retry)="reload()" />
+		} @else if (!ready()) {
 			<div class="flex flex-col gap-2">
 				@for (row of placeholders; track row) {
 					<hlm-skeleton class="h-9 w-full" />

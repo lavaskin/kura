@@ -5,7 +5,7 @@
 				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
 				Tags
 			</a>
-			@if (current(); as details) {
+			@if (shown(); as details) {
 				<div class="flex w-full items-end justify-between gap-4">
 					<div class="flex min-w-0 flex-col gap-1">
 						<h1 class="text-title font-semibold break-all" [class]="categories().colour(details.tag.categoryId)">{{ details.tag.name }}</h1>
@@ -23,7 +23,7 @@
 				}
 			}
 		</div>
-		@if (current(); as details) {
+		@if (shown(); as details) {
 			<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="tag-heading">
 				<h2 id="tag-heading" class="text-sm font-semibold">Tag</h2>
 				<form class="flex flex-col gap-4" (submit)="save($event)">
@@ -197,8 +197,8 @@
 			>
 				<a hlmBtn variant="outline" [routerLink]="['/libraries', library.id, 'tags']">Go to tags</a>
 			</kura-empty-state>
-		} @else if (details.error()) {
-			<kura-load-error title="Couldn't load the tag" [error]="details.error()" (retry)="details.reload()" />
+		} @else if (loadError()) {
+			<kura-load-error title="Couldn't load the tag" [error]="loadError()" (retry)="retry()" />
 		} @else {
 			<hlm-skeleton class="h-8 w-48" />
 			<hlm-skeleton class="h-64 w-full" />

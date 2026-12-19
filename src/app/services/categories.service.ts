@@ -12,6 +12,7 @@ export class LibraryCategories {
 
 	readonly error = signal<unknown>(null);
 	readonly ready = computed(() => this.loaded() !== undefined);
+	readonly failed = computed(() => (this.ready() ? null : this.error()));
 	readonly list = computed(() => this.loaded() ?? []);
 	readonly byId = computed(() => new Map(this.list().map((category) => [category.id, category])));
 	readonly default = computed(() => this.list().find((category) => category.default));

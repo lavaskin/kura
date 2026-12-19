@@ -82,8 +82,8 @@ export class TagsPage {
 	protected readonly categoryFilter = computed(() => {
 		const chosen = this.query().categories;
 		if (chosen.length === 0) return 'All categories';
-		const only = chosen.length === 1 ? this.categories().byId().get(chosen[0]) : undefined;
-		return only ? categoryLabel(only.name) : `${chosen.length} categories`;
+		const only = chosen.length === 1 ? this.categories().label(chosen[0]) : '';
+		return only || (chosen.length === 1 ? '1 category' : `${chosen.length} categories`);
 	});
 	protected readonly sorts = (Object.keys(SORT_LABELS) as TagSort[]).map((value) => ({ value, label: SORT_LABELS[value] }));
 	protected readonly sortLabel = computed(() => SORT_LABELS[this.query().sort]);
@@ -92,8 +92,10 @@ export class TagsPage {
 
 	protected readonly tags = signal<Tag[]>([]);
 	protected readonly total = signal(0);
-	protected readonly loaded = signal(false);
-	protected readonly error = signal<unknown>(null);
+	private readonly loaded = signal(false);
+	private readonly error = signal<unknown>(null);
+	protected readonly ready = computed(() => this.loaded() && this.categories().ready());
+	protected readonly loadError = computed(() => this.error() ?? this.categories().failed());
 	protected readonly loadingMore = signal(false);
 	protected readonly more = computed(() => this.tags().length < this.total());
 
@@ -114,6 +116,7 @@ export class TagsPage {
 	protected reload(): void {
 		const libraryId = this.library()?.id;
 		if (libraryId !== undefined) void this.load(libraryId, this.query());
+		if (this.categories().failed()) void this.categories().reload();
 	}
 
 	protected async loadMore(): Promise<void> {
