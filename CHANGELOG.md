@@ -11,6 +11,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - A new file saved into a folder whose other images all share tags gets those tags (#8).
 - The top bar and the libraries page show the progress of importing from folders (#8).
 
+### Fixed
+
+- Enter in the tag field adds the tag typed, and in the search box runs the search typed, rather than a suggestion highlighted earlier; a suggestion is picked with Enter after moving to it with the arrow keys, or by clicking it (#49).
+
 ## [0.3.0] - 2026-12-18
 
 ### Added
