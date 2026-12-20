@@ -11,6 +11,18 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 	public async Task<DeletedImagesResponse> DeleteAsync(string libraryId, DeleteImagesRequest request, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		return await library.OneDeletionAtATimeAsync(() => DeleteAsync(library, request, cancellation), cancellation);
+	}
+
+	public async Task<RestoreImagesResponse> RestoreAsync(string libraryId, RestoreImagesRequest request, CancellationToken cancellation)
+	{
+		var ids = ChosenIds.From(request.Ids, "Couldn't bring the images back");
+		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		return await library.OneDeletionAtATimeAsync(() => RestoreAsync(library, ids, cancellation), cancellation);
+	}
+
+	private async Task<DeletedImagesResponse> DeleteAsync(Library library, DeleteImagesRequest request, CancellationToken cancellation)
+	{
 		await using var db = library.OpenDb();
 		var chosen = await ChosenImages.QueryAsync(db, new LibraryTags(db, time), request, "Couldn't delete the images", cancellation);
 		var images = await chosen
@@ -80,10 +92,8 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 			kept > 0 ? LibraryTrash.WhyNotDeleted("image", kept, images.Count, problems) : null);
 	}
 
-	public async Task<RestoreImagesResponse> RestoreAsync(string libraryId, RestoreImagesRequest request, CancellationToken cancellation)
+	private async Task<RestoreImagesResponse> RestoreAsync(Library library, List<int> ids, CancellationToken cancellation)
 	{
-		var ids = ChosenIds.From(request.Ids, "Couldn't bring the images back");
-		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		var trashed = ids.Select(library.RecentlyDeleted.Find).ToList();
 		if (trashed.Contains(null))
 		{
