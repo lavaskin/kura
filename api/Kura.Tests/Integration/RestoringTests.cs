@@ -22,7 +22,7 @@ public sealed class RestoringTests : LibraryFolderTest
 		var tagged = await kura.Tag(library.Id, huTao.Id, "character:hu_tao");
 		await kura.Tag(library.Id, huTao.Id, "long_hair");
 		await kura.Imply(library.Id, tagged.TagId, "series:genshin_impact");
-		Assert.Equal(HttpStatusCode.NoContent, (await kura.ChangeImages(library.Id, new ChangeImagesRequest([huTao.Id], true, Rating.Explicit))).StatusCode);
+		Assert.Equal(HttpStatusCode.OK, (await kura.ChangeImages(library.Id, new ChangeImagesRequest([huTao.Id], true, Rating.Explicit))).StatusCode);
 		var before = await kura.Details(library.Id, huTao.Id);
 		await Delete(kura, library.Id, huTao.Id);
 
@@ -119,7 +119,7 @@ public sealed class RestoringTests : LibraryFolderTest
 	private static async Task Delete(KuraApp kura, string libraryId, int imageId)
 	{
 		var deleted = await kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/delete", new DeleteImagesRequest([imageId]));
-		Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+		Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
 	}
 
 	private static Task<HttpResponseMessage> Restore(KuraApp kura, string libraryId, int imageId) =>

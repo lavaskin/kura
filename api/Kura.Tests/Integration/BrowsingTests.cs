@@ -66,7 +66,7 @@ public sealed class BrowsingTests : LibraryFolderTest
 			$"/api/libraries/{library.Id}/images",
 			new ChangeImagesRequest([images["still.png"].Id, images["clip.mp4"].Id], Archived: true, Rating: null));
 
-		Assert.Equal(HttpStatusCode.NoContent, archiving.StatusCode);
+		Assert.Equal(HttpStatusCode.OK, archiving.StatusCode);
 		Assert.Equal(["clip.mp4"], Names(await kura.Images(library.Id, "&media=video")));
 		Assert.Equal(["moving.gif", "other.png", "still.png"], Names(await kura.Images(library.Id, "&media=image&media=animation")));
 		Assert.Equal(["moving.gif", "other.png"], Names(await kura.Images(library.Id, "&archived=false")));

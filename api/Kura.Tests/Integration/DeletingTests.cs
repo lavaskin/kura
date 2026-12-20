@@ -22,7 +22,7 @@ public sealed class DeletingTests : LibraryFolderTest
 
 		var response = await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/delete", new DeleteImagesRequest([photo.Id]));
 
-		Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 		Assert.Equal(["kept.png"], (await kura.Images(library.Id)).Select(i => i.FileName));
 		Assert.Equal(1, (await kura.Library(library.Id)).ImageCount);
 		Assert.False(File.Exists(original));

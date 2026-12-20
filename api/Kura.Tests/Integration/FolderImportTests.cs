@@ -128,7 +128,7 @@ public sealed class FolderImportTests : LibraryFolderTest
 		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
 		await kura.Tag(library.Id, images["a.png"], "twin_tails");
 		Assert.Equal(
-			HttpStatusCode.NoContent,
+			HttpStatusCode.OK,
 			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([images["a.png"], images["b.png"], images["c.png"]], null, Rating.Explicit))).StatusCode);
 
 		TestMedia.Image(LibraryFolder, "genshin/hutao/saved-later.png", 5);
