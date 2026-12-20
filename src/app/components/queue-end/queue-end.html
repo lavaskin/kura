@@ -1,0 +1,20 @@
+@if (ended().stillMatching) {
+	<kura-empty-state
+		icon="lucideCircleCheck"
+		title="That's the last image"
+		[description]="'Starting from the top goes through ' + words().again + ' again. ' + (done() | count: 'image') + ' done this session.'"
+		[level]="2"
+	>
+		<button hlmBtn type="button" (click)="restart.emit()">Start from the top</button>
+		<button hlmBtn variant="outline" type="button" (click)="close.emit()">Back to the grid</button>
+	</kura-empty-state>
+} @else {
+	<kura-empty-state
+		icon="lucideInbox"
+		[title]="done() > 0 ? 'All done' : nothing()"
+		[description]="done() > 0 ? words().noMore + ' ' + (done() | count: 'image') + ' done this session.' : words().none"
+		[level]="2"
+	>
+		<button hlmBtn variant="outline" type="button" (click)="close.emit()">Back to the grid</button>
+	</kura-empty-state>
+}
