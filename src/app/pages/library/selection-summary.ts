@@ -1,7 +1,7 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { ImageChoice, SelectedImages } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
-import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
+import { BrowseQuery, browseFilterKey } from '@app/shared/browse-query';
 import { ImageList } from './image-list';
 
 interface Counting {
@@ -11,10 +11,22 @@ interface Counting {
 	images: number;
 }
 
+type Counted = { for: Counting; count: number; through: number } | { for: Counting; error: unknown };
+
+export type SelectAll =
+	| { kind: 'none' }
+	| { kind: 'counting' }
+	| { kind: 'offer' | 'all'; total: number }
+	| { kind: 'failed'; error: unknown };
+
 export interface Chosen {
 	libraryId: string;
 	choice: ImageChoice;
 	selected: SelectedImages;
+}
+
+function sameImages(a: Counting, b: Counting): boolean {
+	return a.libraryId === b.libraryId && browseFilterKey(a.query) === browseFilterKey(b.query);
 }
 
 @Injectable()
@@ -25,17 +37,19 @@ export class SelectionSummary {
 	private readonly version = signal(0);
 	private loading: { key: string; selected: Promise<SelectedImages> } | null = null;
 	private countGeneration = 0;
-	private readonly matching = signal<{ count: number; through: number } | null>(null);
+	private readonly counted = signal<Counted | null>(null);
+	private readonly selectedFor = signal<string | null>(null);
 
 	readonly selected = signal<SelectedImages | null>(null);
 	readonly error = signal<unknown>(null);
 
-	readonly selectAllCount = computed(() => {
-		if (this.list.everything() !== null) return null;
-		const selected = this.list.selectedCount();
-		const total = this.list.more() ? this.matching()?.count : this.list.images().length;
-		return total !== undefined && selected < total ? total : null;
+	private readonly choiceKey = computed(() => {
+		const libraryId = this.list.libraryId();
+		const choice = this.list.choice();
+		return libraryId === null || choice === null ? null : `${libraryId} ${this.version()} ${JSON.stringify(choice)}`;
 	});
+
+	readonly stale = computed(() => this.selected() !== null && this.selectedFor() !== this.choiceKey());
 
 	private readonly countFor = computed<Counting | null>(
 		() => {
@@ -46,15 +60,32 @@ export class SelectionSummary {
 		},
 		{
 			equal: (a, b) =>
-				a === b ||
-				(a !== null &&
-					b !== null &&
-					a.libraryId === b.libraryId &&
-					browseQueryKey(a.query) === browseQueryKey(b.query) &&
-					a.through === b.through &&
-					a.images === b.images),
+				a === b || (a !== null && b !== null && sameImages(a, b) && a.through === b.through && a.images === b.images),
 		},
 	);
+
+	private readonly matching = computed(() => {
+		const counting = this.countFor();
+		const counted = this.counted();
+		return counting !== null && counted !== null && sameImages(counted.for, counting) ? counted : null;
+	});
+
+	readonly selectAllState = computed<SelectAll>(() => {
+		const everything = this.list.everything();
+		if (everything !== null) return { kind: 'all', total: everything.count };
+		if (this.list.error() !== null) return { kind: 'none' };
+		if (!this.list.loaded()) return { kind: 'counting' };
+		const selected = this.list.selectedCount();
+		let total = this.list.images().length;
+		if (this.list.more()) {
+			const matching = this.matching();
+			if (matching === null) return { kind: 'counting' };
+			if ('error' in matching) return { kind: 'failed', error: matching.error };
+			total = matching.count;
+		}
+		if (total === 0) return { kind: 'none' };
+		return { kind: selected < total ? 'offer' : 'all', total };
+	});
 
 	constructor() {
 		effect(() => {
@@ -65,6 +96,7 @@ export class SelectionSummary {
 				untracked(() => {
 					this.loading = null;
 					this.selected.set(null);
+					this.selectedFor.set(null);
 					this.error.set(null);
 				});
 				return;
@@ -88,11 +120,16 @@ export class SelectionSummary {
 		this.version.update((version) => version + 1);
 	}
 
+	recount(): void {
+		this.counted.set(null);
+		void this.countMatching(this.countFor());
+	}
+
 	selectAll(): void {
 		const matching = this.matching();
 		if (!this.list.more()) {
 			this.list.selectLoaded();
-		} else if (matching) {
+		} else if (matching !== null && 'count' in matching) {
 			this.list.selectEverything(matching.count, matching.through);
 		}
 	}
@@ -115,6 +152,7 @@ export class SelectionSummary {
 			(value) => {
 				if (this.loading !== loading) return;
 				this.selected.set(value);
+				this.selectedFor.set(key);
 				this.list.recounted(value.count);
 			},
 			(error: unknown) => {
@@ -128,15 +166,12 @@ export class SelectionSummary {
 
 	private async countMatching(counting: Counting | null): Promise<void> {
 		const generation = ++this.countGeneration;
-		if (counting === null) {
-			this.matching.set(null);
-			return;
-		}
+		if (counting === null) return;
 		try {
 			const total = await this.service.count(counting.libraryId, counting.query, counting.through);
-			if (generation === this.countGeneration) this.matching.set({ count: total, through: counting.through });
-		} catch {
-			if (generation === this.countGeneration) this.matching.set(null);
+			if (generation === this.countGeneration) this.counted.set({ for: counting, count: total, through: counting.through });
+		} catch (error) {
+			if (generation === this.countGeneration) this.counted.set({ for: counting, error });
 		}
 	}
 }

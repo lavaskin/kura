@@ -1,25 +1,15 @@
-<aside class="flex min-h-0 w-96 flex-1 flex-col gap-6 overflow-y-auto border-l bg-card p-4" aria-label="Selected images">
-	@if (list.selectedCount() === 0) {
-		@if (edits.error()) {
-			<p class="text-sm text-destructive">{{ edits.error() }}</p>
-		}
-		<kura-empty-state
-			icon="lucideSquareDashedMousePointer"
-			title="No images selected"
-			[level]="2"
-			description="Ctrl+click an image to select it, Shift+click for a range, or drag a box over them, to tag, rate, archive or delete them all at once."
-		>
-			@if (summary.selectAllCount(); as total) {
-				<button hlmBtn variant="outline" size="sm" type="button" (click)="summary.selectAll()">
-					<ng-icon name="lucideListChecks" aria-hidden="true" />
-					Select all {{ total | number }}
-				</button>
-			}
-		</kura-empty-state>
-	} @else {
-		<div class="flex flex-col gap-2">
-			<div class="flex items-center gap-2">
-				<h2 class="text-sm font-semibold">{{ list.selectedCount() | count: 'image' }} selected</h2>
+<aside
+	#panel
+	class="flex min-h-0 w-96 flex-1 flex-col gap-6 overflow-y-auto border-l bg-card p-4"
+	aria-label="Selected images"
+	(focusout)="focusLeft($event)"
+>
+	<div class="flex flex-col gap-2">
+		<div class="flex min-h-8 items-center gap-2">
+			<h2 class="text-sm font-semibold">
+				{{ list.selectedCount() === 0 ? 'No images selected' : (list.selectedCount() | count: 'image') + ' selected' }}
+			</h2>
+			@if (list.selectedCount() > 0) {
 				<button
 					hlmBtn
 					class="ml-auto"
@@ -32,13 +22,32 @@
 				>
 					<ng-icon name="lucideX" aria-hidden="true" />
 				</button>
-			</div>
-			@if (summary.selectAllCount(); as total) {
+			}
+		</div>
+		@switch (selectAll().kind) {
+			@case ('offer') {
 				<button hlmBtn class="self-start" variant="outline" size="sm" type="button" (click)="summary.selectAll()">
 					<ng-icon name="lucideListChecks" aria-hidden="true" />
-					Select all {{ total | number }}
+					Select all {{ total() | number }}
 				</button>
 			}
+			@case ('all') {
+				<p class="flex h-8 items-center gap-2 text-sm text-muted-foreground">
+					<ng-icon name="lucideCheckCheck" aria-hidden="true" />
+					All {{ total() | number }} selected
+				</p>
+			}
+			@case ('counting') {
+				<hlm-skeleton class="h-8 w-32" />
+			}
+			@case ('failed') {
+				<div class="flex items-center gap-2">
+					<p class="min-w-0 text-sm text-destructive">Couldn't count the images. {{ countError() }}</p>
+					<button hlmBtn variant="ghost" size="sm" type="button" (click)="summary.recount()">Try again</button>
+				</div>
+			}
+		}
+		@if (list.selectedCount() > 0) {
 			<div class="flex flex-wrap gap-2">
 				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="edits.acting() || !selected()?.inbox" (click)="edits.archive(true)">
 					<ng-icon name="lucideArchive" aria-hidden="true" />
@@ -53,10 +62,21 @@
 					Delete
 				</button>
 			</div>
-			@if (edits.error()) {
-				<p class="text-sm text-destructive">{{ edits.error() }}</p>
-			}
-		</div>
+		}
+		@if (edits.error()) {
+			<p class="text-sm text-destructive">{{ edits.error() }}</p>
+		}
+	</div>
+	@if (list.selectedCount() === 0) {
+		@if (list.images().length > 0) {
+			<kura-empty-state
+				icon="lucideSquareDashedMousePointer"
+				title="Select images to edit them together"
+				[level]="2"
+				description="Ctrl+click an image to select it, Shift+click for a range, or drag a box over them, to tag, rate, archive or delete them all at once."
+			/>
+		}
+	} @else {
 		@if (summary.error(); as error) {
 			<kura-load-error title="Couldn't load the selected images' tags" [error]="error" [level]="2" (retry)="summary.reload()" />
 		} @else {
@@ -84,7 +104,11 @@
 									[removable]="tag.given > 0"
 									(removed)="edits.removeTag(tag)"
 								>
-									<span class="text-xs text-muted-foreground">{{ tag.count | number }}/{{ selected.count | number }}</span>
+									@if (summary.stale()) {
+										<hlm-skeleton class="h-4 w-10" />
+									} @else {
+										<span class="text-xs text-muted-foreground">{{ tag.count | number }}/{{ selected.count | number }}</span>
+									}
 									@if (tag.count < selected.count) {
 										@let addLabel = 'Add ' + tag.name + ' to the rest';
 										<button
@@ -118,5 +142,5 @@
 			}
 		}
 	}
-	<kura-key-list [keys]="keys" />
+	<kura-key-list class="mt-auto" [keys]="keys" />
 </aside>
