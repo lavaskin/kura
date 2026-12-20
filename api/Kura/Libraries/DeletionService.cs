@@ -125,8 +125,7 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 
 		if (refusals.Count > 0)
 		{
-			string things = ids.Count == 1 ? "the image" : $"{refusals.Count} of the images";
-			throw RefusedException.Conflict($"Couldn't bring {things} back: {refusals[0]}");
+			throw RefusedException.Conflict($"Couldn't bring {LibraryTrash.Which("image", refusals.Count, ids.Count)} back: {refusals[0]}");
 		}
 
 		return new RestoreImagesResponse(left.Count == 0 ? null : LibraryTrash.BroughtBackWithout(ids.Count, left));
