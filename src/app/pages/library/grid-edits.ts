@@ -1,6 +1,6 @@
 import { computed, effect, inject, Injectable, LOCALE_ID, signal, untracked } from '@angular/core';
 import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-images-dialog';
-import { ImageChoice, ImagesBefore, ImagesChange, Rating } from '@app/models/library-image';
+import { ImageChoice, ImagesBefore, ImagesChange, Rating, SelectedImages } from '@app/models/library-image';
 import { SelectedTag } from '@app/models/tag';
 import { ImagesService } from '@app/services/images.service';
 import { TagsService } from '@app/services/tags.service';
@@ -20,6 +20,10 @@ type GridEdit =
 
 function changedIds(before: readonly ImagesBefore[]): number[] {
 	return before.flatMap((images) => images.ids);
+}
+
+function tagIn(selected: SelectedImages, tagId: number | null): SelectedTag | undefined {
+	return selected.tags.find((tag) => tag.id === tagId);
 }
 
 @Injectable()
@@ -58,7 +62,7 @@ export class GridEdits {
 			let tag: string | number = typed;
 			if (selected.count > BIG_CHANGE) {
 				const resolved = await this.tags.resolve(libraryId, typed);
-				const had = selected.tags.find((candidate) => candidate.id === resolved.id)?.count ?? 0;
+				const had = tagIn(selected, resolved.id)?.count ?? 0;
 				const confirmed = await this.confirmed(selected.count - had, (images) => ({
 					title: `Add ${resolved.name} to ${images}?`,
 					description: 'Ctrl+Z takes it off them again.',
@@ -73,7 +77,7 @@ export class GridEdits {
 
 	addToRest(tag: SelectedTag): Promise<void> {
 		return this.act(async ({ libraryId, choice, selected }) => {
-			const confirmed = await this.confirmed(selected.count - tag.count, (images) => ({
+			const confirmed = await this.confirmed(selected.count - (tagIn(selected, tag.id)?.count ?? 0), (images) => ({
 				title: `Add ${tag.name} to ${images}?`,
 				description: 'Ctrl+Z takes it off them again.',
 				confirm: 'Add',
@@ -83,15 +87,15 @@ export class GridEdits {
 	}
 
 	removeTag(tag: SelectedTag): Promise<void> {
-		return this.act(async ({ libraryId, choice }) => {
-			const confirmed = await this.confirmed(tag.given, (images) => ({
+		return this.act(async ({ libraryId, choice, selected }) => {
+			const confirmed = await this.confirmed(tagIn(selected, tag.id)?.given ?? 0, (images) => ({
 				title: `Remove ${tag.name} from ${images}?`,
 				description: 'Ctrl+Z puts it back.',
 				confirm: 'Remove',
 			}));
 			if (!confirmed) return;
 			const { ids } = await this.service.untagMany(libraryId, choice, tag.id);
-			if (ids.length > 0) this.history.push({ kind: 'untagged', libraryId, tagId: tag.id, ids });
+			if (ids.length > 0) this.remember({ kind: 'untagged', libraryId, tagId: tag.id, ids });
 		});
 	}
 
@@ -109,7 +113,7 @@ export class GridEdits {
 			if (!confirmed) return;
 			const { before } = await this.service.change(libraryId, choice, { rating });
 			this.list.rated(changedIds(before), rating);
-			if (before.length > 0) this.history.push({ kind: 'changed', libraryId, before });
+			if (before.length > 0) this.remember({ kind: 'changed', libraryId, before });
 		});
 	}
 
@@ -124,7 +128,7 @@ export class GridEdits {
 			const { before } = await this.service.change(libraryId, choice, { archived });
 			this.list.archived(changedIds(before), archived);
 			this.list.clearSelection();
-			if (before.length > 0) this.history.push({ kind: 'changed', libraryId, before });
+			if (before.length > 0) this.remember({ kind: 'changed', libraryId, before });
 		});
 	}
 
@@ -143,7 +147,7 @@ export class GridEdits {
 			const { ids, warning } = result.deleted;
 			this.list.removed(ids);
 			this.list.clearSelection();
-			if (ids.length > 0) this.history.push({ kind: 'deleted', libraryId, ids });
+			if (ids.length > 0) this.remember({ kind: 'deleted', libraryId, ids });
 			if (warning) this.error.set(warning);
 		});
 	}
@@ -155,7 +159,7 @@ export class GridEdits {
 			try {
 				await this.revert(edit);
 			} catch (error) {
-				if (!isNotFound(error)) this.history.push(edit);
+				if (!isNotFound(error)) this.remember(edit);
 				throw error;
 			}
 		});
@@ -194,7 +198,11 @@ export class GridEdits {
 
 	private async tagged(libraryId: string, choice: ImageChoice, tag: string | number): Promise<void> {
 		const { tagId, ids } = await this.service.tagMany(libraryId, choice, tag);
-		if (ids.length > 0) this.history.push({ kind: 'tagged', libraryId, tagId, ids });
+		if (ids.length > 0) this.remember({ kind: 'tagged', libraryId, tagId, ids });
+	}
+
+	private remember(edit: GridEdit): void {
+		if (edit.libraryId === this.list.libraryId()) this.history.push(edit);
 	}
 
 	private async confirmed(touching: number, change: (images: string) => BigChange): Promise<boolean> {
