@@ -29,6 +29,7 @@
 		[image]="queue().image()"
 		[previous]="queue().details()?.previous ?? null"
 		[next]="queue().details()?.next ?? null"
+		[videoMenu]="false"
 		(stepped)="queue().step($event)"
 	>
 		@if (queue().error()) {
