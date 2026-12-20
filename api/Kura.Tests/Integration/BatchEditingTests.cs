@@ -129,6 +129,32 @@ public sealed class BatchEditingTests : LibraryFolderTest
 			HttpStatusCode.NotFound);
 	}
 
+	[Fact]
+	public async Task Images_chosen_by_tens_of_thousands_of_ids_are_counted_tagged_rated_and_deleted_regression_more_ids_than_sqlite_has_variables_failed_with_a_500()
+	{
+		TestMedia.Image(LibraryFolder, "one.png", 1);
+		TestMedia.Image(LibraryFolder, "two.png", 2);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 2);
+		int[] there = [.. (await kura.Images(library.Id)).Select(i => i.Id).Order()];
+		int[] many = [.. there, .. Enumerable.Range(1_000_000, 40_000)];
+
+		var selection = await Selection(kura, library.Id, new ImageChoiceRequest(many));
+		var tagged = await AddTag(kura, library.Id, new TagImagesRequest(many, "twin_tails"));
+		var untagged = await RemoveTag(kura, library.Id, new UntagImagesRequest(many, tagged.TagId));
+		var rated = await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest(many, true, Rating.Explicit)));
+		var deleted = await KuraApp.Succeeded<DeletedImagesResponse>(
+			await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/delete", new DeleteImagesRequest(many), KuraApp.Json));
+
+		Assert.Equal(2, selection.Count);
+		Assert.Equal(there, tagged.Ids);
+		Assert.Equal(there, untagged.Ids);
+		Assert.Equal(there, rated.Before.Single().Ids);
+		Assert.Equal(there, deleted.Ids);
+		Assert.Equal(0, (await kura.Library(library.Id)).ImageCount);
+	}
+
 	private static string Listed(params int[] ids) => string.Join(",", ids.Order());
 
 	private static async Task<SelectionResponse> Selection(KuraApp kura, string libraryId, ImageChoiceRequest choice) =>
