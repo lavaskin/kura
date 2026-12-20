@@ -4,6 +4,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
 ### Added
 
 - Triage: go through the images the grid shows one at a time from the keyboard, archiving, deleting, tagging and rating each, from the Triage button above it (#9).
@@ -114,7 +116,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.4.0...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.5.0...dev
+[0.5.0]: https://github.com/lavaskin/kura/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/lavaskin/kura/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/lavaskin/kura/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/lavaskin/kura/compare/v0.1.0...v0.2.0
