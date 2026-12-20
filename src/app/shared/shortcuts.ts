@@ -20,3 +20,15 @@ export function onShortcut(handle: (event: KeyboardEvent) => boolean): void {
 	document.addEventListener('keydown', listener);
 	inject(DestroyRef).onDestroy(() => document.removeEventListener('keydown', listener));
 }
+
+export function injectFocusAfterClick(host: HTMLElement): (event: MouseEvent) => void {
+	const dialogs = inject(Dialog);
+	return (event) => {
+		const button = event.target instanceof Element && event.target.closest('button') !== null;
+		if (button && event.detail > 0 && dialogs.openDialogs.length === 0) host.focus();
+	};
+}
+
+export function videoFocusedByPointer(event: FocusEvent): boolean {
+	return event.target instanceof HTMLVideoElement && !event.target.matches(':focus-visible');
+}

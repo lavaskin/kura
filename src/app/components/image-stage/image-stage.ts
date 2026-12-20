@@ -32,6 +32,7 @@ export class ImageStage {
 	readonly image = input<LibraryImage | null>(null);
 	readonly previous = input<LibraryImage | null>(null);
 	readonly next = input<LibraryImage | null>(null);
+	readonly videoMenu = input(true);
 	readonly stepped = output<LibraryImage>();
 
 	private readonly service = inject(ImagesService);

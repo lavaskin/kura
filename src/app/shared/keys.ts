@@ -24,28 +24,35 @@ export const IMAGE_KEYS: Readonly<Record<string, ImageAction>> = {
 	f: { kind: 'zoom', zoom: 'fit' },
 	t: { kind: 'tag' },
 	Delete: { kind: 'delete' },
+	g: { kind: 'rate', rating: 'general' },
+	s: { kind: 'rate', rating: 'sensitive' },
+	q: { kind: 'rate', rating: 'questionable' },
+	e: { kind: 'rate', rating: 'explicit' },
 };
 
-const RATINGS_BY_NUMBER: Readonly<Record<string, Rating>> = {
-	'1': 'general',
-	'2': 'sensitive',
-	'3': 'questionable',
-	'4': 'explicit',
-};
-
-export const RATING_HINT: KeyHint = { keys: 'Shift+1–4', does: 'Rate general to explicit' };
+export const RATING_HINT: KeyHint = { keys: 'G S Q E', does: 'Rate general to explicit' };
 
 export const ZOOM_HINT: KeyHint = { keys: '+ − F', does: 'Zoom in, out and fit' };
 
 export const BACK_HINT: KeyHint = { keys: 'Esc', does: 'Back to the grid' };
 
-export function numberKey(event: Pick<KeyboardEvent, 'key' | 'code'>): string | null {
+export const NUMBER_KEYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+const HELD_DOWN: ReadonlySet<string> = new Set(['previous', 'next', 'zoom']);
+
+export function repeatDropped(event: Pick<KeyboardEvent, 'repeat'>, action: { kind: string }): boolean {
+	return event.repeat && !HELD_DOWN.has(action.kind);
+}
+
+function numberKey(event: Pick<KeyboardEvent, 'key' | 'code'>): string | null {
 	return /^Digit(\d)$/.exec(event.code)?.[1] ?? (/^\d$/.test(event.key) ? event.key : null);
 }
 
-export function ratingKey(event: Pick<PressedKey, 'key' | 'code' | 'shiftKey'>): Rating | null {
-	const number = event.shiftKey ? numberKey(event) : null;
-	return number !== null && number in RATINGS_BY_NUMBER ? RATINGS_BY_NUMBER[number] : null;
+export function pressedNumber(event: PressedKey): number | null {
+	if (event.ctrlKey || event.metaKey || event.altKey) return null;
+	const number = numberKey(event);
+	const key = number === null ? null : Number(number);
+	return key !== null && NUMBER_KEYS.includes(key) ? key : null;
 }
 
 export function keysWith(hints: readonly KeyHint[], ratings: boolean): readonly KeyHint[] {
@@ -57,7 +64,5 @@ export function keyAction<A extends { kind: string }>(event: PressedKey, keys: R
 		return !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'z' ? { kind: 'undo' } : null;
 	}
 	if (event.altKey) return null;
-	const rating = ratingKey(event);
-	if (rating) return { kind: 'rate', rating };
 	return keys[event.key.length === 1 ? event.key.toLowerCase() : event.key] ?? null;
 }

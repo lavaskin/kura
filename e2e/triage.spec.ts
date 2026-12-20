@@ -41,11 +41,11 @@ test('triaging an inbox from the keyboard: presets, a typed tag, a rating, copyi
 	await page.keyboard.press('Enter');
 	await expect(triage.getByRole('link', { name: 'red_eyes', exact: true })).toBeVisible();
 	await page.keyboard.press('Escape');
-	await page.keyboard.press('Shift+Digit2');
+	await page.keyboard.press('s');
 	await expect(triage.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
-	await page.keyboard.press('Shift+Digit2');
+	await page.keyboard.press('s');
 	await expect(triage.getByRole('button', { name: 'Sensitive', pressed: false })).toBeVisible();
-	await page.keyboard.press('Shift+Digit2');
+	await page.keyboard.press('s');
 	await expect(triage.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
 	await page.keyboard.press('Enter');
 
@@ -260,7 +260,7 @@ test("going back over images in triage: c leaves out a tag deleted since, an ima
 		await expect(triage.getByRole('link', { name: tag, exact: true })).toBeVisible();
 	}
 	await page.keyboard.press('Escape');
-	await page.keyboard.press('Shift+Digit2');
+	await page.keyboard.press('s');
 	await expect(triage.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
 	await page.keyboard.press('Enter');
 	await expect(triage.getByRole('img', { name: 'b.png' })).toBeVisible();

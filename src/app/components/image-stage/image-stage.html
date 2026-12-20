@@ -1,6 +1,16 @@
 @if (image(); as image) {
 	@if (image.mediaType === 'video') {
-		<video class="size-full" controls autoplay loop [src]="original(image)" [attr.aria-label]="image.fileName"></video>
+		<video
+			class="size-full"
+			controls
+			autoplay
+			loop
+			[src]="original(image)"
+			[attr.aria-label]="image.fileName"
+			[attr.controlslist]="videoMenu() ? null : 'nodownload noplaybackrate noremoteplayback'"
+			[attr.disablepictureinpicture]="videoMenu() ? null : ''"
+			[attr.disableremoteplayback]="videoMenu() ? null : ''"
+		></video>
 	} @else {
 		<img
 			class="size-full object-contain select-none"

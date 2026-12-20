@@ -17,6 +17,22 @@ namespace Kura.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("Kura.Data.Bucket", b =>
+                {
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Position");
+
+                    b.HasIndex("TagId")
+                        .IsUnique();
+
+                    b.ToTable("bucket", (string)null);
+                });
+
             modelBuilder.Entity("Kura.Data.Category", b =>
                 {
                     b.Property<int>("CategoryId")
@@ -325,6 +341,17 @@ namespace Kura.Migrations
                         .IsUnique();
 
                     b.ToTable("triage_preset", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.Bucket", b =>
+                {
+                    b.HasOne("Kura.Data.Tag", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tag");
                 });
 
             modelBuilder.Entity("Kura.Data.CategoryPrefix", b =>

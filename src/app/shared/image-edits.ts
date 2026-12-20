@@ -12,11 +12,13 @@ type Edit =
 	| { kind: 'rated'; imageId: number; rating: Rating }
 	| { kind: 'archived'; imageId: number; archived: boolean }
 	| { kind: 'deleted'; imageId: number }
-	| { kind: 'copied'; imageId: number; edits: Edit[] };
+	| { kind: 'copied'; imageId: number; edits: Edit[] }
+	| { kind: 'bucketed'; imageId: number; tagId: number; edits: Edit[] };
 
 export interface Undone {
 	kind: Edit['kind'];
 	imageId: number;
+	bucketTagId?: number;
 	warning?: string;
 }
 
@@ -91,10 +93,7 @@ export class ImageEdits {
 		const at = this.details();
 		if (!at) return false;
 		const archived = await this.run(async () => {
-			const previous = this.shown(at).image.archived;
-			if (!previous) await this.archived(at.image.id, true);
-			this.history.push({ kind: 'archived', imageId: at.image.id, archived: previous });
-			this.apply(at.image.id, { archived: true });
+			this.history.push(await this.archiving(at));
 			return true;
 		});
 		return archived ?? false;
@@ -142,6 +141,29 @@ export class ImageEdits {
 		});
 	}
 
+	async bucket(tagId: number, archive: boolean): Promise<boolean> {
+		const at = this.details();
+		if (!at) return false;
+		const imageId = at.image.id;
+		const bucketed = await this.run(async () => {
+			const edits: Edit[] = [];
+			try {
+				const tags = this.shown(at).tags;
+				const added = await this.service.addTag(this.libraryId(), imageId, tagId);
+				const edit = this.remembered(imageId, added.tagId, tags);
+				if (edit) edits.push(edit);
+				this.apply(imageId, { tags: added.tags });
+				if (archive) edits.push(await this.archiving(at));
+			} catch (error) {
+				this.history.push(...edits);
+				throw error;
+			}
+			this.history.push({ kind: 'bucketed', imageId, tagId, edits });
+			return true;
+		});
+		return bucketed ?? false;
+	}
+
 	settled(): Promise<void> {
 		return this.queue.then(() => undefined);
 	}
@@ -151,7 +173,8 @@ export class ImageEdits {
 			const edit = this.history.pop();
 			if (!edit) return undefined;
 			try {
-				return { kind: edit.kind, imageId: edit.imageId, warning: await this.revert(edit) };
+				const warning = await this.revert(edit);
+				return { kind: edit.kind, imageId: edit.imageId, bucketTagId: edit.kind === 'bucketed' ? edit.tagId : undefined, warning };
 			} catch (error) {
 				if (!gone(error)) this.history.push(edit);
 				throw error;
@@ -179,9 +202,18 @@ export class ImageEdits {
 			case 'deleted':
 				return (await this.service.restore(this.libraryId(), [edit.imageId])).warning ?? undefined;
 			case 'copied':
+			case 'bucketed':
 				for (const part of [...edit.edits].reverse()) await this.revert(part);
 				return undefined;
 		}
+	}
+
+	private async archiving(at: ImageDetails): Promise<Edit> {
+		const imageId = at.image.id;
+		const previous = this.shown(at).image.archived;
+		if (!previous) await this.archived(imageId, true);
+		this.apply(imageId, { archived: true });
+		return { kind: 'archived', imageId, archived: previous };
 	}
 
 	private async tagged(imageId: number, tag: string | number, had: readonly ImageTag[]): Promise<ImageTag | undefined> {

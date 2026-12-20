@@ -1,6 +1,6 @@
 import { addLibrary, expect, imageIds, test } from './fixtures';
 
-test('tagging an image in the viewer: a new tag in a category, one completed as typed, a rating from Shift and its number key (a number alone rates nothing), and undoing, a tag taken off coming back renamed when it was renamed since, and an undo whose tag was deleted since giving way to the one before', async ({ page, kura }) => {
+test("tagging an image in the viewer: a new tag in a category, one completed as typed, a rating from its letter (a number alone rates nothing), and undoing, a tag taken off coming back renamed when it was renamed since, and an undo whose tag was deleted since giving way to the one before (regression: holding Backspace in the empty field took off every tag the image had, one after another)", async ({ page, kura }) => {
 	const folder = await kura.folder('genshin');
 	await kura.image(folder, 'hu-tao.png', 'maroon', '300x200');
 	await kura.image(folder, 'raiden.png', 'purple', '200x200');
@@ -21,11 +21,18 @@ test('tagging an image in the viewer: a new tag in a category, one completed as 
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
 	await expect(field).toHaveValue('');
+	await page.keyboard.down('Backspace');
+	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toHaveCount(0);
+	await page.keyboard.down('Backspace');
+	await page.keyboard.up('Backspace');
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(field).not.toBeFocused();
 	await page.keyboard.press('1');
-	await page.keyboard.press('Shift+Digit1');
-	await page.keyboard.press('Shift+Digit4');
+	await page.keyboard.press('g');
+	await page.keyboard.press('e');
 	await expect(viewer.getByRole('button', { name: 'Explicit', pressed: true })).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(viewer.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
@@ -37,7 +44,7 @@ test('tagging an image in the viewer: a new tag in a category, one completed as 
 	await expect(viewer.getByRole('link', { name: 'very_long_hair', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toHaveCount(0);
 
-	await page.keyboard.press('Shift+Digit3');
+	await page.keyboard.press('q');
 	await expect(viewer.getByRole('button', { name: 'Questionable', pressed: true })).toBeVisible();
 	await viewer.getByRole('button', { name: 'Remove very_long_hair' }).click();
 	await expect(viewer.getByRole('link', { name: 'very_long_hair', exact: true })).toHaveCount(0);
@@ -46,7 +53,7 @@ test('tagging an image in the viewer: a new tag in a category, one completed as 
 	await expect(viewer.getByText("Couldn't find that tag.")).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(viewer.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
-	await page.keyboard.press('Shift+Digit2');
+	await page.keyboard.press('s');
 	await expect(viewer.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
 
 	await page.reload();

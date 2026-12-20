@@ -1,0 +1,66 @@
+<header class="flex h-14 shrink-0 items-center gap-4 border-b px-4">
+	<button hlmBtn variant="ghost" size="icon" type="button" aria-label="Back to the grid" (click)="close()">
+		<ng-icon name="lucideArrowLeft" aria-hidden="true" />
+	</button>
+	<div class="flex min-w-0 items-baseline gap-2">
+		<h1 class="shrink-0 text-sm font-semibold" [id]="titleId">{{ heading() }}</h1>
+		<p class="min-w-0 truncate text-sm text-muted-foreground">{{ queue().image()?.fileName ?? words().label }}</p>
+	</div>
+	@if (queue().image()?.archived && queue().query().show === 'all') {
+		<span hlmBadge class="shrink-0" variant="secondary"><ng-icon name="lucideArchive" aria-hidden="true" />Archived</span>
+	}
+	@if (queue().edits.error(); as error) {
+		<p class="min-w-0 truncate text-sm text-destructive" [title]="error">{{ error }}</p>
+	}
+	<div class="ml-auto flex shrink-0 items-center gap-4">
+		<p class="text-sm text-muted-foreground" aria-live="polite">{{ queue().done() | number }} done, {{ queue().left() | number }} left</p>
+		<div class="flex items-center gap-2">
+			<ng-content select="[queueActions]" />
+			<button hlmBtn variant="destructive" size="sm" type="button" [disabled]="!queue().image()" (click)="delete()">
+				<ng-icon name="lucideTrash2" aria-hidden="true" />
+				Delete
+			</button>
+		</div>
+	</div>
+</header>
+<div class="flex min-h-0 flex-1">
+	<kura-image-stage
+		[libraryId]="libraryId()"
+		[image]="queue().image()"
+		[previous]="queue().details()?.previous ?? null"
+		[next]="queue().details()?.next ?? null"
+		[videoMenu]="false"
+		(stepped)="queue().step($event)"
+	>
+		@if (queue().error()) {
+			<kura-load-error title="Couldn't load the image" [error]="queue().error()" [level]="2" (retry)="queue().reload()" />
+		} @else if (queue().ended(); as ended) {
+			<kura-queue-end [ended]="ended" [words]="words()" [done]="queue().done()" [emptyTitle]="emptyTitle()" (restart)="queue().start()" (close)="close()" />
+		} @else {
+			<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
+		}
+	</kura-image-stage>
+	@if (queue().details(); as details) {
+		<aside class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l bg-card p-4" aria-label="Tags">
+			<kura-tag-editor
+				[libraryId]="libraryId()"
+				[browsing]="queue().query()"
+				[tags]="details.tags"
+				[rating]="details.image.rating"
+				[ratings]="ratings()"
+				(added)="addTag($event)"
+				(removed)="removeTag($event)"
+				(removeLast)="removeLastTag()"
+				(undo)="undo()"
+				(left)="host.focus()"
+				(rated)="rate($event)"
+			>
+				@if (panel(); as panel) {
+					<ng-container [ngTemplateOutlet]="panel.template" />
+				}
+			</kura-tag-editor>
+			<kura-key-list class="mt-auto" [keys]="keys()" />
+		</aside>
+	}
+</div>
+<ng-content select="footer" />

@@ -88,10 +88,10 @@ export class TagField {
 			(event.target as HTMLElement).blur();
 			this.left.emit();
 		} else if (event.key === 'Backspace' && this.text() === '') {
-			this.removeLast.emit();
+			if (!event.repeat) this.removeLast.emit();
 		} else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && this.text() === '') {
 			event.preventDefault();
-			this.undo.emit();
+			if (!event.repeat) this.undo.emit();
 		}
 	}
 

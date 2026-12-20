@@ -10,14 +10,19 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Presets put up to nine of a library's tags on the number keys in triage, each key putting its tag on the image or taking it off (#9).
 - Triage copies the previous image's tags and rating with one key, and shows the tags typed recently to add with a click (#9).
 - Undo in triage takes back an archive or a delete too, bringing a deleted image back from the trash with its tags and rating (#9).
+- Buckets: sort the images the grid shows into up to nine tags with the number keys, one image at a time, from the Buckets button above it, archiving each as it's sorted unless that's turned off (#10).
+- A library keeps its buckets, so the last set is offered again the next time (#10).
 
 ### Changed
 
-- The viewer rates with Shift and a number (Shift+1 to Shift+4), as triage does, and the same rating's key again clears the rating, which `0` did before (#9).
+- The viewer rates with G, S, Q and E (general to explicit), as triage and buckets do, and the same rating's key again clears the rating, which `0` did before (#9, #10).
 
 ### Fixed
 
 - An image opened from a tag's page steps through the tag's images, rather than the whole library's (#59).
+- Holding a key down in the viewer archives the image, or shows the panel, once, rather than again with every repeat of the key (#10).
+- Shift+Tab in the viewer stays in it, rather than reaching the page behind it (#10).
+- Holding Backspace to clear a tag being typed stops when the field is empty, rather than going on to take the image's tags off (#10).
 - Undoing a tag taken off in the viewer puts it back under its new name when it was renamed since, rather than making a tag with the old one (#9).
 
 ## [0.4.0] - 2026-12-19
