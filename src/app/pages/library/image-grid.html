@@ -34,7 +34,17 @@
 			</button>
 		</div>
 	}
-	<cdk-virtual-scroll-viewport class="min-h-0 flex-1" [itemSize]="rowHeight()" [minBufferPx]="rowHeight() * 2" [maxBufferPx]="rowHeight() * 4">
+	<cdk-virtual-scroll-viewport
+		class="min-h-0 flex-1 select-none"
+		[itemSize]="rowHeight()"
+		[minBufferPx]="rowHeight() * 2"
+		[maxBufferPx]="rowHeight() * 4"
+		(pointerdown)="pointerdown($event)"
+		(pointermove)="pointermove($event)"
+		(pointerup)="pointerup($event)"
+		(pointercancel)="endDrag()"
+		(lostpointercapture)="endDrag()"
+	>
 		<div
 			*cdkVirtualFor="let row of rows(); trackBy: trackRow"
 			class="grid gap-2 pb-2"
@@ -42,18 +52,24 @@
 			[style.height.px]="rowHeight()"
 		>
 			@for (image of row.images; track image.id) {
-				@let selected = list.selection.ids().has(image.id);
+				@let selected = list.isSelected(image.id);
 				<a
-					class="relative overflow-hidden rounded-md bg-card outline-none ring-inset focus-visible:ring-3 focus-visible:ring-ring/50"
-					[class.ring-3]="selected"
-					[class.ring-primary]="selected"
+					class="group relative overflow-hidden rounded-md bg-card outline-none"
 					[id]="'image-' + image.id"
+					[attr.draggable]="selected ? 'true' : 'false'"
 					[routerLink]="['images', image.id]"
 					queryParamsHandling="preserve"
 					[state]="closeGoesBack"
 					(click)="clicked($event, image)"
+					(dragstart)="dragOut($event, image)"
 				>
-					<img class="size-full object-contain" loading="lazy" decoding="async" [src]="thumbnail(image)" [alt]="image.fileName" />
+					<img class="size-full object-contain" loading="lazy" decoding="async" draggable="false" [src]="thumbnail(image)" [alt]="image.fileName" />
+					<span
+						class="pointer-events-none absolute inset-0 rounded-md ring-inset group-focus-visible:ring-3 group-focus-visible:ring-ring/50"
+						[class.ring-3]="selected"
+						[class.ring-primary]="selected"
+						aria-hidden="true"
+					></span>
 					@if (selected) {
 						<span class="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
 							<ng-icon name="lucideCheck" class="text-xs" aria-hidden="true" />
@@ -85,4 +101,13 @@
 			}
 		</div>
 	</cdk-virtual-scroll-viewport>
+	@if (box(); as box) {
+		<div
+			class="pointer-events-none absolute rounded-sm border border-primary bg-primary/10"
+			[style.left.px]="box.left"
+			[style.top.px]="box.top"
+			[style.width.px]="box.right - box.left"
+			[style.height.px]="box.bottom - box.top"
+		></div>
+	}
 }

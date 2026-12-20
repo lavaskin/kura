@@ -1,0 +1,147 @@
+<aside
+	#panel
+	class="flex min-h-0 w-96 flex-1 flex-col gap-6 overflow-y-auto border-l bg-card p-4"
+	aria-label="Selected images"
+	(focusout)="focusLeft($event)"
+>
+	<div class="flex flex-col gap-2">
+		<div class="flex min-h-8 items-center gap-2">
+			<h2 class="text-sm font-semibold">
+				{{ list.selectedCount() === 0 ? 'No images selected' : (list.selectedCount() | count: 'image') + ' selected' }}
+			</h2>
+			@if (list.selectedCount() > 0) {
+				<button
+					hlmBtn
+					class="ml-auto"
+					variant="ghost"
+					size="icon-sm"
+					type="button"
+					aria-label="Clear the selection"
+					hlmTooltip="Clear the selection"
+					(click)="list.clearSelection()"
+				>
+					<ng-icon name="lucideX" aria-hidden="true" />
+				</button>
+			}
+		</div>
+		@switch (selectAll().kind) {
+			@case ('offer') {
+				<button hlmBtn class="self-start" variant="outline" size="sm" type="button" (click)="summary.selectAll()">
+					<ng-icon name="lucideListChecks" aria-hidden="true" />
+					Select all {{ total() | number }}
+				</button>
+			}
+			@case ('all') {
+				<p class="flex h-8 items-center gap-2 text-sm text-muted-foreground">
+					<ng-icon name="lucideCheckCheck" aria-hidden="true" />
+					All {{ total() | number }} selected
+				</p>
+			}
+			@case ('counting') {
+				<hlm-skeleton class="h-8 w-32" />
+			}
+			@case ('failed') {
+				<div class="flex items-center gap-2">
+					<p class="min-w-0 text-sm text-destructive">Couldn't count the images. {{ countError() }}</p>
+					<button hlmBtn variant="ghost" size="sm" type="button" (click)="summary.recount()">Try again</button>
+				</div>
+			}
+		}
+		@if (list.selectedCount() > 0) {
+			<div class="flex flex-wrap gap-2">
+				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="edits.acting() || !selected()?.inbox" (click)="edits.archive(true)">
+					<ng-icon name="lucideArchive" aria-hidden="true" />
+					Archive
+				</button>
+				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="edits.acting() || !selected()?.archived" (click)="edits.archive(false)">
+					<ng-icon name="lucideInbox" aria-hidden="true" />
+					Move to inbox
+				</button>
+				<button hlmBtn variant="destructive" size="sm" type="button" [disabled]="edits.acting()" (click)="edits.delete()">
+					<ng-icon name="lucideTrash2" aria-hidden="true" />
+					Delete
+				</button>
+			</div>
+		}
+		@if (edits.error()) {
+			<p class="text-sm text-destructive">{{ edits.error() }}</p>
+		}
+	</div>
+	@if (list.selectedCount() === 0) {
+		@if (list.images().length > 0) {
+			<kura-empty-state
+				icon="lucideSquareDashedMousePointer"
+				title="Select images to edit them together"
+				[level]="2"
+				description="Ctrl+click an image to select it, Shift+click for a range, or drag a box over them, to tag, rate, archive or delete them all at once."
+			/>
+		}
+	} @else {
+		@if (summary.error(); as error) {
+			<kura-load-error title="Couldn't load the selected images' tags" [error]="error" [level]="2" (retry)="summary.reload()" />
+		} @else {
+			<section class="flex flex-col gap-4" aria-labelledby="selection-tags-heading" [kuraTagRemovalFocus]="tagField">
+				<div class="flex flex-col gap-2">
+					<h3 id="selection-tags-heading" class="text-xs font-semibold text-muted-foreground">Tags</h3>
+					<label hlmLabel class="sr-only" for="selection-tag-field">Add a tag to them all</label>
+					<kura-tag-field
+						#tagField
+						inputId="selection-tag-field"
+						placeholder="Add a tag to them all…"
+						[libraryId]="libraryId()"
+						(added)="edits.addTag($event)"
+						(undo)="edits.undo()"
+					/>
+				</div>
+				@if (selected(); as selected) {
+					@for (group of groups(); track group.categoryId) {
+						<kura-category-tags [label]="group.label">
+							@for (tag of group.tags; track tag.id) {
+								<li
+									kura-category-tag
+									[libraryId]="libraryId()"
+									[tag]="tag"
+									[browsing]="list.query()"
+									[removable]="tag.given > 0"
+									(removed)="edits.removeTag(tag)"
+								>
+									@if (summary.stale()) {
+										<hlm-skeleton class="h-4 w-10" />
+									} @else {
+										<span class="text-xs text-muted-foreground">{{ tag.count | number }}/{{ selected.count | number }}</span>
+									}
+									@if (tag.count < selected.count) {
+										@let addLabel = 'Add ' + tag.name + ' to the rest';
+										<button
+											hlmBtn
+											variant="ghost"
+											size="icon-xs"
+											type="button"
+											[attr.aria-label]="addLabel"
+											[hlmTooltip]="addLabel"
+											(click)="edits.addToRest(tag)"
+										>
+											<ng-icon name="lucidePlus" aria-hidden="true" />
+										</button>
+									} @else {
+										<span class="size-6 shrink-0" aria-hidden="true"></span>
+									}
+								</li>
+							}
+						</kura-category-tags>
+					}
+				} @else {
+					<div class="flex flex-col gap-2">
+						@for (line of placeholders; track line) {
+							<hlm-skeleton class="h-5 w-full" />
+						}
+					</div>
+				}
+			</section>
+			@if (ratings()) {
+				<kura-rating-picker [rating]="edits.rating()" (rated)="edits.rate($event)" />
+			}
+		}
+	}
+	<kura-key-list class="mt-auto" [keys]="keys" />
+</aside>

@@ -49,7 +49,10 @@ public sealed class LibraryTrash(Trash trash, ILogger<LibraryTrash> logger)
 		}
 	}
 
-	public static RefusedException CouldntDelete(string thing, int kept, int chosen, IReadOnlyList<TrashProblem> problems)
+	public static RefusedException CouldntDelete(string thing, int kept, int chosen, IReadOnlyList<TrashProblem> problems) =>
+		RefusedException.Conflict(WhyNotDeleted(thing, kept, chosen, problems));
+
+	public static string WhyNotDeleted(string thing, int kept, int chosen, IReadOnlyList<TrashProblem> problems)
 	{
 		var (path, problem) = problems[0];
 		string things = chosen == 1 ? $"the {thing}" : $"{kept} of the {thing}s";
@@ -66,7 +69,7 @@ public sealed class LibraryTrash(Trash trash, ILogger<LibraryTrash> logger)
 			NoTrashException noTrash => $"{noTrash.Message}, so it can't move {files} there.",
 			_ => $"kura couldn't move {files} to the trash.",
 		};
-		return RefusedException.Conflict($"Couldn't delete {things}: {why}");
+		return $"Couldn't delete {things}: {why}";
 	}
 
 	public static string BroughtBackWithout(int images, IReadOnlyList<TrashProblem> left)

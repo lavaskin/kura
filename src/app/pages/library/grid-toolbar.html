@@ -1,43 +1,26 @@
-<div class="flex h-9 items-center gap-4">
-	@if (selected().length > 0) {
-		<kura-selection-actions noun="image" [selected]="selected().length">
-			<button hlmBtn variant="outline" size="sm" type="button" [disabled]="list.acting() || !anyInInbox()" (click)="list.archiveSelected(true)">
-				<ng-icon name="lucideArchive" aria-hidden="true" />
-				Archive
+<div class="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2">
+	<div class="flex items-center gap-2">
+		<button hlmBtn variant="outline" size="sm" type="button" [hlmDropdownMenuTrigger]="sortMenu" align="start">
+			<ng-icon name="lucideArrowDownUp" aria-hidden="true" />
+			{{ sortLabel() }}
+		</button>
+		@if (order() === 'random') {
+			<button hlmBtn variant="ghost" size="sm" type="button" (click)="reshuffle()">
+				<ng-icon name="lucideShuffle" aria-hidden="true" />
+				Reshuffle
 			</button>
-			<button hlmBtn variant="outline" size="sm" type="button" [disabled]="list.acting() || !anyArchived()" (click)="list.archiveSelected(false)">
-				<ng-icon name="lucideInbox" aria-hidden="true" />
-				Move to inbox
-			</button>
-			<button hlmBtn variant="destructive" size="sm" type="button" [disabled]="list.acting()" (click)="list.deleteSelected()">
-				<ng-icon name="lucideTrash2" aria-hidden="true" />
-				Delete
-			</button>
-		</kura-selection-actions>
-	} @else {
-		<div class="flex items-center gap-2">
-			<button hlmBtn variant="outline" size="sm" type="button" [hlmDropdownMenuTrigger]="sortMenu" align="start">
-				<ng-icon name="lucideArrowDownUp" aria-hidden="true" />
-				{{ sortLabel() }}
-			</button>
-			@if (order() === 'random') {
-				<button hlmBtn variant="ghost" size="sm" type="button" (click)="reshuffle()">
-					<ng-icon name="lucideShuffle" aria-hidden="true" />
-					Reshuffle
-				</button>
-			}
-		</div>
-		<hlm-toggle-group type="multiple" variant="outline" size="sm" aria-label="Media types" [value]="query().media" (valueChange)="showMedia($event)">
-			@for (type of mediaTypes; track type.value) {
-				<button hlmToggleGroupItem type="button" [value]="type.value">{{ type.label }}</button>
-			}
-		</hlm-toggle-group>
-		<hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Inbox or archived" [nullable]="false" [value]="query().show" (valueChange)="show($event)">
-			@for (place of shown; track place.value) {
-				<button hlmToggleGroupItem type="button" [value]="place.value">{{ place.label }}</button>
-			}
-		</hlm-toggle-group>
-	}
+		}
+	</div>
+	<hlm-toggle-group type="multiple" variant="outline" size="sm" aria-label="Media types" [value]="query().media" (valueChange)="showMedia($event)">
+		@for (type of mediaTypes; track type.value) {
+			<button hlmToggleGroupItem type="button" [value]="type.value">{{ type.label }}</button>
+		}
+	</hlm-toggle-group>
+	<hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Inbox or archived" [nullable]="false" [value]="query().show" (valueChange)="show($event)">
+		@for (place of shown; track place.value) {
+			<button hlmToggleGroupItem type="button" [value]="place.value">{{ place.label }}</button>
+		}
+	</hlm-toggle-group>
 	<div class="ml-auto flex items-center gap-4">
 		@if (list.libraryId(); as libraryId) {
 			<div class="flex items-center gap-2">
@@ -68,9 +51,6 @@
 		</hlm-toggle-group>
 	</div>
 </div>
-@if (list.actionError()) {
-	<p class="text-sm text-destructive">{{ list.actionError() }}</p>
-}
 <ng-template #sortMenu>
 	<hlm-dropdown-menu class="w-52">
 		<hlm-dropdown-menu-group>

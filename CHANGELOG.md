@@ -12,6 +12,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Undo in triage takes back an archive or a delete too, bringing a deleted image back from the trash with its tags and rating (#9).
 - Buckets: sort the images the grid shows into up to nine tags with the number keys, one image at a time, from the Buckets button above it, archiving each as it's sorted unless that's turned off (#10).
 - A library keeps its buckets, so the last set is offered again the next time (#10).
+- Tag many images at once: a panel beside the grid shows the selected images' tags with how many have each, and adds and removes tags, rates, archives, moves to the inbox and deletes them all together (#11).
+- Select images in the grid by dragging a box over them, and select every image the search matches, loaded or not, with Select all (#11).
+- Ctrl+Z in the grid undoes the last change made to the selected images, and a change to more than 100 images asks first (#11).
+- Drag selected images out of the grid to copy their files elsewhere, such as into a file manager (#11).
 
 ### Changed
 
@@ -19,6 +23,9 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Fixed
 
+- The ring around a selected image in the grid, and around one reached with Tab, shows over its thumbnail, rather than being hidden behind it wherever the picture reaches the tile's edge (#11).
+- Taking a tag off with the keyboard moves the focus to the next tag, rather than losing it (#11).
+- Shift+click in the grid with nothing to extend from adds the image clicked, rather than taking it off when every image was selected (#11).
 - An image opened from a tag's page steps through the tag's images, rather than the whole library's (#59).
 - Holding a key down in the viewer archives the image, or shows the panel, once, rather than again with every repeat of the key (#10).
 - Shift+Tab in the viewer stays in it, rather than reaching the page behind it (#10).

@@ -66,6 +66,25 @@ export function categoryLabel(name: string): string {
 	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+export interface TagGroup<T> {
+	categoryId: number;
+	label: string;
+	tags: T[];
+}
+
+export function tagGroups<T extends { categoryId: number }>(tags: readonly T[], label: (categoryId: number) => string): TagGroup<T>[] {
+	const groups: TagGroup<T>[] = [];
+	for (const tag of tags) {
+		const last = groups.at(-1);
+		if (last?.categoryId === tag.categoryId) {
+			last.tags.push(tag);
+		} else {
+			groups.push({ categoryId: tag.categoryId, label: label(tag.categoryId), tags: [tag] });
+		}
+	}
+	return groups;
+}
+
 export const RATINGS = ['general', 'sensitive', 'questionable', 'explicit'] as const satisfies readonly Rating[];
 
 export const RATING_LABELS: Record<Rating, string> = {

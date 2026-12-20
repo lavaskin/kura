@@ -150,7 +150,10 @@ export class ImagePage {
 		const details = this.details();
 		if (!details) return;
 		this.actionError.set(null);
-		const result = await this.deleteImages(this.id(), [details.image]);
+		const { image } = details;
+		const result = await this.deleteImages({ count: 1, files: image.fileCount, name: image.fileName }, () =>
+			this.service.delete(this.id(), [image.id]),
+		);
 		if (result === undefined) return;
 		if ('error' in result) {
 			this.actionError.set(result.error);

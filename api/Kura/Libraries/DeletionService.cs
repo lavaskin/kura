@@ -8,15 +8,15 @@ namespace Kura.Libraries;
 
 public sealed class DeletionService(LibraryService libraries, LibraryTrash trash, TimeProvider time, ILogger<DeletionService> logger)
 {
-	public async Task DeleteAsync(string libraryId, DeleteImagesRequest request, CancellationToken cancellation)
+	public async Task<DeletedImagesResponse> DeleteAsync(string libraryId, DeleteImagesRequest request, CancellationToken cancellation)
 	{
-		var ids = ChosenIds.From(request.Ids, "Couldn't delete the images");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
-		var images = await db.Images
-			.Where(i => ids.Contains(i.ImageId))
+		var chosen = await ChosenImages.QueryAsync(db, new LibraryTags(db, time), request, "Couldn't delete the images", cancellation);
+		var images = await chosen
 			.Include(i => i.Files)
 			.ToListAsync(cancellation);
+		var ids = images.Select(i => i.ImageId).ToList();
 		var hashes = images.Select(i => i.Sha256).ToList();
 		var remembered = await db.DeletedImages
 			.Where(d => hashes.Contains(d.Sha256))
@@ -70,10 +70,14 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 			DeleteThumbnail(library, image.Image.Sha256);
 		}
 
-		if (kept > 0)
+		if (kept > 0 && deleted.Count == 0)
 		{
 			throw LibraryTrash.CouldntDelete("image", kept, images.Count, problems);
 		}
+
+		return new DeletedImagesResponse(
+			[.. deleted.Select(image => image.Image.ImageId).Order()],
+			kept > 0 ? LibraryTrash.WhyNotDeleted("image", kept, images.Count, problems) : null);
 	}
 
 	public async Task<RestoreImagesResponse> RestoreAsync(string libraryId, RestoreImagesRequest request, CancellationToken cancellation)

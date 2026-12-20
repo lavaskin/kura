@@ -29,19 +29,33 @@ public sealed class ImagesController(ImageService images, DeletionService deleti
 		CancellationToken cancellation) =>
 		images.DetailsAsync(libraryId, imageId, list, details, cancellation);
 
+	[HttpGet("images/count")]
+	public Task<ImageCountResponse> Count(
+		string libraryId,
+		[FromQuery] ImageListRequest list,
+		[FromQuery] int? through,
+		CancellationToken cancellation) =>
+		images.CountAsync(libraryId, list, through, cancellation);
+
+	[HttpPost("images/selection")]
+	public Task<SelectionResponse> Selection(string libraryId, ImageChoiceRequest request, CancellationToken cancellation) =>
+		images.SelectionAsync(libraryId, request, cancellation);
+
 	[HttpPatch("images")]
-	public async Task<IActionResult> Change(string libraryId, ChangeImagesRequest request, CancellationToken cancellation)
-	{
-		await images.ChangeAsync(libraryId, request, cancellation);
-		return NoContent();
-	}
+	public Task<ChangedImagesResponse> Change(string libraryId, ChangeImagesRequest request, CancellationToken cancellation) =>
+		images.ChangeAsync(libraryId, request, cancellation);
 
 	[HttpPost("images/delete")]
-	public async Task<IActionResult> Delete(string libraryId, DeleteImagesRequest request, CancellationToken cancellation)
-	{
-		await deletion.DeleteAsync(libraryId, request, cancellation);
-		return NoContent();
-	}
+	public Task<DeletedImagesResponse> Delete(string libraryId, DeleteImagesRequest request, CancellationToken cancellation) =>
+		deletion.DeleteAsync(libraryId, request, cancellation);
+
+	[HttpPost("images/tags")]
+	public Task<TaggedImagesResponse> AddTagToMany(string libraryId, TagImagesRequest request, CancellationToken cancellation) =>
+		imageTags.AddToManyAsync(libraryId, request, cancellation);
+
+	[HttpPost("images/tags/remove")]
+	public Task<TaggedImagesResponse> RemoveTagFromMany(string libraryId, UntagImagesRequest request, CancellationToken cancellation) =>
+		imageTags.RemoveFromManyAsync(libraryId, request, cancellation);
 
 	[HttpPost("images/restore")]
 	public Task<RestoreImagesResponse> Restore(string libraryId, RestoreImagesRequest request, CancellationToken cancellation) =>
@@ -55,7 +69,7 @@ public sealed class ImagesController(ImageService images, DeletionService deleti
 	public Task<ImageTagsResponse> RemoveTag(string libraryId, int imageId, int tagId, CancellationToken cancellation) =>
 		imageTags.RemoveAsync(libraryId, imageId, tagId, cancellation);
 
-	[HttpGet("originals/{sha256}")]
+	[HttpGet("originals/{sha256}/{fileName?}")]
 	public async Task<IActionResult> Original(string libraryId, string sha256, CancellationToken cancellation)
 	{
 		var original = await images.OriginalAsync(libraryId, sha256, cancellation);

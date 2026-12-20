@@ -22,7 +22,7 @@ public sealed class DeletingTests : LibraryFolderTest
 
 		var response = await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/delete", new DeleteImagesRequest([photo.Id]));
 
-		Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 		Assert.Equal(["kept.png"], (await kura.Images(library.Id)).Select(i => i.FileName));
 		Assert.Equal(1, (await kura.Library(library.Id)).ImageCount);
 		Assert.False(File.Exists(original));
@@ -55,7 +55,7 @@ public sealed class DeletingTests : LibraryFolderTest
 
 	[Fact]
 	[UnsupportedOSPlatform("windows")]
-	public async Task An_image_with_a_file_kura_cant_move_to_the_trash_is_kept_and_the_refusal_says_which()
+	public async Task An_image_with_a_file_kura_cant_move_to_the_trash_is_kept_saying_which_and_the_others_chosen_with_it_are_deleted()
 	{
 		string locked = TestMedia.Image(LibraryFolder, "locked/stuck.png", 1);
 		TestMedia.Image(LibraryFolder, "free.png", 2);
@@ -67,10 +67,17 @@ public sealed class DeletingTests : LibraryFolderTest
 		File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
 		try
 		{
-			var response = await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/delete", new DeleteImagesRequest([.. images.Select(i => i.Id)]));
+			var stuck = images.Single(i => i.FileName == "stuck.png");
+			var refused = await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/delete", new DeleteImagesRequest([stuck.Id]));
+			Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+			Assert.Contains("locked/stuck.png", (await refused.Content.ReadFromJsonAsync<ErrorResponse>())!.Error);
 
-			Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-			Assert.Contains("locked/stuck.png", (await response.Content.ReadFromJsonAsync<ErrorResponse>())!.Error);
+			var deleted = await KuraApp.Succeeded<DeletedImagesResponse>(await kura.Client.PostAsJsonAsync(
+				$"/api/libraries/{library.Id}/images/delete",
+				new DeleteImagesRequest([.. images.Select(i => i.Id)])));
+
+			Assert.Equal([images.Single(i => i.FileName == "free.png").Id], deleted.Ids);
+			Assert.Contains("locked/stuck.png", deleted.Warning);
 			Assert.Equal(["stuck.png"], (await kura.Images(library.Id)).Select(i => i.FileName));
 			Assert.True(File.Exists(locked));
 			Assert.Equal(["free.png"], Directory.GetFiles(Path.Combine(kura.TrashFolder, "files")).Select(Path.GetFileName));

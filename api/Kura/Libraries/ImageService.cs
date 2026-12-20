@@ -103,29 +103,106 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 		return path is not null && File.Exists(path) ? path : throw RefusedException.NotFound("Couldn't find that thumbnail.");
 	}
 
-	public async Task ChangeAsync(string libraryId, ChangeImagesRequest request, CancellationToken cancellation)
+	public async Task<ImageCountResponse> CountAsync(string libraryId, ImageListRequest list, int? through, CancellationToken cancellation)
 	{
-		var ids = ChosenIds.From(request.Ids, "Couldn't change the images");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
+		var shown = await ChosenImages.QueryAsync(db, new LibraryTags(db, time), new ImageChoiceRequest(null, list, through), "Couldn't count the images", cancellation);
+		return new ImageCountResponse(await shown.CountAsync(cancellation));
+	}
+
+	public async Task<SelectionResponse> SelectionAsync(string libraryId, ImageChoiceRequest request, CancellationToken cancellation)
+	{
+		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		await using var db = library.OpenDb();
+		var tags = new LibraryTags(db, time);
+		var chosen = await ChosenImages.QueryAsync(db, tags, request, "Couldn't look at the images", cancellation);
+		var kinds = await chosen
+			.GroupBy(i => new { i.Archived, i.Rating })
+			.Select(g => new { g.Key.Archived, g.Key.Rating, Count = g.Count() })
+			.ToListAsync(cancellation);
+		var ids = chosen.Select(i => i.ImageId);
+		int files = await db.Files.CountAsync(f => !f.Missing && f.ImageId != null && ids.Contains(f.ImageId.Value), cancellation);
+		var counts = await db.ImageTags
+			.Where(t => ids.Contains(t.ImageId))
+			.GroupBy(t => t.TagId)
+			.Select(g => new { TagId = g.Key, Count = g.Count(), Given = g.Count(t => t.Source != null) })
+			.ToListAsync(cancellation);
+		var tagIds = counts.Select(c => c.TagId).ToList();
+		var found = await db.Tags
+			.Where(t => tagIds.Contains(t.TagId))
+			.Select(t => new { t.TagId, t.Name, t.CategoryId })
+			.ToDictionaryAsync(t => t.TagId, cancellation);
+		var positions = await db.Categories.ToDictionaryAsync(c => c.CategoryId, c => c.Position, cancellation);
+		var graph = counts.Any(c => c.Given < c.Count) ? await tags.GraphAsync(cancellation) : new TagGraph([]);
+		var implying = graph.Implying(counts.Where(c => c.Given > 0).Select(c => c.TagId));
+		return new SelectionResponse(
+			kinds.Sum(k => k.Count),
+			kinds.Where(k => !k.Archived).Sum(k => k.Count),
+			kinds.Where(k => k.Archived).Sum(k => k.Count),
+			files,
+			[.. kinds.GroupBy(k => k.Rating).OrderBy(g => g.Key).Select(g => new RatingCountResponse(g.Key, g.Sum(k => k.Count)))],
+			[
+				.. counts
+					.Select(c => (Counted: c, Tag: found[c.TagId]))
+					.OrderBy(t => positions[t.Tag.CategoryId])
+					.ThenBy(t => t.Tag.Name, StringComparer.Ordinal)
+					.Select(t => new SelectedTagResponse(
+						t.Tag.TagId,
+						t.Tag.Name,
+						t.Tag.CategoryId,
+						t.Counted.Count,
+						t.Counted.Given,
+						t.Counted.Given < t.Counted.Count
+							? [.. implying[t.Tag.TagId].Select(id => found[id].Name).Order(StringComparer.Ordinal)]
+							: [])),
+			]);
+	}
+
+	public async Task<ChangedImagesResponse> ChangeAsync(string libraryId, ChangeImagesRequest request, CancellationToken cancellation)
+	{
+		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		await using var db = library.OpenDb();
+		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+		var chosen = await ChosenImages.QueryAsync(db, new LibraryTags(db, time), request, "Couldn't change the images", cancellation);
 		if (request.Rating is not null && !await db.RatingsOnAsync(cancellation))
 		{
 			throw RefusedException.Conflict("Couldn't rate the images: ratings are off in this library. Turn them on in its settings.");
 		}
 
-		if (request.Archived is { } archived)
+		var (archived, rating) = (request.Archived, request.Rating);
+		var changing = (await chosen.Select(i => new { i.ImageId, i.Archived, i.Rating }).ToListAsync(cancellation))
+			.Where(i => (archived is { } a && i.Archived != a) || (rating is { } r && i.Rating != r))
+			.ToList();
+		var ids = changing.Select(i => i.ImageId).ToList();
+		if (ids.Count > 0)
 		{
 			await db.Images
 				.Where(i => ids.Contains(i.ImageId))
-				.ExecuteUpdateAsync(set => set.SetProperty(i => i.Archived, archived), cancellation);
+				.ExecuteUpdateAsync(
+					set =>
+					{
+						if (archived is { } a)
+						{
+							set.SetProperty(i => i.Archived, a);
+						}
+
+						if (rating is { } r)
+						{
+							set.SetProperty(i => i.Rating, r);
+						}
+					},
+					cancellation);
 		}
 
-		if (request.Rating is { } rating)
-		{
-			await db.Images
-				.Where(i => ids.Contains(i.ImageId))
-				.ExecuteUpdateAsync(set => set.SetProperty(i => i.Rating, rating), cancellation);
-		}
+		await transaction.CommitAsync(cancellation);
+		return new ChangedImagesResponse([
+			.. changing
+				.GroupBy(i => (Archived: archived is null ? null : (bool?)i.Archived, Rating: rating is null ? null : (Rating?)i.Rating))
+				.OrderBy(g => g.Key.Archived)
+				.ThenBy(g => g.Key.Rating)
+				.Select(g => new ImagesBeforeResponse([.. g.Select(i => i.ImageId).Order()], g.Key.Archived, g.Key.Rating)),
+		]);
 	}
 
 	public async Task ShowInFolderAsync(string libraryId, int fileId, CancellationToken cancellation)

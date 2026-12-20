@@ -23,6 +23,7 @@ import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { CountPipe } from '@app/shared/count-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
+import { repeatDropped } from '@app/shared/keys';
 import { onShortcut } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucidePlay, lucideSearchX } from '@ng-icons/lucide';
@@ -30,11 +31,26 @@ import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
+import { Box, boxBetween, tilesInBox } from './box-selection';
+import { GridEdits } from './grid-edits';
+import { GridAction, gridAction } from './grid-keys';
 import { ImageList } from './image-list';
 import { THUMBNAIL_PIXELS, ThumbnailSizes } from './thumbnail-size';
 
 const GAP = 8;
 const PLACEHOLDER_ROWS = 2;
+const DRAG_START = 6;
+const SCROLL_EDGE = 40;
+
+interface Drag {
+	pointerId: number;
+	x: number;
+	y: number;
+	clientX: number;
+	clientY: number;
+	adding: boolean;
+	base: ReadonlySet<number> | null;
+}
 
 interface GridRow {
 	index: number;
@@ -64,6 +80,7 @@ interface GridRow {
 })
 export class ImageGrid {
 	protected readonly list = inject(ImageList);
+	private readonly edits = inject(GridEdits);
 	private readonly service = inject(ImagesService);
 	private readonly sizes = inject(ThumbnailSizes);
 	private readonly document = inject(DOCUMENT);
@@ -75,6 +92,10 @@ export class ImageGrid {
 	private readonly offset = signal(0);
 	private readonly renderedRange = signal<ListRange | null>(null);
 	private readonly focusing = signal<number | null>(null);
+	protected readonly box = signal<Box | null>(null);
+	private drag: Drag | null = null;
+	private scrollFrame = 0;
+	private swallowClick = false;
 
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 
@@ -132,13 +153,25 @@ export class ImageGrid {
 			};
 			const observer = new ResizeObserver(measure);
 			observer.observe(element);
-			const scrolled = viewport.elementScrolled().subscribe(() => this.offset.set(element.scrollTop));
+			const scrolled = viewport.elementScrolled().subscribe(() => {
+				this.offset.set(element.scrollTop);
+				if (this.drag?.base) this.boxSelect();
+			});
 			const rendered = viewport.renderedRangeStream.subscribe((range) => this.renderedRange.set(range));
+			const swallow = (event: MouseEvent): void => {
+				if (!this.swallowClick) return;
+				this.swallowClick = false;
+				event.preventDefault();
+				event.stopPropagation();
+			};
+			element.addEventListener('click', swallow, true);
 			measure();
 			onCleanup(() => {
 				observer.disconnect();
 				scrolled.unsubscribe();
 				rendered.unsubscribe();
+				element.removeEventListener('click', swallow, true);
+				this.endDrag();
 			});
 		});
 		effect(() => {
@@ -153,7 +186,7 @@ export class ImageGrid {
 			if (this.newerWaiting() && this.atTop() && !this.list.viewerOpen()) untracked(() => void this.list.showNewer());
 		});
 		effect(() => {
-			if (this.list.importedWaiting() && this.atTop() && !this.list.viewerOpen()) untracked(() => void this.list.showImported());
+			if (this.list.importedWaiting() && this.atTop() && !this.list.viewerOpen()) untracked(() => void this.list.refresh());
 		});
 		let shape: { columns: number; rowHeight: number } | null = null;
 		effect(() => {
@@ -184,22 +217,33 @@ export class ImageGrid {
 			tile.focus({ preventScroll: true });
 			this.focusing.set(null);
 		});
-		onShortcut((event) => {
-			if (this.list.viewerOpen() || !this.list.loaded()) return false;
-			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
-				this.list.selection.selectAll();
+		onShortcut((event) => this.shortcut(event));
+	}
+
+	private shortcut(event: KeyboardEvent): boolean {
+		const action = this.list.viewerOpen() ? null : gridAction(event);
+		if (!action || !this.applies(action)) return false;
+		if (repeatDropped(event, action)) return true;
+		switch (action.kind) {
+			case 'undo':
+				void this.edits.undo();
 				return true;
-			}
-			if (event.key === 'Escape' && this.list.selection.ids().size > 0) {
-				this.list.selection.clear();
+			case 'select':
+				this.list.selectLoaded();
 				return true;
-			}
-			if (event.key === 'Delete' && this.list.selectedImages().length > 0) {
-				void this.list.deleteSelected();
+			case 'clear':
+				this.list.clearSelection();
 				return true;
-			}
-			return false;
-		});
+			case 'delete':
+				void this.edits.delete();
+				return true;
+		}
+	}
+
+	private applies(action: GridAction): boolean {
+		if (action.kind === 'undo') return true;
+		if (!this.list.loaded()) return false;
+		return action.kind === 'select' || this.list.selectedCount() > 0;
 	}
 
 	protected readonly trackRow = (_: number, row: GridRow): number => row.index;
@@ -215,11 +259,118 @@ export class ImageGrid {
 	protected clicked(event: MouseEvent, image: LibraryImage): void {
 		if (event.ctrlKey || event.metaKey) {
 			event.preventDefault();
-			this.list.selection.toggle(image.id);
+			this.list.toggleSelected(image.id);
 		} else if (event.shiftKey) {
 			event.preventDefault();
-			this.list.selection.extendTo(image.id);
+			this.list.extendSelection(image.id);
 		}
+	}
+
+	protected dragOut(event: DragEvent, image: LibraryImage): void {
+		const transfer = event.dataTransfer;
+		const libraryId = this.list.libraryId();
+		if (!transfer || libraryId === null || !this.list.isSelected(image.id)) {
+			event.preventDefault();
+			return;
+		}
+		const others = this.list.images().filter((shown) => shown.id !== image.id && this.list.isSelected(shown.id));
+		const urls = [image, ...others].map((shown) => new URL(this.service.original(libraryId, shown.sha256, shown.fileName), this.document.baseURI).href);
+		transfer.effectAllowed = 'copy';
+		transfer.setData('text/uri-list', urls.join('\r\n'));
+		transfer.setData('text/plain', urls.join('\n'));
+		if (others.length === 0) transfer.setData('DownloadURL', `application/octet-stream:${image.fileName}:${urls[0]}`);
+	}
+
+	protected pointerdown(event: PointerEvent): void {
+		const element = this.viewport()?.elementRef.nativeElement;
+		this.swallowClick = false;
+		if (!element || event.button !== 0 || this.drag || this.onSelectedTile(event)) return;
+		const rect = element.getBoundingClientRect();
+		if (event.clientX - rect.left >= element.clientWidth) return;
+		this.drag = {
+			pointerId: event.pointerId,
+			x: event.clientX - rect.left,
+			y: event.clientY - rect.top + element.scrollTop,
+			clientX: event.clientX,
+			clientY: event.clientY,
+			adding: event.ctrlKey || event.metaKey || event.shiftKey,
+			base: null,
+		};
+	}
+
+	protected pointermove(event: PointerEvent): void {
+		const drag = this.drag;
+		const element = this.viewport()?.elementRef.nativeElement;
+		if (!drag || !element || drag.pointerId !== event.pointerId) return;
+		drag.clientX = event.clientX;
+		drag.clientY = event.clientY;
+		if (drag.base === null) {
+			const rect = element.getBoundingClientRect();
+			const moved = Math.hypot(event.clientX - rect.left - drag.x, event.clientY - rect.top + element.scrollTop - drag.y);
+			if (moved < DRAG_START) return;
+			element.setPointerCapture(event.pointerId);
+			drag.base = drag.adding ? new Set(this.list.leaveEverything()) : new Set();
+			this.list.boxing.set(true);
+		}
+		this.boxSelect();
+		this.scrollNearEdge();
+	}
+
+	protected pointerup(event: PointerEvent): void {
+		if (this.drag?.pointerId !== event.pointerId) return;
+		this.swallowClick = this.drag.base !== null;
+		this.endDrag();
+	}
+
+	private onSelectedTile(event: PointerEvent): boolean {
+		const tile = event.target instanceof Element ? event.target.closest<HTMLElement>('a[id^="image-"]') : null;
+		return tile !== null && this.list.isSelected(Number(tile.id.slice('image-'.length)));
+	}
+
+	protected endDrag(): void {
+		this.drag = null;
+		this.box.set(null);
+		this.list.boxing.set(false);
+		cancelAnimationFrame(this.scrollFrame);
+		this.scrollFrame = 0;
+	}
+
+	private boxSelect(): void {
+		const drag = this.drag;
+		const element = this.viewport()?.elementRef.nativeElement;
+		if (!drag?.base || !element) return;
+		const rect = element.getBoundingClientRect();
+		const top = element.scrollTop;
+		const x = Math.min(Math.max(drag.clientX - rect.left, 0), element.clientWidth);
+		const y = Math.min(Math.max(drag.clientY - rect.top, 0), element.clientHeight) + top;
+		const box = boxBetween(drag.x, drag.y, x, y);
+		const images = this.list.images();
+		const boxed = tilesInBox(box, { width: this.width(), columns: this.columns(), rowHeight: this.rowHeight(), gap: GAP, tiles: images.length });
+		this.list.select([...drag.base, ...boxed.map((index) => images[index].id)]);
+		this.box.set({
+			left: box.left,
+			right: box.right,
+			top: Math.max(box.top - top, 0),
+			bottom: Math.min(box.bottom - top, element.clientHeight),
+		});
+	}
+
+	private scrollNearEdge(): void {
+		cancelAnimationFrame(this.scrollFrame);
+		this.scrollFrame = 0;
+		const drag = this.drag;
+		const element = this.viewport()?.elementRef.nativeElement;
+		if (!drag?.base || !element) return;
+		const rect = element.getBoundingClientRect();
+		const above = rect.top + SCROLL_EDGE - drag.clientY;
+		const below = drag.clientY - (rect.bottom - SCROLL_EDGE);
+		const speed = above > 0 ? -Math.min(above, 2 * SCROLL_EDGE) / 2 : below > 0 ? Math.min(below, 2 * SCROLL_EDGE) / 2 : 0;
+		if (speed === 0) return;
+		this.scrollFrame = requestAnimationFrame(() => {
+			element.scrollTop += speed;
+			this.boxSelect();
+			this.scrollNearEdge();
+		});
 	}
 
 	protected async showNewer(): Promise<void> {

@@ -45,7 +45,7 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 		Settings.Select(s => s.Ratings).SingleAsync(cancellation);
 
 	public static LibraryDb Open(string databasePath) => new(new DbContextOptionsBuilder<LibraryDb>()
-		.UseSqlite(ConnectionString(databasePath))
+		.UseSqlite(ConnectionString(databasePath), sqlite => sqlite.UseParameterizedCollectionMode(ParameterTranslationMode.Parameter))
 		.AddInterceptors(Functions)
 		.Options);
 

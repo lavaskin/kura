@@ -1,7 +1,7 @@
-import { HttpClient, HttpErrorResponse, HttpStatusCode, httpResource } from '@angular/common/http';
+import { HttpClient, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { ChosenFolder, Library, LibraryChange, SnapshotList } from '@app/models/library';
-import { API } from '@app/shared/api';
+import { API, isNotFound } from '@app/shared/api';
 import { importingWork, indexingWork } from '@app/shared/background-work';
 import { firstValueFrom, map, Observable } from 'rxjs';
 
@@ -69,7 +69,7 @@ export class LibrariesService {
 		try {
 			return (await firstValueFrom(this.http.get<Library>(`${API}/libraries/${encodeURIComponent(id)}`))).name;
 		} catch (error) {
-			return error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound ? null : id;
+			return isNotFound(error) ? null : id;
 		}
 	}
 
