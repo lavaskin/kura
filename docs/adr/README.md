@@ -6,7 +6,7 @@ Why the code is the way it is, wherever the obvious way would be wrong: library 
 |---|---|
 | [0001](0001-no-code-comments.md) | No code comments, the two comment checks, and what takes a comment's place |
 | [0002](0002-one-app-on-the-machine.md) | One app serving the site and the API, on the machine with the images, with no accounts, and which of its files the browser keeps |
-| [0003](0003-design-system-and-theme.md) | The theme without Tailwind's palette, the type scale, kura's mark and the installed app's icons, and the design system check |
+| [0003](0003-design-system-and-theme.md) | The theme without Tailwind's palette, the type scale, destructive's red and its tints, kura's mark and the installed app's icons, and the design system check |
 | [0004](0004-spartan-ui.md) | spartan/ui rather than PrimeNG, and how its helm components are kept |
 | [0005](0005-testing.md) | End-to-end tests against the real app, integration tests against real files, and the few unit tests |
 | [0006](0006-ci-and-releasing.md) | The CI, Release and Link ticket workflows |

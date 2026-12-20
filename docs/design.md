@@ -89,7 +89,7 @@ Colour only where it means something.
   | Indigo | `text-tag-indigo` | |
   | Purple | `text-tag-purple` | series |
   | Pink | `text-tag-pink` | |
-- **Contrast:** text in primary or destructive keeps at least 4.5:1 on the page and on a card, and so does `primary-foreground` on primary. Every tag colour keeps it on the page, a card, a popover and `muted` (a hovered row), since a tag's name shows on all four. Check a new value against each surface it's shown on.
+- **Contrast:** text in primary keeps at least 4.5:1 on the page and on a card, and so does `primary-foreground` on primary. Text in destructive keeps it on the page, a card, a popover and `muted`, and on its own tint over the first three, at rest and hovered: a delete button and the destructive badge show it on `bg-destructive/10`, and `/15` hovered. Every tag colour keeps it on the page, a card, a popover and `muted` (a hovered row), since a tag's name shows on all four. Check a new value against each surface it's shown on.
 
 ## Components
 
