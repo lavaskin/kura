@@ -97,3 +97,31 @@ test('tagging many images from the grid: a box and a range selected, a tag added
 	await expect(panel.getByRole('heading', { name: '126 images selected' })).toBeVisible();
 	await expect(tiles.first()).toBeVisible();
 });
+
+test('Shift+click with every image selected and nothing to extend from keeps the image clicked, after Ctrl+A and after Select all (regression: Shift+click with no Ctrl+clicked image to start from took the image clicked off when every image was selected)', async ({ page, kura }) => {
+	const folder = await kura.folder('many');
+	await kura.images(folder, 'frame-%03d.png', 130);
+	await addLibrary(page, folder, 130);
+	await page.goto('/libraries/many');
+	const tiles = imageTiles(page);
+	await expect(tiles.first()).toBeVisible();
+	const panel = page.getByRole('complementary', { name: 'Selected images' });
+	const heading = (name: string) => panel.getByRole('heading', { name, exact: true });
+
+	await page.keyboard.press('ControlOrMeta+a');
+	await expect(heading('100 images selected')).toBeVisible();
+	await tiles.nth(5).click({ modifiers: ['Shift'] });
+	await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+	await expect(heading('100 images selected')).toBeVisible();
+	await expect(tiles.nth(5).getByText('Selected')).toBeAttached();
+
+	await page.keyboard.press('Escape');
+	await panel.getByRole('button', { name: 'Select all 130' }).click();
+	await expect(heading('130 images selected')).toBeVisible();
+	await tiles.nth(4).click({ modifiers: ['Shift'] });
+	await expect(heading('100 images selected')).toBeVisible();
+	await expect(tiles.nth(4).getByText('Selected')).toBeAttached();
+	await tiles.nth(8).click({ modifiers: ['Shift'] });
+	await expect(tiles.nth(8).getByText('Selected')).toBeAttached();
+	await expect(heading('100 images selected')).toBeVisible();
+});
