@@ -38,6 +38,10 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public DbSet<Bucket> Buckets => Set<Bucket>();
 
+	public DbSet<TidyMove> TidyMoves => Set<TidyMove>();
+
+	public DbSet<TidyFolder> TidyFolders => Set<TidyFolder>();
+
 	public Task<int> DefaultCategoryIdAsync(CancellationToken cancellation) =>
 		Settings.Select(s => s.DefaultCategoryId).SingleAsync(cancellation);
 

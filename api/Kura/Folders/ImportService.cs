@@ -38,13 +38,17 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var (review, choices) = await ReviewFoldersAsync(db, onDisk, request, "Couldn't import the folders", cancellation);
-		foreach (var category in await db.Categories.ToListAsync(cancellation))
+		var categories = await db.Categories.ToListAsync(cancellation);
+		var settings = await db.Settings.SingleAsync(cancellation);
+		bool relevelled = settings.NestedLevels != choices.Nested
+			|| !categories.Where(c => c.FolderLevel != null).OrderBy(c => c.FolderLevel).Select(c => c.CategoryId).SequenceEqual(choices.Levels);
+		foreach (var category in categories)
 		{
 			int level = choices.Levels.ToList().IndexOf(category.CategoryId);
 			category.FolderLevel = level < 0 ? null : level + 1;
 		}
 
-		(await db.Settings.SingleAsync(cancellation)).NestedLevels = choices.Nested;
+		settings.NestedLevels = choices.Nested;
 		var tags = await MakeTagsAsync(db, review, cancellation);
 		if (request.Implications && choices.Nested)
 		{
@@ -54,6 +58,11 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 		await LastImport.SaveAsync(db, review, tags, cancellation);
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
+		if (relevelled)
+		{
+			await library.SetKeepSortedAsync(false, cancellation);
+		}
+
 		library.Import(new ImportPlan(review.Folders.Select(f => new PlannedFolder(
 			f.Path,
 			f.Gives.Tags.Select(t => tags[t.Name].TagId).ToHashSet(),

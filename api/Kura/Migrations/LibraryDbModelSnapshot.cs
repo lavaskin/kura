@@ -254,6 +254,12 @@ namespace Kura.Migrations
                     b.Property<int>("DefaultCategoryId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("KeepSorted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastTidyAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("NestedLevels")
                         .HasColumnType("INTEGER");
 
@@ -325,6 +331,43 @@ namespace Kura.Migrations
                     b.HasIndex("ImpliedTagId");
 
                     b.ToTable("tag_implication", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.TidyFolder", b =>
+                {
+                    b.Property<string>("Path")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Path");
+
+                    b.ToTable("tidy_folder", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.TidyMove", b =>
+                {
+                    b.Property<int>("TidyMoveId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FileId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("From")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("To")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("TidyMoveId");
+
+                    b.HasIndex("FileId");
+
+                    b.ToTable("tidy_move", (string)null);
                 });
 
             modelBuilder.Entity("Kura.Data.TriagePreset", b =>
@@ -463,6 +506,17 @@ namespace Kura.Migrations
                     b.Navigation("ImpliedTag");
 
                     b.Navigation("Tag");
+                });
+
+            modelBuilder.Entity("Kura.Data.TidyMove", b =>
+                {
+                    b.HasOne("Kura.Data.LibraryFile", "File")
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("File");
                 });
 
             modelBuilder.Entity("Kura.Data.TriagePreset", b =>

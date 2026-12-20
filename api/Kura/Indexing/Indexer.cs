@@ -177,6 +177,34 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		await db.Database.OpenConnectionAsync(cancellation);
 		await db.Database.ExecuteSqlRawAsync("PRAGMA synchronous=NORMAL;", cancellation);
 
+		var (gone, toRead, settling) = await library.OneMoveAtATimeAsync(
+			() => FindChangesAsync(db, root, full, paths, readAgain, cancellation),
+			cancellation);
+		if (settling.Count > 0)
+		{
+			ExpectPaths();
+			_ = RequestLaterAsync(settling, cancellation);
+		}
+
+		if (toRead.Count > 0)
+		{
+			await ReadAllAsync(db, root, [.. toRead.OrderBy(file => file.Modified)], cancellation);
+		}
+
+		if ((gone || toRead.Count > 0) && library.Status.State == LibraryState.Ready)
+		{
+			await library.RefreshAfterPassAsync(db, cancellation);
+		}
+	}
+
+	private async Task<(bool Gone, List<DiskFile> ToRead, List<string> Settling)> FindChangesAsync(
+		LibraryDb db,
+		string root,
+		bool full,
+		IReadOnlyCollection<string> paths,
+		IReadOnlySet<string> readAgain,
+		CancellationToken cancellation)
+	{
 		var known = await db.Files.AsNoTracking()
 			.Select(f => new KnownFile(f.FileId, f.Path, f.Size, f.DateModified, f.Missing, f.Problem, f.Image == null ? null : f.Image.Sha256))
 			.ToDictionaryAsync(f => f.Path, StringComparer.Ordinal, cancellation);
@@ -207,21 +235,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			}
 		}
 
-		if (settling.Count > 0)
-		{
-			ExpectPaths();
-			_ = RequestLaterAsync(settling, cancellation);
-		}
-
-		if (toRead.Count > 0)
-		{
-			await ReadAllAsync(db, root, [.. toRead.OrderBy(file => file.Modified)], cancellation);
-		}
-
-		if ((gone.Count > 0 || toRead.Count > 0) && library.Status.State == LibraryState.Ready)
-		{
-			await library.RefreshAfterPassAsync(db, cancellation);
-		}
+		return (gone.Count > 0, toRead, settling);
 	}
 
 	private bool NeedsReading(DiskFile file, KnownFile? known, bool full, IReadOnlySet<string> readAgain) =>
@@ -284,6 +298,11 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	{
 		db.ChangeTracker.Clear();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+		if (!File.Exists(library.PathOf(reading.File.Path)))
+		{
+			return;
+		}
+
 		var file = await db.Files.SingleOrDefaultAsync(f => f.Path == reading.File.Path, cancellation);
 		Image? landed = null;
 		bool unchanged = file is not null && file.Size == reading.File.Size && file.DateModified == reading.File.Modified;

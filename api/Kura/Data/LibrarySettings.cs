@@ -10,5 +10,9 @@ public sealed class LibrarySettings
 
 	public bool NestedLevels { get; set; } = true;
 
+	public bool KeepSorted { get; set; }
+
+	public DateTime? LastTidyAt { get; set; }
+
 	public Category? DefaultCategory { get; set; }
 }

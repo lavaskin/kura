@@ -137,6 +137,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tags = new LibraryTags(db, time);
 		var tag = await db.Tags.SingleOrDefaultAsync(t => t.TagId == tagId, cancellation) ?? throw NotFound();
+		int category = tag.CategoryId;
 		var result = tag;
 		if (request.Name is not null)
 		{
@@ -150,7 +151,11 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		}
 
 		await db.SaveChangesAsync(cancellation);
+		var changed = result != tag || tag.CategoryId != category
+			? await db.ImageTags.Where(t => t.TagId == result.TagId).Select(t => t.ImageId).ToListAsync(cancellation)
+			: [];
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged(changed);
 		return await DetailsAsync(db, result.TagId, cancellation);
 	}
 
@@ -171,6 +176,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		graph.RemoveTag(tagId);
 		await tags.RecomputeImpliedAsync(graph, affected, cancellation);
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged(affected);
 	}
 
 	public async Task AddAliasAsync(string libraryId, int tagId, AddAliasRequest request, CancellationToken cancellation)
@@ -256,8 +262,9 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 			throw RefusedException.Conflict($"{Refusal}: {await PathAsync(db, loop, cancellation)} would make a loop.");
 		}
 
-		await tags.AddImplicationsAsync(graph, [implication], cancellation);
+		var affected = await tags.AddImplicationsAsync(graph, [implication], cancellation);
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged(affected);
 	}
 
 	private async Task RemoveImplicationAsync(string libraryId, Implication implication, CancellationToken cancellation)
@@ -267,9 +274,10 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tags = new LibraryTags(db, time);
 		var graph = await tags.GraphAsync(cancellation);
+		List<int> affected = [];
 		if (graph.Has(implication))
 		{
-			var affected = await tags.ImagesGivenAsync(graph.AndImplying(implication.Tag), cancellation);
+			affected = await tags.ImagesGivenAsync(graph.AndImplying(implication.Tag), cancellation);
 			await db.TagImplications
 				.Where(i => i.TagId == implication.Tag && i.ImpliedTagId == implication.Implies)
 				.ExecuteDeleteAsync(cancellation);
@@ -278,6 +286,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		}
 
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged(affected);
 	}
 
 	private async Task<Tag> RenameAsync(LibraryDb db, LibraryTags tags, Tag tag, string name, bool merge, CancellationToken cancellation)

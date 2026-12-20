@@ -11,14 +11,14 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 	public async Task<DeletedImagesResponse> DeleteAsync(string libraryId, DeleteImagesRequest request, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		return await library.OneDeletionAtATimeAsync(() => DeleteAsync(library, request, cancellation), cancellation);
+		return await library.OneMoveAtATimeAsync(() => DeleteAsync(library, request, cancellation), cancellation);
 	}
 
 	public async Task<RestoreImagesResponse> RestoreAsync(string libraryId, RestoreImagesRequest request, CancellationToken cancellation)
 	{
 		var ids = ChosenIds.From(request.Ids, "Couldn't bring the images back");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		return await library.OneDeletionAtATimeAsync(() => RestoreAsync(library, ids, cancellation), cancellation);
+		return await library.OneMoveAtATimeAsync(() => RestoreAsync(library, ids, cancellation), cancellation);
 	}
 
 	private async Task<DeletedImagesResponse> DeleteAsync(Library library, DeleteImagesRequest request, CancellationToken cancellation)
@@ -121,6 +121,7 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		{
 			await using var db = library.OpenDb();
 			await library.RefreshAsync(db, CancellationToken.None);
+			library.ImagesChanged(ids);
 		}
 
 		if (refusals.Count > 0)

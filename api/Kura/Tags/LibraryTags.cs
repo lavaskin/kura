@@ -70,7 +70,7 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		return tag;
 	}
 
-	public async Task GiveFromFoldersAsync(IReadOnlyDictionary<int, IReadOnlySet<int>> given, CancellationToken cancellation)
+	public async Task<List<int>> GiveFromFoldersAsync(IReadOnlyDictionary<int, IReadOnlySet<int>> given, CancellationToken cancellation)
 	{
 		var images = given.Keys.ToList();
 		var rows = (await db.ImageTags.Where(t => images.Contains(t.ImageId)).ToListAsync(cancellation)).ToLookup(t => t.ImageId);
@@ -104,12 +104,14 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		{
 			await RecomputeImpliedAsync(await GraphAsync(cancellation), tagged, cancellation);
 		}
+
+		return tagged;
 	}
 
 	public async Task<TagGraph> GraphAsync(CancellationToken cancellation) =>
 		new(await db.TagImplications.Select(i => new Implication(i.TagId, i.ImpliedTagId)).ToListAsync(cancellation));
 
-	public async Task AddImplicationsAsync(TagGraph graph, IReadOnlyCollection<Implication> implications, CancellationToken cancellation)
+	public async Task<List<int>> AddImplicationsAsync(TagGraph graph, IReadOnlyCollection<Implication> implications, CancellationToken cancellation)
 	{
 		foreach (var implication in implications)
 		{
@@ -120,6 +122,7 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		db.TagImplications.AddRange(implications.Select(i => new TagImplication { TagId = i.Tag, ImpliedTagId = i.Implies }));
 		await db.SaveChangesAsync(cancellation);
 		await RecomputeImpliedAsync(graph, affected, cancellation);
+		return affected;
 	}
 
 	public Task<List<int>> ImagesGivenAsync(IReadOnlyCollection<int> tags, CancellationToken cancellation) =>

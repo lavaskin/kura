@@ -19,10 +19,11 @@ public sealed class Library : IAsyncDisposable
 	private readonly ILogger<FolderWatcher> _watcherLogger;
 	private readonly Indexer _indexer;
 	private readonly Importer _importer;
+	private readonly Tidier _tidier;
 	private readonly ITimer _checkThere;
 	private readonly SemaphoreSlim _opening = new(1, 1);
-	private readonly SemaphoreSlim _settingRatings = new(1, 1);
-	private readonly SemaphoreSlim _deleting = new(1, 1);
+	private readonly SemaphoreSlim _changingSettings = new(1, 1);
+	private readonly SemaphoreSlim _moving = new(1, 1);
 	private readonly CancellationTokenSource _closing = new();
 	private readonly Lock _statusLock = new();
 	private FolderWatcher? _watcher;
@@ -40,6 +41,7 @@ public sealed class Library : IAsyncDisposable
 		_watcherLogger = loggers.CreateLogger<FolderWatcher>();
 		_indexer = new Indexer(this, work, reader, time, loggers.CreateLogger<Indexer>());
 		_importer = new Importer(this, _indexer, time, loggers.CreateLogger<Importer>());
+		_tidier = new Tidier(this, time, loggers.CreateLogger<Tidier>());
 		_checkThere = time.CreateTimer(_ => CheckStillThere(), null, CheckThereEvery, CheckThereEvery);
 	}
 
@@ -56,6 +58,10 @@ public sealed class Library : IAsyncDisposable
 	public Snapshots Snapshots { get; }
 
 	public RecentlyDeleted RecentlyDeleted { get; } = new();
+
+	public Unmoved Unmoved => _tidier.Unmoved;
+
+	public bool Tidying => _tidier.Busy;
 
 	public LibraryStatus Status
 	{
@@ -151,9 +157,33 @@ public sealed class Library : IAsyncDisposable
 		ImportedAt = finished ? _time.GetUtcNow().UtcDateTime : status.ImportedAt,
 	});
 
+	public bool Tidy() => _tidier.Tidy();
+
+	public bool UndoTidy() => _tidier.Undo();
+
+	public void ImagesChanged(IEnumerable<int> imageIds)
+	{
+		if (Status.KeepSorted)
+		{
+			_tidier.Changed(imageIds);
+		}
+	}
+
+	public void SetTidying(TidyProgress? progress) => Update(status => status with { Tidying = progress });
+
+	public void SetUnmoved(int count)
+	{
+		if (Status.UnmovedCount != count)
+		{
+			Update(status => status with { UnmovedCount = count });
+		}
+	}
+
+	public void Tidied(DateTime? at) => Update(status => status with { TidiedAt = Utc(at) });
+
 	public async Task SetRatingsAsync(bool ratings, CancellationToken cancellation)
 	{
-		await _settingRatings.WaitAsync(cancellation);
+		await _changingSettings.WaitAsync(cancellation);
 		try
 		{
 			await using var db = OpenDb();
@@ -162,20 +192,35 @@ public sealed class Library : IAsyncDisposable
 		}
 		finally
 		{
-			_settingRatings.Release();
+			_changingSettings.Release();
 		}
 	}
 
-	public async Task<T> OneDeletionAtATimeAsync<T>(Func<Task<T>> work, CancellationToken cancellation)
+	public async Task SetKeepSortedAsync(bool keepSorted, CancellationToken cancellation)
 	{
-		await _deleting.WaitAsync(cancellation);
+		await _changingSettings.WaitAsync(cancellation);
+		try
+		{
+			await using var db = OpenDb();
+			await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.KeepSorted, keepSorted), cancellation);
+			Update(status => status with { KeepSorted = keepSorted });
+		}
+		finally
+		{
+			_changingSettings.Release();
+		}
+	}
+
+	public async Task<T> OneMoveAtATimeAsync<T>(Func<Task<T>> work, CancellationToken cancellation)
+	{
+		await _moving.WaitAsync(cancellation);
 		try
 		{
 			return await work();
 		}
 		finally
 		{
-			_deleting.Release();
+			_moving.Release();
 		}
 	}
 
@@ -199,6 +244,7 @@ public sealed class Library : IAsyncDisposable
 			await Snapshots.DisposeAsync();
 			_watcher?.Dispose();
 			await _importer.DisposeAsync();
+			await _tidier.DisposeAsync();
 			await _indexer.DisposeAsync();
 			SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(DatabasePath)));
 		}
@@ -207,6 +253,8 @@ public sealed class Library : IAsyncDisposable
 			_opening.Release();
 		}
 	}
+
+	private static DateTime? Utc(DateTime? at) => at is { } time ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : null;
 
 	private string? FolderGone() => Directory.Exists(Root) ? null : $"there's no folder at {Root} any more.";
 
@@ -226,8 +274,8 @@ public sealed class Library : IAsyncDisposable
 
 			await db.Database.MigrateAsync(cancellation);
 			await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellation);
-			bool ratings = await db.RatingsOnAsync(cancellation);
-			Update(status => status with { Ratings = ratings });
+			var settings = await db.Settings.AsNoTracking().SingleAsync(cancellation);
+			Update(status => status with { Ratings = settings.Ratings, KeepSorted = settings.KeepSorted, TidiedAt = Utc(settings.LastTidyAt) });
 			await RefreshAsync(db, cancellation);
 			return null;
 		}
