@@ -1,3 +1,4 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import {
 	afterNextRender,
@@ -24,7 +25,7 @@ import { injectBackToGrid } from '@app/shared/back-to-grid';
 import { Undone } from '@app/shared/image-edits';
 import { ImageQueue, queueWords } from '@app/shared/image-queue';
 import { ImageAction, KeyHint } from '@app/shared/keys';
-import { injectFocusAfterClick } from '@app/shared/shortcuts';
+import { injectFocusAfterClick, videoFocusedByPointer } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArchive, lucideArrowLeft, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -34,6 +35,7 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 const TITLE_ID = 'queue-title';
 
 @Directive({
+	hostDirectives: [CdkTrapFocus],
 	host: {
 		class: 'fixed inset-0 z-40 flex flex-col bg-background outline-none',
 		role: 'dialog',
@@ -41,6 +43,7 @@ const TITLE_ID = 'queue-title';
 		'aria-labelledby': TITLE_ID,
 		tabindex: '-1',
 		'(click)': 'clicked($event)',
+		'(focusin)': 'focused($event)',
 	},
 })
 export class QueueHost {
@@ -53,6 +56,10 @@ export class QueueHost {
 
 	focus(): void {
 		this.element.focus();
+	}
+
+	protected focused(event: FocusEvent): void {
+		if (videoFocusedByPointer(event)) this.focus();
 	}
 }
 
@@ -103,7 +110,7 @@ export class QueueScreen {
 		const queue = this.queue();
 		switch (action.kind) {
 			case 'next':
-				void queue.step(queue.details()?.next);
+				void queue.skip();
 				return true;
 			case 'previous':
 				void queue.stepBack();

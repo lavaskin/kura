@@ -6,7 +6,7 @@ async function expectTiles(page: Page, fileNames: string[]): Promise<void> {
 	for (const fileName of fileNames) await expect(page.getByRole('link', { name: new RegExp(`^${fileName}`) })).toBeVisible();
 }
 
-test('sorting an inbox into buckets: choosing them from the grid, one image in two and rated, skipping, undoing, one left in the inbox with archiving off, and the tags in the grid', async ({ page, kura }) => {
+test("sorting an inbox into buckets: choosing them from the grid, one image in two and rated, skipping, undoing, one left in the inbox with archiving off, skipping the last to the end, and the tags in the grid (regression: holding a bucket's key sorted every image after it, and Shift+Tab left the screen for the top bar behind it)", async ({ page, kura }) => {
 	const folder = await kura.folder('tosort');
 	await kura.image(folder, 'a.png', 'red', '500x400');
 	await kura.image(folder, 'b.png', 'blue', '400x300');
@@ -40,8 +40,10 @@ test('sorting an inbox into buckets: choosing them from the grid, one image in t
 	await expect(sorting.getByText('0 done, 5 left')).toBeVisible();
 	await expect(bucket('1 hu_tao 0')).toBeVisible();
 
-	await page.keyboard.press('1');
+	await page.keyboard.down('Digit1');
 	await expect(sorting.getByRole('img', { name: 'b.png' })).toBeVisible();
+	await page.keyboard.down('Digit1');
+	await page.keyboard.up('Digit1');
 	await expect(sorting.getByText('1 done, 4 left')).toBeVisible();
 	await expect(bucket('1 hu_tao 1')).toBeVisible();
 
@@ -79,6 +81,10 @@ test('sorting an inbox into buckets: choosing them from the grid, one image in t
 	await expect(sorting.getByRole('link', { name: 'yae_miko', exact: true })).toBeVisible();
 	await page.keyboard.press('ArrowRight');
 	await expect(sorting.getByRole('img', { name: 'e.png' })).toBeVisible();
+	await page.keyboard.press(' ');
+	await expect(sorting.getByText("That's the last image")).toBeVisible();
+	await page.keyboard.press('Shift+Tab');
+	await expect(sorting.getByRole('button', { name: 'Edit buckets' })).toBeFocused();
 	await page.keyboard.press('Escape');
 
 	await expect(page).toHaveURL(/\/libraries\/tosort\?q=inbox/);
@@ -95,7 +101,7 @@ test('sorting an inbox into buckets: choosing them from the grid, one image in t
 	await expect(choosing.getByRole('button', { name: 'Take hu_tao off 1' })).toBeVisible();
 	await expect(choosing.getByRole('button', { name: 'Take yae_miko off 2' })).toBeVisible();
 	await expect(choosing.getByRole('button', { name: 'Take raiden_shogun off 3' })).toBeVisible();
-	await choosing.getByRole('button', { name: 'Cancel' }).click();
+	await page.keyboard.press('Escape');
 	await expect(choosing).toBeHidden();
 	await expect(page).toHaveURL(/\/libraries\/tosort\?q=inbox%20-/);
 });

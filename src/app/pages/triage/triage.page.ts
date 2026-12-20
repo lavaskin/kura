@@ -1,4 +1,3 @@
-import { A11yModule } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { QueueHost, QueuePanel, QueueScreen } from '@app/components/queue-screen/queue-screen';
@@ -7,7 +6,7 @@ import { Tag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { PresetsService } from '@app/services/presets.service';
 import { injectImageQueue } from '@app/shared/image-queue';
-import { keysWith } from '@app/shared/keys';
+import { keysWith, repeatDropped } from '@app/shared/keys';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { onShortcut } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -20,7 +19,7 @@ const RECENT_TAGS = 10;
 
 @Component({
 	selector: 'kura-triage-page',
-	imports: [A11yModule, NgIcon, LibraryFallback, QueuePanel, QueueScreen, TagKeysBar, HlmButtonImports],
+	imports: [NgIcon, LibraryFallback, QueuePanel, QueueScreen, TagKeysBar, HlmButtonImports],
 	providers: [provideIcons({ lucideArchive })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	hostDirectives: [QueueHost],
@@ -82,6 +81,7 @@ export class TriagePage {
 	private shortcut(event: KeyboardEvent): boolean {
 		const action = triageAction(event);
 		if (!action) return false;
+		if (repeatDropped(event, action)) return true;
 		switch (action.kind) {
 			case 'archive':
 				void this.archive();

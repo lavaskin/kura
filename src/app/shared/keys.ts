@@ -38,6 +38,12 @@ export const BACK_HINT: KeyHint = { keys: 'Esc', does: 'Back to the grid' };
 
 export const NUMBER_KEYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
+const HELD_DOWN: ReadonlySet<string> = new Set(['previous', 'next', 'zoom']);
+
+export function repeatDropped(event: Pick<KeyboardEvent, 'repeat'>, action: { kind: string }): boolean {
+	return event.repeat && !HELD_DOWN.has(action.kind);
+}
+
 function numberKey(event: Pick<KeyboardEvent, 'key' | 'code'>): string | null {
 	return /^Digit(\d)$/.exec(event.code)?.[1] ?? (/^\d$/.test(event.key) ? event.key : null);
 }

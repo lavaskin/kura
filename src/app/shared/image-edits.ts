@@ -149,12 +149,10 @@ export class ImageEdits {
 			const edits: Edit[] = [];
 			try {
 				const tags = this.shown(at).tags;
-				if (!tags.some((tag) => tag.id === tagId && tag.source !== null)) {
-					const added = await this.service.addTag(this.libraryId(), imageId, tagId);
-					const edit = this.remembered(imageId, added.tagId, tags);
-					if (edit) edits.push(edit);
-					this.apply(imageId, { tags: added.tags });
-				}
+				const added = await this.service.addTag(this.libraryId(), imageId, tagId);
+				const edit = this.remembered(imageId, added.tagId, tags);
+				if (edit) edits.push(edit);
+				this.apply(imageId, { tags: added.tags });
 				if (archive) edits.push(await this.archiving(at));
 			} catch (error) {
 				this.history.push(...edits);

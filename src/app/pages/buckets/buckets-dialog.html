@@ -39,7 +39,7 @@
 }
 <hlm-dialog-footer>
 	@if (starting) {
-		<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
+		<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Close</button>
 		<button hlmBtn type="button" [disabled]="buckets.list().length === 0" (click)="start()">Start</button>
 	} @else {
 		<button hlmBtn type="button" (click)="dialog.close()">Done</button>

@@ -28,3 +28,7 @@ export function injectFocusAfterClick(host: HTMLElement): (event: MouseEvent) =>
 		if (button && event.detail > 0 && dialogs.openDialogs.length === 0) host.focus();
 	};
 }
+
+export function videoFocusedByPointer(event: FocusEvent): boolean {
+	return event.target instanceof HTMLVideoElement && !event.target.matches(':focus-visible');
+}

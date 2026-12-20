@@ -93,6 +93,15 @@ export class ImageQueue {
 		});
 	}
 
+	async skip(): Promise<void> {
+		const details = this.details();
+		if (!details || this.moving()) return;
+		await this.move(async () => {
+			await this.edits.settled();
+			await this.moveOn(details);
+		});
+	}
+
 	async stepBack(): Promise<void> {
 		const details = this.details();
 		const lastLeft = this.lastLeft;
@@ -125,7 +134,7 @@ export class ImageQueue {
 			if (!last) return;
 			if (FINISHING.has(last.kind)) this.count(last.imageId, -1);
 			undone?.(last);
-			if (this.moves() > 1 || last.imageId !== this.image()?.id) await this.show(last.imageId);
+			if (this.moves() > 1 || FINISHING.has(last.kind) || last.imageId !== this.image()?.id) await this.show(last.imageId);
 			if (last.warning) this.edits.error.set(last.warning);
 		});
 	}

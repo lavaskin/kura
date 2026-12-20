@@ -1,4 +1,3 @@
-import { A11yModule } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { QueueHost, QueueScreen } from '@app/components/queue-screen/queue-screen';
@@ -6,7 +5,7 @@ import { TagKeysBar } from '@app/components/tag-keys-bar/tag-keys-bar';
 import { BucketsService } from '@app/services/buckets.service';
 import { Undone } from '@app/shared/image-edits';
 import { injectImageQueue } from '@app/shared/image-queue';
-import { keysWith } from '@app/shared/keys';
+import { keysWith, repeatDropped } from '@app/shared/keys';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { onShortcut } from '@app/shared/shortcuts';
 import { Tally } from '@app/shared/tally';
@@ -17,7 +16,7 @@ import { bucketsAction, bucketsKeys } from './buckets-keys';
 
 @Component({
 	selector: 'kura-buckets-page',
-	imports: [A11yModule, LibraryFallback, QueueScreen, TagKeysBar, HlmLabelImports, HlmSwitchImports],
+	imports: [LibraryFallback, QueueScreen, TagKeysBar, HlmLabelImports, HlmSwitchImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	hostDirectives: [QueueHost],
 	templateUrl: './buckets.page.html',
@@ -75,6 +74,7 @@ export class BucketsPage {
 	private shortcut(event: KeyboardEvent): boolean {
 		const action = bucketsAction(event, this.buckets().list().length);
 		if (!action) return false;
+		if (repeatDropped(event, action)) return true;
 		if (action.kind === 'bucket') {
 			void this.bucket(action.key, action.stay);
 			return true;
