@@ -9,8 +9,8 @@
 			[level]="2"
 			description="Ctrl+click an image to select it, Shift+click for a range, or drag a box over them, to tag, rate, archive or delete them all at once."
 		>
-			@if (edits.selectAllCount(); as total) {
-				<button hlmBtn variant="outline" size="sm" type="button" (click)="edits.selectAll()">
+			@if (summary.selectAllCount(); as total) {
+				<button hlmBtn variant="outline" size="sm" type="button" (click)="summary.selectAll()">
 					<ng-icon name="lucideListChecks" aria-hidden="true" />
 					Select all {{ total | number }}
 				</button>
@@ -33,8 +33,8 @@
 					<ng-icon name="lucideX" aria-hidden="true" />
 				</button>
 			</div>
-			@if (edits.selectAllCount(); as total) {
-				<button hlmBtn class="self-start" variant="outline" size="sm" type="button" (click)="edits.selectAll()">
+			@if (summary.selectAllCount(); as total) {
+				<button hlmBtn class="self-start" variant="outline" size="sm" type="button" (click)="summary.selectAll()">
 					<ng-icon name="lucideListChecks" aria-hidden="true" />
 					Select all {{ total | number }}
 				</button>
@@ -57,8 +57,8 @@
 				<p class="text-sm text-destructive">{{ edits.error() }}</p>
 			}
 		</div>
-		@if (edits.selectedError(); as error) {
-			<kura-load-error title="Couldn't load the selected images' tags" [error]="error" [level]="2" (retry)="edits.retry()" />
+		@if (summary.error(); as error) {
+			<kura-load-error title="Couldn't load the selected images' tags" [error]="error" [level]="2" (retry)="summary.reload()" />
 		} @else {
 			<section class="flex flex-col gap-4" aria-labelledby="selection-tags-heading">
 				<div class="flex flex-col gap-2">

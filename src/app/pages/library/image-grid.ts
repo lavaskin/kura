@@ -23,6 +23,7 @@ import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { CountPipe } from '@app/shared/count-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
+import { repeatDropped } from '@app/shared/keys';
 import { onShortcut } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucidePlay, lucideSearchX } from '@ng-icons/lucide';
@@ -32,6 +33,7 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { Box, boxBetween, tilesInBox } from './box-selection';
 import { GridEdits } from './grid-edits';
+import { GridAction, gridAction } from './grid-keys';
 import { ImageList } from './image-list';
 import { THUMBNAIL_PIXELS, ThumbnailSizes } from './thumbnail-size';
 
@@ -215,28 +217,33 @@ export class ImageGrid {
 			tile.focus({ preventScroll: true });
 			this.focusing.set(null);
 		});
-		onShortcut((event) => {
-			if (this.list.viewerOpen()) return false;
-			const ctrl = event.ctrlKey || event.metaKey;
-			if (ctrl && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'z') {
-				if (!event.repeat) void this.edits.undo();
+		onShortcut((event) => this.shortcut(event));
+	}
+
+	private shortcut(event: KeyboardEvent): boolean {
+		const action = this.list.viewerOpen() ? null : gridAction(event);
+		if (!action || !this.applies(action)) return false;
+		if (repeatDropped(event, action)) return true;
+		switch (action.kind) {
+			case 'undo':
+				void this.edits.undo();
 				return true;
-			}
-			if (!this.list.loaded()) return false;
-			if (ctrl && event.key.toLowerCase() === 'a') {
+			case 'select':
 				this.list.selectLoaded();
 				return true;
-			}
-			if (event.key === 'Escape' && this.list.selectedCount() > 0) {
+			case 'clear':
 				this.list.clearSelection();
 				return true;
-			}
-			if (event.key === 'Delete' && this.list.selectedCount() > 0) {
-				if (!event.repeat) void this.edits.delete();
+			case 'delete':
+				void this.edits.delete();
 				return true;
-			}
-			return false;
-		});
+		}
+	}
+
+	private applies(action: GridAction): boolean {
+		if (action.kind === 'undo') return true;
+		if (!this.list.loaded()) return false;
+		return action.kind === 'select' || this.list.selectedCount() > 0;
 	}
 
 	protected readonly trackRow = (_: number, row: GridRow): number => row.index;

@@ -9,7 +9,6 @@ import { TagField } from '@app/components/tag-field/tag-field';
 import { TagLink } from '@app/components/tag-link/tag-link';
 import { CategoriesService } from '@app/services/categories.service';
 import { CountPipe } from '@app/shared/count-pipe';
-import { KeyHint } from '@app/shared/keys';
 import { tagGroups } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArchive, lucideInbox, lucideListChecks, lucidePlus, lucideSquareDashedMousePointer, lucideTrash2, lucideX } from '@ng-icons/lucide';
@@ -18,14 +17,9 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { GridEdits } from './grid-edits';
+import { GRID_KEYS } from './grid-keys';
 import { ImageList } from './image-list';
-
-const KEYS: readonly KeyHint[] = [
-	{ keys: 'Ctrl+A', does: 'Select every image loaded' },
-	{ keys: 'Esc', does: 'Clear the selection' },
-	{ keys: 'Delete', does: 'Delete them' },
-	{ keys: 'Ctrl+Z', does: 'Undo the last change' },
-];
+import { SelectionSummary } from './selection-summary';
 
 @Component({
 	selector: 'kura-selection-panel',
@@ -53,13 +47,14 @@ const KEYS: readonly KeyHint[] = [
 export class SelectionPanel {
 	protected readonly list = inject(ImageList);
 	protected readonly edits = inject(GridEdits);
+	protected readonly summary = inject(SelectionSummary);
 	private readonly categories = inject(CategoriesService);
 
-	protected readonly keys = KEYS;
+	protected readonly keys = GRID_KEYS;
 	protected readonly placeholders = [0, 1, 2];
 	protected readonly libraryId = computed(() => this.list.libraryId() ?? '');
 	protected readonly ratings = computed(() => this.list.library()?.ratings === true);
-	protected readonly selected = this.edits.selected;
+	protected readonly selected = this.summary.selected;
 	protected readonly groups = computed(() => {
 		const categories = this.categories.of(this.libraryId());
 		return tagGroups(this.selected()?.tags ?? [], (categoryId) => categories.label(categoryId));

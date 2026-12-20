@@ -1,10 +1,9 @@
-import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { inject, signal, WritableSignal } from '@angular/core';
 import { ImageDetails, Rating } from '@app/models/library-image';
 import { ImageTag } from '@app/models/tag';
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { apiErrorMessage, isNotFound } from '@app/shared/api';
 
 type Edit =
 	| { kind: 'tagged'; imageId: number; tagId: number }
@@ -26,10 +25,6 @@ interface Change {
 	tags?: ImageTag[];
 	rating?: Rating;
 	archived?: boolean;
-}
-
-function gone(error: unknown): boolean {
-	return error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound;
 }
 
 export class ImageEdits {
@@ -176,7 +171,7 @@ export class ImageEdits {
 				const warning = await this.revert(edit);
 				return { kind: edit.kind, imageId: edit.imageId, bucketTagId: edit.kind === 'bucketed' ? edit.tagId : undefined, warning };
 			} catch (error) {
-				if (!gone(error)) this.history.push(edit);
+				if (!isNotFound(error)) this.history.push(edit);
 				throw error;
 			}
 		});
@@ -241,7 +236,7 @@ export class ImageEdits {
 		try {
 			return await request;
 		} catch (error) {
-			if (gone(error)) return undefined;
+			if (isNotFound(error)) return undefined;
 			throw error;
 		}
 	}

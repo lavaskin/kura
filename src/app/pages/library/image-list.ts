@@ -185,6 +185,10 @@ export class ImageList {
 		this.everything.set({ count, through });
 	}
 
+	recounted(count: number): void {
+		this.everything.update((everything) => everything && { ...everything, count });
+	}
+
 	select(ids: Iterable<number>): void {
 		this.everything.set(null);
 		this.selection.set(ids);

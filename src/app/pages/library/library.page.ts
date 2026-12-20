@@ -15,6 +15,7 @@ import { ImageGrid } from './image-grid';
 import { ImageList } from './image-list';
 import { SearchBox } from './search-box';
 import { SelectionPanel } from './selection-panel';
+import { SelectionSummary } from './selection-summary';
 
 @Component({
 	selector: 'kura-library-page',
@@ -32,7 +33,7 @@ import { SelectionPanel } from './selection-panel';
 		HlmBadgeImports,
 		HlmButtonImports,
 	],
-	providers: [ImageList, GridEdits, provideIcons({ lucideFileWarning, lucideSettings, lucideTags })],
+	providers: [ImageList, SelectionSummary, GridEdits, provideIcons({ lucideFileWarning, lucideSettings, lucideTags })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-0 flex-1 flex-col' },
 	templateUrl: './library.page.html',

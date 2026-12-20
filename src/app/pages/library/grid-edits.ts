@@ -1,16 +1,15 @@
-import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { computed, effect, inject, Injectable, LOCALE_ID, signal, untracked } from '@angular/core';
 import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-images-dialog';
-import { ImageChoice, ImagesBefore, ImagesChange, Rating, SelectedImages } from '@app/models/library-image';
+import { ImageChoice, ImagesBefore, ImagesChange, Rating } from '@app/models/library-image';
 import { SelectedTag } from '@app/models/tag';
 import { ImagesService } from '@app/services/images.service';
 import { TagsService } from '@app/services/tags.service';
-import { apiErrorMessage } from '@app/shared/api';
-import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
+import { apiErrorMessage, isNotFound } from '@app/shared/api';
 import { count } from '@app/shared/count-pipe';
 import { RATING_LABELS } from '@app/shared/tags';
 import { BigChange, injectConfirmBigChange } from './big-change-dialog';
 import { ImageList } from './image-list';
+import { Chosen, SelectionSummary } from './selection-summary';
 
 const BIG_CHANGE = 100;
 
@@ -19,23 +18,6 @@ type GridEdit =
 	| { kind: 'changed'; libraryId: string; before: ImagesBefore[] }
 	| { kind: 'deleted'; libraryId: string; ids: number[] };
 
-interface Counting {
-	libraryId: string;
-	query: BrowseQuery;
-	through: number;
-	images: number;
-}
-
-interface Chosen {
-	libraryId: string;
-	choice: ImageChoice;
-	selected: SelectedImages;
-}
-
-function gone(error: unknown): boolean {
-	return error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound;
-}
-
 function changedIds(before: readonly ImagesBefore[]): number[] {
 	return before.flatMap((images) => images.ids);
 }
@@ -43,6 +25,7 @@ function changedIds(before: readonly ImagesBefore[]): number[] {
 @Injectable()
 export class GridEdits {
 	private readonly list = inject(ImageList);
+	private readonly summary = inject(SelectionSummary);
 	private readonly service = inject(ImagesService);
 	private readonly tags = inject(TagsService);
 	private readonly locale = inject(LOCALE_ID);
@@ -50,92 +33,24 @@ export class GridEdits {
 	private readonly deleteImages = injectDeleteImages();
 
 	private readonly history: GridEdit[] = [];
-	private readonly version = signal(0);
 	private queue: Promise<unknown> = Promise.resolve();
-	private loading: { key: string; selected: Promise<SelectedImages> } | null = null;
-	private counting = 0;
 
-	readonly selected = signal<SelectedImages | null>(null);
-	readonly selectedError = signal<unknown>(null);
 	readonly acting = signal(false);
 	readonly error = signal<string | null>(null);
 	private readonly pendingRating = signal<Rating | null>(null);
-	private readonly matching = signal<{ count: number; through: number } | null>(null);
 
 	readonly rating = computed<Rating | null>(() => {
 		const pending = this.pendingRating();
 		if (pending !== null) return pending;
-		const ratings = this.selected()?.ratings ?? [];
+		const ratings = this.summary.selected()?.ratings ?? [];
 		return ratings.length === 1 ? ratings[0].rating : null;
 	});
-	readonly selectAllCount = computed(() => {
-		if (this.list.everything() !== null) return null;
-		const selected = this.list.selectedCount();
-		const total = this.list.more() ? this.matching()?.count : this.list.images().length;
-		return total !== undefined && selected < total ? total : null;
-	});
-
-	private readonly countFor = computed<Counting | null>(
-		() => {
-			const library = this.list.library();
-			if (!library || this.list.everything() !== null || !this.list.more()) return null;
-			return { libraryId: library.id, query: this.list.query(), through: library.newestImageId, images: library.imageCount };
-		},
-		{
-			equal: (a, b) =>
-				a === b ||
-				(a !== null &&
-					b !== null &&
-					a.libraryId === b.libraryId &&
-					browseQueryKey(a.query) === browseQueryKey(b.query) &&
-					a.through === b.through &&
-					a.images === b.images),
-		},
-	);
 
 	constructor() {
-		effect(() => {
-			const libraryId = this.list.libraryId();
-			const choice = this.list.choice();
-			this.version();
-			if (libraryId === null || choice === null) {
-				untracked(() => {
-					this.loading = null;
-					this.selected.set(null);
-					this.selectedError.set(null);
-				});
-				return;
-			}
-			if (this.list.viewerOpen() || this.list.boxing()) return;
-			untracked(() => void this.selectedOf(libraryId, choice).catch(() => undefined));
-		});
 		effect(() => {
 			this.list.libraryId();
 			untracked(() => (this.history.length = 0));
 		});
-		let viewing = false;
-		effect(() => {
-			const open = this.list.viewerOpen();
-			if (viewing && !open) untracked(() => this.version.update((version) => version + 1));
-			viewing = open;
-		});
-		effect(() => {
-			const counting = this.countFor();
-			untracked(() => void this.countMatching(counting));
-		});
-	}
-
-	retry(): void {
-		this.version.update((version) => version + 1);
-	}
-
-	selectAll(): void {
-		const matching = this.matching();
-		if (!this.list.more()) {
-			this.list.selectLoaded();
-		} else if (matching) {
-			this.list.selectEverything(matching.count, matching.through);
-		}
 	}
 
 	addTag(typed: string): Promise<void> {
@@ -238,7 +153,7 @@ export class GridEdits {
 			try {
 				await this.revert(edit);
 			} catch (error) {
-				if (!gone(error)) this.history.push(edit);
+				if (!isNotFound(error)) this.history.push(edit);
 				throw error;
 			}
 		});
@@ -284,52 +199,9 @@ export class GridEdits {
 		return touching <= BIG_CHANGE || this.confirm(change(count(touching, this.locale, 'image')));
 	}
 
-	private selectedOf(libraryId: string, choice: ImageChoice): Promise<SelectedImages> {
-		const key = `${libraryId} ${untracked(this.version)} ${JSON.stringify(choice)}`;
-		if (this.loading?.key === key) return this.loading.selected;
-		const selected = this.service.selected(libraryId, choice);
-		const loading = { key, selected };
-		this.loading = loading;
-		this.selectedError.set(null);
-		selected.then(
-			(value) => {
-				if (this.loading !== loading) return;
-				this.selected.set(value);
-				this.list.everything.update((everything) => everything && { ...everything, count: value.count });
-			},
-			(error: unknown) => {
-				if (this.loading !== loading) return;
-				this.loading = null;
-				this.selectedError.set(error);
-			},
-		);
-		return selected;
-	}
-
-	private async chosen(): Promise<Chosen | null> {
-		const libraryId = this.list.libraryId();
-		const choice = this.list.choice();
-		if (libraryId === null || choice === null) return null;
-		return { libraryId, choice, selected: await this.selectedOf(libraryId, choice) };
-	}
-
-	private async countMatching(counting: Counting | null): Promise<void> {
-		const generation = ++this.counting;
-		if (counting === null) {
-			this.matching.set(null);
-			return;
-		}
-		try {
-			const total = await this.service.count(counting.libraryId, counting.query, counting.through);
-			if (generation === this.counting) this.matching.set({ count: total, through: counting.through });
-		} catch {
-			if (generation === this.counting) this.matching.set(null);
-		}
-	}
-
 	private act(task: (chosen: Chosen) => Promise<void>): Promise<void> {
 		return this.run(async () => {
-			const chosen = await this.chosen();
+			const chosen = await this.summary.current();
 			if (chosen) await task(chosen);
 		});
 	}
@@ -343,8 +215,8 @@ export class GridEdits {
 			} catch (error) {
 				this.error.set(apiErrorMessage(error));
 			} finally {
-				this.version.update((version) => version + 1);
-				await this.chosen().catch(() => null);
+				this.summary.reload();
+				await this.summary.current().catch(() => null);
 				this.pendingRating.set(null);
 				this.acting.set(false);
 			}

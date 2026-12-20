@@ -36,6 +36,8 @@ export const ZOOM_HINT: KeyHint = { keys: '+ − F', does: 'Zoom in, out and fit
 
 export const BACK_HINT: KeyHint = { keys: 'Esc', does: 'Back to the grid' };
 
+export const UNDO_HINT: KeyHint = { keys: 'Ctrl+Z', does: 'Undo the last change' };
+
 export const NUMBER_KEYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 const HELD_DOWN: ReadonlySet<string> = new Set(['previous', 'next', 'zoom']);
