@@ -55,8 +55,8 @@ export class BucketsDialog {
 		await this.change(() => this.buckets.add(name));
 	}
 
-	protected async remove(key: number): Promise<void> {
-		if (await this.change(() => this.buckets.remove(key))) this.focusField();
+	protected async remove(tagId: number): Promise<void> {
+		if (await this.change(() => this.buckets.remove(tagId))) this.focusField();
 	}
 
 	protected start(): void {

@@ -90,7 +90,7 @@ The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_
 | `DELETE /api/libraries/{id}/presets/{key}` | Takes the tag off a key |
 | `GET /api/libraries/{id}/buckets` | Its buckets: up to nine tags in order, each with its key (its place, from 1) and the tag. Every change to them below returns them all, the same way |
 | `POST /api/libraries/{id}/buckets` | Adds a bucket at the end (`{ "name": "hu_tao" }`), making the tag if it's new. A tenth, and a tag that's a bucket already, are refused |
-| `DELETE /api/libraries/{id}/buckets/{key}` | Takes the bucket on a key off, and the ones after it move down a key |
+| `DELETE /api/libraries/{id}/buckets/{tagId}` | Takes off a tag's bucket, by the tag's id since keys move, and the ones after it move down a key. A tag with no bucket changes nothing |
 | `GET /api/libraries/{id}/snapshots` | Its snapshots' folder, how many of each kind are kept, the day the last daily snapshot failed and why (until a later one is made), and each snapshot's file name, kind, time made and size, newest first. It doesn't open the library, so an unavailable library's are listed too |
 | `GET /api/events` | A server-sent events stream of every library's status whenever it changes, which the site keeps its list of libraries from |
 

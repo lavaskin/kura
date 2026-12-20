@@ -13,8 +13,8 @@ export class LibraryBuckets extends CachedList<Bucket> {
 		return this.apply(this.http.post<Bucket[]>(this.url, { name }));
 	}
 
-	remove(key: number): Promise<void> {
-		return this.apply(this.http.delete<Bucket[]>(`${this.url}/${key}`));
+	remove(tagId: number): Promise<void> {
+		return this.apply(this.http.delete<Bucket[]>(`${this.url}/${tagId}`));
 	}
 }
 

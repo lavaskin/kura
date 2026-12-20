@@ -16,7 +16,7 @@ public sealed class BucketsController(BucketService buckets) : ControllerBase
 	public Task<IReadOnlyList<BucketResponse>> Add(string libraryId, AddBucketRequest request, CancellationToken cancellation) =>
 		buckets.AddAsync(libraryId, request, cancellation);
 
-	[HttpDelete("{key:int}")]
-	public Task<IReadOnlyList<BucketResponse>> Remove(string libraryId, int key, CancellationToken cancellation) =>
-		buckets.RemoveAsync(libraryId, key, cancellation);
+	[HttpDelete("{tagId:int}")]
+	public Task<IReadOnlyList<BucketResponse>> Remove(string libraryId, int tagId, CancellationToken cancellation) =>
+		buckets.RemoveAsync(libraryId, tagId, cancellation);
 }

@@ -42,18 +42,11 @@ public sealed class BucketService(LibraryService libraries, TimeProvider time)
 		return await ListAsync(db, cancellation);
 	}
 
-	public async Task<IReadOnlyList<BucketResponse>> RemoveAsync(string libraryId, int key, CancellationToken cancellation)
+	public async Task<IReadOnlyList<BucketResponse>> RemoveAsync(string libraryId, int tagId, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
-		var bucket = key < 1 ? null : await db.Buckets.OrderBy(b => b.Position).Skip(key - 1).FirstOrDefaultAsync(cancellation);
-		if (bucket is null)
-		{
-			throw RefusedException.NotFound($"Couldn't remove the bucket: there's no bucket on {key}.");
-		}
-
-		db.Buckets.Remove(bucket);
-		await db.SaveChangesAsync(cancellation);
+		await db.Buckets.Where(b => b.TagId == tagId).ExecuteDeleteAsync(cancellation);
 		return await ListAsync(db, cancellation);
 	}
 

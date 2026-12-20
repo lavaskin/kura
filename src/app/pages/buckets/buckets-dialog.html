@@ -18,7 +18,7 @@
 			<li class="flex h-9 items-center gap-4">
 				<span class="w-4 shrink-0 text-sm text-muted-foreground">{{ bucket.key }}</span>
 				<ul class="flex min-w-0 flex-1">
-					<li kura-removable-chip [removeLabel]="'Take ' + bucket.tag.name + ' off ' + bucket.key" (removed)="remove(bucket.key)">
+					<li kura-removable-chip [removeLabel]="'Take ' + bucket.tag.name + ' off ' + bucket.key" (removed)="remove(bucket.tag.id)">
 						<span class="break-all" [class]="categories.colour(bucket.tag.categoryId)">{{ bucket.tag.name }}</span>
 					</li>
 				</ul>
