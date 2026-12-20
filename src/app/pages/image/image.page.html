@@ -36,48 +36,13 @@
 		}
 	</header>
 	<div class="flex min-h-0 flex-1">
-		<div
-			class="relative min-w-0 flex-1 touch-none overflow-hidden"
-			[class.cursor-grab]="view().scale > 1 && !dragging()"
-			[class.cursor-grabbing]="dragging()"
-			(wheel)="wheel($event)"
-			(pointerdown)="pointerDown($event)"
-			(pointermove)="pointerMove($event)"
-			(pointerup)="pointerUp()"
-			(pointercancel)="pointerUp()"
-		>
-			@if (image(); as image) {
-				@if (image.mediaType === 'video') {
-					<video class="size-full" controls autoplay loop [src]="original(image)" [attr.aria-label]="image.fileName"></video>
-				} @else {
-					<img
-						class="size-full object-contain select-none"
-						draggable="false"
-						[src]="original(image)"
-						[alt]="image.fileName"
-						[style.transform]="transform()"
-					/>
-				}
-				@if (details()?.previous; as previous) {
-					<div class="absolute top-1/2 left-4 -translate-y-1/2">
-						<button hlmBtn variant="secondary" size="icon" type="button" aria-label="Previous image" (click)="step(previous)">
-							<ng-icon name="lucideChevronLeft" aria-hidden="true" />
-						</button>
-					</div>
-				}
-				@if (details()?.next; as next) {
-					<div class="absolute top-1/2 right-4 -translate-y-1/2">
-						<button hlmBtn variant="secondary" size="icon" type="button" aria-label="Next image" (click)="step(next)">
-							<ng-icon name="lucideChevronRight" aria-hidden="true" />
-						</button>
-					</div>
-				}
-			} @else if (error()) {
+		<kura-image-stage [libraryId]="id()" [image]="image()" [previous]="details()?.previous ?? null" [next]="details()?.next ?? null" (stepped)="step($event)">
+			@if (error()) {
 				<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
 			} @else {
 				<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
 			}
-		</div>
+		</kura-image-stage>
 		@if (showInfo() && details(); as details) {
 			<aside class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l bg-card p-4" aria-label="Tags and info">
 				<kura-tag-editor
@@ -87,12 +52,12 @@
 					[rating]="details.image.rating"
 					[ratings]="ratings()"
 					[error]="edits.error()"
-					(added)="addTag($event)"
-					(removed)="removeTag($event)"
-					(removeLast)="removeLastTag()"
+					(added)="edits.tag($event)"
+					(removed)="edits.untag($event)"
+					(removeLast)="edits.untagLast()"
 					(undo)="undo()"
 					(left)="host.focus()"
-					(rated)="rate($event)"
+					(rated)="edits.rate($event)"
 				/>
 				<kura-image-info [details]="details" [ratings]="ratings()" (showInFolder)="showInFolder($event)" />
 			</aside>

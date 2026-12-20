@@ -8,7 +8,7 @@ namespace Kura.Controllers;
 
 [ApiController]
 [Route("api/libraries/{libraryId}")]
-public sealed class ImagesController(ImageService images, ImageTagService imageTags) : ControllerBase
+public sealed class ImagesController(ImageService images, DeletionService deletion, ImageTagService imageTags) : ControllerBase
 {
 	private const string Immutable = "private, max-age=31536000, immutable";
 
@@ -21,8 +21,13 @@ public sealed class ImagesController(ImageService images, ImageTagService imageT
 		images.PageAsync(libraryId, list, paging, cancellation);
 
 	[HttpGet("images/{imageId:int}")]
-	public Task<ImageDetailsResponse> Details(string libraryId, int imageId, [FromQuery] ImageListRequest list, CancellationToken cancellation) =>
-		images.DetailsAsync(libraryId, imageId, list, cancellation);
+	public Task<ImageDetailsResponse> Details(
+		string libraryId,
+		int imageId,
+		[FromQuery] ImageListRequest list,
+		[FromQuery] ImageDetailsRequest details,
+		CancellationToken cancellation) =>
+		images.DetailsAsync(libraryId, imageId, list, details, cancellation);
 
 	[HttpPatch("images")]
 	public async Task<IActionResult> Change(string libraryId, ChangeImagesRequest request, CancellationToken cancellation)
@@ -34,9 +39,13 @@ public sealed class ImagesController(ImageService images, ImageTagService imageT
 	[HttpPost("images/delete")]
 	public async Task<IActionResult> Delete(string libraryId, DeleteImagesRequest request, CancellationToken cancellation)
 	{
-		await images.DeleteAsync(libraryId, request, cancellation);
+		await deletion.DeleteAsync(libraryId, request, cancellation);
 		return NoContent();
 	}
+
+	[HttpPost("images/restore")]
+	public Task<RestoreImagesResponse> Restore(string libraryId, RestoreImagesRequest request, CancellationToken cancellation) =>
+		deletion.RestoreAsync(libraryId, request, cancellation);
 
 	[HttpPost("images/{imageId:int}/tags")]
 	public Task<ImageTagsResponse> AddTag(string libraryId, int imageId, AddImageTagRequest request, CancellationToken cancellation) =>

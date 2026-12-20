@@ -1,14 +1,11 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
 import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-images-dialog';
 import { LibraryImage, Rating } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
-import { browseQueryFrom, browseQueryKey, orderOf } from '@app/shared/browse-query';
-import { SafeMode } from '@app/shared/safe-mode';
+import { browseQueryKey, injectBrowseQuery, orderOf } from '@app/shared/browse-query';
 import { Selection } from '@app/shared/selection';
 import { RecentSearches } from './recent-searches';
 
@@ -19,14 +16,10 @@ export class ImageList {
 	private readonly service = inject(ImagesService);
 	private readonly deleteImages = injectDeleteImages();
 	private readonly recentSearches = inject(RecentSearches);
-	private readonly safeMode = inject(SafeMode);
-	private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 
 	readonly library = inject(LibrariesService).open;
 	readonly libraryId = computed(() => this.library()?.id ?? null);
-	readonly query = computed(() => browseQueryFrom(this.queryParams(), this.safeMode.appliesTo(this.library())), {
-		equal: (a, b) => browseQueryKey(a) === browseQueryKey(b),
-	});
+	readonly query = injectBrowseQuery(this.library);
 	private readonly unavailable = computed(() => this.library()?.state === 'unavailable');
 	private readonly newestImageId = computed(() => this.library()?.newestImageId ?? 0);
 	private readonly imported = computed(() => ({ id: this.library()?.id ?? null, at: this.library()?.importedAt ?? null }), {

@@ -38,22 +38,29 @@
 			}
 		</hlm-toggle-group>
 	}
-	<hlm-toggle-group
-		class="ml-auto"
-		type="single"
-		variant="outline"
-		size="sm"
-		aria-label="Thumbnail size"
-		[nullable]="false"
-		[value]="sizes.size()"
-		(valueChange)="resize($event)"
-	>
-		@for (size of thumbnailSizes; track size.value) {
-			<button hlmToggleGroupItem type="button" [value]="size.value" [aria-label]="size.label">
-				<ng-icon [name]="size.icon" aria-hidden="true" />
-			</button>
+	<div class="ml-auto flex items-center gap-4">
+		@if (list.libraryId(); as libraryId) {
+			<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', libraryId, 'triage']" queryParamsHandling="preserve" [state]="closeGoesBack">
+				<ng-icon name="lucideListChecks" aria-hidden="true" />
+				Triage
+			</a>
 		}
-	</hlm-toggle-group>
+		<hlm-toggle-group
+			type="single"
+			variant="outline"
+			size="sm"
+			aria-label="Thumbnail size"
+			[nullable]="false"
+			[value]="sizes.size()"
+			(valueChange)="resize($event)"
+		>
+			@for (size of thumbnailSizes; track size.value) {
+				<button hlmToggleGroupItem type="button" [value]="size.value" [aria-label]="size.label">
+					<ng-icon [name]="size.icon" aria-hidden="true" />
+				</button>
+			}
+		</hlm-toggle-group>
+	</div>
 </div>
 @if (list.actionError()) {
 	<p class="text-sm text-destructive">{{ list.actionError() }}</p>

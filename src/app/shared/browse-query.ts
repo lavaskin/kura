@@ -1,6 +1,10 @@
 import { HttpParams } from '@angular/common/http';
-import { ParamMap, Params } from '@angular/router';
+import { computed, inject, Signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, ParamMap, Params } from '@angular/router';
+import { Library } from '@app/models/library';
 import { MediaType } from '@app/models/library-image';
+import { SafeMode } from '@app/shared/safe-mode';
 import { searchOrder } from '@app/shared/search';
 
 export const SORTS = ['newest', 'oldest', 'modified', 'size', 'resolution', 'random', 'tagcount'] as const;
@@ -56,6 +60,17 @@ export function browseQueryFrom(params: ParamMap, safe: boolean): BrowseQuery {
 		search,
 		safe,
 	};
+}
+
+export function injectBrowseQuery(
+	library: Signal<Library | null | undefined>,
+	adjust: (query: BrowseQuery) => BrowseQuery = (query) => query,
+): Signal<BrowseQuery> {
+	const params = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
+	const safeMode = inject(SafeMode);
+	return computed(() => adjust(browseQueryFrom(params(), safeMode.appliesTo(library()))), {
+		equal: (a, b) => browseQueryKey(a) === browseQueryKey(b),
+	});
 }
 
 export function changeQuery(query: BrowseQuery, change: Partial<BrowseQuery>): BrowseQuery {

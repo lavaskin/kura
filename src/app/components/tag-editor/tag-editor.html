@@ -1,9 +1,9 @@
-<section class="flex flex-col gap-4" aria-labelledby="viewer-tags-heading">
+<section class="flex flex-col gap-4" aria-labelledby="tag-editor-tags-heading">
 	<div class="flex flex-col gap-2">
-		<h3 id="viewer-tags-heading" class="text-xs font-semibold text-muted-foreground">Tags</h3>
-		<label hlmLabel class="sr-only" for="viewer-tag-field">Add a tag</label>
+		<h3 id="tag-editor-tags-heading" class="text-xs font-semibold text-muted-foreground">Tags</h3>
+		<label hlmLabel class="sr-only" for="tag-editor-field">Add a tag</label>
 		<kura-tag-field
-			inputId="viewer-tag-field"
+			inputId="tag-editor-field"
 			[libraryId]="libraryId()"
 			(added)="added.emit($event)"
 			(removeLast)="removeLast.emit()"
@@ -13,13 +13,14 @@
 		@if (error()) {
 			<p class="text-sm text-destructive">{{ error() }}</p>
 		}
+		<ng-content />
 	</div>
 	@for (group of groups(); track group.categoryId) {
 		<div class="flex flex-col gap-1">
 			@if (group.label) {
-				<h4 class="text-xs text-muted-foreground" [id]="'viewer-tags-' + group.categoryId">{{ group.label }}</h4>
+				<h4 class="text-xs text-muted-foreground" [id]="'tag-editor-tags-' + group.categoryId">{{ group.label }}</h4>
 			}
-			<ul class="flex flex-col gap-1" [attr.aria-labelledby]="group.label ? 'viewer-tags-' + group.categoryId : null">
+			<ul class="flex flex-col gap-1" [attr.aria-labelledby]="group.label ? 'tag-editor-tags-' + group.categoryId : null">
 				@for (tag of group.tags; track tag.id) {
 					<li class="flex min-h-6 items-center gap-2 text-sm">
 						<kura-tag-link class="flex-1" [libraryId]="libraryId()" [tag]="tag" [browsing]="browsing()" />
@@ -47,13 +48,13 @@
 	}
 </section>
 @if (ratings()) {
-	<section class="flex flex-col gap-2" aria-labelledby="viewer-rating-heading">
-		<h3 id="viewer-rating-heading" class="text-xs font-semibold text-muted-foreground">Rating</h3>
+	<section class="flex flex-col gap-2" aria-labelledby="tag-editor-rating-heading">
+		<h3 id="tag-editor-rating-heading" class="text-xs font-semibold text-muted-foreground">Rating</h3>
 		<hlm-toggle-group
 			type="single"
 			variant="outline"
 			size="sm"
-			aria-labelledby="viewer-rating-heading"
+			aria-labelledby="tag-editor-rating-heading"
 			[value]="rating() === 'unrated' ? null : rating()"
 			(valueChange)="rate($event)"
 		>

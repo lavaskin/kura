@@ -34,6 +34,8 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public DbSet<ImportChoice> ImportChoices => Set<ImportChoice>();
 
+	public DbSet<TriagePreset> TriagePresets => Set<TriagePreset>();
+
 	public Task<int> DefaultCategoryIdAsync(CancellationToken cancellation) =>
 		Settings.Select(s => s.DefaultCategoryId).SingleAsync(cancellation);
 

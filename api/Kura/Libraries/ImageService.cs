@@ -11,12 +11,7 @@ namespace Kura.Libraries;
 
 public sealed record Original(string Path, string ContentType);
 
-public sealed partial class ImageService(
-	LibraryService libraries,
-	LibraryTrash trash,
-	FileManager fileManager,
-	TimeProvider time,
-	ILogger<ImageService> logger)
+public sealed partial class ImageService(LibraryService libraries, FileManager fileManager, TimeProvider time)
 {
 	private const int PageSize = 100;
 	private const int LargestPage = 500;
@@ -47,7 +42,12 @@ public sealed partial class ImageService(
 		return new ImagePageResponse(page, images.Count > take ? query.PositionOf(page[^1]).Token : null);
 	}
 
-	public async Task<ImageDetailsResponse> DetailsAsync(string libraryId, int imageId, ImageListRequest list, CancellationToken cancellation)
+	public async Task<ImageDetailsResponse> DetailsAsync(
+		string libraryId,
+		int imageId,
+		ImageListRequest list,
+		ImageDetailsRequest details,
+		CancellationToken cancellation)
 	{
 		var query = new ImageQuery(list);
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
@@ -68,13 +68,17 @@ public sealed partial class ImageService(
 
 		var position = query.PositionOf(image);
 		var shown = await query.ShownAsync(db, libraryTags, cancellation);
-		var next = await query.InOrder(query.Past(shown, position))
+		var after = query.Past(shown, position);
+		var next = await query.InOrder(after)
 			.Select(ImageQuery.Response)
 			.FirstOrDefaultAsync(cancellation);
 		var previous = await query.InOrder(query.Past(shown, position, backwards: true), backwards: true)
 			.Select(ImageQuery.Response)
 			.FirstOrDefaultAsync(cancellation);
-		return new ImageDetailsResponse(image, files, tags, previous, next);
+		int? remaining = details.Remaining
+			? await after.CountAsync(cancellation) + (await shown.AnyAsync(i => i.ImageId == imageId, cancellation) ? 1 : 0)
+			: null;
+		return new ImageDetailsResponse(image, files, tags, previous, next, remaining);
 	}
 
 	public async Task<Original> OriginalAsync(string libraryId, string sha256, CancellationToken cancellation)
@@ -124,59 +128,6 @@ public sealed partial class ImageService(
 		}
 	}
 
-	public async Task DeleteAsync(string libraryId, DeleteImagesRequest request, CancellationToken cancellation)
-	{
-		var ids = ChosenIds.From(request.Ids, "Couldn't delete the images");
-		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		await using var db = library.OpenDb();
-		var images = await db.Images
-			.Where(i => ids.Contains(i.ImageId))
-			.Include(i => i.Files)
-			.ToListAsync(cancellation);
-		var hashes = images.Select(i => i.Sha256).ToList();
-		var remembered = await db.DeletedImages
-			.Where(d => hashes.Contains(d.Sha256))
-			.ToDictionaryAsync(d => d.Sha256, cancellation);
-
-		var now = time.GetUtcNow().UtcDateTime;
-		var deleted = new List<string>();
-		var problems = new List<TrashProblem>();
-		int kept = 0;
-		foreach (var image in images)
-		{
-			if (!TrashFiles(library, image.Files.Where(f => !f.Missing), problems))
-			{
-				kept++;
-				continue;
-			}
-
-			db.Files.RemoveRange(image.Files);
-			db.Images.Remove(image);
-			if (remembered.TryGetValue(image.Sha256, out var before))
-			{
-				before.DateDeleted = now;
-			}
-			else
-			{
-				db.DeletedImages.Add(new DeletedImage { Sha256 = image.Sha256, DateDeleted = now });
-			}
-
-			deleted.Add(image.Sha256);
-		}
-
-		await db.SaveChangesAsync(CancellationToken.None);
-		await library.RefreshAsync(db, CancellationToken.None);
-		foreach (string sha256 in deleted)
-		{
-			ForgetThumbnail(library, sha256);
-		}
-
-		if (kept > 0)
-		{
-			throw LibraryTrash.CouldntDelete("image", kept, images.Count, problems);
-		}
-	}
-
 	public async Task ShowInFolderAsync(string libraryId, int fileId, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
@@ -187,37 +138,6 @@ public sealed partial class ImageService(
 			.SingleOrDefaultAsync(cancellation);
 		string full = library.FileOnDisk(path) ?? throw RefusedException.NotFound("Couldn't find that file.");
 		await fileManager.ShowAsync(full);
-	}
-
-	private bool TrashFiles(Library library, IEnumerable<LibraryFile> files, List<TrashProblem> problems)
-	{
-		bool all = true;
-		foreach (var file in files)
-		{
-			if (trash.Send(library, file.Path) is { } problem)
-			{
-				problems.Add(problem);
-				all = false;
-			}
-			else
-			{
-				file.Missing = true;
-			}
-		}
-
-		return all;
-	}
-
-	private void ForgetThumbnail(Library library, string sha256)
-	{
-		try
-		{
-			library.Thumbnails.Delete(sha256);
-		}
-		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-		{
-			logger.LogWarning(e, "Couldn't delete the thumbnail of a deleted image in the library at {Root}", library.Root);
-		}
 	}
 
 	[GeneratedRegex("^[0-9a-f]{64}$")]

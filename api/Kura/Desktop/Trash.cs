@@ -9,9 +9,14 @@ namespace Kura.Desktop;
 public sealed class NoTrashException(string mountPoint, Exception inner)
 	: IOException($"there's no trash kura can use on {mountPoint}", inner);
 
+public sealed class FileTakenException(string path)
+	: IOException($"there's a file at {path} already");
+
 public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 {
 	private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+	private const int CurrentFolder = -100;
+	private const uint NoReplace = 1;
 
 	public string Send(string path)
 	{
@@ -65,6 +70,32 @@ public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 		}
 
 		throw new NoTrashException(mountPoint, unusable!);
+	}
+
+	public bool Restore(string trashed, string path)
+	{
+		if (OperatingSystem.IsWindows())
+		{
+			throw new PlatformNotSupportedException("kura's trash is the freedesktop one.");
+		}
+
+		if (!File.Exists(trashed))
+		{
+			throw new FileNotFoundException($"There's no file at {trashed}.", trashed);
+		}
+
+		Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+		RenameWithoutReplacing(trashed, path);
+		string infoFile = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(trashed)!)!, "info", $"{Path.GetFileName(trashed)}.trashinfo");
+		try
+		{
+			File.Delete(infoFile);
+			return true;
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+		{
+			return false;
+		}
 	}
 
 	[UnsupportedOSPlatform("windows")]
@@ -124,20 +155,42 @@ public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 
 	private static void Rename(string from, string to)
 	{
-		if (rename(Encoding.UTF8.GetBytes($"{from}\0"), Encoding.UTF8.GetBytes($"{to}\0")) == 0)
+		if (rename(Native(from), Native(to)) != 0)
+		{
+			throw RenameFailed(Marshal.GetLastPInvokeError(), from, to);
+		}
+	}
+
+	private static void RenameWithoutReplacing(string from, string to)
+	{
+		if (renameat2(CurrentFolder, Native(from), CurrentFolder, Native(to), NoReplace) == 0)
 		{
 			return;
 		}
 
 		int error = Marshal.GetLastPInvokeError();
-		throw error switch
+		if (error is not (Errno.InvalidArgument or Errno.NotImplemented))
 		{
-			Errno.CrossDevice => new CrossDeviceException(from, to),
-			Errno.NotPermitted or Errno.AccessDenied => new UnauthorizedAccessException($"kura isn't allowed to move {from} to {to}."),
-			Errno.NoSuchFile => new FileNotFoundException($"There's no file at {from}.", from),
-			_ => new IOException($"Couldn't move {from} to {to}: {Marshal.GetPInvokeErrorMessage(error)}", error),
-		};
+			throw error == Errno.Exists ? new FileTakenException(to) : RenameFailed(error, from, to);
+		}
+
+		if (File.Exists(to) || Directory.Exists(to))
+		{
+			throw new FileTakenException(to);
+		}
+
+		Rename(from, to);
 	}
+
+	private static byte[] Native(string path) => Encoding.UTF8.GetBytes($"{path}\0");
+
+	private static Exception RenameFailed(int error, string from, string to) => error switch
+	{
+		Errno.CrossDevice => new CrossDeviceException(from, to),
+		Errno.NotPermitted or Errno.AccessDenied => new UnauthorizedAccessException($"kura isn't allowed to move {from} to {to}."),
+		Errno.NoSuchFile => new FileNotFoundException($"There's no file at {from}.", from),
+		_ => new IOException($"Couldn't move {from} to {to}: {Marshal.GetPInvokeErrorMessage(error)}", error),
+	};
 
 	private static bool TryCreate(string path, string contents)
 	{
@@ -166,12 +219,18 @@ public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
 	[DllImport("libc", SetLastError = true)]
 	private static extern int rename(byte[] from, byte[] to);
 
+	[DllImport("libc", SetLastError = true)]
+	private static extern int renameat2(int fromFolder, byte[] from, int toFolder, byte[] to, uint flags);
+
 	private static class Errno
 	{
 		public const int NotPermitted = 1;
 		public const int NoSuchFile = 2;
 		public const int AccessDenied = 13;
+		public const int Exists = 17;
 		public const int CrossDevice = 18;
+		public const int InvalidArgument = 22;
+		public const int NotImplemented = 38;
 	}
 
 	private sealed class CrossDeviceException(string from, string to)

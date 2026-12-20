@@ -76,14 +76,6 @@ export const RATING_LABELS: Record<Rating, string> = {
 	explicit: 'Explicit',
 };
 
-export const RATING_KEYS: Readonly<Record<string, Rating>> = {
-	'0': 'unrated',
-	'1': 'general',
-	'2': 'sensitive',
-	'3': 'questionable',
-	'4': 'explicit',
-};
-
 export function ratingsLabel(ratings: readonly Rating[]): string {
 	const words = RATINGS.filter((rating) => ratings.includes(rating)).map((rating) => RATING_LABELS[rating].toLowerCase());
 	if (words.length === 0) return '';
