@@ -5,7 +5,7 @@ import { ActivatedRoute, ParamMap, Params } from '@angular/router';
 import { Library } from '@app/models/library';
 import { ImageFilter, MediaType } from '@app/models/library-image';
 import { SafeMode } from '@app/shared/safe-mode';
-import { searchOrder } from '@app/shared/search';
+import { searchOrder, withoutOrder } from '@app/shared/search';
 
 export const SORTS = ['newest', 'oldest', 'modified', 'size', 'resolution', 'random', 'tagcount'] as const;
 export const MEDIA_TYPES = ['image', 'animation', 'video'] as const satisfies readonly MediaType[];
@@ -109,6 +109,10 @@ export function browseFilter(query: BrowseQuery): ImageFilter {
 		search: query.search === '' ? null : query.search,
 		safe: query.safe,
 	};
+}
+
+export function browseFilterKey(query: BrowseQuery): string {
+	return JSON.stringify({ ...browseFilter(query), search: withoutOrder(query.search) });
 }
 
 export function browseQueryKey(query: BrowseQuery): string {

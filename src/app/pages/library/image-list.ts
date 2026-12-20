@@ -4,7 +4,7 @@ import { ImageChoice, LibraryImage, Rating } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
-import { browseFilter, browseQueryKey, injectBrowseQuery, orderOf } from '@app/shared/browse-query';
+import { browseFilter, browseFilterKey, browseQueryKey, injectBrowseQuery, orderOf } from '@app/shared/browse-query';
 import { Selection } from '@app/shared/selection';
 import { RecentSearches } from './recent-searches';
 
@@ -58,7 +58,7 @@ export class ImageList {
 	readonly lastViewed = signal<{ id: number; query: string } | null>(null);
 
 	private generation = 0;
-	private shown: { id: string; query: string } | null = null;
+	private shown: { id: string; query: string; filter: string } | null = null;
 	private seenNewest = 0;
 	private seenImportedAt: string | null = null;
 	private nextPage: Promise<void> | null = null;
@@ -68,12 +68,14 @@ export class ImageList {
 	constructor() {
 		effect(() => {
 			const id = this.libraryId();
-			const query = browseQueryKey(this.query());
+			const query = this.query();
 			const unavailable = this.unavailable();
 			if (id === null) return;
 			untracked(() => {
-				if (id !== this.shown?.id || query !== this.shown.query || unavailable !== (this.error() !== null)) {
-					void this.reload();
+				const shown = this.shown;
+				if (id !== shown?.id || browseQueryKey(query) !== shown.query || unavailable !== (this.error() !== null)) {
+					const reordered = id === shown?.id && browseFilterKey(query) === shown.filter && !unavailable && this.error() === null;
+					void this.reload(reordered);
 				}
 			});
 		});
@@ -90,12 +92,12 @@ export class ImageList {
 		});
 	}
 
-	reload(): Promise<void> {
+	reload(keepSelection = false): Promise<void> {
 		this.loaded.set(false);
 		this.error.set(null);
 		this.newer.set([]);
 		this.newerMore.set(false);
-		this.clearSelection();
+		if (!keepSelection) this.clearSelection();
 		return this.loadFirstPage();
 	}
 
@@ -225,7 +227,7 @@ export class ImageList {
 		if (id === null) return;
 		const query = this.query();
 		const generation = ++this.generation;
-		this.shown = { id, query: browseQueryKey(query) };
+		this.shown = { id, query: browseQueryKey(query), filter: browseFilterKey(query) };
 		this.seenNewest = this.newestImageId();
 		this.seenImportedAt = this.imported().at;
 		this.importedWaiting.set(false);
