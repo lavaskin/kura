@@ -2,7 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { DecimalPipe, DOCUMENT } from '@angular/common';
 import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CategoryTagsImports } from '@app/components/category-tags/category-tags';
+import { CategoryTagsImports, TagRemovalFocus } from '@app/components/category-tags/category-tags';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { KeyList } from '@app/components/key-list/key-list';
 import { LoadError } from '@app/components/load-error/load-error';
@@ -75,6 +75,7 @@ export class SelectionPanel {
 	private readonly dialogs = inject(Dialog);
 	private readonly document = inject(DOCUMENT);
 	private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
+	private readonly removals = viewChild(TagRemovalFocus);
 	private lost: { element: HTMLElement; index: number } | null = null;
 
 	protected readonly keys = GRID_KEYS;
@@ -110,7 +111,7 @@ export class SelectionPanel {
 	protected focusLeft(event: FocusEvent): void {
 		const element = event.target;
 		const toDialog = event.relatedTarget !== null && this.dialogs.openDialogs.length > 0;
-		if (!(element instanceof HTMLElement) || (event.relatedTarget !== null && !toDialog)) return;
+		if (!(element instanceof HTMLElement) || (event.relatedTarget !== null && !toDialog) || this.removals()?.handles(element)) return;
 		this.lost = { element, index: this.focusables().indexOf(element) };
 		queueMicrotask(() => {
 			if (this.lost?.element === element && element.isConnected && !element.matches(':disabled')) this.lost = null;

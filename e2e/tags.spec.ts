@@ -106,6 +106,30 @@ test('Enter adds the tag typed, not a suggestion the mouse is over, even with th
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toHaveCount(0);
 });
 
+test("taking tags off with the keyboard in the viewer moves the focus to the next tag's ×, then the one before, then the tag field (regression: the focus fell to the page with the tag)", async ({ page, kura }) => {
+	const folder = await kura.folder('genshin');
+	await kura.image(folder, 'hu-tao.png', 'maroon', '300x200');
+	const libraryId = await addLibrary(page, folder, 1);
+	const images = await imageIds(page, libraryId);
+	for (const name of ['ahoge', 'bow', 'cape']) {
+		expect((await page.request.post(`/api/libraries/${libraryId}/images/${images['hu-tao.png']}/tags`, { data: { name } })).status()).toBe(200);
+	}
+	await page.goto(`/libraries/genshin/images/${images['hu-tao.png']}`);
+	const viewer = page.getByRole('dialog');
+	const remove = (name: string) => viewer.getByRole('button', { name: `Remove ${name}` });
+	await expect(remove('cape')).toBeVisible();
+
+	await remove('bow').focus();
+	await page.keyboard.press('Enter');
+	await expect(remove('cape')).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(remove('ahoge')).toBeFocused();
+	await page.keyboard.press('Enter');
+
+	await expect(viewer.getByRole('combobox', { name: 'Add a tag' })).toBeFocused();
+	await expect(viewer.getByRole('link', { name: 'ahoge', exact: true })).toHaveCount(0);
+});
+
 test("on the tags page, the parent and child fields leave out what can't be added, an implication gives images the tag it implies, renaming onto another tag merges them, deleting takes a tag off its images, and a new tag goes in the category chosen", async ({ page, kura }) => {
 	const folder = await kura.folder('teyvat');
 	await kura.image(folder, 'first.png', 'maroon', '300x200');

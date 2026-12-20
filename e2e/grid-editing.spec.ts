@@ -53,9 +53,12 @@ test('tagging many images from the grid: a box and a range selected, a tag added
 
 	await tag('long_hair').getByRole('button', { name: 'Remove long_hair' }).click();
 	await expect(tag('long_hair')).toHaveCount(0);
+	await expect(panel.getByLabel('Add a tag to them all')).toBeFocused();
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(tag('long_hair')).toContainText('4/4');
 
+	await page.keyboard.press('Escape');
+	await expect(panel.getByLabel('Add a tag to them all')).not.toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(nothingSelected).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+a');
