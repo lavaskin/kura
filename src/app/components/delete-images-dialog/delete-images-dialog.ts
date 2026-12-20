@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
@@ -6,6 +7,8 @@ import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { firstValueFrom } from 'rxjs';
+
+const REMEMBERED_DELETES = 200;
 
 export type DeleteResult<T> = { deleted: T } | { error: string } | undefined;
 
@@ -22,7 +25,7 @@ interface DeleteContext {
 
 @Component({
 	selector: 'kura-delete-images-dialog',
-	imports: [CountPipe, HlmButtonImports, HlmDialogImports],
+	imports: [CountPipe, DecimalPipe, HlmButtonImports, HlmDialogImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	template: `
@@ -38,6 +41,12 @@ interface DeleteContext {
 				<p hlmDialogDescription>
 					Their {{ images.files | count: 'file' }} go to the trash. If they come back, kura marks them as deleted before.
 				</p>
+				@if (images.count > remembered) {
+					<p hlmDialogDescription>
+						Ctrl+Z can't bring them back: kura only remembers the last {{ remembered | number }} images deleted, so look for their files in the
+						trash.
+					</p>
+				}
 			}
 		</hlm-dialog-header>
 		<hlm-dialog-footer>
@@ -51,6 +60,7 @@ export class DeleteImagesDialog {
 	private readonly context = injectBrnDialogContext<DeleteContext>();
 
 	protected readonly images = this.context.images;
+	protected readonly remembered = REMEMBERED_DELETES;
 	protected readonly deleting = signal(false);
 
 	protected async delete(): Promise<void> {
