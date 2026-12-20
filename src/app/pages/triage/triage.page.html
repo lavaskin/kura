@@ -1,91 +1,42 @@
-@if (library(); as library) {
-	<div class="flex min-h-0 flex-1 flex-col" cdkTrapFocus>
-		<header class="flex h-14 shrink-0 items-center gap-4 border-b px-4">
-			<button hlmBtn variant="ghost" size="icon" type="button" aria-label="Back to the grid" (click)="close()">
-				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
-			</button>
-			<div class="flex min-w-0 items-baseline gap-2">
-				<h1 id="triage-title" class="shrink-0 text-sm font-semibold">Triage</h1>
-				<p class="min-w-0 truncate text-sm text-muted-foreground">{{ queue.image()?.fileName ?? words().label }}</p>
-			</div>
-			@if (queue.image()?.archived && query().show === 'all') {
-				<span hlmBadge class="shrink-0" variant="secondary"><ng-icon name="lucideArchive" aria-hidden="true" />Archived</span>
-			}
-			@if (edits.error(); as error) {
-				<p class="min-w-0 truncate text-sm text-destructive" [title]="error">{{ error }}</p>
-			}
-			<div class="ml-auto flex shrink-0 items-center gap-4">
-				<p class="text-sm text-muted-foreground" aria-live="polite">{{ queue.done() | number }} done, {{ queue.left() | number }} left</p>
-				<div class="flex items-center gap-2">
-					<button hlmBtn variant="outline" size="sm" type="button" [disabled]="!queue.image()" (click)="archive()">
-						<ng-icon name="lucideArchive" aria-hidden="true" />
-						Archive
-					</button>
-					<button hlmBtn variant="destructive" size="sm" type="button" [disabled]="!queue.image()" (click)="delete()">
-						<ng-icon name="lucideTrash2" aria-hidden="true" />
-						Delete
-					</button>
-				</div>
-			</div>
-		</header>
-		<div class="flex min-h-0 flex-1">
-			<kura-image-stage
-				[libraryId]="id()"
-				[image]="queue.image()"
-				[previous]="queue.details()?.previous ?? null"
-				[next]="queue.details()?.next ?? null"
-				(stepped)="queue.step($event)"
-			>
-				@if (queue.error()) {
-					<kura-load-error title="Couldn't load the image" [error]="queue.error()" [level]="2" (retry)="queue.reload()" />
-				} @else if (queue.ended(); as ended) {
-					<kura-queue-end [ended]="ended" [words]="words()" [done]="queue.done()" nothing="Nothing to triage" (restart)="queue.start()" (close)="close()" />
-				} @else {
-					<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
-				}
-			</kura-image-stage>
-			@if (queue.details(); as details) {
-				<aside class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l bg-card p-4" aria-label="Tags">
-					<kura-tag-editor
-						[libraryId]="id()"
-						[browsing]="query()"
-						[tags]="details.tags"
-						[rating]="details.image.rating"
-						[ratings]="ratings()"
-						(added)="addTag($event, true)"
-						(removed)="removeTag($event)"
-						(removeLast)="removeLastTag()"
-						(undo)="queue.undo()"
-						(left)="host.focus()"
-						(rated)="rate($event)"
-					>
-						@if (recent().length > 0) {
-							<section class="flex flex-col gap-2" aria-labelledby="triage-recent-heading">
-								<h4 id="triage-recent-heading" class="text-xs text-muted-foreground">Recent</h4>
-								<ul class="flex flex-wrap gap-1">
-									@for (tag of recent(); track tag.id) {
-										<li>
-											<button
-												hlmBtn
-												variant="outline"
-												size="xs"
-												type="button"
-												[attr.aria-label]="'Add ' + tag.name"
-												[disabled]="queue.given().has(tag.id)"
-												(click)="addTag(tag.id)"
-											>
-												<span [class]="categories().colour(tag.categoryId)">{{ tag.name }}</span>
-											</button>
-										</li>
-									}
-								</ul>
-							</section>
+@if (library()) {
+	<kura-queue-screen
+		cdkTrapFocus
+		heading="Triage"
+		emptyTitle="Nothing to triage"
+		[libraryId]="id()"
+		[queue]="queue"
+		[keys]="keys()"
+		[ratings]="ratings()"
+		(tagged)="remember($event)"
+	>
+		<button queueActions hlmBtn variant="outline" size="sm" type="button" [disabled]="!queue.image()" (click)="archive()">
+			<ng-icon name="lucideArchive" aria-hidden="true" />
+			Archive
+		</button>
+		<ng-template queuePanel>
+			@if (recent().length > 0) {
+				<section class="flex flex-col gap-2" aria-labelledby="triage-recent-heading">
+					<h4 id="triage-recent-heading" class="text-xs text-muted-foreground">Recent</h4>
+					<ul class="flex flex-wrap gap-1">
+						@for (tag of recent(); track tag.id) {
+							<li>
+								<button
+									hlmBtn
+									variant="outline"
+									size="xs"
+									type="button"
+									[attr.aria-label]="'Add ' + tag.name"
+									[disabled]="queue.given().has(tag.id)"
+									(click)="addRecent(tag)"
+								>
+									<span [class]="categories().colour(tag.categoryId)">{{ tag.name }}</span>
+								</button>
+							</li>
 						}
-					</kura-tag-editor>
-					<kura-key-list class="mt-auto" [keys]="keys()" />
-				</aside>
+					</ul>
+				</section>
 			}
-		</div>
+		</ng-template>
 		<footer
 			kura-tag-keys-bar
 			name="Presets"
@@ -98,7 +49,7 @@
 			(pressed)="togglePreset($event.key)"
 			(edit)="showPresets()"
 		></footer>
-	</div>
+	</kura-queue-screen>
 } @else {
 	<kura-library-fallback />
 }

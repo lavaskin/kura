@@ -1,9 +1,10 @@
-import { computed, effect, inject, Signal, signal, untracked } from '@angular/core';
+import { computed, effect, inject, Signal, signal, untracked, WritableSignal } from '@angular/core';
 import { Library } from '@app/models/library';
 import { ImageDetails, LibraryImage } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
-import { BrowseQuery, Shown } from '@app/shared/browse-query';
+import { BrowseQuery, injectBrowseQuery, Shown } from '@app/shared/browse-query';
 import { ImageEdits, injectImageEdits, Undone } from '@app/shared/image-edits';
+import { Tally } from '@app/shared/tally';
 
 export interface Ended {
 	stillMatching: boolean;
@@ -30,7 +31,7 @@ const SHOWN: Readonly<Record<Shown, QueueWords>> = {
 
 const FINISHING: ReadonlySet<Undone['kind']> = new Set(['archived', 'deleted', 'bucketed']);
 
-export function queueQuery(query: BrowseQuery): BrowseQuery {
+function queueQuery(query: BrowseQuery): BrowseQuery {
 	return query.search === '' ? { ...query, sort: 'oldest' } : query;
 }
 
@@ -42,20 +43,7 @@ export function queueWords(query: BrowseQuery): QueueWords {
 	return query.media.length > 0 ? { ...FILTERED, label: SHOWN[query.show].label } : SHOWN[query.show];
 }
 
-export function tallied(tally: ReadonlyMap<number, number>, id: number, by: 1 | -1): ReadonlyMap<number, number> {
-	const times = (tally.get(id) ?? 0) + by;
-	const next = new Map(tally);
-	if (times > 0) {
-		next.set(id, times);
-	} else {
-		next.delete(id);
-	}
-	return next;
-}
-
 export class ImageQueue {
-	readonly details = signal<ImageDetails | null>(null);
-	readonly edits: ImageEdits;
 	readonly error = signal<unknown>(null);
 	readonly ended = signal<Ended | null>(null);
 	readonly image = computed(() => this.details()?.image ?? null);
@@ -64,11 +52,10 @@ export class ImageQueue {
 		() => new Set((this.details()?.tags ?? []).filter((tag) => tag.source !== null).map((tag) => tag.id)),
 	);
 
-	private readonly service = inject(ImagesService);
 	private readonly moves = signal(0);
 	readonly moving = computed(() => this.moves() > 0);
 	readonly ready = computed(() => this.image() !== null && !this.moving());
-	private readonly finished = signal<ReadonlyMap<number, number>>(new Map());
+	private readonly finished = signal(Tally.empty);
 	readonly done = computed(() => this.finished().size);
 
 	private generation = 0;
@@ -76,11 +63,12 @@ export class ImageQueue {
 	private lastLoad: () => Promise<ImageDetails | Ended> = () => Promise.resolve({ stillMatching: false });
 
 	constructor(
+		private readonly service: ImagesService,
+		readonly edits: ImageEdits,
+		readonly details: WritableSignal<ImageDetails | null>,
 		private readonly libraryId: () => string,
-		private readonly query: Signal<BrowseQuery>,
-	) {
-		this.edits = injectImageEdits(libraryId, this.details);
-	}
+		readonly query: Signal<BrowseQuery>,
+	) {}
 
 	get shownBefore(): ImageDetails | null {
 		return this.lastLeft;
@@ -193,12 +181,14 @@ export class ImageQueue {
 	}
 
 	private count(imageId: number, by: 1 | -1): void {
-		this.finished.update((finished) => tallied(finished, imageId, by));
+		this.finished.update((finished) => finished.with(imageId, by));
 	}
 }
 
-export function injectImageQueue(libraryId: Signal<string>, library: Signal<Library | null | undefined>, query: Signal<BrowseQuery>): ImageQueue {
-	const queue = new ImageQueue(libraryId, query);
+export function injectImageQueue(libraryId: Signal<string>, library: Signal<Library | null | undefined>): ImageQueue {
+	const details = signal<ImageDetails | null>(null);
+	const query = injectBrowseQuery(library, queueQuery);
+	const queue = new ImageQueue(inject(ImagesService), injectImageEdits(libraryId, details), details, libraryId, query);
 	const listed = computed(() => library() !== undefined);
 	const unavailable = computed(() => library()?.state === 'unavailable');
 	effect(() => {

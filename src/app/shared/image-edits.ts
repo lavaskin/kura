@@ -18,7 +18,7 @@ type Edit =
 export interface Undone {
 	kind: Edit['kind'];
 	imageId: number;
-	bucket?: number;
+	bucketTagId?: number;
 	warning?: string;
 }
 
@@ -184,7 +184,7 @@ export class ImageEdits {
 			if (!edit) return undefined;
 			try {
 				const warning = await this.revert(edit);
-				return { kind: edit.kind, imageId: edit.imageId, bucket: edit.kind === 'bucketed' ? edit.tagId : undefined, warning };
+				return { kind: edit.kind, imageId: edit.imageId, bucketTagId: edit.kind === 'bucketed' ? edit.tagId : undefined, warning };
 			} catch (error) {
 				if (!gone(error)) this.history.push(edit);
 				throw error;

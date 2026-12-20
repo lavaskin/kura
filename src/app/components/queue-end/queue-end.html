@@ -11,7 +11,7 @@
 } @else {
 	<kura-empty-state
 		icon="lucideInbox"
-		[title]="done() > 0 ? 'All done' : nothing()"
+		[title]="done() > 0 ? 'All done' : emptyTitle()"
 		[description]="done() > 0 ? words().noMore + ' ' + (done() | count: 'image') + ' done this session.' : words().none"
 		[level]="2"
 	>

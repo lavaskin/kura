@@ -18,7 +18,7 @@ export class QueueEnd {
 	readonly ended = input.required<Ended>();
 	readonly words = input.required<QueueWords>();
 	readonly done = input.required<number>();
-	readonly nothing = input.required<string>();
+	readonly emptyTitle = input.required<string>();
 	readonly restart = output<void>();
 	readonly close = output<void>();
 }
