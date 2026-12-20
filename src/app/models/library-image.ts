@@ -46,6 +46,11 @@ export interface Restored {
 	warning: string | null;
 }
 
+export interface DeletedImages {
+	ids: number[];
+	warning: string | null;
+}
+
 export interface ImageFilter {
 	media: MediaType[];
 	archived: boolean | null;

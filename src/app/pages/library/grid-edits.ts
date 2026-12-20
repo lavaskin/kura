@@ -140,9 +140,11 @@ export class GridEdits {
 				await this.list.reload();
 				return;
 			}
-			this.list.removed(result.deleted);
+			const { ids, warning } = result.deleted;
+			this.list.removed(ids);
 			this.list.clearSelection();
-			if (result.deleted.length > 0) this.history.push({ kind: 'deleted', libraryId, ids: result.deleted });
+			if (ids.length > 0) this.history.push({ kind: 'deleted', libraryId, ids });
+			if (warning) this.error.set(warning);
 		});
 	}
 

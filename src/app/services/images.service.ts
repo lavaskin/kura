@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { ChangedImages, ImageChoice, ImageDetails, ImagePage, ImagesChange, Rating, Restored, SelectedImages } from '@app/models/library-image';
+import { ChangedImages, DeletedImages, ImageChoice, ImageDetails, ImagePage, ImagesChange, Rating, Restored, SelectedImages } from '@app/models/library-image';
 import { ImageTags, TaggedImages } from '@app/models/tag';
 import { libraryUrl } from '@app/shared/api';
 import { browseApiParams, BrowseQuery, DEFAULT_QUERY } from '@app/shared/browse-query';
@@ -78,8 +78,8 @@ export class ImagesService {
 		await this.deleteMany(libraryId, { ids });
 	}
 
-	async deleteMany(libraryId: string, choice: ImageChoice): Promise<number[]> {
-		return (await firstValueFrom(this.http.post<{ ids: number[] }>(`${libraryUrl(libraryId)}/images/delete`, choice))).ids;
+	deleteMany(libraryId: string, choice: ImageChoice): Promise<DeletedImages> {
+		return firstValueFrom(this.http.post<DeletedImages>(`${libraryUrl(libraryId)}/images/delete`, choice));
 	}
 
 	restore(libraryId: string, ids: number[]): Promise<Restored> {

@@ -70,12 +70,14 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 			DeleteThumbnail(library, image.Image.Sha256);
 		}
 
-		if (kept > 0)
+		if (kept > 0 && deleted.Count == 0)
 		{
 			throw LibraryTrash.CouldntDelete("image", kept, images.Count, problems);
 		}
 
-		return new DeletedImagesResponse([.. deleted.Select(image => image.Image.ImageId).Order()]);
+		return new DeletedImagesResponse(
+			[.. deleted.Select(image => image.Image.ImageId).Order()],
+			kept > 0 ? LibraryTrash.WhyNotDeleted("image", kept, images.Count, problems) : null);
 	}
 
 	public async Task<RestoreImagesResponse> RestoreAsync(string libraryId, RestoreImagesRequest request, CancellationToken cancellation)
