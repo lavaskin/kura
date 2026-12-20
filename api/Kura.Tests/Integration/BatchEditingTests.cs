@@ -155,6 +155,25 @@ public sealed class BatchEditingTests : LibraryFolderTest
 		Assert.Equal(0, (await kura.Library(library.Id)).ImageCount);
 	}
 
+	[Fact]
+	public async Task Tagging_only_images_that_arent_in_the_library_is_refused_and_makes_no_tag_regression_it_made_the_tag_with_no_images()
+	{
+		TestMedia.Image(LibraryFolder, "one.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		int one = (await kura.Images(library.Id)).Single().Id;
+
+		string refusal = await KuraApp.Refused(
+			await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/tags", new TagImagesRequest([one + 1, one + 2], "twin_tails"), KuraApp.Json),
+			HttpStatusCode.NotFound);
+		var some = await AddTag(kura, library.Id, new TagImagesRequest([one, one + 1], "long_hair"));
+
+		Assert.Contains("Couldn't find", refusal);
+		Assert.Equal(["long_hair"], (await kura.Tags(library.Id)).Tags.Select(t => t.Name));
+		Assert.Equal([one], some.Ids);
+	}
+
 	private static string Listed(params int[] ids) => string.Join(",", ids.Order());
 
 	private static async Task<SelectionResponse> Selection(KuraApp kura, string libraryId, ImageChoiceRequest choice) =>

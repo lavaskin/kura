@@ -64,10 +64,16 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 		var tags = new LibraryTags(db, time);
 		var chosen = await ChosenImages.QueryAsync(db, tags, request, "Couldn't add the tag", cancellation);
 		var ids = chosen.Select(i => i.ImageId);
+		var imageIds = await ids.OrderBy(id => id).ToListAsync(cancellation);
+		if (request.Ids is not null && imageIds.Count == 0)
+		{
+			throw RefusedException.NotFound("Couldn't find those images.");
+		}
+
 		var tag = await ToAddAsync(db, tags, request.Name, request.TagId, cancellation);
 		var rows = await db.ImageTags.Where(t => t.TagId == tag.TagId && ids.Contains(t.ImageId)).ToDictionaryAsync(t => t.ImageId, cancellation);
 		var given = new List<int>();
-		foreach (int imageId in await ids.OrderBy(id => id).ToListAsync(cancellation))
+		foreach (int imageId in imageIds)
 		{
 			if (!rows.TryGetValue(imageId, out var row))
 			{
