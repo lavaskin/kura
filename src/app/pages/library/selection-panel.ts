@@ -1,12 +1,11 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { CategoryTagsImports } from '@app/components/category-tags/category-tags';
 import { EmptyState } from '@app/components/empty-state/empty-state';
-import { ImpliedMark } from '@app/components/implied-mark/implied-mark';
 import { KeyList } from '@app/components/key-list/key-list';
 import { LoadError } from '@app/components/load-error/load-error';
 import { RatingPicker } from '@app/components/rating-picker/rating-picker';
 import { TagField } from '@app/components/tag-field/tag-field';
-import { TagLink } from '@app/components/tag-link/tag-link';
 import { CategoriesService } from '@app/services/categories.service';
 import { CountPipe } from '@app/shared/count-pipe';
 import { tagGroups } from '@app/shared/tags';
@@ -27,13 +26,12 @@ import { SelectionSummary } from './selection-summary';
 		CountPipe,
 		DecimalPipe,
 		NgIcon,
+		CategoryTagsImports,
 		EmptyState,
-		ImpliedMark,
 		KeyList,
 		LoadError,
 		RatingPicker,
 		TagField,
-		TagLink,
 		HlmButtonImports,
 		HlmLabelImports,
 		HlmSkeletonImports,

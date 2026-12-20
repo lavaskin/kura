@@ -1,23 +1,18 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
-import { ImpliedMark } from '@app/components/implied-mark/implied-mark';
+import { CategoryTagsImports } from '@app/components/category-tags/category-tags';
 import { RatingPicker } from '@app/components/rating-picker/rating-picker';
 import { TagField } from '@app/components/tag-field/tag-field';
-import { TagLink } from '@app/components/tag-link/tag-link';
 import { Rating } from '@app/models/library-image';
 import { ImageTag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { BrowseQuery } from '@app/shared/browse-query';
 import { tagGroups } from '@app/shared/tags';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideX } from '@ng-icons/lucide';
-import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 
 @Component({
 	selector: 'kura-tag-editor',
-	imports: [DecimalPipe, NgIcon, ImpliedMark, RatingPicker, TagField, TagLink, HlmButtonImports, HlmLabelImports],
-	providers: [provideIcons({ lucideX })],
+	imports: [DecimalPipe, CategoryTagsImports, RatingPicker, TagField, HlmLabelImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './tag-editor.html',

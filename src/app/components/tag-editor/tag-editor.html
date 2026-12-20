@@ -16,26 +16,20 @@
 		<ng-content />
 	</div>
 	@for (group of groups(); track group.categoryId) {
-		<div class="flex flex-col gap-1">
-			@if (group.label) {
-				<h4 class="text-xs text-muted-foreground" [id]="'tag-editor-tags-' + group.categoryId">{{ group.label }}</h4>
+		<kura-category-tags [label]="group.label">
+			@for (tag of group.tags; track tag.id) {
+				<li
+					kura-category-tag
+					[libraryId]="libraryId()"
+					[tag]="tag"
+					[browsing]="browsing()"
+					[removable]="tag.source !== null"
+					(removed)="removed.emit(tag)"
+				>
+					<span class="text-xs text-muted-foreground">{{ tag.count | number }}</span>
+				</li>
 			}
-			<ul class="flex flex-col gap-1" [attr.aria-labelledby]="group.label ? 'tag-editor-tags-' + group.categoryId : null">
-				@for (tag of group.tags; track tag.id) {
-					<li class="flex min-h-6 items-center gap-2 text-sm">
-						<kura-tag-link class="flex-1" [libraryId]="libraryId()" [tag]="tag" [browsing]="browsing()" />
-						<span class="text-xs text-muted-foreground">{{ tag.count | number }}</span>
-						@if (tag.source !== null) {
-							<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove ' + tag.name" (click)="removed.emit(tag)">
-								<ng-icon name="lucideX" aria-hidden="true" />
-							</button>
-						} @else {
-							<kura-implied-mark [impliedBy]="tag.impliedBy" />
-						}
-					</li>
-				}
-			</ul>
-		</div>
+		</kura-category-tags>
 	}
 </section>
 @if (ratings()) {

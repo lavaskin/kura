@@ -74,42 +74,36 @@
 				</div>
 				@if (selected(); as selected) {
 					@for (group of groups(); track group.categoryId) {
-						<div class="flex flex-col gap-1">
-							@if (group.label) {
-								<h4 class="text-xs text-muted-foreground" [id]="'selection-tags-' + group.categoryId">{{ group.label }}</h4>
+						<kura-category-tags [label]="group.label">
+							@for (tag of group.tags; track tag.id) {
+								<li
+									kura-category-tag
+									[libraryId]="libraryId()"
+									[tag]="tag"
+									[browsing]="list.query()"
+									[removable]="tag.given > 0"
+									(removed)="edits.removeTag(tag)"
+								>
+									<span class="text-xs text-muted-foreground">{{ tag.count | number }}/{{ selected.count | number }}</span>
+									@if (tag.count < selected.count) {
+										@let addLabel = 'Add ' + tag.name + ' to the rest';
+										<button
+											hlmBtn
+											variant="ghost"
+											size="icon-xs"
+											type="button"
+											[attr.aria-label]="addLabel"
+											[hlmTooltip]="addLabel"
+											(click)="edits.addToRest(tag)"
+										>
+											<ng-icon name="lucidePlus" aria-hidden="true" />
+										</button>
+									} @else {
+										<span class="size-6 shrink-0" aria-hidden="true"></span>
+									}
+								</li>
 							}
-							<ul class="flex flex-col gap-1" [attr.aria-labelledby]="group.label ? 'selection-tags-' + group.categoryId : null">
-								@for (tag of group.tags; track tag.id) {
-									<li class="flex min-h-6 items-center gap-2 text-sm">
-										<kura-tag-link class="flex-1" [libraryId]="libraryId()" [tag]="tag" [browsing]="list.query()" />
-										<span class="text-xs text-muted-foreground">{{ tag.count | number }}/{{ selected.count | number }}</span>
-										@if (tag.count < selected.count) {
-											@let addLabel = 'Add ' + tag.name + ' to the rest';
-											<button
-												hlmBtn
-												variant="ghost"
-												size="icon-xs"
-												type="button"
-												[attr.aria-label]="addLabel"
-												[hlmTooltip]="addLabel"
-												(click)="edits.addToRest(tag)"
-											>
-												<ng-icon name="lucidePlus" aria-hidden="true" />
-											</button>
-										} @else {
-											<span class="size-6 shrink-0" aria-hidden="true"></span>
-										}
-										@if (tag.given > 0) {
-											<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove ' + tag.name" (click)="edits.removeTag(tag)">
-												<ng-icon name="lucideX" aria-hidden="true" />
-											</button>
-										} @else {
-											<kura-implied-mark [impliedBy]="tag.impliedBy" />
-										}
-									</li>
-								}
-							</ul>
-						</div>
+						</kura-category-tags>
 					}
 				} @else {
 					<div class="flex flex-col gap-2">
