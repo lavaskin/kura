@@ -1,0 +1,109 @@
+<aside class="flex min-h-0 w-96 flex-1 flex-col gap-6 overflow-y-auto border-l bg-card p-4" aria-labelledby="selection-heading">
+	<div class="flex flex-col gap-2">
+		<div class="flex items-center gap-2">
+			<h2 id="selection-heading" class="text-sm font-semibold">{{ list.selectedCount() | count: 'image' }} selected</h2>
+			<button
+				hlmBtn
+				class="ml-auto"
+				variant="ghost"
+				size="icon-sm"
+				type="button"
+				aria-label="Clear the selection"
+				hlmTooltip="Clear the selection"
+				(click)="list.clearSelection()"
+			>
+				<ng-icon name="lucideX" aria-hidden="true" />
+			</button>
+		</div>
+		@if (edits.selectAllCount(); as total) {
+			<button hlmBtn class="self-start" variant="outline" size="sm" type="button" (click)="edits.selectAll()">
+				<ng-icon name="lucideListChecks" aria-hidden="true" />
+				Select all {{ total | number }}
+			</button>
+		}
+		<div class="flex flex-wrap gap-2">
+			<button hlmBtn variant="outline" size="sm" type="button" [disabled]="edits.acting() || !selected()?.inbox" (click)="edits.archive(true)">
+				<ng-icon name="lucideArchive" aria-hidden="true" />
+				Archive
+			</button>
+			<button hlmBtn variant="outline" size="sm" type="button" [disabled]="edits.acting() || !selected()?.archived" (click)="edits.archive(false)">
+				<ng-icon name="lucideInbox" aria-hidden="true" />
+				Move to inbox
+			</button>
+			<button hlmBtn variant="destructive" size="sm" type="button" [disabled]="edits.acting()" (click)="edits.delete()">
+				<ng-icon name="lucideTrash2" aria-hidden="true" />
+				Delete
+			</button>
+		</div>
+		@if (edits.error()) {
+			<p class="text-sm text-destructive">{{ edits.error() }}</p>
+		}
+	</div>
+	@if (edits.selectedError(); as error) {
+		<kura-load-error title="Couldn't load the selected images' tags" [error]="error" [level]="2" (retry)="edits.retry()" />
+	} @else {
+		<section class="flex flex-col gap-4" aria-labelledby="selection-tags-heading">
+			<div class="flex flex-col gap-2">
+				<h3 id="selection-tags-heading" class="text-xs font-semibold text-muted-foreground">Tags</h3>
+				<label hlmLabel class="sr-only" for="selection-tag-field">Add a tag to them all</label>
+				<kura-tag-field
+					inputId="selection-tag-field"
+					placeholder="Add a tag to them all…"
+					[libraryId]="libraryId()"
+					(added)="edits.addTag($event)"
+					(undo)="edits.undo()"
+				/>
+			</div>
+			@if (selected(); as selected) {
+				@for (group of groups(); track group.categoryId) {
+					<div class="flex flex-col gap-1">
+						@if (group.label) {
+							<h4 class="text-xs text-muted-foreground" [id]="'selection-tags-' + group.categoryId">{{ group.label }}</h4>
+						}
+						<ul class="flex flex-col gap-1" [attr.aria-labelledby]="group.label ? 'selection-tags-' + group.categoryId : null">
+							@for (tag of group.tags; track tag.id) {
+								<li class="flex min-h-6 items-center gap-2 text-sm">
+									<kura-tag-link class="flex-1" [libraryId]="libraryId()" [tag]="tag" [browsing]="list.query()" />
+									<span class="text-xs text-muted-foreground">{{ tag.count | number }}/{{ selected.count | number }}</span>
+									@if (tag.count < selected.count) {
+										@let addLabel = 'Add ' + tag.name + ' to the rest';
+										<button
+											hlmBtn
+											variant="ghost"
+											size="icon-xs"
+											type="button"
+											[attr.aria-label]="addLabel"
+											[hlmTooltip]="addLabel"
+											(click)="edits.addToRest(tag)"
+										>
+											<ng-icon name="lucidePlus" aria-hidden="true" />
+										</button>
+									} @else {
+										<span class="size-6 shrink-0" aria-hidden="true"></span>
+									}
+									@if (tag.given > 0) {
+										<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove ' + tag.name" (click)="edits.removeTag(tag)">
+											<ng-icon name="lucideX" aria-hidden="true" />
+										</button>
+									} @else {
+										<kura-implied-mark [impliedBy]="tag.impliedBy" />
+									}
+								</li>
+							}
+						</ul>
+					</div>
+				}
+			} @else {
+				<div class="flex flex-col gap-2">
+					@for (line of placeholders; track line) {
+						<hlm-skeleton class="h-5 w-full" />
+					}
+				</div>
+			}
+		</section>
+		@if (ratings()) {
+			<kura-rating-picker [rating]="edits.rating()" (rated)="edits.rate($event)" />
+		}
+	}
+	<kura-key-list [keys]="keys" />
+</aside>

@@ -1,11 +1,10 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-images-dialog';
-import { LibraryImage, Rating } from '@app/models/library-image';
+import { ImageChoice, LibraryImage, Rating } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
-import { browseQueryKey, injectBrowseQuery, orderOf } from '@app/shared/browse-query';
+import { browseFilter, browseQueryKey, injectBrowseQuery, orderOf } from '@app/shared/browse-query';
 import { Selection } from '@app/shared/selection';
 import { RecentSearches } from './recent-searches';
 
@@ -14,7 +13,6 @@ const CATCH_UP_PAGE = 500;
 @Injectable()
 export class ImageList {
 	private readonly service = inject(ImagesService);
-	private readonly deleteImages = injectDeleteImages();
 	private readonly recentSearches = inject(RecentSearches);
 
 	readonly library = inject(LibrariesService).open;
@@ -42,12 +40,21 @@ export class ImageList {
 	private readonly next = signal<string | null>(null);
 	readonly more = computed(() => this.next() !== null);
 
-	readonly selection = new Selection(() => this.images().map((image) => image.id));
-	readonly selectedImages = computed(() => this.images().filter((image) => this.selection.ids().has(image.id)));
+	private readonly selection = new Selection(() => this.images().map((image) => image.id));
+	readonly everything = signal<{ count: number; through: number } | null>(null);
+	readonly selectedCount = computed(() => this.everything()?.count ?? this.selection.ids().size);
+	readonly choice = computed<ImageChoice | null>(
+		() => {
+			const everything = this.everything();
+			if (everything) return { matching: browseFilter(this.query()), through: everything.through };
+			const ids = [...this.selection.ids()].sort((a, b) => a - b);
+			return ids.length > 0 ? { ids } : null;
+		},
+		{ equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+	);
+	readonly boxing = signal(false);
 	readonly viewerOpen = signal(false);
 	readonly lastViewed = signal<{ id: number; query: string } | null>(null);
-	readonly acting = signal(false);
-	readonly actionError = signal<string | null>(null);
 
 	private generation = 0;
 	private shown: { id: string; query: string } | null = null;
@@ -87,7 +94,11 @@ export class ImageList {
 		this.error.set(null);
 		this.newer.set([]);
 		this.newerMore.set(false);
-		this.selection.clear();
+		this.clearSelection();
+		return this.loadFirstPage();
+	}
+
+	refresh(): Promise<void> {
 		return this.loadFirstPage();
 	}
 
@@ -100,10 +111,6 @@ export class ImageList {
 		}
 		this.refreshing ??= this.loadFirstPage().finally(() => (this.refreshing = null));
 		return this.refreshing;
-	}
-
-	showImported(): Promise<void> {
-		return this.loadFirstPage();
 	}
 
 	loadMore(limit?: number): Promise<void> {
@@ -131,48 +138,66 @@ export class ImageList {
 		const id = this.libraryId();
 		if (id === null) return;
 		await this.service.archive(id, [...ids], archived);
-		const changed = new Set(ids);
-		if (this.query().show === (archived ? 'inbox' : 'archived')) {
-			this.removed(ids);
-		} else {
-			this.images.update((images) => images.map((image) => (changed.has(image.id) ? { ...image, archived } : image)));
-		}
+		this.archived(ids, archived);
 	}
 
 	async rate(ids: readonly number[], rating: Rating): Promise<void> {
 		const id = this.libraryId();
 		if (id === null) return;
 		await this.service.rate(id, [...ids], rating);
+		this.rated(ids, rating);
+	}
+
+	archived(ids: readonly number[], archived: boolean): void {
+		if (this.query().show === (archived ? 'inbox' : 'archived')) {
+			this.removed(ids);
+			return;
+		}
+		const changed = new Set(ids);
+		this.images.update((images) => images.map((image) => (changed.has(image.id) ? { ...image, archived } : image)));
+	}
+
+	rated(ids: readonly number[], rating: Rating): void {
 		const changed = new Set(ids);
 		this.images.update((images) => images.map((image) => (changed.has(image.id) ? { ...image, rating } : image)));
 	}
 
-	async archiveSelected(archived: boolean): Promise<void> {
-		this.actionError.set(null);
-		this.acting.set(true);
-		try {
-			await this.archive(this.selectedImages().map((image) => image.id), archived);
-			this.selection.clear();
-		} catch (error) {
-			this.actionError.set(apiErrorMessage(error));
-		} finally {
-			this.acting.set(false);
-		}
+	isSelected(id: number): boolean {
+		return this.everything() !== null || this.selection.ids().has(id);
 	}
 
-	async deleteSelected(): Promise<void> {
-		const id = this.libraryId();
-		const images = this.selectedImages();
-		if (id === null || images.length === 0) return;
-		this.actionError.set(null);
-		const result = await this.deleteImages(id, images);
-		if (result === undefined) return;
-		if ('error' in result) {
-			this.actionError.set(result.error);
-			await this.reload();
-		} else {
-			this.removed(images.map((image) => image.id));
-		}
+	toggleSelected(id: number): void {
+		this.leaveEverything();
+		this.selection.toggle(id);
+	}
+
+	extendSelection(id: number): void {
+		this.leaveEverything();
+		this.selection.extendTo(id);
+	}
+
+	selectLoaded(): void {
+		this.everything.set(null);
+		this.selection.selectAll();
+	}
+
+	selectEverything(count: number, through: number): void {
+		this.everything.set({ count, through });
+	}
+
+	select(ids: Iterable<number>): void {
+		this.everything.set(null);
+		this.selection.set(ids);
+	}
+
+	clearSelection(): void {
+		this.everything.set(null);
+		this.selection.clear();
+	}
+
+	leaveEverything(): ReadonlySet<number> {
+		if (this.everything() !== null) this.selectLoaded();
+		return this.selection.ids();
 	}
 
 	removed(ids: readonly number[]): void {

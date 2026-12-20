@@ -33,6 +33,10 @@ export class Selection {
 		this.chosen.set(new Set(this.order()));
 	}
 
+	set(ids: Iterable<number>): void {
+		this.chosen.set(new Set(ids));
+	}
+
 	clear(): void {
 		this.chosen.set(new Set());
 		this.anchor = null;

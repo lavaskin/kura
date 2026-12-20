@@ -3,7 +3,7 @@ import { computed, inject, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Params } from '@angular/router';
 import { Library } from '@app/models/library';
-import { MediaType } from '@app/models/library-image';
+import { ImageFilter, MediaType } from '@app/models/library-image';
 import { SafeMode } from '@app/shared/safe-mode';
 import { searchOrder } from '@app/shared/search';
 
@@ -100,6 +100,15 @@ export function browseApiParams(query: BrowseQuery): HttpParams {
 	if (query.search !== '') params = params.set('q', query.search);
 	if (query.safe) params = params.set('safe', true);
 	return params;
+}
+
+export function browseFilter(query: BrowseQuery): ImageFilter {
+	return {
+		media: query.media,
+		archived: query.show === 'all' ? null : query.show === 'archived',
+		search: query.search === '' ? null : query.search,
+		safe: query.safe,
+	};
 }
 
 export function browseQueryKey(query: BrowseQuery): string {

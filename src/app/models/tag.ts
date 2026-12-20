@@ -52,3 +52,17 @@ export interface ImageTags {
 	tagId: number;
 	tags: ImageTag[];
 }
+
+export interface SelectedTag {
+	id: number;
+	name: string;
+	categoryId: number;
+	count: number;
+	given: number;
+	impliedBy: string[];
+}
+
+export interface TaggedImages {
+	tagId: number;
+	ids: number[];
+}

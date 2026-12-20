@@ -1,0 +1,70 @@
+import { type Locator, type Page } from '@playwright/test';
+import { addLibrary, expect, test } from './fixtures';
+
+function imageTiles(page: Page): Locator {
+	return page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
+}
+
+async function centre(tile: Locator): Promise<{ x: number; y: number }> {
+	const box = await tile.boundingBox();
+	if (!box) throw new Error('The tile is not on the page.');
+	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+test('tagging many images from the grid: a box and a range selected, a tag added to some, completed and removed from all, then everything the search matches archived after asking, and undone', async ({ page, kura }) => {
+	const folder = await kura.folder('many');
+	await kura.images(folder, 'frame-%03d.png', 130);
+	await addLibrary(page, folder, 130);
+	await page.goto('/libraries/many?show=inbox');
+	const tiles = imageTiles(page);
+	await expect(tiles.first()).toBeVisible();
+	const panel = page.getByRole('complementary');
+	const tag = (name: string) => panel.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
+
+	const from = await centre(tiles.nth(0));
+	const to = await centre(tiles.nth(1));
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 5 });
+	await page.mouse.up();
+
+	await expect(panel.getByRole('heading', { name: '2 images selected' })).toBeVisible();
+	await expect(page).toHaveURL('/libraries/many?show=inbox');
+	await panel.getByLabel('Add a tag to them all').fill('long hair');
+	await page.keyboard.press('Enter');
+	await expect(tag('long_hair')).toContainText('2/2');
+
+	await tiles.nth(2).click({ modifiers: ['ControlOrMeta'] });
+	await tiles.nth(3).click({ modifiers: ['Shift'] });
+	await expect(panel.getByRole('heading', { name: '4 images selected' })).toBeVisible();
+	await expect(tag('long_hair')).toContainText('2/4');
+	await tag('long_hair').getByRole('button', { name: 'Add long_hair to the rest' }).click();
+	await expect(tag('long_hair')).toContainText('4/4');
+	await expect.poll(async () => (await (await page.request.get('/api/libraries/many/images?q=long_hair')).json()).images.length).toBe(4);
+
+	await tag('long_hair').getByRole('button', { name: 'Remove long_hair' }).click();
+	await expect(tag('long_hair')).toHaveCount(0);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(tag('long_hair')).toContainText('4/4');
+
+	await page.keyboard.press('Escape');
+	await expect(panel).toBeHidden();
+	await page.keyboard.press('ControlOrMeta+a');
+	await expect(panel.getByRole('heading', { name: '100 images selected' })).toBeVisible();
+	await panel.getByRole('button', { name: 'Select all 130' }).click();
+	await expect(panel.getByRole('heading', { name: '130 images selected' })).toBeVisible();
+	await expect(tag('long_hair')).toContainText('4/130');
+	await panel.getByRole('button', { name: 'Archive' }).click();
+	const asking = page.getByRole('alertdialog');
+	await expect(asking).toContainText('Archive 130 images?');
+	await asking.getByRole('button', { name: 'Archive' }).click();
+
+	await expect(page.getByRole('heading', { name: 'No images match' })).toBeVisible();
+	await expect(panel).toBeHidden();
+	await expect.poll(async () => (await (await page.request.get('/api/libraries/many/images?archived=true&limit=500')).json()).images.length).toBe(130);
+
+	await page.keyboard.press('ControlOrMeta+z');
+
+	await expect(tiles.first()).toBeVisible();
+	await expect.poll(async () => (await (await page.request.get('/api/libraries/many/images?archived=false&limit=500')).json()).images.length).toBe(130);
+});

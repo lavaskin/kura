@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { SelectionActions } from '@app/components/selection-actions/selection-actions';
 import { injectBucketsDialog } from '@app/pages/buckets/buckets-dialog';
 import { MediaType } from '@app/models/library-image';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
@@ -8,20 +7,18 @@ import { BrowseQuery, browseQueryParams, changeQuery, ImageSort, MEDIA_LABELS, M
 import { withoutOrder } from '@app/shared/search';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-	lucideArchive,
 	lucideArrowDownUp,
 	lucideBoxes,
 	lucideGrid2x2,
 	lucideGrid3x3,
-	lucideInbox,
 	lucideListChecks,
 	lucideShuffle,
 	lucideSquare,
-	lucideTrash2,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
+import { GridEdits } from './grid-edits';
 import { ImageList } from './image-list';
 import { THUMBNAIL_SIZES, ThumbnailSize, ThumbnailSizes } from './thumbnail-size';
 
@@ -36,19 +33,16 @@ const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 
 @Component({
 	selector: 'kura-grid-toolbar',
-	imports: [NgIcon, RouterLink, SelectionActions, HlmButtonImports, HlmDropdownMenuImports, HlmToggleGroupImports],
+	imports: [NgIcon, RouterLink, HlmButtonImports, HlmDropdownMenuImports, HlmToggleGroupImports],
 	providers: [
 		provideIcons({
-			lucideArchive,
 			lucideArrowDownUp,
 			lucideBoxes,
 			lucideGrid2x2,
 			lucideGrid3x3,
-			lucideInbox,
 			lucideListChecks,
 			lucideShuffle,
 			lucideSquare,
-			lucideTrash2,
 		}),
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +51,7 @@ const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 })
 export class GridToolbar {
 	protected readonly list = inject(ImageList);
+	protected readonly edits = inject(GridEdits);
 	protected readonly sizes = inject(ThumbnailSizes);
 	private readonly router = inject(Router);
 	private readonly route = inject(ActivatedRoute);
@@ -70,9 +65,6 @@ export class GridToolbar {
 	protected readonly thumbnailSizes = THUMBNAIL_SIZES.map((value) => ({ value, ...SIZE_OPTIONS[value] }));
 	protected readonly order = computed(() => orderOf(this.query()));
 	protected readonly sortLabel = computed(() => SORT_LABELS[this.order()]);
-	protected readonly selected = this.list.selectedImages;
-	protected readonly anyInInbox = computed(() => this.selected().some((image) => !image.archived));
-	protected readonly anyArchived = computed(() => this.selected().some((image) => image.archived));
 
 	protected sortBy(sort: ImageSort): void {
 		this.change({ sort, search: withoutOrder(this.query().search) });

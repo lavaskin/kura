@@ -1,4 +1,4 @@
-import { ImageTag } from '@app/models/tag';
+import { ImageTag, SelectedTag } from '@app/models/tag';
 
 export type MediaType = 'image' | 'animation' | 'video';
 export type Rating = 'unrated' | 'general' | 'sensitive' | 'questionable' | 'explicit';
@@ -44,4 +44,42 @@ export interface ImageDetails {
 
 export interface Restored {
 	warning: string | null;
+}
+
+export interface ImageFilter {
+	media: MediaType[];
+	archived: boolean | null;
+	search: string | null;
+	safe: boolean;
+}
+
+export type ImageChoice = { ids: number[] } | { matching: ImageFilter; through: number };
+
+export interface ImagesChange {
+	archived?: boolean;
+	rating?: Rating;
+}
+
+export interface ImagesBefore {
+	ids: number[];
+	archived: boolean | null;
+	rating: Rating | null;
+}
+
+export interface ChangedImages {
+	before: ImagesBefore[];
+}
+
+export interface RatingCount {
+	rating: Rating;
+	count: number;
+}
+
+export interface SelectedImages {
+	count: number;
+	inbox: number;
+	archived: number;
+	files: number;
+	ratings: RatingCount[];
+	tags: SelectedTag[];
 }
