@@ -11,7 +11,7 @@ import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { injectConfirmBigChange } from './big-change-dialog';
+import { injectConfirmBigChange } from '@app/pages/library/big-change-dialog';
 
 interface TidyContext {
 	libraryId: string;

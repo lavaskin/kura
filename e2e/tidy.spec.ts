@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { addLibrary, expect, test } from './fixtures';
 
-test("tidying a library shows what it would do, then moves each archived image into its character's folder once confirmed, and an image archived from the inbox in triage is moved into its character's folder by itself", async ({ page, kura }) => {
+test("tidying a library from its settings shows what it would do, then moves each archived image into its character's folder once confirmed and turns Keep sorted on, and an image archived from the inbox in triage is moved into its character's folder by itself", async ({ page, kura }) => {
 	const folder = await kura.folder('anime');
 	await kura.image(folder, 'genshin/hutao/hu-tao.png', 'maroon', '300x200');
 	await kura.image(folder, 'genshin/hutao/_lewd/lewd.png', 'purple', '200x200');
@@ -22,9 +22,11 @@ test("tidying a library shows what it would do, then moves each archived image i
 	await expect
 		.poll(async () => ((await (await page.request.get(`/api/libraries/${id}`)).json()) as { importedAt: string | null }).importedAt)
 		.not.toBeNull();
-	await page.goto(`/libraries/${id}`);
+	await page.goto(`/libraries/${id}/settings`);
+	const keepSorted = page.getByRole('switch', { name: 'Keep sorted' });
+	await expect(keepSorted).toBeDisabled();
 
-	await page.getByRole('button', { name: 'Tidy' }).click();
+	await page.getByRole('region', { name: 'Sorting into folders' }).getByRole('button', { name: 'Tidy' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Tidy the library' });
 	await expect(dialog).toContainText("its series' folder, with its character's inside it");
 	await expect(dialog).toContainText('1 file moves into 1 folder, removing 1 empty folder.');
@@ -36,8 +38,7 @@ test("tidying a library shows what it would do, then moves each archived image i
 	await expect.poll(() => existsSync(path.join(folder, 'genshin/hutao/lewd.png'))).toBe(true);
 	expect(existsSync(path.join(folder, 'genshin/hutao/_lewd'))).toBe(false);
 
-	await page.getByRole('link', { name: 'Settings' }).click();
-	await expect(page.getByRole('switch', { name: 'Keep sorted' })).toBeChecked();
+	await expect(keepSorted).toBeChecked();
 	await page.goto(`/libraries/${id}?q=inbox`);
 	await page.getByRole('link', { name: 'Triage' }).click();
 	const triage = page.getByRole('dialog', { name: 'Triage' });

@@ -15,13 +15,13 @@
 							<span hlmBadge variant="destructive">{{ library.unreadableCount | number }}</span>
 						</a>
 					}
-					<button hlmBtn variant="ghost" size="sm" type="button" (click)="tidy(library.id)">
-						<ng-icon name="lucideFolderTree" aria-hidden="true" />
-						Tidy
-						@if (library.unmovedCount > 0) {
+					@if (library.unmovedCount > 0) {
+						<button hlmBtn variant="ghost" size="sm" type="button" (click)="tidy(library.id)">
+							<ng-icon name="lucideFolderX" aria-hidden="true" />
+							Files not moved
 							<span hlmBadge variant="destructive">{{ library.unmovedCount | number }}</span>
-						}
-					</button>
+						</button>
+					}
 					<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'tags']">
 						<ng-icon name="lucideTags" aria-hidden="true" />
 						Tags

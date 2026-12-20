@@ -74,7 +74,7 @@ public sealed class LibraryService(
 		{
 			if (keepSorted && library.Status.TidiedAt is null)
 			{
-				throw RefusedException.Conflict("Couldn't keep the library sorted: tidy it first, from its page, to see what kura would move.");
+				throw RefusedException.Conflict("Couldn't keep the library sorted: tidy it first, to see what kura would move.");
 			}
 
 			await library.SetKeepSortedAsync(keepSorted, cancellation);
