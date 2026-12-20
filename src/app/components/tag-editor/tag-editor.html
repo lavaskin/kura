@@ -30,16 +30,7 @@
 								<ng-icon name="lucideX" aria-hidden="true" />
 							</button>
 						} @else {
-							@let impliedBy = 'Implied by ' + tag.impliedBy.join(', ');
-							<span
-								class="flex size-6 shrink-0 items-center justify-center rounded-md text-xs text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-								role="img"
-								tabindex="0"
-								[attr.aria-label]="impliedBy"
-								[hlmTooltip]="impliedBy"
-							>
-								<ng-icon name="lucideLink" aria-hidden="true" />
-							</span>
+							<kura-implied-mark [impliedBy]="tag.impliedBy" />
 						}
 					</li>
 				}
@@ -48,19 +39,5 @@
 	}
 </section>
 @if (ratings()) {
-	<section class="flex flex-col gap-2" aria-labelledby="tag-editor-rating-heading">
-		<h3 id="tag-editor-rating-heading" class="text-xs font-semibold text-muted-foreground">Rating</h3>
-		<hlm-toggle-group
-			type="single"
-			variant="outline"
-			size="sm"
-			aria-labelledby="tag-editor-rating-heading"
-			[value]="rating() === 'unrated' ? null : rating()"
-			(valueChange)="rate($event)"
-		>
-			@for (choice of choices; track choice) {
-				<button hlmToggleGroupItem type="button" [value]="choice">{{ ratingLabels[choice] }}</button>
-			}
-		</hlm-toggle-group>
-	</section>
+	<kura-rating-picker [rating]="rating()" (rated)="rated.emit($event)" />
 }
