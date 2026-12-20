@@ -1,0 +1,30 @@
+@if (library()) {
+	<kura-queue-screen
+		heading="Buckets"
+		emptyTitle="Nothing to sort"
+		[libraryId]="id()"
+		[queue]="queue"
+		[keys]="keys()"
+		[ratings]="ratings()"
+		(undone)="unplace($event)"
+	>
+		<div queueActions class="mr-2 flex items-center gap-2">
+			<hlm-switch aria-labelledby="buckets-archiving" [checked]="archiving()" (checkedChange)="archiving.set($event)" />
+			<span hlmLabel id="buckets-archiving">Archive what goes in a bucket</span>
+		</div>
+		<footer
+			kura-tag-keys-bar
+			name="Buckets"
+			empty="No buckets yet: choose up to nine tags to sort images into with the number keys."
+			[libraryId]="id()"
+			[tags]="buckets()"
+			[given]="queue.given()"
+			[counts]="counts()"
+			[disabled]="!queue.image()"
+			(pressed)="bucket($event.key, $event.shiftKey)"
+			(edit)="showBuckets()"
+		></footer>
+	</kura-queue-screen>
+} @else {
+	<kura-library-fallback />
+}

@@ -1,12 +1,16 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Runtime.Versioning;
+using Kura.Desktop;
 using Kura.Models;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Kura.Tests.Integration;
 
 public sealed class DeletingTests : LibraryFolderTest
 {
+	private static readonly TimeSpan LongerThanADeleteTakes = TimeSpan.FromSeconds(2);
+
 	[Fact]
 	public async Task Deleting_an_image_moves_all_its_files_to_the_trash_and_the_same_file_coming_back_is_marked_deleted_before()
 	{
@@ -22,7 +26,7 @@ public sealed class DeletingTests : LibraryFolderTest
 
 		var response = await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/delete", new DeleteImagesRequest([photo.Id]));
 
-		Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 		Assert.Equal(["kept.png"], (await kura.Images(library.Id)).Select(i => i.FileName));
 		Assert.Equal(1, (await kura.Library(library.Id)).ImageCount);
 		Assert.False(File.Exists(original));
@@ -55,7 +59,7 @@ public sealed class DeletingTests : LibraryFolderTest
 
 	[Fact]
 	[UnsupportedOSPlatform("windows")]
-	public async Task An_image_with_a_file_kura_cant_move_to_the_trash_is_kept_and_the_refusal_says_which()
+	public async Task An_image_with_a_file_kura_cant_move_to_the_trash_is_kept_saying_which_and_the_others_chosen_with_it_are_deleted()
 	{
 		string locked = TestMedia.Image(LibraryFolder, "locked/stuck.png", 1);
 		TestMedia.Image(LibraryFolder, "free.png", 2);
@@ -67,10 +71,17 @@ public sealed class DeletingTests : LibraryFolderTest
 		File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
 		try
 		{
-			var response = await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/delete", new DeleteImagesRequest([.. images.Select(i => i.Id)]));
+			var stuck = images.Single(i => i.FileName == "stuck.png");
+			var refused = await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/delete", new DeleteImagesRequest([stuck.Id]));
+			Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+			Assert.Contains("locked/stuck.png", (await refused.Content.ReadFromJsonAsync<ErrorResponse>())!.Error);
 
-			Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-			Assert.Contains("locked/stuck.png", (await response.Content.ReadFromJsonAsync<ErrorResponse>())!.Error);
+			var deleted = await KuraApp.Succeeded<DeletedImagesResponse>(await kura.Client.PostAsJsonAsync(
+				$"/api/libraries/{library.Id}/images/delete",
+				new DeleteImagesRequest([.. images.Select(i => i.Id)])));
+
+			Assert.Equal([images.Single(i => i.FileName == "free.png").Id], deleted.Ids);
+			Assert.Contains("locked/stuck.png", deleted.Warning);
 			Assert.Equal(["stuck.png"], (await kura.Images(library.Id)).Select(i => i.FileName));
 			Assert.True(File.Exists(locked));
 			Assert.Equal(["free.png"], Directory.GetFiles(Path.Combine(kura.TrashFolder, "files")).Select(Path.GetFileName));
@@ -81,4 +92,59 @@ public sealed class DeletingTests : LibraryFolderTest
 			File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 		}
 	}
+
+	[Fact]
+	public async Task A_second_delete_of_the_same_images_waits_for_the_first_which_brings_them_all_back_regression_two_at_once_remembered_them_without_their_files()
+	{
+		TestMedia.Image(LibraryFolder, "hu tao.png", 1);
+		TestMedia.Image(LibraryFolder, "raiden.png", 2);
+		TestMedia.Image(LibraryFolder, "kept.png", 3);
+		var kura = Start(services: services => services.AddSingleton<Trash, WaitingTrash>());
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 3);
+		var chosen = (await kura.Images(library.Id)).Where(i => i.FileName != "kept.png").OrderBy(i => i.Id).ToList();
+		int[] ids = [.. chosen.Select(i => i.Id)];
+		foreach (int id in ids)
+		{
+			await kura.Tag(library.Id, id, "long_hair");
+		}
+
+		var trash = (WaitingTrash)kura.Service<Trash>();
+		trash.HoldAfter(ids.Length);
+		Task<HttpResponseMessage> first;
+		Task<HttpResponseMessage> second;
+		try
+		{
+			first = Delete(kura, library.Id, ids);
+			await trash.Holding;
+			second = Delete(kura, library.Id, ids);
+			await Task.WhenAny(second, Task.Delay(LongerThanADeleteTakes));
+		}
+		finally
+		{
+			trash.Release();
+		}
+
+		Assert.Equal(ids, (await KuraApp.Succeeded<DeletedImagesResponse>(await first)).Ids);
+		var again = await KuraApp.Succeeded<DeletedImagesResponse>(await second);
+		Assert.Empty(again.Ids);
+		Assert.Null(again.Warning);
+
+		var restored = await KuraApp.Succeeded<RestoreImagesResponse>(await kura.Client.PostAsJsonAsync(
+			$"/api/libraries/{library.Id}/images/restore",
+			new RestoreImagesRequest(ids)));
+
+		Assert.Null(restored.Warning);
+		Assert.Equal(["hu tao.png", "kept.png", "raiden.png"], (await kura.Images(library.Id)).Select(i => i.FileName).Order());
+		foreach (var image in chosen)
+		{
+			Assert.True(File.Exists(Path.Combine(LibraryFolder, image.FileName)));
+			Assert.Equal(["long_hair"], (await kura.Details(library.Id, image.Id)).Tags.Select(t => t.Name));
+		}
+
+		Assert.Empty(Directory.GetFiles(Path.Combine(kura.TrashFolder, "files")));
+	}
+
+	private static Task<HttpResponseMessage> Delete(KuraApp kura, string libraryId, IReadOnlyList<int> ids) =>
+		kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/delete", new DeleteImagesRequest(ids));
 }

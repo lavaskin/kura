@@ -340,6 +340,20 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 			.ExecuteUpdateAsync(set => set.SetProperty(a => a.TagId, into.TagId), cancellation);
 		db.TagAliases.Add(new TagAlias { Name = from.Name, TagId = into.TagId });
 		db.TagImplications.AddRange(merging.Moved.Select(i => new TagImplication { TagId = i.Tag, ImpliedTagId = i.Implies }));
+		if (!await db.TriagePresets.AnyAsync(p => p.TagId == into.TagId, cancellation))
+		{
+			await db.TriagePresets
+				.Where(p => p.TagId == from.TagId)
+				.ExecuteUpdateAsync(set => set.SetProperty(p => p.TagId, into.TagId), cancellation);
+		}
+
+		if (!await db.Buckets.AnyAsync(b => b.TagId == into.TagId, cancellation))
+		{
+			await db.Buckets
+				.Where(b => b.TagId == from.TagId)
+				.ExecuteUpdateAsync(set => set.SetProperty(b => b.TagId, into.TagId), cancellation);
+		}
+
 		db.Tags.Remove(from);
 		await db.SaveChangesAsync(cancellation);
 		await tags.RecomputeImpliedAsync(merging.Graph, affected, cancellation);

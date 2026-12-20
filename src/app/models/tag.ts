@@ -8,6 +8,11 @@ export interface Tag {
 	count: number;
 }
 
+export interface KeyedTag {
+	key: number;
+	tag: Tag;
+}
+
 export interface TagList {
 	tags: Tag[];
 	total: number;
@@ -46,4 +51,18 @@ export interface ImageTag extends Tag {
 export interface ImageTags {
 	tagId: number;
 	tags: ImageTag[];
+}
+
+export interface SelectedTag {
+	id: number;
+	name: string;
+	categoryId: number;
+	count: number;
+	given: number;
+	impliedBy: string[];
+}
+
+export interface TaggedImages {
+	tagId: number;
+	ids: number[];
 }

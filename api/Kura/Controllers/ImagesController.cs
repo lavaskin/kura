@@ -8,7 +8,7 @@ namespace Kura.Controllers;
 
 [ApiController]
 [Route("api/libraries/{libraryId}")]
-public sealed class ImagesController(ImageService images, ImageTagService imageTags) : ControllerBase
+public sealed class ImagesController(ImageService images, DeletionService deletion, ImageTagService imageTags) : ControllerBase
 {
 	private const string Immutable = "private, max-age=31536000, immutable";
 
@@ -21,22 +21,45 @@ public sealed class ImagesController(ImageService images, ImageTagService imageT
 		images.PageAsync(libraryId, list, paging, cancellation);
 
 	[HttpGet("images/{imageId:int}")]
-	public Task<ImageDetailsResponse> Details(string libraryId, int imageId, [FromQuery] ImageListRequest list, CancellationToken cancellation) =>
-		images.DetailsAsync(libraryId, imageId, list, cancellation);
+	public Task<ImageDetailsResponse> Details(
+		string libraryId,
+		int imageId,
+		[FromQuery] ImageListRequest list,
+		[FromQuery] ImageDetailsRequest details,
+		CancellationToken cancellation) =>
+		images.DetailsAsync(libraryId, imageId, list, details, cancellation);
+
+	[HttpGet("images/count")]
+	public Task<ImageCountResponse> Count(
+		string libraryId,
+		[FromQuery] ImageListRequest list,
+		[FromQuery] int? through,
+		CancellationToken cancellation) =>
+		images.CountAsync(libraryId, list, through, cancellation);
+
+	[HttpPost("images/selection")]
+	public Task<SelectionResponse> Selection(string libraryId, ImageChoiceRequest request, CancellationToken cancellation) =>
+		images.SelectionAsync(libraryId, request, cancellation);
 
 	[HttpPatch("images")]
-	public async Task<IActionResult> Change(string libraryId, ChangeImagesRequest request, CancellationToken cancellation)
-	{
-		await images.ChangeAsync(libraryId, request, cancellation);
-		return NoContent();
-	}
+	public Task<ChangedImagesResponse> Change(string libraryId, ChangeImagesRequest request, CancellationToken cancellation) =>
+		images.ChangeAsync(libraryId, request, cancellation);
 
 	[HttpPost("images/delete")]
-	public async Task<IActionResult> Delete(string libraryId, DeleteImagesRequest request, CancellationToken cancellation)
-	{
-		await images.DeleteAsync(libraryId, request, cancellation);
-		return NoContent();
-	}
+	public Task<DeletedImagesResponse> Delete(string libraryId, DeleteImagesRequest request, CancellationToken cancellation) =>
+		deletion.DeleteAsync(libraryId, request, cancellation);
+
+	[HttpPost("images/tags")]
+	public Task<TaggedImagesResponse> AddTagToMany(string libraryId, TagImagesRequest request, CancellationToken cancellation) =>
+		imageTags.AddToManyAsync(libraryId, request, cancellation);
+
+	[HttpPost("images/tags/remove")]
+	public Task<TaggedImagesResponse> RemoveTagFromMany(string libraryId, UntagImagesRequest request, CancellationToken cancellation) =>
+		imageTags.RemoveFromManyAsync(libraryId, request, cancellation);
+
+	[HttpPost("images/restore")]
+	public Task<RestoreImagesResponse> Restore(string libraryId, RestoreImagesRequest request, CancellationToken cancellation) =>
+		deletion.RestoreAsync(libraryId, request, cancellation);
 
 	[HttpPost("images/{imageId:int}/tags")]
 	public Task<ImageTagsResponse> AddTag(string libraryId, int imageId, AddImageTagRequest request, CancellationToken cancellation) =>
@@ -46,7 +69,7 @@ public sealed class ImagesController(ImageService images, ImageTagService imageT
 	public Task<ImageTagsResponse> RemoveTag(string libraryId, int imageId, int tagId, CancellationToken cancellation) =>
 		imageTags.RemoveAsync(libraryId, imageId, tagId, cancellation);
 
-	[HttpGet("originals/{sha256}")]
+	[HttpGet("originals/{sha256}/{fileName?}")]
 	public async Task<IActionResult> Original(string libraryId, string sha256, CancellationToken cancellation)
 	{
 		var original = await images.OriginalAsync(libraryId, sha256, cancellation);

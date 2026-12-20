@@ -18,3 +18,7 @@ export const libraryTagsTitle = titleFrom((name) => `${name} tags`);
 export const libraryUnreadableTitle = titleFrom((name) => `${name} unreadable files`);
 
 export const libraryImportTitle = titleFrom((name) => `Import ${name}'s folders`);
+
+export const libraryTriageTitle = titleFrom((name) => `Triage ${name}`);
+
+export const libraryBucketsTitle = titleFrom((name) => `Sort ${name} into buckets`);

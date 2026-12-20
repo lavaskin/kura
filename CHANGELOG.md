@@ -4,6 +4,39 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
+### Added
+
+- Triage: go through the images the grid shows one at a time from the keyboard, archiving, deleting, tagging and rating each, from the Triage button above it (#9).
+- Presets put up to nine of a library's tags on the number keys in triage, each key putting its tag on the image or taking it off (#9).
+- Triage copies the previous image's tags and rating with one key, and shows the tags typed recently to add with a click (#9).
+- Undo in triage takes back an archive or a delete too, bringing a deleted image back from the trash with its tags and rating (#9).
+- Buckets: sort the images the grid shows into up to nine tags with the number keys, one image at a time, from the Buckets button above it, archiving each as it's sorted unless that's turned off (#10).
+- A library keeps its buckets, so the last set is offered again the next time (#10).
+- Tag many images at once: a panel beside the grid shows the selected images' tags with how many have each, and adds and removes tags, rates, archives, moves to the inbox and deletes them all together (#11).
+- Select images in the grid by dragging a box over them, and select every image the search matches, loaded or not, with Select all (#11).
+- Ctrl+Z in the grid undoes the last change made to the selected images, and a change to more than 100 images asks first (#11).
+- Drag selected images out of the grid to copy their files elsewhere, such as into a file manager (#11).
+
+### Changed
+
+- The viewer rates with G, S, Q and E (general to explicit), as triage and buckets do, and the same rating's key again clears the rating, which `0` did before (#9, #10).
+
+### Fixed
+
+- Delete buttons, the count of unreadable files and error messages are easier to read, in a slightly lighter red on a fainter tint (#66).
+- When none of the images or files chosen could be deleted or brought back, the message says so, rather than reading as though only some of them were kept (#65).
+- Deleting the same images twice at once, as a fast double-click on Delete can, no longer leaves Ctrl+Z unable to bring some of them back (#64).
+- The ring around a selected image in the grid, and around one reached with Tab, shows over its thumbnail, rather than being hidden behind it wherever the picture reaches the tile's edge (#11).
+- Taking a tag off with the keyboard moves the focus to the next tag, rather than losing it (#11).
+- Shift+click in the grid with nothing to extend from adds the image clicked, rather than taking it off when every image was selected (#11).
+- An image opened from a tag's page steps through the tag's images, rather than the whole library's (#59).
+- Holding a key down in the viewer archives the image, or shows the panel, once, rather than again with every repeat of the key (#10).
+- Shift+Tab in the viewer stays in it, rather than reaching the page behind it (#10).
+- Holding Backspace to clear a tag being typed stops when the field is empty, rather than going on to take the image's tags off (#10).
+- Undoing a tag taken off in the viewer puts it back under its new name when it was renamed since, rather than making a tag with the old one (#9).
+
 ## [0.4.0] - 2026-12-19
 
 ### Added
@@ -83,7 +116,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.4.0...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.5.0...dev
+[0.5.0]: https://github.com/lavaskin/kura/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/lavaskin/kura/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/lavaskin/kura/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/lavaskin/kura/compare/v0.1.0...v0.2.0

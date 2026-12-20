@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 
 export const API = '/api';
 
@@ -16,4 +16,8 @@ export function apiErrorMessage(error: unknown): string {
 		return body.error;
 	}
 	return error.status === 0 ? UNREACHABLE : UNEXPECTED;
+}
+
+export function isNotFound(error: unknown): boolean {
+	return error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound;
 }

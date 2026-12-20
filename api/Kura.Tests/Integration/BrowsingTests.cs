@@ -66,7 +66,7 @@ public sealed class BrowsingTests : LibraryFolderTest
 			$"/api/libraries/{library.Id}/images",
 			new ChangeImagesRequest([images["still.png"].Id, images["clip.mp4"].Id], Archived: true, Rating: null));
 
-		Assert.Equal(HttpStatusCode.NoContent, archiving.StatusCode);
+		Assert.Equal(HttpStatusCode.OK, archiving.StatusCode);
 		Assert.Equal(["clip.mp4"], Names(await kura.Images(library.Id, "&media=video")));
 		Assert.Equal(["moving.gif", "other.png", "still.png"], Names(await kura.Images(library.Id, "&media=image&media=animation")));
 		Assert.Equal(["moving.gif", "other.png"], Names(await kura.Images(library.Id, "&archived=false")));
@@ -104,10 +104,13 @@ public sealed class BrowsingTests : LibraryFolderTest
 		Assert.Equal(b, details.Image);
 		Assert.Equal([("copies/b.png", false), ("b.png", true)], details.Files.Select(f => (f.Path, f.Missing)));
 		Assert.Equal(("a.png", "c.png"), (details.Previous?.FileName, details.Next?.FileName));
-		var first = await kura.Details(library.Id, details.Previous!.Id, "sort=resolution&media=image");
-		Assert.Equal((null, "b.png"), (first.Previous?.FileName, first.Next?.FileName));
+		Assert.Null(details.Remaining);
+		var first = await kura.Details(library.Id, details.Previous!.Id, "sort=resolution&media=image&remaining=true");
+		Assert.Equal((null, "b.png", 3), (first.Previous?.FileName, first.Next?.FileName, first.Remaining));
 		var withVideos = await kura.Details(library.Id, b.Id, "sort=resolution");
 		Assert.Equal("d.mp4", withVideos.Previous?.FileName);
+		var notShown = await kura.Details(library.Id, withVideos.Previous!.Id, "sort=resolution&media=image&remaining=true");
+		Assert.Equal(("a.png", "b.png", 2), (notShown.Previous?.FileName, notShown.Next?.FileName, notShown.Remaining));
 		Assert.Equal(HttpStatusCode.NotFound, (await kura.Client.GetAsync($"/api/libraries/{library.Id}/images/999")).StatusCode);
 
 		Directory.CreateDirectory(Path.Combine(LibraryFolder, "a"));
@@ -126,7 +129,7 @@ public sealed class BrowsingTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task An_images_file_is_served_in_byte_ranges_so_a_video_can_seek()
+	public async Task An_images_file_is_served_in_byte_ranges_so_a_video_can_seek_and_under_its_name_so_a_file_dragged_out_keeps_it()
 	{
 		string video = TestMedia.Video(LibraryFolder, "clip.mp4", 2);
 		var kura = Start();
@@ -140,6 +143,9 @@ public sealed class BrowsingTests : LibraryFolderTest
 		Assert.Equal(HttpStatusCode.PartialContent, response.StatusCode);
 		Assert.Equal("video/mp4", response.Content.Headers.ContentType?.MediaType);
 		Assert.Equal((await File.ReadAllBytesAsync(video))[100..200], await response.Content.ReadAsByteArrayAsync());
+		var named = await kura.Client.GetAsync($"/api/libraries/{library.Id}/originals/{image.Sha256}/{Uri.EscapeDataString("clip & co.mp4")}");
+		Assert.Equal("video/mp4", named.Content.Headers.ContentType?.MediaType);
+		Assert.Equal(await File.ReadAllBytesAsync(video), await named.Content.ReadAsByteArrayAsync());
 		Assert.Equal(
 			HttpStatusCode.NotFound,
 			(await kura.Client.GetAsync($"/api/libraries/{library.Id}/originals/{new string('0', 64)}")).StatusCode);

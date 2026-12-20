@@ -48,11 +48,18 @@ public sealed class TaggingTests : LibraryFolderTest
 			new ChangeImagesRequest([first], Archived: null, Rating.Explicit),
 			KuraApp.Json);
 
-		Assert.Equal(HttpStatusCode.NoContent, rated.StatusCode);
+		Assert.Equal(HttpStatusCode.OK, rated.StatusCode);
 		Assert.Equal(Rating.Explicit, (await kura.Details(library.Id, first)).Image.Rating);
 		Assert.Equal(Rating.Unrated, (await kura.Details(library.Id, second)).Image.Rating);
 
 		var longHair = details.Tags[1].Id;
+		var byId = await KuraApp.Succeeded<ImageTagsResponse>(
+			await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/{second}/tags", new AddImageTagRequest(null, longHair), KuraApp.Json));
+		Assert.Equal(longHair, byId.TagId);
+		Assert.Equal(["hu_tao", "long_hair"], byId.Tags.Select(t => t.Name));
+		Assert.Equal(
+			HttpStatusCode.NotFound,
+			(await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/{second}/tags", new AddImageTagRequest(null, 999), KuraApp.Json)).StatusCode);
 		Assert.Equal(["hu_tao"], (await kura.Untag(library.Id, first, longHair)).Tags.Select(t => t.Name));
 		Assert.Equal(["hu_tao"], (await kura.Untag(library.Id, first, longHair)).Tags.Select(t => t.Name));
 	}
@@ -66,7 +73,7 @@ public sealed class TaggingTests : LibraryFolderTest
 		Assert.True(library.Ratings);
 		await kura.Indexed(library.Id, 1);
 		int image = (await kura.Images(library.Id)).Single().Id;
-		Assert.Equal(HttpStatusCode.NoContent, (await Rate(kura, library.Id, image, Rating.Explicit)).StatusCode);
+		Assert.Equal(HttpStatusCode.OK, (await Rate(kura, library.Id, image, Rating.Explicit)).StatusCode);
 
 		var off = await KuraApp.Succeeded<LibraryResponse>(
 			await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false), KuraApp.Json));
@@ -86,7 +93,7 @@ public sealed class TaggingTests : LibraryFolderTest
 		var on = await KuraApp.Succeeded<LibraryResponse>(
 			await again.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(true), KuraApp.Json));
 		Assert.True(on.Ratings);
-		Assert.Equal(HttpStatusCode.NoContent, (await Rate(again, library.Id, image, Rating.General)).StatusCode);
+		Assert.Equal(HttpStatusCode.OK, (await Rate(again, library.Id, image, Rating.General)).StatusCode);
 		Assert.Equal(Rating.General, (await again.Details(library.Id, image)).Image.Rating);
 	}
 

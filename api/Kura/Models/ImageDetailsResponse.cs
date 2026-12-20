@@ -5,4 +5,5 @@ public sealed record ImageDetailsResponse(
 	IReadOnlyList<ImageFileResponse> Files,
 	IReadOnlyList<ImageTagResponse> Tags,
 	ImageResponse? Previous,
-	ImageResponse? Next);
+	ImageResponse? Next,
+	int? Remaining = null);

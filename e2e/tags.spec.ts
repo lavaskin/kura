@@ -1,6 +1,6 @@
 import { addLibrary, expect, imageIds, test } from './fixtures';
 
-test('tagging an image in the viewer: a new tag in a category, one completed as typed, a rating from the keys, and undoing', async ({ page, kura }) => {
+test("tagging an image in the viewer: a new tag in a category, one completed as typed, a rating from its letter (a number alone rates nothing), and undoing, a tag taken off coming back renamed when it was renamed since, and an undo whose tag was deleted since giving way to the one before (regression: holding Backspace in the empty field took off every tag the image had, one after another)", async ({ page, kura }) => {
 	const folder = await kura.folder('genshin');
 	await kura.image(folder, 'hu-tao.png', 'maroon', '300x200');
 	await kura.image(folder, 'raiden.png', 'purple', '200x200');
@@ -21,24 +21,44 @@ test('tagging an image in the viewer: a new tag in a category, one completed as 
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
 	await expect(field).toHaveValue('');
+	await page.keyboard.down('Backspace');
+	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toHaveCount(0);
+	await page.keyboard.down('Backspace');
+	await page.keyboard.up('Backspace');
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(field).not.toBeFocused();
 	await page.keyboard.press('1');
-	await page.keyboard.press('4');
+	await page.keyboard.press('g');
+	await page.keyboard.press('e');
 	await expect(viewer.getByRole('button', { name: 'Explicit', pressed: true })).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(viewer.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
 	await viewer.getByRole('button', { name: 'Remove long_hair' }).click();
 	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toHaveCount(0);
+	const longHair = (await (await page.request.get('/api/libraries/genshin/tags/find?name=long_hair')).json()) as { id: number };
+	expect((await page.request.patch(`/api/libraries/genshin/tags/${longHair.id}`, { data: { name: 'very_long_hair' } })).ok()).toBe(true);
 	await page.keyboard.press('ControlOrMeta+z');
-	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
-	await page.keyboard.press('2');
+	await expect(viewer.getByRole('link', { name: 'very_long_hair', exact: true })).toBeVisible();
+	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toHaveCount(0);
+
+	await page.keyboard.press('q');
+	await expect(viewer.getByRole('button', { name: 'Questionable', pressed: true })).toBeVisible();
+	await viewer.getByRole('button', { name: 'Remove very_long_hair' }).click();
+	await expect(viewer.getByRole('link', { name: 'very_long_hair', exact: true })).toHaveCount(0);
+	expect((await page.request.delete(`/api/libraries/genshin/tags/${longHair.id}`)).ok()).toBe(true);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(viewer.getByText("Couldn't find that tag.")).toBeVisible();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(viewer.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
+	await page.keyboard.press('s');
 	await expect(viewer.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
 
 	await page.reload();
 
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
-	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
 	await page.keyboard.press('ArrowRight');
 	await expect(viewer.getByRole('heading', { name: 'raiden.png' })).toBeVisible();
@@ -84,6 +104,30 @@ test('Enter adds the tag typed, not a suggestion the mouse is over, even with th
 
 	await expect(viewer.getByRole('link', { name: 'hux', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toHaveCount(0);
+});
+
+test("taking tags off with the keyboard in the viewer moves the focus to the next tag's ×, then the one before, then the tag field (regression: the focus fell to the page with the tag)", async ({ page, kura }) => {
+	const folder = await kura.folder('genshin');
+	await kura.image(folder, 'hu-tao.png', 'maroon', '300x200');
+	const libraryId = await addLibrary(page, folder, 1);
+	const images = await imageIds(page, libraryId);
+	for (const name of ['ahoge', 'bow', 'cape']) {
+		expect((await page.request.post(`/api/libraries/${libraryId}/images/${images['hu-tao.png']}/tags`, { data: { name } })).status()).toBe(200);
+	}
+	await page.goto(`/libraries/genshin/images/${images['hu-tao.png']}`);
+	const viewer = page.getByRole('dialog');
+	const remove = (name: string) => viewer.getByRole('button', { name: `Remove ${name}` });
+	await expect(remove('cape')).toBeVisible();
+
+	await remove('bow').focus();
+	await page.keyboard.press('Enter');
+	await expect(remove('cape')).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(remove('ahoge')).toBeFocused();
+	await page.keyboard.press('Enter');
+
+	await expect(viewer.getByRole('combobox', { name: 'Add a tag' })).toBeFocused();
+	await expect(viewer.getByRole('link', { name: 'ahoge', exact: true })).toHaveCount(0);
 });
 
 test("on the tags page, the parent and child fields leave out what can't be added, an implication gives images the tag it implies, renaming onto another tag merges them, deleting takes a tag off its images, and a new tag goes in the category chosen", async ({ page, kura }) => {
@@ -159,6 +203,34 @@ test("on the tags page, the parent and child fields leave out what can't be adde
 
 	await expect(page).toHaveTitle('raiden_shogun | kura');
 	await expect(page.getByRole('main')).toContainText('Character · 0 images');
+});
+
+test("an image opened from a tag's page steps through the tag's images, and Esc goes back to the tag's page (regression: previous and next were the whole library's)", async ({ page, kura }) => {
+	const folder = await kura.folder('genshin');
+	await kura.images(folder, 'frame-%03d.png', 5);
+	const libraryId = await addLibrary(page, folder, 5);
+	const images = await imageIds(page, libraryId);
+	const newest = Object.keys(images).sort((a, b) => images[b] - images[a]);
+	const tagged = [newest[0], newest[2], newest[4]];
+	let tagId = 0;
+	for (const file of tagged) {
+		const response = await page.request.post(`/api/libraries/${libraryId}/images/${images[file]}/tags`, { data: { name: 'bikini' } });
+		tagId = ((await response.json()) as { tagId: number }).tagId;
+	}
+	await page.goto(`/libraries/genshin/tags/${tagId}`);
+	const viewer = page.getByRole('dialog');
+
+	await page.getByRole('region', { name: 'Images' }).getByRole('link', { name: tagged[0] }).click();
+
+	await expect(viewer.getByRole('heading', { name: tagged[0] })).toBeVisible();
+	await page.keyboard.press('ArrowRight');
+	await expect(viewer.getByRole('heading', { name: tagged[1] })).toBeVisible();
+	await page.keyboard.press('ArrowRight');
+	await expect(viewer.getByRole('heading', { name: tagged[2] })).toBeVisible();
+	await page.keyboard.press('ArrowLeft');
+	await expect(viewer.getByRole('heading', { name: tagged[1] })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page).toHaveTitle('bikini | kura');
 });
 
 test("a tag's unsaved changes stay while its aliases and implications change, and Save shows the name as saved (regression: adding a parent before saving put the category back to general, and a name saved in other capitals stayed as typed)", async ({ page, kura }) => {

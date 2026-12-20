@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { ImageDetails, ImagePage, Rating } from '@app/models/library-image';
-import { ImageTags } from '@app/models/tag';
+import { ChangedImages, DeletedImages, ImageChoice, ImageDetails, ImagePage, ImagesChange, Rating, Restored, SelectedImages } from '@app/models/library-image';
+import { ImageTags, TaggedImages } from '@app/models/tag';
 import { libraryUrl } from '@app/shared/api';
 import { browseApiParams, BrowseQuery, DEFAULT_QUERY } from '@app/shared/browse-query';
 import { firstValueFrom } from 'rxjs';
@@ -29,22 +29,45 @@ export class ImagesService {
 		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params }));
 	}
 
-	details(libraryId: string, imageId: number, query: BrowseQuery): Promise<ImageDetails> {
-		return firstValueFrom(
-			this.http.get<ImageDetails>(`${libraryUrl(libraryId)}/images/${imageId}`, { params: browseApiParams(query) }),
-		);
+	details(libraryId: string, imageId: number, query: BrowseQuery, remaining = false): Promise<ImageDetails> {
+		let params = browseApiParams(query);
+		if (remaining) params = params.set('remaining', true);
+		return firstValueFrom(this.http.get<ImageDetails>(`${libraryUrl(libraryId)}/images/${imageId}`, { params }));
+	}
+
+	async count(libraryId: string, query: BrowseQuery, through: number): Promise<number> {
+		const params = browseApiParams(query).set('through', through);
+		return (await firstValueFrom(this.http.get<{ count: number }>(`${libraryUrl(libraryId)}/images/count`, { params }))).count;
+	}
+
+	selected(libraryId: string, choice: ImageChoice): Promise<SelectedImages> {
+		return firstValueFrom(this.http.post<SelectedImages>(`${libraryUrl(libraryId)}/images/selection`, choice));
+	}
+
+	change(libraryId: string, choice: ImageChoice, change: ImagesChange): Promise<ChangedImages> {
+		return firstValueFrom(this.http.patch<ChangedImages>(`${libraryUrl(libraryId)}/images`, { ...choice, ...change }));
 	}
 
 	async archive(libraryId: string, ids: number[], archived: boolean): Promise<void> {
-		await firstValueFrom(this.http.patch(`${libraryUrl(libraryId)}/images`, { ids, archived }));
+		await this.change(libraryId, { ids }, { archived });
 	}
 
 	async rate(libraryId: string, ids: number[], rating: Rating): Promise<void> {
-		await firstValueFrom(this.http.patch(`${libraryUrl(libraryId)}/images`, { ids, rating }));
+		await this.change(libraryId, { ids }, { rating });
 	}
 
-	addTag(libraryId: string, imageId: number, name: string): Promise<ImageTags> {
-		return firstValueFrom(this.http.post<ImageTags>(`${libraryUrl(libraryId)}/images/${imageId}/tags`, { name }));
+	tagMany(libraryId: string, choice: ImageChoice, tag: string | number): Promise<TaggedImages> {
+		const body = typeof tag === 'string' ? { ...choice, name: tag } : { ...choice, tagId: tag };
+		return firstValueFrom(this.http.post<TaggedImages>(`${libraryUrl(libraryId)}/images/tags`, body));
+	}
+
+	untagMany(libraryId: string, choice: ImageChoice, tagId: number): Promise<TaggedImages> {
+		return firstValueFrom(this.http.post<TaggedImages>(`${libraryUrl(libraryId)}/images/tags/remove`, { ...choice, tagId }));
+	}
+
+	addTag(libraryId: string, imageId: number, tag: string | number): Promise<ImageTags> {
+		const body = typeof tag === 'string' ? { name: tag } : { tagId: tag };
+		return firstValueFrom(this.http.post<ImageTags>(`${libraryUrl(libraryId)}/images/${imageId}/tags`, body));
 	}
 
 	removeTag(libraryId: string, imageId: number, tagId: number): Promise<ImageTags> {
@@ -52,7 +75,15 @@ export class ImagesService {
 	}
 
 	async delete(libraryId: string, ids: number[]): Promise<void> {
-		await firstValueFrom(this.http.post(`${libraryUrl(libraryId)}/images/delete`, { ids }));
+		await this.deleteMany(libraryId, { ids });
+	}
+
+	deleteMany(libraryId: string, choice: ImageChoice): Promise<DeletedImages> {
+		return firstValueFrom(this.http.post<DeletedImages>(`${libraryUrl(libraryId)}/images/delete`, choice));
+	}
+
+	restore(libraryId: string, ids: number[]): Promise<Restored> {
+		return firstValueFrom(this.http.post<Restored>(`${libraryUrl(libraryId)}/images/restore`, { ids }));
 	}
 
 	async showInFolder(libraryId: string, fileId: number): Promise<void> {
@@ -63,7 +94,8 @@ export class ImagesService {
 		return `${libraryUrl(libraryId)}/thumbnails/${sha256}`;
 	}
 
-	original(libraryId: string, sha256: string): string {
-		return `${libraryUrl(libraryId)}/originals/${sha256}`;
+	original(libraryId: string, sha256: string, fileName?: string): string {
+		const url = `${libraryUrl(libraryId)}/originals/${sha256}`;
+		return fileName === undefined ? url : `${url}/${encodeURIComponent(fileName)}`;
 	}
 }

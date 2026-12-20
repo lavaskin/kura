@@ -34,6 +34,10 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public DbSet<ImportChoice> ImportChoices => Set<ImportChoice>();
 
+	public DbSet<TriagePreset> TriagePresets => Set<TriagePreset>();
+
+	public DbSet<Bucket> Buckets => Set<Bucket>();
+
 	public Task<int> DefaultCategoryIdAsync(CancellationToken cancellation) =>
 		Settings.Select(s => s.DefaultCategoryId).SingleAsync(cancellation);
 
@@ -41,7 +45,7 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 		Settings.Select(s => s.Ratings).SingleAsync(cancellation);
 
 	public static LibraryDb Open(string databasePath) => new(new DbContextOptionsBuilder<LibraryDb>()
-		.UseSqlite(ConnectionString(databasePath))
+		.UseSqlite(ConnectionString(databasePath), sqlite => sqlite.UseParameterizedCollectionMode(ParameterTranslationMode.Parameter))
 		.AddInterceptors(Functions)
 		.Options);
 

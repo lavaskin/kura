@@ -9,10 +9,13 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFileWarning, lucideSettings, lucideTags } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { GridEdits } from './grid-edits';
 import { GridToolbar } from './grid-toolbar';
 import { ImageGrid } from './image-grid';
 import { ImageList } from './image-list';
 import { SearchBox } from './search-box';
+import { SelectionPanel } from './selection-panel';
+import { SelectionSummary } from './selection-summary';
 
 @Component({
 	selector: 'kura-library-page',
@@ -26,10 +29,11 @@ import { SearchBox } from './search-box';
 		GridToolbar,
 		ImageGrid,
 		SearchBox,
+		SelectionPanel,
 		HlmBadgeImports,
 		HlmButtonImports,
 	],
-	providers: [ImageList, provideIcons({ lucideFileWarning, lucideSettings, lucideTags })],
+	providers: [ImageList, SelectionSummary, GridEdits, provideIcons({ lucideFileWarning, lucideSettings, lucideTags })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-0 flex-1 flex-col' },
 	templateUrl: './library.page.html',

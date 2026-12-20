@@ -30,7 +30,7 @@ test('searching with suggestions, excluding a tag, stepping through the results,
 		expect(implied.status()).toBe(204);
 	}
 	const rated = await page.request.patch(`/api/libraries/${libraryId}/images`, { data: { ids: [images['raiden-lewd.png']], rating: 'explicit' } });
-	expect(rated.status()).toBe(204);
+	expect(rated.status()).toBe(200);
 	await page.goto('/libraries/teyvat?sort=resolution');
 	const tiles = imageTiles(page);
 	const search = page.getByRole('combobox', { name: 'Search' });

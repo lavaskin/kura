@@ -1,4 +1,3 @@
-import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import {
 	ChangeDetectionStrategy,
 	Component,
@@ -22,11 +21,11 @@ import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { TagField } from '@app/components/tag-field/tag-field';
 import { TagLink } from '@app/components/tag-link/tag-link';
 import { Tag, TagDetails } from '@app/models/tag';
-import { CLOSE_GOES_BACK } from '@app/pages/image/viewer-state';
 import { CategoriesService } from '@app/services/categories.service';
 import { ImagesService } from '@app/services/images.service';
 import { TagsService } from '@app/services/tags.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { apiErrorMessage, isNotFound } from '@app/shared/api';
+import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { SafeMode } from '@app/shared/safe-mode';
@@ -93,10 +92,7 @@ export class TagPage {
 		loader: ({ params }) => this.tags.details(params.libraryId, params.tagId),
 	});
 	protected readonly current = computed(() => (this.details.hasValue() ? this.details.value() : undefined));
-	protected readonly notFound = computed(() => {
-		const error = this.details.error();
-		return error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound;
-	});
+	protected readonly notFound = computed(() => isNotFound(this.details.error()));
 	protected readonly preview = resource({
 		params: () => {
 			const details = this.current();
@@ -256,7 +252,7 @@ export class TagPage {
 		try {
 			return await this.tags.find(libraryId, name);
 		} catch (error) {
-			if (error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound) return null;
+			if (isNotFound(error)) return null;
 			throw error;
 		}
 	}

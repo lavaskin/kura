@@ -1,7 +1,11 @@
 import { HttpParams } from '@angular/common/http';
-import { ParamMap, Params } from '@angular/router';
-import { MediaType } from '@app/models/library-image';
-import { searchOrder } from '@app/shared/search';
+import { computed, inject, Signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, ParamMap, Params } from '@angular/router';
+import { Library } from '@app/models/library';
+import { ImageFilter, MediaType } from '@app/models/library-image';
+import { SafeMode } from '@app/shared/safe-mode';
+import { searchOrder, withoutOrder } from '@app/shared/search';
 
 export const SORTS = ['newest', 'oldest', 'modified', 'size', 'resolution', 'random', 'tagcount'] as const;
 export const MEDIA_TYPES = ['image', 'animation', 'video'] as const satisfies readonly MediaType[];
@@ -58,6 +62,17 @@ export function browseQueryFrom(params: ParamMap, safe: boolean): BrowseQuery {
 	};
 }
 
+export function injectBrowseQuery(
+	library: Signal<Library | null | undefined>,
+	adjust: (query: BrowseQuery) => BrowseQuery = (query) => query,
+): Signal<BrowseQuery> {
+	const params = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
+	const safeMode = inject(SafeMode);
+	return computed(() => adjust(browseQueryFrom(params(), safeMode.appliesTo(library()))), {
+		equal: (a, b) => browseQueryKey(a) === browseQueryKey(b),
+	});
+}
+
 export function changeQuery(query: BrowseQuery, change: Partial<BrowseQuery>): BrowseQuery {
 	const next = { ...query, ...change };
 	return orderOf(next) === 'random' && orderOf(query) !== 'random' ? { ...next, seed: newSeed() } : next;
@@ -85,6 +100,19 @@ export function browseApiParams(query: BrowseQuery): HttpParams {
 	if (query.search !== '') params = params.set('q', query.search);
 	if (query.safe) params = params.set('safe', true);
 	return params;
+}
+
+export function browseFilter(query: BrowseQuery): ImageFilter {
+	return {
+		media: query.media,
+		archived: query.show === 'all' ? null : query.show === 'archived',
+		search: query.search === '' ? null : query.search,
+		safe: query.safe,
+	};
+}
+
+export function browseFilterKey(query: BrowseQuery): string {
+	return JSON.stringify({ ...browseFilter(query), search: withoutOrder(query.search) });
 }
 
 export function browseQueryKey(query: BrowseQuery): string {

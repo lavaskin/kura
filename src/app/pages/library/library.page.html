@@ -1,34 +1,37 @@
 @if (library(); as library) {
-	<div class="flex min-h-0 flex-1 flex-col gap-6 px-6 pt-6" [inert]="list.viewerOpen()">
-		<div class="flex items-end justify-between gap-4">
-			<div class="flex min-w-0 flex-col gap-1">
-				<h1 class="truncate text-title font-semibold">{{ library.name }}</h1>
-				<p class="truncate text-sm text-muted-foreground">{{ library.path }}</p>
-			</div>
-			<div class="flex shrink-0 items-center gap-4">
-				<p class="text-sm text-muted-foreground">{{ library.imageCount | count: 'image' }}</p>
-				@if (library.unreadableCount > 0) {
-					<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'unreadable']">
-						<ng-icon name="lucideFileWarning" aria-hidden="true" />
-						Unreadable files
-						<span hlmBadge variant="destructive">{{ library.unreadableCount | number }}</span>
+	<div class="flex min-h-0 flex-1" [inert]="list.viewerOpen()">
+		<div class="flex min-h-0 min-w-0 flex-1 flex-col gap-6 px-6 pt-6">
+			<div class="flex items-end justify-between gap-4">
+				<div class="flex min-w-0 flex-col gap-1">
+					<h1 class="truncate text-title font-semibold">{{ library.name }}</h1>
+					<p class="truncate text-sm text-muted-foreground">{{ library.path }}</p>
+				</div>
+				<div class="flex shrink-0 items-center gap-4">
+					<p class="text-sm text-muted-foreground">{{ library.imageCount | count: 'image' }}</p>
+					@if (library.unreadableCount > 0) {
+						<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'unreadable']">
+							<ng-icon name="lucideFileWarning" aria-hidden="true" />
+							Unreadable files
+							<span hlmBadge variant="destructive">{{ library.unreadableCount | number }}</span>
+						</a>
+					}
+					<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'tags']">
+						<ng-icon name="lucideTags" aria-hidden="true" />
+						Tags
 					</a>
-				}
-				<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'tags']">
-					<ng-icon name="lucideTags" aria-hidden="true" />
-					Tags
-				</a>
-				<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'settings']">
-					<ng-icon name="lucideSettings" aria-hidden="true" />
-					Settings
-				</a>
+					<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'settings']">
+						<ng-icon name="lucideSettings" aria-hidden="true" />
+						Settings
+					</a>
+				</div>
+			</div>
+			<div class="flex min-h-0 flex-1 flex-col gap-4">
+				<kura-search-box [libraryId]="library.id" />
+				<kura-grid-toolbar />
+				<kura-image-grid />
 			</div>
 		</div>
-		<div class="flex min-h-0 flex-1 flex-col gap-4">
-			<kura-search-box [libraryId]="library.id" />
-			<kura-grid-toolbar />
-			<kura-image-grid />
-		</div>
+		<kura-selection-panel />
 	</div>
 	<router-outlet (activate)="list.viewerOpen.set(true)" (deactivate)="list.viewerOpen.set(false)" />
 } @else {

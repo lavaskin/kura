@@ -22,7 +22,8 @@ export class Selection {
 		const from = this.anchor === null ? -1 : order.indexOf(this.anchor);
 		const to = order.indexOf(id);
 		if (from < 0 || to < 0) {
-			this.toggle(id);
+			this.anchor = id;
+			this.chosen.update((chosen) => new Set([...chosen, id]));
 			return;
 		}
 		const range = order.slice(Math.min(from, to), Math.max(from, to) + 1);
@@ -31,6 +32,10 @@ export class Selection {
 
 	selectAll(): void {
 		this.chosen.set(new Set(this.order()));
+	}
+
+	set(ids: Iterable<number>): void {
+		this.chosen.set(new Set(ids));
 	}
 
 	clear(): void {

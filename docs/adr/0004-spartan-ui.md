@@ -19,7 +19,7 @@ then delete the comments it came with ([0001](0001-no-code-comments.md)), and th
 
 ## Helm components are spartan's code, not kura's templates
 
-They're full of bracket values and selectors (`rounded-[min(var(--radius-md),10px)]`, `[&_ng-icon]:shrink-0`), which kura's templates may not use. They're kept as spartan writes them, so updating one is copying it again, and the design system checks skip `src/app/ui/`. A change to how a component looks everywhere is made in its file there, not with classes on each use.
+They're full of bracket values and selectors (`rounded-[min(var(--radius-md),10px)]`, `[&_ng-icon]:shrink-0`), which kura's templates may not use. They're kept as spartan writes them, so updating one is copying it again, and the design system checks skip `src/app/ui/`. A change to how a component looks everywhere is made in its file there, not with classes on each use, and made again whenever that component is copied again: kura's only one is the destructive variant's fainter tints in the button and the badge (`dark:bg-destructive/10`, and `/15` hovered), which keep its text readable ([0003](0003-design-system-and-theme.md)).
 
 ## `cn`, not clsx and tailwind-merge
 
