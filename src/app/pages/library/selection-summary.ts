@@ -41,7 +41,8 @@ export class SelectionSummary {
 		() => {
 			const library = this.list.library();
 			if (!library || this.list.everything() !== null || !this.list.more()) return null;
-			return { libraryId: library.id, query: this.list.query(), through: library.newestImageId, images: library.imageCount };
+			const through = Math.max(library.newestImageId, this.list.newestLoaded());
+			return { libraryId: library.id, query: this.list.query(), through, images: library.imageCount };
 		},
 		{
 			equal: (a, b) =>

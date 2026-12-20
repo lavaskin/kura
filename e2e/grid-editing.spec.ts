@@ -11,7 +11,7 @@ async function centre(tile: Locator): Promise<{ x: number; y: number }> {
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-test('tagging many images from the grid: a box and a range selected, a tag added to some, completed and removed from all, then everything the search matches archived after asking, and undone (regression: the panel opening on the first image selected moved the grid, so the next click landed on another image)', async ({ page, kura }) => {
+test('tagging many images from the grid: a box and a range selected, a tag added to some, completed and removed from all, then everything the search matches archived after asking, and undone, and everything a search matches given a tag that takes them out of it, and undone (regression: the panel opening on the first image selected moved the grid, so the next click landed on another image; regression: a change that took the images Select all chose out of its search left every tile marked selected while the panel said none were)', async ({ page, kura }) => {
 	const folder = await kura.folder('many');
 	await kura.images(folder, 'frame-%03d.png', 130);
 	await addLibrary(page, folder, 130);
@@ -76,4 +76,21 @@ test('tagging many images from the grid: a box and a range selected, a tag added
 
 	await expect(tiles.first()).toBeVisible();
 	await expect.poll(async () => (await (await page.request.get('/api/libraries/many/images?archived=false&limit=500')).json()).images.length).toBe(130);
+
+	await page.goto('/libraries/many?q=-long_hair');
+	await expect(tiles.first()).toBeVisible();
+	await panel.getByRole('button', { name: 'Select all 126' }).click();
+	await expect(panel.getByRole('heading', { name: '126 images selected' })).toBeVisible();
+	await panel.getByLabel('Add a tag to them all').fill('long hair');
+	await page.keyboard.press('Enter');
+	await expect(asking).toContainText('Add long_hair to 126 images?');
+	await asking.getByRole('button', { name: 'Add' }).click();
+
+	await expect(page.getByRole('heading', { name: 'No images match' })).toBeVisible();
+	await expect(nothingSelected).toBeVisible();
+
+	await page.keyboard.press('ControlOrMeta+z');
+
+	await expect(panel.getByRole('heading', { name: '126 images selected' })).toBeVisible();
+	await expect(tiles.first()).toBeVisible();
 });

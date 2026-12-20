@@ -39,6 +39,7 @@ export class ImageList {
 	readonly importedWaiting = signal(false);
 	private readonly next = signal<string | null>(null);
 	readonly more = computed(() => this.next() !== null);
+	readonly newestLoaded = computed(() => this.images().reduce((newest, image) => Math.max(newest, image.id), 0));
 
 	private readonly selection = new Selection(() => this.images().map((image) => image.id));
 	readonly everything = signal<{ count: number; through: number } | null>(null);
@@ -163,7 +164,8 @@ export class ImageList {
 	}
 
 	isSelected(id: number): boolean {
-		return this.everything() !== null || this.selection.ids().has(id);
+		const everything = this.everything();
+		return everything !== null ? id <= everything.through : this.selection.ids().has(id);
 	}
 
 	toggleSelected(id: number): void {
@@ -186,7 +188,10 @@ export class ImageList {
 	}
 
 	recounted(count: number): void {
-		this.everything.update((everything) => everything && { ...everything, count });
+		const everything = this.everything();
+		if (everything === null || everything.count === count) return;
+		this.everything.set({ ...everything, count });
+		void this.refresh();
 	}
 
 	select(ids: Iterable<number>): void {
