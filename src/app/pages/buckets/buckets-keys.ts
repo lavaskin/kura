@@ -23,8 +23,8 @@ export function bucketsKeys(archiving: boolean): readonly KeyHint[] {
 	];
 }
 
-export function bucketsAction(event: PressedKey): BucketsAction | null {
+export function bucketsAction(event: PressedKey, buckets: number): BucketsAction | null {
 	const key = pressedNumber(event);
-	if (key !== null) return { kind: 'bucket', key, stay: event.shiftKey };
+	if (key !== null && key <= buckets) return { kind: 'bucket', key, stay: event.shiftKey };
 	return keyAction(event, KEYS);
 }

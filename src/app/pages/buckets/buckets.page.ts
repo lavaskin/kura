@@ -73,7 +73,7 @@ export class BucketsPage {
 	}
 
 	private shortcut(event: KeyboardEvent): boolean {
-		const action = bucketsAction(event);
+		const action = bucketsAction(event, this.buckets().list().length);
 		if (!action) return false;
 		if (action.kind === 'bucket') {
 			void this.bucket(action.key, action.stay);
