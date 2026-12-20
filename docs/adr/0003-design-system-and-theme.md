@@ -10,6 +10,10 @@ kura's look is held in place by the theme itself as much as by rules: what the d
 
 spartan's helm components are written against shadcn's tokens (`--background`, `--primary`, `--muted-foreground`). kura's colours are those tokens, set in `src/styles.css`, rather than tokens of its own mapped onto them, so there's one name for each colour, and a helm component and kura's own templates use the same utilities. The cost is spartan's naming: `primary` is kura's pastel red, and `accent` is spartan's hover surface, not an accent colour. `src/styles.css`
 
+## Destructive is a lighter red on fainter tints than spartan's
+
+A delete button and the destructive badge are destructive text on a tint of the same red, so the tint lowers the text's contrast as well as colouring the surface under it. spartan's dark theme tints them at 20%, and 30% hovered, and no red deeper than primary keeps 4.5:1 on that hovered over a popover, where a dialog's Delete is: even at 0.70 lightness it's 3.76:1. Fainter tints alone aren't enough either: a red at 0.64 lightness is 4.07:1 hovered over a popover at 15%. So both change. `--destructive` is `oklch(0.7 0.19 29)`, as much chroma as sRGB has at that lightness and hue, still clearly deeper and more saturated than primary (`oklch(0.8 0.1 22)`), and the tints are 10%, and 15% hovered: a step as visible as the outline button's hover. It keeps 4.96:1 at worst (hovered over a popover), and 5.14:1 as plain text on `muted`. The tints are kura's change to spartan's button and badge ([0004](0004-spartan-ui.md)). `src/styles.css` (`--destructive`), `src/app/ui/button/src/lib/hlm-button.ts` (`buttonVariants`), `src/app/ui/badge/src/lib/hlm-badge.ts` (`badgeVariants`)
+
 ## Dark only
 
 kura is for looking at images, which read best on a dark page. The tokens are set once on `:root`, and `<html>` has the `dark` class so helm components' `dark:` variants apply. `src/styles.css`, `src/index.html`
