@@ -36,8 +36,17 @@ export const ZOOM_HINT: KeyHint = { keys: '+ − F', does: 'Zoom in, out and fit
 
 export const BACK_HINT: KeyHint = { keys: 'Esc', does: 'Back to the grid' };
 
-export function numberKey(event: Pick<KeyboardEvent, 'key' | 'code'>): string | null {
+export const NUMBER_KEYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+function numberKey(event: Pick<KeyboardEvent, 'key' | 'code'>): string | null {
 	return /^Digit(\d)$/.exec(event.code)?.[1] ?? (/^\d$/.test(event.key) ? event.key : null);
+}
+
+export function pressedNumber(event: PressedKey): number | null {
+	if (event.ctrlKey || event.metaKey || event.altKey) return null;
+	const number = numberKey(event);
+	const key = number === null ? null : Number(number);
+	return key !== null && NUMBER_KEYS.includes(key) ? key : null;
 }
 
 export function keysWith(hints: readonly KeyHint[], ratings: boolean): readonly KeyHint[] {

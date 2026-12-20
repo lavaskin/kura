@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
-import { Tag } from '@app/models/tag';
+import { KeyedTag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { CachedList } from '@app/services/per-library';
 import { apiErrorMessage } from '@app/shared/api';
@@ -9,11 +9,6 @@ import { lucideCheck, lucidePencil } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
-
-export interface KeyedTag {
-	key: number;
-	tag: Tag;
-}
 
 export interface KeyPressed {
 	key: number;

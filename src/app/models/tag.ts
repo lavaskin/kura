@@ -8,6 +8,11 @@ export interface Tag {
 	count: number;
 }
 
+export interface KeyedTag {
+	key: number;
+	tag: Tag;
+}
+
 export interface TagList {
 	tags: Tag[];
 	total: number;

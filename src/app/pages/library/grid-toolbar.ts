@@ -60,7 +60,7 @@ export class GridToolbar {
 	protected readonly sizes = inject(ThumbnailSizes);
 	private readonly router = inject(Router);
 	private readonly route = inject(ActivatedRoute);
-	private readonly openBuckets = injectBucketsDialog();
+	private readonly bucketsDialog = injectBucketsDialog();
 
 	protected readonly query = this.list.query;
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
@@ -91,7 +91,7 @@ export class GridToolbar {
 	}
 
 	protected chooseBuckets(libraryId: string): void {
-		this.openBuckets(libraryId, true);
+		this.bucketsDialog.start(libraryId);
 	}
 
 	protected resize(size: Toggled<ThumbnailSize>): void {

@@ -27,7 +27,7 @@ export class BucketsPage {
 
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly bucketsService = inject(BucketsService);
-	private readonly editBuckets = injectBucketsDialog();
+	private readonly bucketsDialog = injectBucketsDialog();
 	private readonly host = inject(QueueHost);
 	private readonly screen = viewChild(QueueScreen);
 
@@ -61,7 +61,7 @@ export class BucketsPage {
 	}
 
 	protected showBuckets(): void {
-		this.editBuckets(this.id(), false, this.host.element);
+		this.bucketsDialog.edit(this.id(), this.host.element);
 	}
 
 	protected unplace(undone: Undone): void {

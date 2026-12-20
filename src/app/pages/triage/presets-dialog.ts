@@ -5,11 +5,11 @@ import { TagField } from '@app/components/tag-field/tag-field';
 import { CategoriesService } from '@app/services/categories.service';
 import { PresetsService } from '@app/services/presets.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { NUMBER_KEYS } from '@app/shared/keys';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
-import { PRESET_KEYS } from './triage-keys';
 
 interface PresetsContext {
 	libraryId: string;
@@ -30,14 +30,14 @@ export class PresetsDialog {
 
 	protected readonly libraryId = this.context.libraryId;
 	protected readonly categories = inject(CategoriesService).of(this.libraryId);
-	protected readonly keys = PRESET_KEYS;
+	protected readonly keys = NUMBER_KEYS;
 	private readonly presets = inject(PresetsService).of(this.libraryId);
 	protected readonly byKey = this.presets.byKey;
 	protected readonly error = signal<string | null>(null);
 
 	protected async set(key: number, name: string): Promise<void> {
 		if (await this.change(() => this.presets.set(key, name))) {
-			const next = PRESET_KEYS.find((other) => other > key && !this.byKey().has(other));
+			const next = NUMBER_KEYS.find((other) => other > key && !this.byKey().has(other));
 			if (next !== undefined) this.focusField(next);
 		}
 	}

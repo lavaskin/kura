@@ -80,12 +80,18 @@ export class BucketsDialog {
 	}
 }
 
-export function injectBucketsDialog(): (libraryId: string, starting: boolean, closedTo?: HTMLElement) => void {
+export interface BucketsDialogs {
+	start(libraryId: string): void;
+	edit(libraryId: string, closedTo: HTMLElement): void;
+}
+
+export function injectBucketsDialog(): BucketsDialogs {
 	const dialogs = inject(HlmDialogService);
-	return (libraryId, starting, closedTo) =>
-		dialogs.open<void, BucketsContext>(BucketsDialog, {
-			context: { libraryId, starting },
-			autoFocus: `#${FIELD_ID}`,
-			restoreFocus: closedTo ?? true,
-		});
+	const open = (context: BucketsContext, restoreFocus: HTMLElement | true): void => {
+		dialogs.open<void, BucketsContext>(BucketsDialog, { context, autoFocus: `#${FIELD_ID}`, restoreFocus });
+	};
+	return {
+		start: (libraryId) => open({ libraryId, starting: true }, true),
+		edit: (libraryId, closedTo) => open({ libraryId, starting: false }, closedTo),
+	};
 }

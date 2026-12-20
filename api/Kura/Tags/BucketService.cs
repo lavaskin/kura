@@ -8,7 +8,7 @@ namespace Kura.Tags;
 
 public sealed class BucketService(LibraryService libraries, TimeProvider time)
 {
-	private const int Most = 9;
+	private const int MostBuckets = 9;
 
 	public async Task<IReadOnlyList<BucketResponse>> ListAsync(string libraryId, CancellationToken cancellation)
 	{
@@ -24,9 +24,9 @@ public sealed class BucketService(LibraryService libraries, TimeProvider time)
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var buckets = await db.Buckets.OrderBy(b => b.Position).ToListAsync(cancellation);
-		if (buckets.Count >= Most)
+		if (buckets.Count >= MostBuckets)
 		{
-			throw RefusedException.Conflict($"{Refusal}: there are {Most} already, one on each number key.");
+			throw RefusedException.Conflict($"{Refusal}: there are {MostBuckets} already, one on each number key.");
 		}
 
 		var tag = await new LibraryTags(db, time).FindOrCreateAsync(request.Name, Refusal, cancellation);

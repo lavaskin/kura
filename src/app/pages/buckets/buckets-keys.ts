@@ -1,8 +1,6 @@
-import { BACK_HINT, IMAGE_KEYS, ImageAction, keyAction, KeyHint, numberKey, PressedKey, RATING_HINT, ZOOM_HINT } from '@app/shared/keys';
+import { BACK_HINT, IMAGE_KEYS, ImageAction, keyAction, KeyHint, PressedKey, pressedNumber, RATING_HINT, ZOOM_HINT } from '@app/shared/keys';
 
 export type BucketsAction = ImageAction | { kind: 'bucket'; key: number; stay: boolean };
-
-export const BUCKET_KEYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 const KEYS: Readonly<Record<string, BucketsAction>> = {
 	...IMAGE_KEYS,
@@ -26,9 +24,7 @@ export function bucketsKeys(archiving: boolean): readonly KeyHint[] {
 }
 
 export function bucketsAction(event: PressedKey): BucketsAction | null {
-	const held = event.ctrlKey || event.metaKey || event.altKey;
-	const number = held ? null : numberKey(event);
-	const key = number === null ? null : Number(number);
-	if (key !== null && BUCKET_KEYS.includes(key)) return { kind: 'bucket', key, stay: event.shiftKey };
+	const key = pressedNumber(event);
+	if (key !== null) return { kind: 'bucket', key, stay: event.shiftKey };
 	return keyAction(event, KEYS);
 }
