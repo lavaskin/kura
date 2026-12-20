@@ -27,6 +27,7 @@ import { injectBackToGrid } from '@app/shared/back-to-grid';
 import { injectBrowseQuery } from '@app/shared/browse-query';
 import { Undone } from '@app/shared/image-edits';
 import { injectImageQueue, queueQuery, queueWords, tallied } from '@app/shared/image-queue';
+import { keysWith } from '@app/shared/keys';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { injectFocusAfterClick, onShortcut } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -84,7 +85,7 @@ export class BucketsPage {
 	protected readonly buckets = computed(() => this.bucketsService.of(this.id()));
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 	protected readonly archiving = signal(true);
-	protected readonly keys = computed(() => bucketsKeys(this.archiving()));
+	protected readonly keys = computed(() => keysWith(bucketsKeys(this.archiving()), this.ratings()));
 	protected readonly query = injectBrowseQuery(this.library, queueQuery);
 	protected readonly words = computed(() => queueWords(this.query()));
 	protected readonly queue = injectImageQueue(this.id, this.library, this.query);
@@ -135,8 +136,8 @@ export class BucketsPage {
 		if (this.queue.ready()) await this.edits.untagLast();
 	}
 
-	protected async rate(rating: Rating): Promise<void> {
-		if (this.queue.ready()) await this.edits.rate(rating);
+	protected async rate(rating: Rating, toggles = false): Promise<void> {
+		if (this.queue.ready()) await this.edits.rate(rating, toggles);
 	}
 
 	protected showBuckets(): void {
@@ -177,6 +178,9 @@ export class BucketsPage {
 				return true;
 			case 'close':
 				this.close();
+				return true;
+			case 'rate':
+				if (this.ratings()) void this.rate(action.rating, true);
 				return true;
 			default:
 				return false;

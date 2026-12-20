@@ -6,10 +6,10 @@ function key(key: string, code = '', held: Partial<Pick<PressedKey, 'shiftKey' |
 }
 
 describe('triageAction', () => {
-	it('reads a number key by the key it was pressed on, so Shift rates rather than toggling a preset whatever the key types', () => {
+	it('reads a number key by the key it was pressed on, so Shift with one toggles no preset whatever the key types', () => {
 		expect(triageAction(key('4', 'Digit4'))).toEqual({ kind: 'preset', key: 4 });
-		expect(triageAction(key('$', 'Digit4', { shiftKey: true }))).toEqual({ kind: 'rate', rating: 'explicit' });
-		expect(triageAction(key('4', '', { shiftKey: true }))).toEqual({ kind: 'rate', rating: 'explicit' });
+		expect(triageAction(key('$', 'Digit4', { shiftKey: true }))).toBeNull();
+		expect(triageAction(key('4', '', { shiftKey: true }))).toBeNull();
 		expect(triageAction(key('&', 'Digit1'))).toEqual({ kind: 'preset', key: 1 });
 		expect(triageAction(key('1', 'Numpad1'))).toEqual({ kind: 'preset', key: 1 });
 	});

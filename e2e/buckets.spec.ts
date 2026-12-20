@@ -8,7 +8,7 @@ async function expectTiles(page: Page, fileNames: string[]): Promise<void> {
 	for (const fileName of fileNames) await expect(page.getByRole('link', { name: new RegExp(`^${fileName}`) })).toBeVisible();
 }
 
-test('sorting an inbox into buckets: choosing them from the grid, one image in two, skipping, undoing, one left in the inbox with archiving off, and the tags in the grid', async ({ page, kura }) => {
+test('sorting an inbox into buckets: choosing them from the grid, one image in two and rated, skipping, undoing, one left in the inbox with archiving off, and the tags in the grid', async ({ page, kura }) => {
 	const folder = await kura.folder('tosort');
 	await kura.image(folder, 'a.png', 'red', '500x400');
 	await kura.image(folder, 'b.png', 'blue', '400x300');
@@ -52,6 +52,8 @@ test('sorting an inbox into buckets: choosing them from the grid, one image in t
 	await expect(sorting.getByRole('img', { name: 'b.png' })).toBeVisible();
 	await expect(bucket('1 hu_tao 2')).toBeVisible();
 	await expect(sorting.getByText('2 done, 4 left')).toBeVisible();
+	await page.keyboard.press('s');
+	await expect(sorting.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
 	await page.keyboard.press('3');
 	await expect(sorting.getByRole('img', { name: 'c.png' })).toBeVisible();
 	await expect(sorting.getByText('2 done, 3 left')).toBeVisible();
@@ -87,7 +89,7 @@ test('sorting an inbox into buckets: choosing them from the grid, one image in t
 	await expect(page).toHaveURL(/\/libraries\/tosort\?q=inbox/);
 	await page.goto('/libraries/tosort?q=hu_tao%20archived');
 	await expectTiles(page, ['a.png', 'b.png']);
-	await page.goto('/libraries/tosort?q=raiden_shogun%20archived');
+	await page.goto('/libraries/tosort?q=raiden_shogun%20archived%20rating:s');
 	await expectTiles(page, ['b.png']);
 	await page.goto('/libraries/tosort?q=yae_miko%20inbox');
 	await expectTiles(page, ['d.png']);

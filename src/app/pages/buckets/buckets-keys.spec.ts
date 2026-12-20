@@ -6,7 +6,7 @@ function key(key: string, code = '', held: Partial<Pick<PressedKey, 'shiftKey' |
 }
 
 describe('bucketsAction', () => {
-	it('reads a number key by the key it was pressed on, so Shift keeps the image in that bucket rather than rating it, whatever the key types', () => {
+	it('reads a number key by the key it was pressed on, so Shift with one keeps the image in that bucket whatever the key types', () => {
 		expect(bucketsAction(key('4', 'Digit4'))).toEqual({ kind: 'bucket', key: 4, stay: false });
 		expect(bucketsAction(key('$', 'Digit4', { shiftKey: true }))).toEqual({ kind: 'bucket', key: 4, stay: true });
 		expect(bucketsAction(key('4', '', { shiftKey: true }))).toEqual({ kind: 'bucket', key: 4, stay: true });

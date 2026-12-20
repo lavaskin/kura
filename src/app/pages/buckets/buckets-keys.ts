@@ -1,4 +1,4 @@
-import { BACK_HINT, IMAGE_KEYS, ImageAction, keyAction, KeyHint, numberKey, PressedKey, ZOOM_HINT } from '@app/shared/keys';
+import { BACK_HINT, IMAGE_KEYS, ImageAction, keyAction, KeyHint, numberKey, PressedKey, RATING_HINT, ZOOM_HINT } from '@app/shared/keys';
 
 export type BucketsAction = ImageAction | { kind: 'bucket'; key: number; stay: boolean };
 
@@ -18,6 +18,7 @@ export function bucketsKeys(archiving: boolean): readonly KeyHint[] {
 		{ keys: '←', does: 'Back to the previous image' },
 		{ keys: 'Delete', does: 'Delete and go to the next' },
 		{ keys: 'T /', does: 'Add a tag' },
+		RATING_HINT,
 		{ keys: 'Ctrl+Z', does: 'Undo, going back to its image' },
 		ZOOM_HINT,
 		BACK_HINT,

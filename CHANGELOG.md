@@ -15,7 +15,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Changed
 
-- The viewer rates with Shift and a number (Shift+1 to Shift+4), as triage does, and the same rating's key again clears the rating, which `0` did before (#9).
+- The viewer rates with G, S, Q and E (general to explicit), as triage and buckets do, and the same rating's key again clears the rating, which `0` did before (#9, #10).
 
 ### Fixed
 
