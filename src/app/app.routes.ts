@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import {
+	libraryBucketsTitle,
 	libraryImportTitle,
 	librarySettingsTitle,
 	libraryTagsTitle,
@@ -39,6 +40,11 @@ export const routes: Routes = [
 		path: 'libraries/:id/triage',
 		title: libraryTriageTitle,
 		loadComponent: () => import('./pages/triage/triage.page').then((m) => m.TriagePage),
+	},
+	{
+		path: 'libraries/:id/buckets',
+		title: libraryBucketsTitle,
+		loadComponent: () => import('./pages/buckets/buckets.page').then((m) => m.BucketsPage),
 	},
 	{
 		path: 'libraries/:id/tags/:tagId',

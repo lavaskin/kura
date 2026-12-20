@@ -1,0 +1,91 @@
+import { DOCUMENT } from '@angular/common';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, inject, Injector, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
+import { RemovableChip } from '@app/components/removable-chip/removable-chip';
+import { TagField } from '@app/components/tag-field/tag-field';
+import { BucketsService } from '@app/services/buckets.service';
+import { CategoriesService } from '@app/services/categories.service';
+import { apiErrorMessage } from '@app/shared/api';
+import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
+import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+
+const FIELD_ID = 'bucket-field';
+
+interface BucketsContext {
+	libraryId: string;
+	starting: boolean;
+}
+
+@Component({
+	selector: 'kura-buckets-dialog',
+	imports: [RemovableChip, TagField, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSkeletonImports],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	host: { class: 'flex flex-col gap-6' },
+	templateUrl: './buckets-dialog.html',
+})
+export class BucketsDialog {
+	protected readonly dialog = inject(BrnDialogRef);
+	private readonly document = inject(DOCUMENT);
+	private readonly injector = inject(Injector);
+	private readonly router = inject(Router);
+	private readonly context = injectBrnDialogContext<BucketsContext>();
+
+	protected readonly libraryId = this.context.libraryId;
+	protected readonly starting = this.context.starting;
+	protected readonly fieldId = FIELD_ID;
+	protected readonly categories = inject(CategoriesService).of(this.libraryId);
+	protected readonly buckets = inject(BucketsService).fresh(this.libraryId);
+	protected readonly failure = computed(() => {
+		const error = this.buckets.failed();
+		return error ? apiErrorMessage(error) : '';
+	});
+	protected readonly error = signal<string | null>(null);
+
+	constructor() {
+		effect(() => {
+			if (this.buckets.ready()) untracked(() => this.focusField());
+		});
+	}
+
+	protected async add(name: string): Promise<void> {
+		await this.change(() => this.buckets.add(name));
+	}
+
+	protected async remove(key: number): Promise<void> {
+		if (await this.change(() => this.buckets.remove(key))) this.focusField();
+	}
+
+	protected start(): void {
+		this.dialog.close();
+		void this.router.navigate(['/libraries', this.libraryId, 'buckets'], { queryParamsHandling: 'preserve', state: CLOSE_GOES_BACK });
+	}
+
+	private focusField(): void {
+		afterNextRender(() => this.document.getElementById(FIELD_ID)?.focus(), { injector: this.injector });
+	}
+
+	private async change(request: () => Promise<void>): Promise<boolean> {
+		this.error.set(null);
+		try {
+			await request();
+			return true;
+		} catch (error) {
+			this.error.set(apiErrorMessage(error));
+			return false;
+		}
+	}
+}
+
+export function injectBucketsDialog(): (libraryId: string, starting: boolean, closedTo?: HTMLElement) => void {
+	const dialogs = inject(HlmDialogService);
+	return (libraryId, starting, closedTo) =>
+		dialogs.open<void, BucketsContext>(BucketsDialog, {
+			context: { libraryId, starting },
+			autoFocus: `#${FIELD_ID}`,
+			restoreFocus: closedTo ?? true,
+		});
+}

@@ -10,6 +10,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Presets put up to nine of a library's tags on the number keys in triage, each key putting its tag on the image or taking it off (#9).
 - Triage copies the previous image's tags and rating with one key, and shows the tags typed recently to add with a click (#9).
 - Undo in triage takes back an archive or a delete too, bringing a deleted image back from the trash with its tags and rating (#9).
+- Buckets: sort the images the grid shows into up to nine tags with the number keys, one image at a time, from the Buckets button above it, archiving each as it's sorted unless that's turned off (#10).
+- A library keeps its buckets, so the last set is offered again the next time (#10).
 
 ### Changed
 
