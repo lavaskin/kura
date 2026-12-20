@@ -32,6 +32,32 @@
 				<p class="text-sm text-destructive">{{ ratingsError() }}</p>
 			}
 		</section>
+		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="keep-sorted-heading">
+			<div class="flex items-start justify-between gap-6">
+				<div class="flex flex-col gap-1">
+					<h2 id="keep-sorted-heading" class="text-sm font-semibold">Keep sorted</h2>
+					<p id="keep-sorted-description" class="text-sm text-muted-foreground">
+						kura moves each archived image into its place a few seconds after it's archived or its tags change.
+						@if (library.tidiedAt) {
+							Turned off, files stay where they are: turned back on, it moves images as they change, and Tidy, from the
+							library's page, moves any left out of place.
+						} @else {
+							It starts with the library's first Tidy, from its page.
+						}
+					</p>
+				</div>
+				<hlm-switch
+					aria-labelledby="keep-sorted-heading"
+					aria-describedby="keep-sorted-description"
+					[checked]="keepSorted()"
+					[disabled]="library.state !== 'ready' || !library.tidiedAt"
+					(checkedChange)="setKeepSorted(library.id, $event)"
+				/>
+			</div>
+			@if (keepSortedError()) {
+				<p class="text-sm text-destructive">{{ keepSortedError() }}</p>
+			}
+		</section>
 		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="import-heading">
 			<div class="flex items-start justify-between gap-6">
 				<div class="flex flex-col gap-1">

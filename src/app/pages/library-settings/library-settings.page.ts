@@ -75,6 +75,8 @@ export class LibrarySettingsPage {
 	});
 	protected readonly ratings = linkedSignal(() => this.library()?.ratings ?? true);
 	protected readonly ratingsError = signal<string | null>(null);
+	protected readonly keepSorted = linkedSignal(() => this.library()?.keepSorted ?? false);
+	protected readonly keepSortedError = signal<string | null>(null);
 
 	protected async setRatings(id: string, ratings: boolean): Promise<void> {
 		this.ratings.set(ratings);
@@ -84,6 +86,17 @@ export class LibrarySettingsPage {
 		} catch (error) {
 			this.ratings.set(this.library()?.ratings ?? !ratings);
 			this.ratingsError.set(apiErrorMessage(error));
+		}
+	}
+
+	protected async setKeepSorted(id: string, keepSorted: boolean): Promise<void> {
+		this.keepSorted.set(keepSorted);
+		this.keepSortedError.set(null);
+		try {
+			await this.service.change(id, { keepSorted });
+		} catch (error) {
+			this.keepSorted.set(this.library()?.keepSorted ?? !keepSorted);
+			this.keepSortedError.set(apiErrorMessage(error));
 		}
 	}
 }

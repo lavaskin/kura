@@ -6,7 +6,7 @@ import { CategoriesService } from '@app/services/categories.service';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideFileWarning, lucideSettings, lucideTags } from '@ng-icons/lucide';
+import { lucideFileWarning, lucideFolderTree, lucideSettings, lucideTags } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { GridEdits } from './grid-edits';
@@ -16,6 +16,7 @@ import { ImageList } from './image-list';
 import { SearchBox } from './search-box';
 import { SelectionPanel } from './selection-panel';
 import { SelectionSummary } from './selection-summary';
+import { injectTidyDialog } from './tidy-dialog';
 
 @Component({
 	selector: 'kura-library-page',
@@ -33,7 +34,7 @@ import { SelectionSummary } from './selection-summary';
 		HlmBadgeImports,
 		HlmButtonImports,
 	],
-	providers: [ImageList, SelectionSummary, GridEdits, provideIcons({ lucideFileWarning, lucideSettings, lucideTags })],
+	providers: [ImageList, SelectionSummary, GridEdits, provideIcons({ lucideFileWarning, lucideFolderTree, lucideSettings, lucideTags })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-0 flex-1 flex-col' },
 	templateUrl: './library.page.html',
@@ -43,6 +44,7 @@ export class LibraryPage {
 
 	protected readonly list = inject(ImageList);
 	protected readonly library = injectOpenLibrary(this.id);
+	protected readonly tidy = injectTidyDialog();
 
 	constructor() {
 		const categories = inject(CategoriesService);

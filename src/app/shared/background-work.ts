@@ -31,3 +31,16 @@ export function importingWork(libraries: readonly Library[]): BackgroundWork | n
 		unit: 'images',
 	};
 }
+
+export function tidyingWork(libraries: readonly Library[]): BackgroundWork | null {
+	const busy = libraries.flatMap((library) => library.tidying ?? []);
+	if (busy.length === 0) return null;
+	const undoing = busy.every((tidying) => tidying.undoing);
+	return {
+		name: undoing ? 'Putting files back' : 'Tidying',
+		status: undoing ? 'Putting files back:' : 'Tidying:',
+		done: busy.reduce((total, tidying) => total + tidying.done, 0),
+		total: busy.reduce((total, tidying) => total + tidying.files, 0),
+		unit: 'files',
+	};
+}

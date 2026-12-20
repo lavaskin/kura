@@ -1,0 +1,55 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { addLibrary, expect, test } from './fixtures';
+
+test("tidying a library shows what it would do, then moves each archived image into its character's folder once confirmed, and an image archived from the inbox in triage is moved into its character's folder by itself", async ({ page, kura }) => {
+	const folder = await kura.folder('anime');
+	await kura.image(folder, 'genshin/hutao/hu-tao.png', 'maroon', '300x200');
+	await kura.image(folder, 'genshin/hutao/_lewd/lewd.png', 'purple', '200x200');
+	await kura.image(folder, 'genshin/raiden/raiden.png', 'navy', '200x300');
+	await kura.image(folder, '_tosort/new.png', 'olive', '100x100');
+	const id = await addLibrary(page, folder, 4);
+	const imported = await page.request.post(`/api/libraries/${id}/import`, {
+		data: {
+			levels: null,
+			nested: null,
+			names: [{ name: '_lewd', same: true, gives: { tags: [], ratings: ['questionable', 'explicit'], inbox: false } }],
+			folders: [{ path: '_tosort', gives: { tags: [], ratings: [], inbox: true } }],
+			implications: true,
+		},
+	});
+	expect(imported.status()).toBe(202);
+	await expect
+		.poll(async () => ((await (await page.request.get(`/api/libraries/${id}`)).json()) as { importedAt: string | null }).importedAt)
+		.not.toBeNull();
+	await page.goto(`/libraries/${id}`);
+
+	await page.getByRole('button', { name: 'Tidy' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Tidy the library' });
+	await expect(dialog).toContainText("its series' folder, with its character's inside it");
+	await expect(dialog).toContainText('1 file moves into 1 folder, removing 1 empty folder.');
+	await expect(dialog.getByRole('list', { name: 'Gaining the most' })).toContainText('genshin/hutao');
+	await expect(dialog.getByRole('list', { name: 'Empty folders removed' })).toHaveText('genshin/hutao/_lewd');
+	await dialog.getByRole('button', { name: 'Tidy', exact: true }).click();
+
+	await expect(dialog).toBeHidden();
+	await expect.poll(() => existsSync(path.join(folder, 'genshin/hutao/lewd.png'))).toBe(true);
+	expect(existsSync(path.join(folder, 'genshin/hutao/_lewd'))).toBe(false);
+
+	await page.getByRole('link', { name: 'Settings' }).click();
+	await expect(page.getByRole('switch', { name: 'Keep sorted' })).toBeChecked();
+	await page.goto(`/libraries/${id}?q=inbox`);
+	await page.getByRole('link', { name: 'Triage' }).click();
+	const triage = page.getByRole('dialog', { name: 'Triage' });
+	await expect(triage.getByRole('img', { name: 'new.png' })).toBeVisible();
+	await page.keyboard.press('t');
+	await page.keyboard.type('character:raiden');
+	await page.keyboard.press('Enter');
+	await expect(triage.getByRole('link', { name: 'raiden', exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Enter');
+
+	await expect(triage.getByRole('heading', { name: 'All done' })).toBeVisible();
+	await expect.poll(() => existsSync(path.join(folder, 'genshin/raiden/new.png')), { timeout: 15_000 }).toBe(true);
+	expect(existsSync(path.join(folder, '_tosort'))).toBe(true);
+});

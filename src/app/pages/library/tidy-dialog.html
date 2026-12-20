@@ -1,0 +1,112 @@
+<hlm-dialog-header>
+	<h2 hlmDialogTitle>Tidy the library</h2>
+	<p hlmDialogDescription>
+		@if (summary.hasValue() && !place()) {
+			This library has no folder levels, so its images have no folders to go in. Import from folders, in its settings, to
+			choose them.
+		} @else {
+			Moves each archived image's files into its place: {{ place() || 'its folder' }}. Anything deeper is moved up into it,
+			and the empty folders left behind are removed. From then on kura keeps the library sorted, moving an image a few
+			seconds after it's archived or its tags change.
+		}
+	</p>
+</hlm-dialog-header>
+@if (progress(); as work) {
+	<kura-background-progress [work]="work" />
+} @else if (summary.hasValue()) {
+	@let current = summary.value();
+	@let plan = current.plan;
+	<div class="flex max-h-96 flex-col gap-4 overflow-y-auto">
+		@if (place()) {
+			@if (plan.files === 0) {
+				<p class="text-sm">Every archived image is in its place.</p>
+			} @else {
+				<p class="text-sm">{{ moving() }}</p>
+				<div class="flex flex-col gap-1">
+					<h3 class="text-sm font-semibold">Gaining the most</h3>
+					<ul class="flex flex-col text-sm" aria-label="Gaining the most">
+						@for (folder of plan.gaining; track folder.path) {
+							<li class="flex justify-between gap-4">
+								<span class="min-w-0 break-all">{{ folder.path }}</span>
+								<span class="shrink-0 text-muted-foreground">+{{ folder.files | count: 'file' }}</span>
+							</li>
+						}
+					</ul>
+				</div>
+				<div class="flex flex-col gap-1">
+					<h3 class="text-sm font-semibold">Losing the most</h3>
+					<ul class="flex flex-col text-sm" aria-label="Losing the most">
+						@for (folder of plan.losing; track folder.path) {
+							<li class="flex justify-between gap-4">
+								<span class="min-w-0 break-all">{{ folder.path || "The library's own folder" }}</span>
+								<span class="shrink-0 text-muted-foreground">−{{ folder.files | count: 'file' }}</span>
+							</li>
+						}
+					</ul>
+				</div>
+				@if (plan.newFolders.length > 0) {
+					<div class="flex flex-col gap-1">
+						<h3 class="text-sm font-semibold">New folders</h3>
+						<ul class="flex flex-col text-sm" aria-label="New folders">
+							@for (folder of plan.newFolders; track folder) {
+								<li class="break-all">{{ folder }}</li>
+							}
+						</ul>
+					</div>
+				}
+				@if (plan.removedFolders.length > 0) {
+					<div class="flex flex-col gap-1">
+						<h3 class="text-sm font-semibold">Empty folders removed</h3>
+						<ul class="flex flex-col text-sm" aria-label="Empty folders removed">
+							@for (folder of plan.removedFolders; track folder) {
+								<li class="break-all">{{ folder }}</li>
+							}
+						</ul>
+					</div>
+				}
+			}
+		}
+		@if (current.unmoved.length > 0) {
+			<div class="flex flex-col gap-1">
+				<h3 class="text-sm font-semibold text-destructive">{{ current.unmoved.length | count: 'file' }} kura couldn't move</h3>
+				<p class="text-sm text-muted-foreground">They're where they were. Tidy tries them all again.</p>
+				<ul class="flex flex-col gap-2 text-sm" aria-label="Files kura couldn't move">
+					@for (file of current.unmoved; track file.fileId) {
+						<li class="flex flex-col">
+							<span class="break-all">{{ file.path }}</span>
+							<span class="break-all text-muted-foreground">Into {{ file.to || "the library's own folder" }}: {{ file.reason }}</span>
+						</li>
+					}
+				</ul>
+			</div>
+		}
+		@if (current.last; as last) {
+			<div class="flex items-center justify-between gap-4">
+				<p class="text-sm text-muted-foreground">
+					Last tidied {{ last.at | date: 'medium' }}, moving {{ last.files | count: 'file' }}.
+				</p>
+				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy() || sending()" (click)="undo(last.files)">
+					Undo the last Tidy
+				</button>
+			</div>
+		}
+	</div>
+} @else if (summary.error()) {
+	<div class="flex items-center gap-2">
+		<p class="min-w-0 text-sm text-destructive">Couldn't load what Tidy would do. {{ failure() }}</p>
+		<button hlmBtn variant="ghost" size="sm" type="button" (click)="summary.reload()">Try again</button>
+	</div>
+} @else {
+	<div class="flex flex-col gap-2">
+		<hlm-skeleton class="h-5 w-full" />
+		<hlm-skeleton class="h-5 w-full" />
+		<hlm-skeleton class="h-5 w-2/3" />
+	</div>
+}
+@if (error()) {
+	<p class="text-sm text-destructive">{{ error() }}</p>
+}
+<hlm-dialog-footer>
+	<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Close</button>
+	<button hlmBtn type="button" [disabled]="busy() || sending() || !summary.hasValue() || !place()" (click)="tidy()">Tidy</button>
+</hlm-dialog-footer>

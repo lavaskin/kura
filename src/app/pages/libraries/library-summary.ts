@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
 import { Library } from '@app/models/library';
-import { importingWork, indexingWork } from '@app/shared/background-work';
+import { importingWork, indexingWork, tidyingWork } from '@app/shared/background-work';
 import { CountPipe } from '@app/shared/count-pipe';
 
 @Component({
@@ -13,12 +13,15 @@ import { CountPipe } from '@app/shared/count-pipe';
 		@let current = library();
 		@if (current.state === 'unavailable') {
 			<span class="text-xs text-destructive">{{ current.error }}</span>
-		} @else if (indexing() || importing()) {
+		} @else if (indexing() || importing() || tidying()) {
 			<div class="flex flex-col items-end gap-1">
 				@if (indexing(); as work) {
 					<kura-background-progress [work]="work" />
 				}
 				@if (importing(); as work) {
+					<kura-background-progress [work]="work" />
+				}
+				@if (tidying(); as work) {
 					<kura-background-progress [work]="work" />
 				}
 			</div>
@@ -32,4 +35,5 @@ export class LibrarySummary {
 
 	protected readonly indexing = computed(() => indexingWork([this.library()]));
 	protected readonly importing = computed(() => importingWork([this.library()]));
+	protected readonly tidying = computed(() => tidyingWork([this.library()]));
 }
