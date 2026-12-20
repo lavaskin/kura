@@ -54,9 +54,7 @@
 			@for (image of row.images; track image.id) {
 				@let selected = list.isSelected(image.id);
 				<a
-					class="relative overflow-hidden rounded-md bg-card outline-none ring-inset focus-visible:ring-3 focus-visible:ring-ring/50"
-					[class.ring-3]="selected"
-					[class.ring-primary]="selected"
+					class="group relative overflow-hidden rounded-md bg-card outline-none"
 					[id]="'image-' + image.id"
 					draggable="false"
 					[routerLink]="['images', image.id]"
@@ -65,6 +63,12 @@
 					(click)="clicked($event, image)"
 				>
 					<img class="size-full object-contain" loading="lazy" decoding="async" draggable="false" [src]="thumbnail(image)" [alt]="image.fileName" />
+					<span
+						class="pointer-events-none absolute inset-0 rounded-md ring-inset group-focus-visible:ring-3 group-focus-visible:ring-ring/50"
+						[class.ring-3]="selected"
+						[class.ring-primary]="selected"
+						aria-hidden="true"
+					></span>
 					@if (selected) {
 						<span class="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
 							<ng-icon name="lucideCheck" class="text-xs" aria-hidden="true" />

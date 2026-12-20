@@ -22,6 +22,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Fixed
 
+- The ring around a selected image in the grid, and around one reached with Tab, shows over its thumbnail, rather than being hidden behind it wherever the picture reaches the tile's edge (#11).
 - An image opened from a tag's page steps through the tag's images, rather than the whole library's (#59).
 - Holding a key down in the viewer archives the image, or shows the panel, once, rather than again with every repeat of the key (#10).
 - Shift+Tab in the viewer stays in it, rather than reaching the page behind it (#10).

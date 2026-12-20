@@ -22,6 +22,10 @@ The viewer is routed into an outlet on the library's page, fixed over everything
 
 The grid is Angular CDK's virtual scroll over rows of tiles, so only the rows on screen and a buffer either side are in the page, whatever the library's size. The columns come from the grid's width and the thumbnail size, and the tiles stretch to fill the row, so every row has the same height, which is what CDK's fixed-size strategy needs. Changing the thumbnail size or the window's width keeps the first image on screen in place. The next page loads when the rows loaded run out within two screens of where you are. `src/app/pages/library/image-grid.ts`
 
+## A tile's rings are drawn over its thumbnail
+
+A selected tile's ring and the focus ring of one reached with Tab are on a layer of their own over the thumbnail (`group-focus-visible:` for the focus ring), not on the tile's link. A ring is a box shadow, and an inset one on the link paints beneath what's inside it, so the thumbnail covered it wherever the picture reached the tile's edge, and a wide or tall image showed as barely selected. `src/app/pages/library/image-grid.html`
+
 ## New images join the grid only at the top
 
 When the events stream says the library has newer images than the grid has seen, the grid asks for the ones added since (`?after=`, in its own order and filters). At the top of the grid they're shown at once: prepended when it's sorted newest first, or by loading the first page again in any other order, since they could belong anywhere in it. Scrolled down, they wait behind a "Show new images" button, since inserting them would move everything you're looking at, which during a library's first index would be every second. `src/app/pages/library/image-list.ts` (`loadNewer`, `showNewer`), `src/app/pages/library/image-grid.ts`
