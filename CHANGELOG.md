@@ -23,6 +23,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Fixed
 
+- Deleting the same images twice at once, as a fast double-click on Delete can, no longer leaves Ctrl+Z unable to bring some of them back (#64).
 - The ring around a selected image in the grid, and around one reached with Tab, shows over its thumbnail, rather than being hidden behind it wherever the picture reaches the tile's edge (#11).
 - Taking a tag off with the keyboard moves the focus to the next tag, rather than losing it (#11).
 - Shift+click in the grid with nothing to extend from adds the image clicked, rather than taking it off when every image was selected (#11).

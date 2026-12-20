@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+
 namespace Kura.Tests.Integration;
 
 public abstract class LibraryFolderTest : IAsyncLifetime
@@ -23,9 +25,13 @@ public abstract class LibraryFolderTest : IAsyncLifetime
 		_config.Dispose();
 	}
 
-	protected KuraApp Start(string? pauseCommand = null, TimeProvider? time = null, string? sessionBus = null)
+	protected KuraApp Start(
+		string? pauseCommand = null,
+		TimeProvider? time = null,
+		string? sessionBus = null,
+		Action<IServiceCollection>? services = null)
 	{
-		var app = new KuraApp(_config.Path, pauseCommand, time, sessionBus);
+		var app = new KuraApp(_config.Path, pauseCommand, time, sessionBus, services);
 		_apps.Add(app);
 		return app;
 	}

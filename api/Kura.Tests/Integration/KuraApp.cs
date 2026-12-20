@@ -25,7 +25,12 @@ public sealed class KuraApp : IAsyncDisposable
 	private readonly KuraFactory _factory = new();
 	private readonly WebApplicationFactory<Program> _app;
 
-	public KuraApp(string? configFolder = null, string? pauseCommand = null, TimeProvider? time = null, string? sessionBus = null)
+	public KuraApp(
+		string? configFolder = null,
+		string? pauseCommand = null,
+		TimeProvider? time = null,
+		string? sessionBus = null,
+		Action<IServiceCollection>? services = null)
 	{
 		_app = _factory.WithWebHostBuilder(builder =>
 		{
@@ -48,11 +53,19 @@ public sealed class KuraApp : IAsyncDisposable
 			{
 				builder.UseSetting(DesktopSession.BusSetting, sessionBus);
 			}
+
+			if (services is not null)
+			{
+				builder.ConfigureTestServices(services);
+			}
 		});
 		Client = _app.CreateClient();
 	}
 
 	public HttpClient Client { get; }
+
+	public T Service<T>()
+		where T : notnull => _app.Services.GetRequiredService<T>();
 
 	public Task<HttpResponseMessage> Add(string path) =>
 		Client.PostAsJsonAsync("/api/libraries", new AddLibraryRequest(path));

@@ -22,6 +22,7 @@ public sealed class Library : IAsyncDisposable
 	private readonly ITimer _checkThere;
 	private readonly SemaphoreSlim _opening = new(1, 1);
 	private readonly SemaphoreSlim _settingRatings = new(1, 1);
+	private readonly SemaphoreSlim _deleting = new(1, 1);
 	private readonly CancellationTokenSource _closing = new();
 	private readonly Lock _statusLock = new();
 	private FolderWatcher? _watcher;
@@ -162,6 +163,19 @@ public sealed class Library : IAsyncDisposable
 		finally
 		{
 			_settingRatings.Release();
+		}
+	}
+
+	public async Task<T> OneDeletionAtATimeAsync<T>(Func<Task<T>> work, CancellationToken cancellation)
+	{
+		await _deleting.WaitAsync(cancellation);
+		try
+		{
+			return await work();
+		}
+		finally
+		{
+			_deleting.Release();
 		}
 	}
 

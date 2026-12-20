@@ -12,13 +12,13 @@ public sealed class NoTrashException(string mountPoint, Exception inner)
 public sealed class FileTakenException(string path)
 	: IOException($"there's a file at {path} already");
 
-public sealed class Trash(IOptions<KuraOptions> options, TimeProvider time)
+public class Trash(IOptions<KuraOptions> options, TimeProvider time)
 {
 	private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 	private const int CurrentFolder = -100;
 	private const uint NoReplace = 1;
 
-	public string Send(string path)
+	public virtual string Send(string path)
 	{
 		if (OperatingSystem.IsWindows())
 		{
