@@ -1,4 +1,4 @@
-import { A11yModule } from '@angular/cdk/a11y';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Location } from '@angular/common';
 import {
 	afterNextRender,
@@ -28,6 +28,7 @@ import { apiErrorMessage } from '@app/shared/api';
 import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { injectImageEdits } from '@app/shared/image-edits';
+import { repeatDropped } from '@app/shared/keys';
 import { onShortcut } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -41,13 +42,13 @@ import {
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { ImageInfo } from './image-info';
-import { viewerAction, ViewerAction } from './viewer-keys';
+import { viewerAction } from './viewer-keys';
 
 const INFO_KEY = 'kura.viewerInfo';
 
 @Component({
 	selector: 'kura-image-page',
-	imports: [A11yModule, NgIcon, LoadError, ImageInfo, ImageStage, TagEditor, HlmButtonImports, HlmSkeletonImports],
+	imports: [NgIcon, LoadError, ImageInfo, ImageStage, TagEditor, HlmButtonImports, HlmSkeletonImports],
 	providers: [
 		provideIcons({
 			lucideArchive,
@@ -59,6 +60,7 @@ const INFO_KEY = 'kura.viewerInfo';
 		}),
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
+	hostDirectives: [CdkTrapFocus],
 	host: {
 		class: 'fixed inset-0 z-40 flex flex-col bg-background outline-none',
 		role: 'dialog',
@@ -107,7 +109,7 @@ export class ImagePage {
 			untracked(() => void this.load(id, imageId, query));
 		});
 		effect(() => localStorage.setItem(INFO_KEY, this.showInfo() ? 'shown' : 'hidden'));
-		onShortcut((event) => this.shortcut(viewerAction(event)));
+		onShortcut((event) => this.shortcut(event));
 	}
 
 	protected reload(): void {
@@ -207,9 +209,12 @@ export class ImagePage {
 		}
 	}
 
-	private shortcut(action: ViewerAction | null): boolean {
+	private shortcut(event: KeyboardEvent): boolean {
+		const action = viewerAction(event);
+		if (!action) return false;
+		if (repeatDropped(event, action)) return true;
 		const details = this.details();
-		switch (action?.kind) {
+		switch (action.kind) {
 			case 'previous':
 				this.step(details?.previous);
 				return true;
@@ -240,8 +245,6 @@ export class ImagePage {
 			case 'delete':
 				void this.delete();
 				return true;
-			default:
-				return false;
 		}
 	}
 }
