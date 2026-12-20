@@ -24,7 +24,7 @@ The grid is Angular CDK's virtual scroll over rows of tiles, so only the rows on
 
 ## A tile's rings are drawn over its thumbnail
 
-A selected tile's ring and the focus ring of one reached with Tab are on a layer of their own over the thumbnail (`group-focus-visible:` for the focus ring), not on the tile's link. A ring is a box shadow, and an inset one on the link paints beneath what's inside it, so the thumbnail covered it wherever the picture reached the tile's edge, and a wide or tall image showed as barely selected. `src/app/pages/library/image-grid.html`
+A selected tile's ring and the focus ring of one reached with Tab are on a layer of their own over the thumbnail (`group-focus-visible:` for the focus ring), not on the tile's link. A ring is a box shadow, and an inset one on the link paints beneath what's inside it, so the thumbnail covered it wherever the picture reached the tile's edge, and a wide or tall image showed as barely selected. A selected tile keeps its check in the corner as well as the ring: the focus ring is the same colour at half its strength, so the two rings differ only in how bright they are, and on a selected tile with the focus (which a click gives a tile as soon as a key is pressed) the focus ring takes the selected one's place, leaving the check as what says it's selected. `src/app/pages/library/image-grid.html`
 
 ## New images join the grid only at the top
 
