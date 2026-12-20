@@ -266,10 +266,25 @@ export class ImageGrid {
 		}
 	}
 
+	protected dragOut(event: DragEvent, image: LibraryImage): void {
+		const transfer = event.dataTransfer;
+		const libraryId = this.list.libraryId();
+		if (!transfer || libraryId === null || !this.list.isSelected(image.id)) {
+			event.preventDefault();
+			return;
+		}
+		const others = this.list.images().filter((shown) => shown.id !== image.id && this.list.isSelected(shown.id));
+		const urls = [image, ...others].map((shown) => new URL(this.service.original(libraryId, shown.sha256, shown.fileName), this.document.baseURI).href);
+		transfer.effectAllowed = 'copy';
+		transfer.setData('text/uri-list', urls.join('\r\n'));
+		transfer.setData('text/plain', urls.join('\n'));
+		if (others.length === 0) transfer.setData('DownloadURL', `application/octet-stream:${image.fileName}:${urls[0]}`);
+	}
+
 	protected pointerdown(event: PointerEvent): void {
 		const element = this.viewport()?.elementRef.nativeElement;
 		this.swallowClick = false;
-		if (!element || event.button !== 0 || this.drag) return;
+		if (!element || event.button !== 0 || this.drag || this.onSelectedTile(event)) return;
 		const rect = element.getBoundingClientRect();
 		if (event.clientX - rect.left >= element.clientWidth) return;
 		this.drag = {
@@ -305,6 +320,11 @@ export class ImageGrid {
 		if (this.drag?.pointerId !== event.pointerId) return;
 		this.swallowClick = this.drag.base !== null;
 		this.endDrag();
+	}
+
+	private onSelectedTile(event: PointerEvent): boolean {
+		const tile = event.target instanceof Element ? event.target.closest<HTMLElement>('a[id^="image-"]') : null;
+		return tile !== null && this.list.isSelected(Number(tile.id.slice('image-'.length)));
 	}
 
 	protected endDrag(): void {

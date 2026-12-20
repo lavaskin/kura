@@ -69,7 +69,7 @@ public sealed class ImagesController(ImageService images, DeletionService deleti
 	public Task<ImageTagsResponse> RemoveTag(string libraryId, int imageId, int tagId, CancellationToken cancellation) =>
 		imageTags.RemoveAsync(libraryId, imageId, tagId, cancellation);
 
-	[HttpGet("originals/{sha256}")]
+	[HttpGet("originals/{sha256}/{fileName?}")]
 	public async Task<IActionResult> Original(string libraryId, string sha256, CancellationToken cancellation)
 	{
 		var original = await images.OriginalAsync(libraryId, sha256, cancellation);

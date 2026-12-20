@@ -56,11 +56,12 @@
 				<a
 					class="group relative overflow-hidden rounded-md bg-card outline-none"
 					[id]="'image-' + image.id"
-					draggable="false"
+					[attr.draggable]="selected ? 'true' : 'false'"
 					[routerLink]="['images', image.id]"
 					queryParamsHandling="preserve"
 					[state]="closeGoesBack"
 					(click)="clicked($event, image)"
+					(dragstart)="dragOut($event, image)"
 				>
 					<img class="size-full object-contain" loading="lazy" decoding="async" draggable="false" [src]="thumbnail(image)" [alt]="image.fileName" />
 					<span

@@ -94,7 +94,8 @@ export class ImagesService {
 		return `${libraryUrl(libraryId)}/thumbnails/${sha256}`;
 	}
 
-	original(libraryId: string, sha256: string): string {
-		return `${libraryUrl(libraryId)}/originals/${sha256}`;
+	original(libraryId: string, sha256: string, fileName?: string): string {
+		const url = `${libraryUrl(libraryId)}/originals/${sha256}`;
+		return fileName === undefined ? url : `${url}/${encodeURIComponent(fileName)}`;
 	}
 }
