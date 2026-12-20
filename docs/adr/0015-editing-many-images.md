@@ -2,6 +2,10 @@
 
 The grid edits many images at once: images selected in it, or every image its search matches, get tags added and taken off, a rating, an archive or a move to the inbox, or a delete, each as one request, from a panel beside it, with `Ctrl+Z` undoing the last. How it's laid out is in [architecture.md](../architecture.md#editing-many-images).
 
+## The panel is always there, so selecting doesn't move the grid
+
+The selection panel is beside the grid whether or not anything is selected, saying how to select images while none are, rather than opening with the first one. The grid's columns come from its width ([0010](0010-browsing-and-deleting.md)), so a panel that opened took its room, the grid fitted fewer columns and every tile moved, and a click aimed at the next image while the panel opened landed on another. The grid is a panel's width narrower all the time for it, as an asset manager's inspector is. `src/app/pages/library/library.page.html`, `src/app/pages/library/selection-panel.html`
+
 ## Images are chosen by their ids or by the search, pinned to the newest image
 
 The endpoints that act on many images take either their ids or a list's filters and search (`matching`), never both, so selecting every image a search matches doesn't need the site to have loaded them: a search can match the whole library, which the grid loads a hundred at a time. Select all counts the images the search matches up to the library's newest image (`through`), and the choice it makes sends the same `through`, so an image indexed after it was counted isn't archived, tagged or deleted with images nobody looked at, and the count asked about is the count changed. The site sends what the grid's address says, as it does for a page of the grid, and the API reads the search as it does for one ([0012](0012-search.md)), so a search it refuses is refused here too. `api/Kura/Libraries/ChosenImages.cs`, `api/Kura/Models/IImageChoice.cs`, `src/app/pages/library/image-list.ts` (`choice`, `everything`)

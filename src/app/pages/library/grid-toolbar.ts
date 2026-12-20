@@ -18,7 +18,6 @@ import {
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
-import { GridEdits } from './grid-edits';
 import { ImageList } from './image-list';
 import { THUMBNAIL_SIZES, ThumbnailSize, ThumbnailSizes } from './thumbnail-size';
 
@@ -51,7 +50,6 @@ const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 })
 export class GridToolbar {
 	protected readonly list = inject(ImageList);
-	protected readonly edits = inject(GridEdits);
 	protected readonly sizes = inject(ThumbnailSizes);
 	private readonly router = inject(Router);
 	private readonly route = inject(ActivatedRoute);

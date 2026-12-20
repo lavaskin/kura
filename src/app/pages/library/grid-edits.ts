@@ -78,7 +78,7 @@ export class GridEdits {
 	private readonly countFor = computed<Counting | null>(
 		() => {
 			const library = this.list.library();
-			if (!library || this.list.selectedCount() === 0 || this.list.everything() !== null || !this.list.more()) return null;
+			if (!library || this.list.everything() !== null || !this.list.more()) return null;
 			return { libraryId: library.id, query: this.list.query(), through: library.newestImageId, images: library.imageCount };
 		},
 		{

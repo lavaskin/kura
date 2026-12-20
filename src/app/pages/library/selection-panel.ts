@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { EmptyState } from '@app/components/empty-state/empty-state';
 import { ImpliedMark } from '@app/components/implied-mark/implied-mark';
 import { KeyList } from '@app/components/key-list/key-list';
 import { LoadError } from '@app/components/load-error/load-error';
@@ -11,7 +12,7 @@ import { CountPipe } from '@app/shared/count-pipe';
 import { KeyHint } from '@app/shared/keys';
 import { tagGroups } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArchive, lucideInbox, lucideListChecks, lucidePlus, lucideTrash2, lucideX } from '@ng-icons/lucide';
+import { lucideArchive, lucideInbox, lucideListChecks, lucidePlus, lucideSquareDashedMousePointer, lucideTrash2, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
@@ -32,6 +33,7 @@ const KEYS: readonly KeyHint[] = [
 		CountPipe,
 		DecimalPipe,
 		NgIcon,
+		EmptyState,
 		ImpliedMark,
 		KeyList,
 		LoadError,
@@ -43,7 +45,7 @@ const KEYS: readonly KeyHint[] = [
 		HlmSkeletonImports,
 		HlmTooltipImports,
 	],
-	providers: [provideIcons({ lucideArchive, lucideInbox, lucideListChecks, lucidePlus, lucideTrash2, lucideX })],
+	providers: [provideIcons({ lucideArchive, lucideInbox, lucideListChecks, lucidePlus, lucideSquareDashedMousePointer, lucideTrash2, lucideX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-0 shrink-0' },
 	templateUrl: './selection-panel.html',

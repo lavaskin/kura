@@ -11,15 +11,17 @@ async function centre(tile: Locator): Promise<{ x: number; y: number }> {
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-test('tagging many images from the grid: a box and a range selected, a tag added to some, completed and removed from all, then everything the search matches archived after asking, and undone', async ({ page, kura }) => {
+test('tagging many images from the grid: a box and a range selected, a tag added to some, completed and removed from all, then everything the search matches archived after asking, and undone (regression: the panel opening on the first image selected moved the grid, so the next click landed on another image)', async ({ page, kura }) => {
 	const folder = await kura.folder('many');
 	await kura.images(folder, 'frame-%03d.png', 130);
 	await addLibrary(page, folder, 130);
 	await page.goto('/libraries/many?show=inbox');
 	const tiles = imageTiles(page);
 	await expect(tiles.first()).toBeVisible();
-	const panel = page.getByRole('complementary');
+	const panel = page.getByRole('complementary', { name: 'Selected images' });
 	const tag = (name: string) => panel.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
+	const nothingSelected = panel.getByRole('heading', { name: 'No images selected' });
+	await expect(nothingSelected).toBeVisible();
 
 	const from = await centre(tiles.nth(0));
 	const to = await centre(tiles.nth(1));
@@ -34,7 +36,14 @@ test('tagging many images from the grid: a box and a range selected, a tag added
 	await page.keyboard.press('Enter');
 	await expect(tag('long_hair')).toContainText('2/2');
 
+	await panel.getByRole('button', { name: 'Clear the selection' }).click();
+	await expect(nothingSelected).toBeVisible();
+	const third = await tiles.nth(3).boundingBox();
 	await tiles.nth(2).click({ modifiers: ['ControlOrMeta'] });
+	await expect(panel.getByRole('heading', { name: '1 image selected' })).toBeVisible();
+	expect(await tiles.nth(3).boundingBox()).toEqual(third);
+	await tiles.nth(0).click({ modifiers: ['ControlOrMeta'] });
+	await tiles.nth(1).click({ modifiers: ['ControlOrMeta'] });
 	await tiles.nth(3).click({ modifiers: ['Shift'] });
 	await expect(panel.getByRole('heading', { name: '4 images selected' })).toBeVisible();
 	await expect(tag('long_hair')).toContainText('2/4');
@@ -48,7 +57,7 @@ test('tagging many images from the grid: a box and a range selected, a tag added
 	await expect(tag('long_hair')).toContainText('4/4');
 
 	await page.keyboard.press('Escape');
-	await expect(panel).toBeHidden();
+	await expect(nothingSelected).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+a');
 	await expect(panel.getByRole('heading', { name: '100 images selected' })).toBeVisible();
 	await panel.getByRole('button', { name: 'Select all 130' }).click();
@@ -60,7 +69,7 @@ test('tagging many images from the grid: a box and a range selected, a tag added
 	await asking.getByRole('button', { name: 'Archive' }).click();
 
 	await expect(page.getByRole('heading', { name: 'No images match' })).toBeVisible();
-	await expect(panel).toBeHidden();
+	await expect(nothingSelected).toBeVisible();
 	await expect.poll(async () => (await (await page.request.get('/api/libraries/many/images?archived=true&limit=500')).json()).images.length).toBe(130);
 
 	await page.keyboard.press('ControlOrMeta+z');

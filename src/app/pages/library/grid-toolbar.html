@@ -51,9 +51,6 @@
 		</hlm-toggle-group>
 	</div>
 </div>
-@if (edits.error() && list.selectedCount() === 0) {
-	<p class="text-sm text-destructive">{{ edits.error() }}</p>
-}
 <ng-template #sortMenu>
 	<hlm-dropdown-menu class="w-52">
 		<hlm-dropdown-menu-group>

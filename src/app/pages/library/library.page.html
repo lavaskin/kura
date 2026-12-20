@@ -31,9 +31,7 @@
 				<kura-image-grid />
 			</div>
 		</div>
-		@if (list.selectedCount() > 0) {
-			<kura-selection-panel />
-		}
+		<kura-selection-panel />
 	</div>
 	<router-outlet (activate)="list.viewerOpen.set(true)" (deactivate)="list.viewerOpen.set(false)" />
 } @else {
