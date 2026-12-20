@@ -211,6 +211,11 @@ export class ImageList {
 		return this.selection.ids();
 	}
 
+	deselectHidden(ids: readonly number[]): void {
+		const shown = new Set(this.images().map((image) => image.id));
+		this.selection.remove(ids.filter((id) => !shown.has(id)));
+	}
+
 	removed(ids: readonly number[]): void {
 		const gone = new Set(ids);
 		this.images.update((images) => images.filter((image) => !gone.has(image.id)));

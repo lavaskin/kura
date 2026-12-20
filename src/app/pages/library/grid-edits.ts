@@ -3,6 +3,7 @@ import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-
 import { ImageChoice, ImagesBefore, ImagesChange, Rating, SelectedImages } from '@app/models/library-image';
 import { SelectedTag } from '@app/models/tag';
 import { ImagesService } from '@app/services/images.service';
+import { LibrariesService } from '@app/services/libraries.service';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage, isNotFound } from '@app/shared/api';
 import { count } from '@app/shared/count-pipe';
@@ -26,6 +27,32 @@ function tagIn(selected: SelectedImages, tagId: number | null): SelectedTag | un
 	return selected.tags.find((tag) => tag.id === tagId);
 }
 
+@Injectable({ providedIn: 'root' })
+export class GridHistory {
+	private libraryId: string | null = null;
+	private readonly edits: GridEdit[] = [];
+
+	constructor() {
+		const libraries = inject(LibrariesService);
+		effect(() => {
+			const opened = libraries.openId();
+			untracked(() => {
+				if (opened === null || opened === this.libraryId) return;
+				this.libraryId = opened;
+				this.edits.length = 0;
+			});
+		});
+	}
+
+	push(edit: GridEdit): void {
+		if (edit.libraryId === this.libraryId) this.edits.push(edit);
+	}
+
+	pop(): GridEdit | undefined {
+		return this.edits.pop();
+	}
+}
+
 @Injectable()
 export class GridEdits {
 	private readonly list = inject(ImageList);
@@ -36,7 +63,7 @@ export class GridEdits {
 	private readonly confirm = injectConfirmBigChange();
 	private readonly deleteImages = injectDeleteImages();
 
-	private readonly history: GridEdit[] = [];
+	private readonly history = inject(GridHistory);
 	private queue: Promise<unknown> = Promise.resolve();
 
 	readonly acting = signal(false);
@@ -49,13 +76,6 @@ export class GridEdits {
 		const ratings = this.summary.selected()?.ratings ?? [];
 		return ratings.length === 1 ? ratings[0].rating : null;
 	});
-
-	constructor() {
-		effect(() => {
-			this.list.libraryId();
-			untracked(() => (this.history.length = 0));
-		});
-	}
 
 	addTag(typed: string): Promise<void> {
 		return this.act(async ({ libraryId, choice, selected }) => {
@@ -170,11 +190,13 @@ export class GridEdits {
 		switch (edit.kind) {
 			case 'tagged':
 				await this.service.untagMany(edit.libraryId, { ids: edit.ids }, edit.tagId);
+				if (here && this.list.query().search !== '') await this.searchedAgain(edit.ids);
 				return;
 			case 'untagged':
 				await this.service.tagMany(edit.libraryId, { ids: edit.ids }, edit.tagId);
+				if (here && this.list.query().search !== '') await this.searchedAgain(edit.ids);
 				return;
-			case 'changed':
+			case 'changed': {
 				for (const before of edit.before) {
 					const change: ImagesChange = {};
 					if (before.archived !== null) change.archived = before.archived;
@@ -183,10 +205,12 @@ export class GridEdits {
 					if (here && before.archived !== null) this.list.archived(before.ids, before.archived);
 					if (here && before.rating !== null) this.list.rated(before.ids, before.rating);
 				}
-				if (here && edit.before.some((before) => before.archived !== null) && this.list.query().show !== 'all') {
-					await this.list.refresh();
-				}
+				const query = this.list.query();
+				const filtered = edit.before.some((before) => before.archived !== null) && query.show !== 'all';
+				const searched = edit.before.some((before) => before.rating !== null) && (query.search !== '' || query.safe);
+				if (here && (filtered || searched)) await this.searchedAgain(changedIds(edit.before));
 				return;
+			}
 			case 'deleted': {
 				const { warning } = await this.service.restore(edit.libraryId, edit.ids);
 				if (here) await this.list.refresh();
@@ -194,6 +218,11 @@ export class GridEdits {
 				return;
 			}
 		}
+	}
+
+	private async searchedAgain(ids: readonly number[]): Promise<void> {
+		await this.list.refresh();
+		if (this.list.everything() === null) this.list.deselectHidden(ids);
 	}
 
 	private async tagged(libraryId: string, choice: ImageChoice, tag: string | number): Promise<void> {
