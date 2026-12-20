@@ -5,9 +5,8 @@
 			This library has no folder levels, so its images have no folders to go in. Import from folders, in its settings, to
 			choose them.
 		} @else {
-			Moves each archived image's files into its place: {{ place() || 'its folder' }}. Anything deeper is moved up into it,
-			and the empty folders left behind are removed. From then on kura keeps the library sorted, moving an image a few
-			seconds after it's archived or its tags change.
+			Moves each archived image's files into {{ place() || 'its folder' }}, flattening deeper folders and removing
+			the empty ones left behind.
 		}
 	</p>
 </hlm-dialog-header>
