@@ -347,6 +347,13 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 				.ExecuteUpdateAsync(set => set.SetProperty(p => p.TagId, into.TagId), cancellation);
 		}
 
+		if (!await db.Buckets.AnyAsync(b => b.TagId == into.TagId, cancellation))
+		{
+			await db.Buckets
+				.Where(b => b.TagId == from.TagId)
+				.ExecuteUpdateAsync(set => set.SetProperty(b => b.TagId, into.TagId), cancellation);
+		}
+
 		db.Tags.Remove(from);
 		await db.SaveChangesAsync(cancellation);
 		await tags.RecomputeImpliedAsync(merging.Graph, affected, cancellation);
