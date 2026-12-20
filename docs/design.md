@@ -64,7 +64,7 @@ No other sizes, and no bracket ones. Weights: 400 for text, 500 for spartan's ti
 - **The top bar** is `h-14`, with `px-4` and a bottom border, on every page. At its left is kura's mark as the link home: the kanji 蔵 (kura, a storehouse) in dark red on a pastel red tile, `public/favicon.svg` (the tab's icon too, and through the manifest the installed app's) at `size-8`, with `alt="kura"`.
 - **A library's grid fills the page below its toolbar and scrolls by itself,** so the page's title and the toolbar stay in view. The window doesn't scroll: `main` does, for pages taller than it.
 - **The viewer, triage and buckets cover the whole window,** top bar included, each with a bar of its own the same height: the way back to the grid at its left, then its title in `text-sm` (the image's file name, or Triage or Buckets beside it), the image's actions at its right, and a panel down the right side. The title is the bar's size rather than `text-title`, since the bar is all the page has above its image: triage's and buckets' is still their page's `h1`, and the viewer's an `h2` over the grid's page.
-- **A library's selection panel** is always down the right side of its page, beside the grid and as wide as the viewer's, with the page's title, search and toolbar beside it rather than over it. While no image is selected it says how to select them, so selecting one never moves the grid.
+- **A library's selection panel** is always down the right side of its page, beside the grid and as wide as the viewer's, with the page's title, search and toolbar beside it rather than over it. While no image is selected it says how to select them, so selecting one never moves the grid. Its heading says how many are selected, none included, with Select all under it in the same place either way, which says All N selected there once they are, and holds its room with a placeholder while it counts, so nothing moves under the pointer.
 - **Spacing is Tailwind's scale** (`gap-2`, `p-4`): no bracket sizes. Between blocks on a page, `gap-6`; inside a panel, `gap-4`; between a label and its field, `gap-2`.
 - **kura is a desktop tool:** it's built for a window 1,280px wide and up, and nothing scrolls sideways at that width. A phone layout comes with using kura from other devices.
 
@@ -109,7 +109,7 @@ Colour only where it means something.
   - `QueueEnd`: the end of a search gone through one image at a time: all done, or the last image with Start from the top. Every screen that goes through a search (triage, buckets) shows it.
   - `QueueScreen`: a screen that goes through a search one image at a time: its bar (the way back, its title, the count done and left, its own buttons and Delete), the `ImageStage` with its `QueueEnd`, and the side panel of the `TagEditor` and `KeyList`, with the screen's `TagKeysBar` along the bottom. Every screen that goes through a search (triage, buckets) is one.
   - `TagEditor`: an image's tags by category, the tag field and its rating, with anything projected into it under the field (triage's recent tags). Every screen that tags one image uses it.
-  - `CategoryTags`: a category's heading and its tags, each a `CategoryTag` (`li[kura-category-tag]`): its `TagLink`, what's projected beside it (its count, and the selection panel's +), and its × or, for a tag that's only implied, its `ImpliedMark`. Every list of an image's or images' tags by category (the `TagEditor`, the selection panel) uses it.
+  - `CategoryTags`: a category's heading and its tags, each a `CategoryTag` (`li[kura-category-tag]`): its `TagLink`, what's projected beside it (its count, and the selection panel's +), and its × or, for a tag that's only implied, its `ImpliedMark`. Every list of an image's or images' tags by category (the `TagEditor`, the selection panel) uses it, inside `TagRemovalFocus`, given the list's tag field, which moves the focus to the next tag's × when one is used.
   - `ImpliedMark`: the icon in a tag's ×'s place for a tag that's only implied, saying what implies it in a tooltip, reached with Tab. Every list of an image's or images' tags uses it, through `CategoryTag`.
   - `RatingPicker`: the Rating heading and its toggle group, one rating pressed or none, pressing the one pressed clearing it. Every place one image or many are rated uses it.
   - `TagKeysBar`: the tags on the number keys along the bottom of a screen, in equal slots, each with its key and a check while the image has its tag, and a bucket's count, with the button that edits them. Every screen with tags on its number keys (triage's presets, buckets) uses it.
@@ -121,6 +121,8 @@ Colour only where it means something.
 ## Focus
 
 Everything you can click or type in shows a focus ring when it's reached by the keyboard: `outline-none focus-visible:ring-3 focus-visible:ring-ring/50`, as spartan's own components do. Never remove one without that.
+
+A control that goes, or is disabled, as it's used never leaves the focus on the page, which would send the next Tab back to its top: the focus moves to the control nearest it (a tag's next ×, the control before it in the selection panel) or back to it once it's enabled again.
 
 ## Empty states and loading
 
