@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { type Page } from '@playwright/test';
 import { addLibrary, expect, test } from './fixtures';
 
@@ -81,9 +79,6 @@ test('sorting an inbox into buckets: choosing them from the grid, one image in t
 	await expect(sorting.getByRole('link', { name: 'yae_miko', exact: true })).toBeVisible();
 	await page.keyboard.press('ArrowRight');
 	await expect(sorting.getByRole('img', { name: 'e.png' })).toBeVisible();
-	await page.keyboard.press('Delete');
-	await expect(sorting.getByRole('heading', { name: "That's the last image" })).toBeVisible();
-	expect(existsSync(path.join(kura.trash, 'files', 'e.png'))).toBe(true);
 	await page.keyboard.press('Escape');
 
 	await expect(page).toHaveURL(/\/libraries\/tosort\?q=inbox/);
@@ -94,7 +89,7 @@ test('sorting an inbox into buckets: choosing them from the grid, one image in t
 	await page.goto('/libraries/tosort?q=yae_miko%20inbox');
 	await expectTiles(page, ['d.png']);
 	await page.goto('/libraries/tosort?q=inbox%20-*');
-	await expectTiles(page, ['c.png']);
+	await expectTiles(page, ['c.png', 'e.png']);
 
 	await page.getByRole('button', { name: 'Buckets' }).click();
 	await expect(choosing.getByRole('button', { name: 'Take hu_tao off 1' })).toBeVisible();

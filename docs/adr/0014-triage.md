@@ -1,6 +1,6 @@
 # 0014: Triage and buckets
 
-Triage goes through a search one image at a time from the keyboard: Enter archives, Delete sends to the trash, the number keys toggle presets, and Ctrl+Z undoes any of it. Buckets go through a search the same way, with the number keys putting each image in one of up to nine tags. How they're laid out is in [architecture.md](../architecture.md#triage).
+Triage goes through a search one image at a time from the keyboard: Enter archives, Delete sends to the trash, the number keys toggle presets, and Ctrl+Z undoes any of it. Buckets go through a search the same way, with the number keys putting each image in one of up to nine tags. How they're laid out is in [architecture.md](../architecture.md#triage) ([buckets](../architecture.md#buckets)).
 
 ## Triage and buckets are pages of their own, not the viewer over the grid
 
