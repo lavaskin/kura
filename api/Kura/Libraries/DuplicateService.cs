@@ -60,24 +60,32 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 
 	public async Task<KeptFilesResponse> KeepAsync(string libraryId, KeepFilesRequest request, CancellationToken cancellation)
 	{
-		var ids = ChosenIds.From(request.Files, CouldntKeep);
+		var keeping = ChosenIds.From(request.Files, CouldntKeep);
+		var others = ChosenIds.From(request.Others, CouldntKeep);
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		return await library.OneMoveAtATimeAsync(() => KeepAsync(library, ids, cancellation), cancellation);
+		return await library.OneMoveAtATimeAsync(() => KeepAsync(library, keeping, others, cancellation), cancellation);
 	}
 
 	public async Task KeepAllAsync(string libraryId, KeepAllFilesRequest request, CancellationToken cancellation)
 	{
-		var ids = ChosenIds.From(request.Ids, CouldntKeepAll);
+		var ids = ChosenIds.From(request.Files, CouldntKeepAll);
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
-		int kept = await db.Images
-			.Where(i => ids.Contains(i.ImageId))
-			.ExecuteUpdateAsync(set => set.SetProperty(i => i.FilesKept, i => i.Files.Count(f => !f.Missing)), cancellation);
-		if (kept == 0)
+		var shown = await db.Files
+			.Where(f => ids.Contains(f.FileId) && f.ImageId != null)
+			.GroupBy(f => f.ImageId!.Value)
+			.ToDictionaryAsync(g => g.Key, g => g.Count(), cancellation);
+		if (shown.Count == 0)
 		{
-			throw RefusedException.NotFound($"{CouldntKeepAll}: none of the images is in this library.");
+			throw RefusedException.NotFound($"{CouldntKeepAll}: none of them is a file of an image in this library.");
 		}
 
+		foreach (var image in await db.Images.Where(i => shown.Keys.Contains(i.ImageId)).ToListAsync(cancellation))
+		{
+			image.FilesKept = shown[image.ImageId];
+		}
+
+		await db.SaveChangesAsync(cancellation);
 		await library.RefreshAsync(db, cancellation);
 	}
 
@@ -107,25 +115,32 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 		return shared;
 	}
 
-	private static string? WhyNotKept(Library library, LibraryFile file)
+	private static SinceRead? ChangeOf(Library library, LibraryFile file)
 	{
 		var info = new FileInfo(library.PathOf(file.Path));
-		return file.Missing || !info.Exists ? "it isn't there any more"
-			: info.Length != file.Size || info.LastWriteTimeUtc != file.DateModified ? "it's changed since kura read it"
+		return file.Missing || !info.Exists ? SinceRead.Gone
+			: info.Length != file.Size || info.LastWriteTimeUtc != file.DateModified ? SinceRead.Changed
 			: null;
 	}
 
-	private static string NotKept(IReadOnlyList<(string Path, string Why)> notKept)
+	private static string WhatChanged(IReadOnlyList<ChangedFile> files)
 	{
-		string whose = notKept.Count == 1 ? "its image's" : "their images'";
-		return $"Couldn't keep {LibraryTrash.Named([.. notKept.Select(n => n.Path)])}: {notKept[0].Why}, so kura left {whose} other files where they are.";
+		bool one = files.Count == 1;
+		string why = files.Select(f => f.Change).Distinct().Count() > 1 ? "they've gone or changed since kura read them"
+			: files[0].Change == SinceRead.Gone ? (one ? "it isn't there any more" : "they aren't there any more")
+			: one ? "it's changed since kura read it"
+			: "they've changed since kura read them";
+		return $"{LibraryTrash.Named([.. files.Select(f => f.Path)])}: {why}";
 	}
 
-	private async Task<KeptFilesResponse> KeepAsync(Library library, List<int> ids, CancellationToken cancellation)
+	private static string NotKept(IReadOnlyList<ChangedFile> notKept) =>
+		$"Couldn't keep {WhatChanged(notKept)}, so kura left {(notKept.Count == 1 ? "its image's" : "their images'")} other files where they are.";
+
+	private async Task<KeptFilesResponse> KeepAsync(Library library, List<int> keeping, List<int> trashing, CancellationToken cancellation)
 	{
 		await using var db = library.OpenDb();
 		var chosen = await db.Files
-			.Where(f => ids.Contains(f.FileId) && f.ImageId != null)
+			.Where(f => keeping.Contains(f.FileId) && f.ImageId != null)
 			.OrderBy(f => f.Path)
 			.ToListAsync(cancellation);
 		if (chosen.Count == 0)
@@ -135,25 +150,34 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 
 		var imageIds = chosen.Select(f => f.ImageId!.Value).Distinct().ToList();
 		var others = (await db.Files
-				.Where(f => f.ImageId != null && imageIds.Contains(f.ImageId.Value) && !f.Missing && !ids.Contains(f.FileId))
+				.Where(f => trashing.Contains(f.FileId) && !keeping.Contains(f.FileId) && f.ImageId != null && imageIds.Contains(f.ImageId.Value) && !f.Missing)
 				.OrderBy(f => f.Path)
 				.ToListAsync(cancellation))
 			.ToLookup(f => f.ImageId!.Value);
-		var notKept = new List<(string Path, string Why)>();
+		var notKept = new List<ChangedFile>();
+		var changed = new List<ChangedFile>();
 		var problems = new List<TrashProblem>();
 		var trashed = new List<int>();
+		var kept = new List<int>();
 		int sending = 0;
 		foreach (var image in chosen.GroupBy(f => f.ImageId!.Value))
 		{
-			var reasons = image.Select(file => (file.Path, Why: WhyNotKept(library, file))).ToList();
-			if (reasons.All(reason => reason.Why is not null))
+			var changes = image.Select(file => (file.Path, Change: ChangeOf(library, file))).ToList();
+			if (changes.All(c => c.Change is not null))
 			{
-				notKept.Add((reasons[0].Path, reasons[0].Why!));
+				notKept.Add(new ChangedFile(changes[0].Path, changes[0].Change!.Value));
 				continue;
 			}
 
+			kept.Add(image.Key);
 			foreach (var other in others[image.Key])
 			{
+				if (ChangeOf(library, other) is SinceRead.Changed)
+				{
+					changed.Add(new ChangedFile(other.Path, SinceRead.Changed));
+					continue;
+				}
+
 				sending++;
 				if (trash.Send(library, other.Path) is { } problem)
 				{
@@ -167,13 +191,24 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 			}
 		}
 
+		foreach (var image in await db.Images.Where(i => kept.Contains(i.ImageId)).ToListAsync(CancellationToken.None))
+		{
+			image.FilesKept = 0;
+		}
+
 		await db.SaveChangesAsync(CancellationToken.None);
 		await library.RefreshAsync(db, CancellationToken.None);
+		library.ImagesChanged(kept);
 
 		var said = new List<string>();
 		if (notKept.Count > 0)
 		{
 			said.Add(NotKept(notKept));
+		}
+
+		if (changed.Count > 0)
+		{
+			said.Add($"Couldn't delete {WhatChanged(changed)}.");
 		}
 
 		if (problems.Count > 0)
@@ -186,6 +221,14 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 			? throw RefusedException.Conflict(warning)
 			: new KeptFilesResponse([.. trashed.Order()], warning);
 	}
+
+	private enum SinceRead
+	{
+		Gone,
+		Changed,
+	}
+
+	private sealed record ChangedFile(string Path, SinceRead Change);
 
 	private sealed record Copy(int FileId, string Path, DateTime Modified);
 }

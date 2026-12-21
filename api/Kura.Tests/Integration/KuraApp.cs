@@ -123,11 +123,11 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<List<DuplicateResponse>> Duplicates(string libraryId) =>
 		(await Client.GetFromJsonAsync<List<DuplicateResponse>>($"/api/libraries/{libraryId}/duplicates", Json))!;
 
-	public Task<HttpResponseMessage> Keep(string libraryId, IReadOnlyList<int>? fileIds) =>
-		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/duplicates/keep", new KeepFilesRequest(fileIds), Json);
+	public Task<HttpResponseMessage> Keep(string libraryId, IReadOnlyList<int>? fileIds, IReadOnlyList<int>? otherIds) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/duplicates/keep", new KeepFilesRequest(fileIds, otherIds), Json);
 
-	public Task<HttpResponseMessage> KeepAll(string libraryId, IReadOnlyList<int>? imageIds) =>
-		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/duplicates/keep-all", new KeepAllFilesRequest(imageIds), Json);
+	public Task<HttpResponseMessage> KeepAll(string libraryId, IReadOnlyList<int>? fileIds) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/duplicates/keep-all", new KeepAllFilesRequest(fileIds), Json);
 
 	public Task<HttpResponseMessage> AddTag(string libraryId, int imageId, string name) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/tags", new AddImageTagRequest(name), Json);

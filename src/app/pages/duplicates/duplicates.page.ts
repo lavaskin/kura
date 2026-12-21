@@ -43,6 +43,10 @@ interface Outcome {
 	resolved: number[];
 }
 
+function othersOf(duplicate: Duplicate, keeping: number): number[] {
+	return duplicate.files.filter((file) => file.id !== keeping).map((file) => file.id);
+}
+
 function resolvedBy(duplicates: Duplicate[], keeping: (duplicate: Duplicate) => number, trashed: number[]): number[] {
 	const gone = new Set(trashed);
 	return duplicates
@@ -148,14 +152,14 @@ export class DuplicatesPage {
 
 	protected keep(duplicate: Duplicate, file: DuplicateFile): Promise<void> {
 		return this.act({ kind: 'keep', index: this.list().indexOf(duplicate), control: this.keepId(file.id) }, async (id) => {
-			const kept = await this.service.keep(id, [file.id]);
+			const kept = await this.service.keep(id, [file.id], othersOf(duplicate, file.id));
 			return { warning: kept.warning, resolved: resolvedBy([duplicate], () => file.id, kept.trashed) };
 		});
 	}
 
 	protected keepAll(duplicate: Duplicate): Promise<void> {
 		return this.act({ kind: 'keepAll', index: this.list().indexOf(duplicate), control: this.keepAllId(duplicate) }, async (id) => {
-			await this.service.keepAll(id, [duplicate.image.id]);
+			await this.service.keepAll(id, duplicate.files.map((file) => file.id));
 			return { warning: null, resolved: [duplicate.image.id] };
 		});
 	}
@@ -164,7 +168,11 @@ export class DuplicatesPage {
 		const listed = this.list();
 		if (listed.length === 0 || !(await this.confirm(this.keepingSuggested(listed.length, this.trashing())))) return;
 		await this.act({ kind: 'keepSuggested', control: KEEP_SUGGESTED_ID }, async (id) => {
-			const kept = await this.service.keep(id, listed.map((duplicate) => duplicate.suggested));
+			const kept = await this.service.keep(
+				id,
+				listed.map((duplicate) => duplicate.suggested),
+				listed.flatMap((duplicate) => othersOf(duplicate, duplicate.suggested)),
+			);
 			return { warning: kept.warning, resolved: resolvedBy(listed, (duplicate) => duplicate.suggested, kept.trashed) };
 		});
 	}
