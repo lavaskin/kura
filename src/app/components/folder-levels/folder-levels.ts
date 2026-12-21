@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { CategoryPicker } from '@app/components/category-picker/category-picker';
 import { CategoriesService } from '@app/services/categories.service';
 import { folderLevelLabel } from '@app/shared/folder-levels';
@@ -21,7 +21,8 @@ export class FolderLevels {
 	readonly levels = input.required<readonly number[]>();
 	readonly disabled = input(false);
 	readonly nested = input.required<boolean>();
-	readonly fallback = input<number | null>();
+	readonly fallback = input.required<number | null>();
+	readonly withFallback = input(false, { transform: booleanAttribute });
 	readonly changed = output<number[]>();
 	readonly nestedChanged = output<boolean>();
 	readonly fallbackChanged = output<number | null>();

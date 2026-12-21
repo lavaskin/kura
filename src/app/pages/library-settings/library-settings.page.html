@@ -18,6 +18,7 @@
 				[levels]="folderLevels().levels"
 				[nested]="folderLevels().nested"
 				[fallback]="folderLevels().fallback"
+				withFallback
 				[disabled]="library.state !== 'ready' || library.tidying !== null"
 				(changed)="changeLevels(library.id, $event)"
 				(nestedChanged)="changeNested(library.id, $event)"
