@@ -119,7 +119,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 			library.Unmoved.OnlyRetries(moves),
 			TidyPlan.FlattensRatings(moves, places.Imported.RatesByName));
 
-		bool InTheWay(string folder) => Tidier.InTheWay(new DirectoryInfo(library.PathOf(folder)));
+		bool InTheWay(string folder) => FolderChain.InTheWay(new DirectoryInfo(library.PathOf(folder)));
 	}
 
 	private async Task<List<TidyRenameResponse>> RenamesAsync(

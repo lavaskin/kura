@@ -206,27 +206,10 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 		}
 
 		bool deletedBefore = known is null && await db.DeletedImages.AnyAsync(d => d.Sha256 == sha256, cancellation);
-		Writing(() => MakeFolder(library, folder), refusal);
+		Writing(() => FolderChain.Make(library, folder), refusal);
 		string path = await MoveInAsync(library, db, additionId, sha256, folder, name, temporary, refusal, cancellation);
 		logger.LogInformation("Added {Path} to the library at {Root}", path, library.Root);
 		return new AddedFileResponse(deletedBefore ? AddedOutcome.DeletedBefore : AddedOutcome.Added, path, null);
-	}
-
-	private static void MakeFolder(Library library, string folder)
-	{
-		foreach (string link in LibraryFolders.Chain(folder).Skip(1))
-		{
-			var info = new DirectoryInfo(library.PathOf(link));
-			if (Tidier.InTheWay(info))
-			{
-				throw new InTheWayException(link);
-			}
-
-			if (!info.Exists)
-			{
-				info.Create();
-			}
-		}
 	}
 
 	private static async Task<string> MoveInAsync(
@@ -242,8 +225,7 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 	{
 		for (int copy = 0; ; copy++)
 		{
-			string named = copy == 0 ? name : $"{Path.GetFileNameWithoutExtension(name)} ({copy}){Path.GetExtension(name)}";
-			string path = folder == LibraryFolders.Root ? named : $"{folder}/{named}";
+			string path = LibraryFolders.PathOf(folder, name, copy);
 			if (await db.Files.AnyAsync(f => f.Path == path, cancellation) || await db.AddedFiles.AnyAsync(f => f.Path == path, cancellation))
 			{
 				continue;

@@ -74,75 +74,57 @@
 	>
 		<p class="text-sm">{{ addedSummary() }}</p>
 		@if (already().length > 0) {
-			<div hlmCollapsible class="flex flex-col gap-1">
-				<button hlmCollapsibleTrigger hlmBtn class="group -ml-2.5 self-start" variant="ghost" size="sm" type="button">
-					<ng-icon name="lucideChevronRight" class="transition-transform group-aria-expanded:rotate-90" aria-hidden="true" />
-					Skipped {{ already().length | count: 'file' }} already in the library
-				</button>
-				<ul hlmCollapsibleContent class="flex flex-col pl-5 text-sm text-muted-foreground" aria-label="Already in the library">
-					@for (result of already(); track $index) {
-						<li class="truncate" [title]="result.name">
-							@if (result.added?.imageId; as imageId) {
-								<a
-									class="rounded-sm outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-									[routerLink]="['/libraries', context.libraryId, 'images', imageId]"
-									[state]="closeGoesBack"
-									(click)="dialog.close()"
-								>
-									{{ result.name }}
-								</a>
-							} @else {
+			<kura-summary-group label="Already in the library">
+				<span summaryTitle>Skipped {{ already().length | count: 'file' }} already in the library</span>
+				@for (result of already(); track $index) {
+					<li class="truncate" [title]="result.name">
+						@if (result.added?.imageId; as imageId) {
+							<a
+								class="rounded-sm outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+								[routerLink]="['/libraries', context.libraryId, 'images', imageId]"
+								[state]="closeGoesBack"
+								(click)="dialog.close()"
+							>
 								{{ result.name }}
-							}
-						</li>
-					}
-				</ul>
-			</div>
+							</a>
+						} @else {
+							{{ result.name }}
+						}
+					</li>
+				}
+			</kura-summary-group>
 		}
 		@if (addedBefore().length > 0) {
-			<div hlmCollapsible class="flex flex-col gap-1">
-				<button hlmCollapsibleTrigger hlmBtn class="group -ml-2.5 self-start" variant="ghost" size="sm" type="button">
-					<ng-icon name="lucideChevronRight" class="transition-transform group-aria-expanded:rotate-90" aria-hidden="true" />
-					Skipped {{ addedBefore().length | count: 'file' }} added already, not read yet
-				</button>
-				<ul hlmCollapsibleContent class="flex flex-col pl-5 text-sm text-muted-foreground" aria-label="Added already">
-					@for (result of addedBefore(); track $index) {
-						<li class="truncate" [title]="result.name">{{ result.name }}</li>
-					}
-				</ul>
-			</div>
+			<kura-summary-group label="Added already">
+				<span summaryTitle>Skipped {{ addedBefore().length | count: 'file' }} added already, not read yet</span>
+				@for (result of addedBefore(); track $index) {
+					<li class="truncate" [title]="result.name">{{ result.name }}</li>
+				}
+			</kura-summary-group>
 		}
 		@if (deletedBefore().length > 0) {
-			<div hlmCollapsible class="flex flex-col gap-1">
-				<button hlmCollapsibleTrigger hlmBtn class="group -ml-2.5 self-start" variant="ghost" size="sm" type="button">
-					<ng-icon name="lucideChevronRight" class="transition-transform group-aria-expanded:rotate-90" aria-hidden="true" />
+			<kura-summary-group label="Deleted before">
+				<span summaryTitle class="contents">
 					{{ deletedBefore().length | count: 'file' }} deleted before
 					<span hlmBadge variant="secondary" aria-hidden="true"><ng-icon name="lucideHistory" /></span>
-				</button>
-				<ul hlmCollapsibleContent class="flex flex-col pl-5 text-sm text-muted-foreground" aria-label="Deleted before">
-					@for (result of deletedBefore(); track $index) {
-						<li class="truncate" [title]="result.name">{{ result.name }}</li>
-					}
-				</ul>
-			</div>
+				</span>
+				@for (result of deletedBefore(); track $index) {
+					<li class="truncate" [title]="result.name">{{ result.name }}</li>
+				}
+			</kura-summary-group>
 		}
 		@if (failed().length > 0) {
-			<div hlmCollapsible class="flex flex-col gap-1">
-				<button hlmCollapsibleTrigger hlmBtn class="group -ml-2.5 self-start" variant="ghost" size="sm" type="button">
-					<ng-icon name="lucideChevronRight" class="transition-transform group-aria-expanded:rotate-90" aria-hidden="true" />
-					<span class="text-destructive">Couldn't add {{ failed().length | count: 'file' }}</span>
-				</button>
-				<ul hlmCollapsibleContent class="flex flex-col gap-2 pl-5 text-sm text-muted-foreground" aria-label="Files kura couldn't add">
-					@for (result of failed(); track $index) {
-						<li class="flex flex-col">
-							@if (!result.error?.includes(result.name)) {
-								<span class="truncate text-foreground" [title]="result.name">{{ result.name }}</span>
-							}
-							<span class="wrap-break-word">{{ result.error }}</span>
-						</li>
-					}
-				</ul>
-			</div>
+			<kura-summary-group label="Files kura couldn't add" spaced>
+				<span summaryTitle class="text-destructive">Couldn't add {{ failed().length | count: 'file' }}</span>
+				@for (result of failed(); track $index) {
+					<li class="flex flex-col">
+						@if (!result.error?.includes(result.name)) {
+							<span class="truncate text-foreground" [title]="result.name">{{ result.name }}</span>
+						}
+						<span class="wrap-break-word">{{ result.error }}</span>
+					</li>
+				}
+			</kura-summary-group>
 		}
 	</div>
 	@if (reading()) {
