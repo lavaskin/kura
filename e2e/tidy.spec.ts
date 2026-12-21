@@ -30,7 +30,7 @@ test("tidying a library from its settings shows what it would do, keeping a fold
 	const keepSorted = page.getByRole('switch', { name: 'Keep sorted' });
 	await expect(keepSorted).toBeDisabled();
 
-	await page.getByRole('region', { name: 'Sorting into folders' }).getByRole('button', { name: 'Tidy' }).click();
+	await page.getByRole('region', { name: 'Folders', exact: true }).getByRole('button', { name: 'Tidy' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Tidy the library' });
 	await expect(dialog).toContainText("its series' folder, with its character's inside it");
 	await expect(dialog).toContainText('2 files move into 2 folders, making 1 new folder and removing 2 empty folders.');
@@ -66,7 +66,7 @@ test("tidying a library from its settings shows what it would do, keeping a fold
 	expect(existsSync(path.join(folder, '_tosort'))).toBe(true);
 
 	await page.goto(`/libraries/${id}/settings`);
-	await page.getByRole('region', { name: 'Sorting into folders' }).getByRole('button', { name: 'Tidy' }).click();
+	await page.getByRole('region', { name: 'Folders', exact: true }).getByRole('button', { name: 'Tidy' }).click();
 	await dialog.getByRole('button', { name: 'Undo the last Tidy' }).click();
 	const undoing = page.getByRole('alertdialog');
 	await expect(undoing).toContainText('1 file');
@@ -133,7 +133,7 @@ test("changing a library's folder levels in its settings while it's kept sorted 
 	await expect(fallback).toContainText('Artist');
 	await expect(confirming).toBeHidden();
 
-	await page.getByRole('region', { name: 'Sorting into folders' }).getByRole('button', { name: 'Tidy' }).click();
+	await page.getByRole('region', { name: 'Folders', exact: true }).getByRole('button', { name: 'Tidy' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Tidy the library' });
 	await expect(dialog).toContainText("its series' folder, or its artist's when it has no other");
 	await expect(dialog.getByRole('list', { name: 'Gaining the most' })).toContainText('genshin');

@@ -52,13 +52,17 @@
 		} @else if (!levelCategories()?.failed()) {
 			<hlm-skeleton class="h-44 w-full" />
 		}
-		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="import-heading">
-			<div class="flex items-start justify-between gap-6">
+		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="folders-heading">
+			<div class="flex flex-col gap-1">
+				<h2 id="folders-heading" class="text-sm font-semibold">Folders</h2>
+				<p class="text-sm text-muted-foreground">Tag this library's images from their folders, then sort them into folders by their tags.</p>
+			</div>
+			<div class="flex items-start justify-between gap-6 border-t pt-4">
 				<div class="flex flex-col gap-1">
-					<h2 id="import-heading" class="text-sm font-semibold">Import from folders</h2>
+					<h3 id="import-heading" class="text-sm font-medium">Import from folders</h3>
 					<p class="text-sm text-muted-foreground">
-						Tag this library's images from the folders they're in, after reviewing what each folder gives. It only adds
-						tags, so it can be run again after adding folders.
+						Shows what each folder would give, then tags its images. It only adds tags, so it can be run again after adding
+						folders.
 					</p>
 				</div>
 				<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', library.id, 'import']">
@@ -66,11 +70,9 @@
 					Import from folders
 				</a>
 			</div>
-		</section>
-		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="sorting-heading">
-			<div class="flex items-start justify-between gap-6">
+			<div class="flex items-start justify-between gap-6 border-t pt-4">
 				<div class="flex flex-col gap-1">
-					<h2 id="sorting-heading" class="text-sm font-semibold">Sorting into folders</h2>
+					<h3 id="tidy-heading" class="text-sm font-medium">Tidy</h3>
 					<p class="text-sm text-muted-foreground">
 						@if (!library.importedAt) {
 							Shows what it would move, then moves each archived image into its place. Import from folders first, so kura
@@ -102,7 +104,7 @@
 			}
 			<div class="flex items-start justify-between gap-6 border-t pt-4">
 				<div class="flex flex-col gap-1">
-					<h3 id="keep-sorted-heading" class="text-sm font-semibold">Keep sorted</h3>
+					<h3 id="keep-sorted-heading" class="text-sm font-medium">Keep sorted</h3>
 					<p id="keep-sorted-description" class="text-sm text-muted-foreground">
 						Moves an image a few seconds after it's archived or its tags change. Each Tidy turns it on, and each import
 						from folders or change to the folder levels turns it off.
