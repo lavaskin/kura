@@ -6,11 +6,11 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Added
 
-- Tidy, in a library's settings once its folders have been imported: one summary of what it would do, then every archived image's files move into its place, its series' folder with its character's inside it, each named after its tag or one of its aliases, a character with no series in a folder of its own, and `unsorted` for the rest, with folders like `_lewd` and sets flattened into it and the empty folders left behind removed, in the background with its progress in the top bar (#12).
-- Keep sorted moves an archived image into its place a few seconds after it's archived or its series or character changes. Each Tidy turns it on and each import from folders turns it off, so nothing an import changes moves before a Tidy's summary, and it has a switch beside Tidy to turn it off (#12).
-- Tidy's summary lists the folders it would rename after their tags, each with Keep this name, which makes the folder's name an alias of its tag so the folder keeps it. Once a library is kept sorted, renaming a series or character, or changing its aliases, moves its folder to match (#12).
-- Undo the last Tidy puts the files it moved back where they were, and the folders it removed back too. A Tidy that only retries the files kura couldn't move adds them to it (#12).
-- Files kura couldn't move into their places are listed in Tidy's dialog with why, which the library's page links to while there are any (#12).
+- Tidy, in a library's settings, shows what it would do and then moves every archived image's files into its series' and character's folder, or `unsorted` (#12).
+- Keep sorted, on from each Tidy until an import from folders, moves an archived image into its place a few seconds after it's archived or its series or character changes (#12).
+- Tidy's summary lists the folders it would rename after their tags, with Keep this name to make the folder's name an alias of its tag instead (#12).
+- Undo the last Tidy puts the files it moved, and the folders it removed, back where they were (#12).
+- The files kura couldn't move are listed with why in Tidy's dialog, which the library's page opens while there are any (#12).
 
 ### Changed
 
