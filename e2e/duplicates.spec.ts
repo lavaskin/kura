@@ -63,8 +63,8 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 
 	await expect(cards).toHaveCount(2);
 	expect(existsSync(miku) && existsSync(mikuCopy)).toBe(true);
-	await main.getByRole('link', { name: 'pictures', exact: true }).click();
-	await page.getByRole('link', { name: 'Settings' }).click();
+	await main.getByRole('link', { name: 'Settings', exact: true }).click();
+	await expect(page).toHaveURL('/libraries/pictures/settings');
 	await expect(settings).toContainText('2 images in this library are saved more than once');
 	await duplicates.click();
 
@@ -74,13 +74,13 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 	await dialog.getByRole('button', { name: 'Delete 2 files' }).click();
 
 	await expect(main.getByRole('heading', { name: 'No duplicates' })).toBeVisible();
-	await expect(main.getByRole('link', { name: 'pictures', exact: true })).toBeFocused();
+	await expect(main.getByRole('link', { name: 'Settings', exact: true })).toBeFocused();
 	expect([existsSync(raiden), existsSync(raidenCopy), existsSync(aru), existsSync(aruCopy)]).toEqual([true, false, true, false]);
 	expect(existsSync(path.join(kura.trash, 'files', 'raiden.png'))).toBe(true);
 	expect(existsSync(path.join(kura.trash, 'files', 'aru.png'))).toBe(true);
-	await main.getByRole('link', { name: 'pictures', exact: true }).click();
-	await expect(main.getByRole('link', { name: /^miku/ })).toBeVisible();
-	await page.getByRole('link', { name: 'Settings' }).click();
+	await main.getByRole('link', { name: 'Settings', exact: true }).click();
 	await expect(settings).toContainText('Every image in this library has one file, or keeps all of its files.');
 	await expect(duplicates).toHaveCount(0);
+	await main.getByRole('link', { name: 'pictures', exact: true }).click();
+	await expect(main.getByRole('link', { name: /^miku/ })).toBeVisible();
 });
