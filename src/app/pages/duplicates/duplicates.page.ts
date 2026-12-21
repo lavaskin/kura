@@ -1,4 +1,4 @@
-import { DatePipe, DOCUMENT, formatNumber } from '@angular/common';
+import { DatePipe, DOCUMENT } from '@angular/common';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
@@ -26,9 +26,8 @@ import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
-import { SafeMode } from '@app/shared/safe-mode';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideCopyCheck, lucideEyeOff, lucideFiles, lucideFolderOpen, lucideListChecks } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideCopyCheck, lucideFiles, lucideFolderOpen, lucideListChecks } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
@@ -71,7 +70,7 @@ function resolvedBy(duplicates: Duplicate[], keeping: (duplicate: Duplicate) => 
 		HlmSkeletonImports,
 		HlmTooltipImports,
 	],
-	providers: [provideIcons({ lucideArrowLeft, lucideCopyCheck, lucideEyeOff, lucideFiles, lucideFolderOpen, lucideListChecks })],
+	providers: [provideIcons({ lucideArrowLeft, lucideCopyCheck, lucideFiles, lucideFolderOpen, lucideListChecks })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './duplicates.page.html',
@@ -85,11 +84,9 @@ export class DuplicatesPage {
 	private readonly document = inject(DOCUMENT);
 	private readonly injector = inject(Injector);
 	private readonly locale = inject(LOCALE_ID);
-	private readonly safeMode = inject(SafeMode);
 
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
-	private readonly safe = computed(() => this.safeMode.appliesTo(this.library()));
 	private readonly listChanges = computed(() => {
 		const library = this.library();
 		if (!library) return null;
@@ -102,18 +99,16 @@ export class DuplicatesPage {
 	protected readonly duplicates = resource({
 		params: () => {
 			const id = this.libraryId();
-			return id === undefined ? undefined : { id, safe: this.safe() };
+			return id === undefined ? undefined : { id };
 		},
-		loader: ({ params }) => this.service.list(params.id, params.safe),
+		loader: ({ params }) => this.service.list(params.id),
 	});
 	protected readonly placeholders = [1, 2, 3];
 	protected readonly backId = BACK_ID;
 	protected readonly keepSuggestedId = KEEP_SUGGESTED_ID;
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 	protected readonly viewerQuery = { q: 'duplicates' };
-	protected readonly list = computed(() => (this.duplicates.hasValue() ? this.duplicates.value().duplicates : []));
-	protected readonly hidden = computed(() => (this.duplicates.hasValue() ? this.duplicates.value().hidden : 0));
-	protected readonly leftOut = computed(() => (this.hidden() === 0 ? '' : `, leaving out ${formatNumber(this.hidden(), this.locale)} that safe mode hides`));
+	private readonly list = computed(() => (this.duplicates.hasValue() ? this.duplicates.value() : []));
 	protected readonly files = computed(() => this.list().reduce((files, duplicate) => files + duplicate.files.length, 0));
 	private readonly trashing = computed(() => this.files() - this.list().length);
 	protected readonly acting = signal(false);
@@ -217,7 +212,7 @@ export class DuplicatesPage {
 			this.actionError.set(outcome.warning);
 			const gone = new Set(outcome.resolved);
 			resolved = gone.size > 0;
-			this.duplicates.update((listed) => listed && { ...listed, duplicates: listed.duplicates.filter((duplicate) => !gone.has(duplicate.image.id)) });
+			this.duplicates.update((listed) => listed?.filter((duplicate) => !gone.has(duplicate.image.id)));
 		} catch (error) {
 			this.actionError.set(apiErrorMessage(error));
 		} finally {

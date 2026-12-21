@@ -12,11 +12,6 @@ export interface Duplicate {
 	suggested: number;
 }
 
-export interface DuplicateList {
-	duplicates: Duplicate[];
-	hidden: number;
-}
-
 export interface KeptFiles {
 	trashed: number[];
 	warning: string | null;

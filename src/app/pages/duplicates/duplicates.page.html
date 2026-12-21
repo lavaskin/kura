@@ -8,20 +8,13 @@
 			<h1 class="text-title font-semibold">Duplicates</h1>
 		</div>
 		@if (duplicates.hasValue()) {
-			@if (list().length === 0 && hidden() > 0) {
-				<kura-empty-state
-					icon="lucideEyeOff"
-					title="No duplicates shown"
-					[level]="2"
-					description="Safe mode hides questionable and explicit images, and every duplicate in this library is one. Turn it off in the top bar to see them."
-				/>
-			} @else if (list().length === 0) {
+			@if (duplicates.value().length === 0) {
 				<kura-empty-state icon="lucideCopyCheck" title="No duplicates" description="Every image in this library has one file, or keeps all of its files." [level]="2" />
 			} @else {
 				<div class="flex flex-col gap-4">
 					<div class="flex items-center justify-between gap-4">
 						<p class="text-sm text-muted-foreground">
-							{{ list().length | count: 'image' }} with {{ files() | count: 'file' }}{{ leftOut() }}
+							{{ duplicates.value().length | count: 'image' }} with {{ files() | count: 'file' }}
 						</p>
 						<button hlmBtn [id]="keepSuggestedId" variant="destructive" type="button" [disabled]="acting()" (click)="keepSuggested()">
 							<ng-icon name="lucideListChecks" aria-hidden="true" />
@@ -32,7 +25,7 @@
 						<p class="text-sm text-destructive">{{ actionError() }}</p>
 					}
 					<ul class="flex flex-col gap-4">
-						@for (duplicate of list(); track duplicate.image.id) {
+						@for (duplicate of duplicates.value(); track duplicate.image.id) {
 							<li class="flex gap-4 rounded-lg border bg-card p-4">
 								<a
 									class="size-32 shrink-0 overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
