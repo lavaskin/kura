@@ -116,8 +116,7 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		}
 	}
 
-	public async Task<TagGraph> GraphAsync(CancellationToken cancellation) =>
-		new(await db.TagImplications.Select(i => new Implication(i.TagId, i.ImpliedTagId)).ToListAsync(cancellation));
+	public Task<TagGraph> GraphAsync(CancellationToken cancellation) => TagGraph.OfLibraryAsync(db, cancellation);
 
 	public async Task<List<int>> AddImplicationsAsync(TagGraph graph, IReadOnlyCollection<Implication> implications, CancellationToken cancellation)
 	{

@@ -1,3 +1,6 @@
+using Kura.Data;
+using Microsoft.EntityFrameworkCore;
+
 namespace Kura.Tags;
 
 public sealed record Implication(int Tag, int Implies);
@@ -16,6 +19,9 @@ public sealed class TagGraph
 			Add(implication);
 		}
 	}
+
+	public static async Task<TagGraph> OfLibraryAsync(LibraryDb db, CancellationToken cancellation) =>
+		new(await db.TagImplications.Select(i => new Implication(i.TagId, i.ImpliedTagId)).ToListAsync(cancellation));
 
 	public IEnumerable<Implication> Implications =>
 		_parents.SelectMany(tag => tag.Value.Select(parent => new Implication(tag.Key, parent)));
@@ -49,6 +55,13 @@ public sealed class TagGraph
 	}
 
 	public HashSet<int> ImpliedBy(IEnumerable<int> tags) => Reachable(_parents, tags);
+
+	public HashSet<int> MostSpecific(IEnumerable<int> tags)
+	{
+		var specific = tags.ToHashSet();
+		specific.ExceptWith(ImpliedBy(specific));
+		return specific;
+	}
 
 	public ILookup<int, int> Implying(IEnumerable<int> given) =>
 		given
