@@ -36,7 +36,7 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 	await page.getByRole('link', { name: 'Settings' }).click();
 	const main = page.getByRole('main');
 	const settings = main.getByRole('region', { name: 'Files' });
-	const duplicates = settings.getByRole('link', { name: 'Show the duplicates' });
+	const duplicates = settings.getByRole('link', { name: 'Open Duplicates' });
 	const cards = main.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Keep all' }) });
 	const card = (name: string) => cards.filter({ hasText: name });
 	const file = (name: string, folderName: string) => card(name).getByRole('listitem').filter({ hasText: folderName });

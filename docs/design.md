@@ -173,6 +173,7 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | trash | the desktop's trash, where deleting sends files | bin, recycle bin |
 
 - **Delete** means sending an image's files, a duplicate's other files, or an unreadable file, to the trash: kura never deletes a file outright, and its words never suggest it might. An image whose contents come back after being deleted is "Deleted before".
+- **Open** is the button on a settings row that goes to that row's page (Import from folders, Unreadable files, Duplicates): the row's heading already says what it is, so the button doesn't repeat it. Its accessible name is both, the button then the heading (`aria-labelledby`, "Open Duplicates"), so a list of the page's links tells them apart. A row whose button does the thing itself is named for it (Tidy).
 - **Errors** say what couldn't happen: "Couldn't …". The API's error bodies are written for the person using kura and shown as they are.
 - **"…" not three dots.**
 - **The app's name is "kura",** in lowercase, everywhere.

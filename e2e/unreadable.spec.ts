@@ -41,7 +41,7 @@ test('unreadable files are listed with why, ignored until shown again, and delet
 	await main.getByRole('link', { name: 'Settings' }).click();
 	const files = main.getByRole('region', { name: 'Files' });
 	await expect(files).toContainText("kura couldn't read 2 files in this library, and 1 of them is ignored.");
-	await files.getByRole('link', { name: 'Show the files' }).click();
+	await files.getByRole('link', { name: 'Open Unreadable files' }).click();
 	await main.getByRole('checkbox', { name: 'Select cut-off.png' }).click();
 	await main.getByRole('button', { name: 'Stop ignoring' }).click();
 	await expect(rows.nth(0)).toContainText('cut-off.png');
