@@ -1,9 +1,8 @@
 <div class="flex flex-col gap-1">
 	<h2 id="folder-levels-heading" class="text-sm font-semibold">Folder levels</h2>
 	<p class="text-sm text-muted-foreground">
-		The categories this library's folders name, top level first: a series and then a character in it, or a make and then
-		a model. They give each archived image its place when tidying. When importing from folders, a folder at a level
-		suggests a tag in its category, and any other folder one in the default category.
+		The categories this library's folders name, top level first, like a series then a character. Tidy and importing
+		from folders both go by them.
 	</p>
 </div>
 @if (levels().length > 0) {
@@ -33,7 +32,7 @@
 		}
 	</ol>
 } @else {
-	<p class="text-sm text-muted-foreground">None: images have no places, and every folder suggests a tag in the default category.</p>
+	<p class="text-sm text-muted-foreground">None, so images have no places.</p>
 }
 @if (unused()) {
 	<button hlmBtn class="self-start" variant="outline" size="sm" type="button" [disabled]="disabled()" (click)="add()">
@@ -46,8 +45,7 @@
 		<div class="flex flex-col gap-1">
 			<span hlmLabel id="folder-levels-nested">Each level belongs to the one above it</span>
 			<p id="folder-levels-nested-hint" class="text-sm text-muted-foreground">
-				Like a character in its series, so the same name in two of them is two tags. Off for levels that stand on their
-				own, like a place in a year.
+				Like a character in its series. Off for levels that stand alone, like a place and a year.
 			</p>
 		</div>
 		<hlm-switch
@@ -64,8 +62,7 @@
 		<div class="flex flex-col gap-1">
 			<span hlmLabel id="folder-levels-fallback">Fallback category</span>
 			<p class="text-sm text-muted-foreground">
-				Where an archived image with no other place goes, rather than unsorted: the top-level folder of its one tag in
-				this category, like its artist's. One with no tag in it, or several, still goes to unsorted.
+				An image with no other place goes into its folder in this category, like its artist's, rather than unsorted.
 			</p>
 		</div>
 		<kura-category-picker

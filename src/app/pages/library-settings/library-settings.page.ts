@@ -142,7 +142,7 @@ export class LibrarySettingsPage {
 			const confirmed = await this.confirm({
 				title: 'Change the folder levels?',
 				description:
-					"Every image's place changes with them, so Keep sorted turns off until the library is tidied again, and Tidy's summary shows what the new levels would move. Nothing moves until then.",
+					"Keep sorted turns off until the next Tidy, whose summary shows what the new levels would move.",
 				confirm: 'Change the levels',
 			});
 			if (!confirmed) {
