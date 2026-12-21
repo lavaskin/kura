@@ -6,11 +6,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Added
 
-- Tidy, in a library's settings, shows what it would do and then moves every archived image's files into its series' and character's folder, or `unsorted` (#12).
+- Tidy, in a library's settings, moves every archived image's files into its series' and character's folder, or `unsorted`, after a summary of what it would do, including the folders it would rename after their tags, each with Keep this name to keep it. Undo the last Tidy puts it all back (#12).
 - Keep sorted, on from each Tidy until an import from folders, moves an archived image into its place a few seconds after it's archived or its series or character changes (#12).
-- Tidy's summary lists the folders it would rename after their tags, with Keep this name to make the folder's name an alias of its tag instead (#12).
-- Undo the last Tidy puts the files it moved, and the folders it removed, back where they were (#12).
-- The files kura couldn't move are listed with why in Tidy's dialog, which the library's page opens while there are any (#12).
 
 ### Changed
 
