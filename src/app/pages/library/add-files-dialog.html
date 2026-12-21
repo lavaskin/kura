@@ -97,6 +97,19 @@
 				</ul>
 			</div>
 		}
+		@if (addedBefore().length > 0) {
+			<div class="flex flex-col gap-1">
+				<h3 class="text-sm font-semibold">{{ addedBefore().length | count: 'file' }} added already</h3>
+				<p class="text-sm text-muted-foreground">
+					kura hasn't read them yet, so they aren't in the grid. They weren't added again.
+				</p>
+				<ul class="flex flex-col text-sm" aria-label="Added already">
+					@for (result of addedBefore(); track $index) {
+						<li class="wrap-break-word">{{ result.name }}</li>
+					}
+				</ul>
+			</div>
+		}
 		@if (deletedBefore().length > 0) {
 			<div class="flex flex-col gap-1">
 				<h3 class="flex items-center gap-2 text-sm font-semibold">
@@ -125,8 +138,14 @@
 			</div>
 		}
 	</div>
-	@if (triageable() && reading()) {
-		<p class="text-sm text-muted-foreground">kura is still reading them, so they can be triaged once it's done.</p>
+	@if (reading()) {
+		<p class="text-sm text-muted-foreground">
+			@if (paused()) {
+				Indexing is paused, so they show in the grid once it carries on.
+			} @else {
+				kura is still reading them, and they show in the grid once it has.
+			}
+		</p>
 	}
 	<hlm-dialog-footer>
 		<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Close</button>

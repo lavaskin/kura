@@ -1,9 +1,10 @@
 export interface Addition {
 	id: number;
 	folder: string;
+	waiting: number;
 }
 
-export type AddedOutcome = 'added' | 'already' | 'deletedBefore';
+export type AddedOutcome = 'added' | 'already' | 'waiting' | 'deletedBefore';
 
 export interface AddedFile {
 	outcome: AddedOutcome;

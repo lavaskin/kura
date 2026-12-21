@@ -58,16 +58,19 @@ public sealed class AddedFileChoicesTests : LibraryFolderTest
 		var added = await AddAsync(kura, library.Id, batch.Id, "miku.png", miku);
 		var again = await AddAsync(kura, library.Id, batch.Id, "miku again.png", miku);
 		var paused = await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Indexing?.Paused == true, "indexing to pause");
+		var waiting = await BatchAsync(kura, library.Id, batch.Id);
 		await StopAsync(kura);
 		File.Delete(game);
 		kura = Start();
 
 		Assert.Equal(new AddedFileResponse(AddedOutcome.Added, "miku.png", null), added);
-		Assert.Equal(new AddedFileResponse(AddedOutcome.Already, "miku.png", null), again);
+		Assert.Equal(new AddedFileResponse(AddedOutcome.Waiting, "miku.png", null), again);
 		Assert.Equal(1, paused.ImageCount);
+		Assert.Equal(new AdditionResponse(batch.Id, "", 1), waiting);
 		var image = (await kura.ImagesWhen(library.Id, images => images.Count == 2, "the added file indexed")).Single(i => i.FileName == "miku.png");
 		Assert.True(image.Archived);
 		Assert.Equal([("hatsune_miku", TagSource.Hand)], await GivenAsync(kura, library.Id, image.Id));
+		Assert.Equal(0, (await BatchAsync(kura, library.Id, batch.Id)).Waiting);
 	}
 
 	private static async Task<List<(string Name, TagSource? Source)>> GivenAsync(KuraApp kura, string libraryId, int imageId) =>

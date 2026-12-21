@@ -12,6 +12,10 @@ export class AdditionsService {
 		return firstValueFrom(this.http.post<Addition>(`${libraryUrl(libraryId)}/additions`, { tags, archive }));
 	}
 
+	get(libraryId: string, additionId: number): Promise<Addition> {
+		return firstValueFrom(this.http.get<Addition>(`${libraryUrl(libraryId)}/additions/${additionId}`));
+	}
+
 	add(libraryId: string, additionId: number, file: File): Observable<AddedFile> {
 		const params = new HttpParams().set('name', file.name).set('modified', file.lastModified);
 		return this.http.post<AddedFile>(`${libraryUrl(libraryId)}/additions/${additionId}/files`, file, {

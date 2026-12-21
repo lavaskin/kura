@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, LOCALE_ID, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, LOCALE_ID, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
@@ -105,7 +105,10 @@ export class AddFilesDialog {
 		total: this.files.length,
 		unit: 'files',
 	}));
-	protected readonly added = computed(() => this.results().filter((result) => result.added && result.added.outcome !== 'already'));
+	protected readonly added = computed(() =>
+		this.results().filter((result) => result.added?.outcome === 'added' || result.added?.outcome === 'deletedBefore'),
+	);
+	protected readonly addedBefore = computed(() => this.results().filter((result) => result.added?.outcome === 'waiting'));
 	protected readonly already = computed(() => this.results().filter((result) => result.added?.outcome === 'already'));
 	protected readonly deletedBefore = computed(() => this.results().filter((result) => result.added?.outcome === 'deletedBefore'));
 	protected readonly failed = computed(() => this.results().filter((result) => result.error !== undefined));
@@ -116,10 +119,19 @@ export class AddFilesDialog {
 		return added === 0 ? 'No files were added.' : `Added ${files}${this.archived() ? ', archived' : ' to the inbox'}.`;
 	});
 	protected readonly triageable = computed(() => this.added().length > 0 && !this.archived());
-	protected readonly reading = computed(() => (this.library()?.indexing ?? null) !== null);
+	protected readonly reading = computed(() => this.added().length > 0 && this.unread() !== 0);
+	protected readonly paused = computed(() => this.library()?.indexing?.paused === true);
+	private readonly unread = signal<number | null>(null);
+	private checks = 0;
 
 	constructor() {
 		inject(DestroyRef).onDestroy(() => this.sending?.unsubscribe());
+		effect(() => {
+			this.library();
+			const addition = this.addition();
+			if (this.stage() !== 'done' || addition === null || this.added().length === 0) return;
+			untracked(() => this.checkUnread(addition.id));
+		});
 	}
 
 	protected addTag(typed: string): Promise<void> {
@@ -194,6 +206,16 @@ export class AddFilesDialog {
 		this.sending = null;
 		this.stopped.set(true);
 		this.stage.set('done');
+	}
+
+	private checkUnread(additionId: number): void {
+		const check = ++this.checks;
+		this.additions.get(this.context.libraryId, additionId).then(
+			(batch) => {
+				if (check === this.checks) this.unread.set(batch.waiting);
+			},
+			() => undefined,
+		);
 	}
 
 	protected triage(): void {

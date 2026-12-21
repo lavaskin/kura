@@ -43,7 +43,18 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
 		logger.LogInformation("Started adding files to {Folder} in the library at {Root}", folder, library.Root);
-		return new AdditionResponse(addition.AdditionId, folder);
+		return new AdditionResponse(addition.AdditionId, folder, 0);
+	}
+
+	public async Task<AdditionResponse> GetAsync(string libraryId, int additionId, CancellationToken cancellation)
+	{
+		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		await using var db = library.OpenDb();
+		return await db.Additions
+			.Where(a => a.AdditionId == additionId)
+			.Select(a => new AdditionResponse(a.AdditionId, a.Folder, db.AddedFiles.Count(f => f.AdditionId == a.AdditionId)))
+			.SingleOrDefaultAsync(cancellation)
+			?? throw RefusedException.NotFound("Couldn't find that batch of files in this library.");
 	}
 
 	public async Task<AddedFileResponse> AddFileAsync(
@@ -187,7 +198,7 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 		{
 			if (File.Exists(library.PathOf(waiting.Path)))
 			{
-				return new AddedFileResponse(AddedOutcome.Already, waiting.Path, null);
+				return new AddedFileResponse(AddedOutcome.Waiting, waiting.Path, null);
 			}
 
 			db.AddedFiles.Remove(waiting);

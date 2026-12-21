@@ -32,6 +32,9 @@ public static class Adding
 	public static async Task<AddedFileResponse> AddAsync(KuraApp kura, string libraryId, int additionId, string name, byte[] contents) =>
 		await KuraApp.Succeeded<AddedFileResponse>(await PostFile(kura, libraryId, additionId, name, contents));
 
+	public static async Task<AdditionResponse> BatchAsync(KuraApp kura, string libraryId, int additionId) =>
+		(await kura.Client.GetFromJsonAsync<AdditionResponse>($"/api/libraries/{libraryId}/additions/{additionId}", KuraApp.Json))!;
+
 	public static byte[] Picked(string folder, int seed) =>
 		File.ReadAllBytes(TestMedia.Image(Path.Combine(folder, "picked"), $"{seed}.png", seed));
 }

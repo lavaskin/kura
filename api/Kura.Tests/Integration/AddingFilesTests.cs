@@ -29,7 +29,7 @@ public sealed class AddingFilesTests : LibraryFolderTest
 			await AddAsync(kura, library.Id, batch.Id, ".miku.png", Picked(ConfigFolder, 5)),
 		};
 
-		Assert.Equal((Batch, $"{Batch} (1)"), (batch.Folder, next.Folder));
+		Assert.Equal((Batch, $"{Batch} (1)", 0), (batch.Folder, next.Folder, batch.Waiting));
 		Assert.Equal(
 			[$"{Batch}/miku.png", $"{Batch}/miku (1).png", $"{Batch}/_.miku.png"],
 			added.Select(file => file.Path));
