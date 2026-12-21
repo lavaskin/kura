@@ -151,6 +151,7 @@ export class LibrarySettingsPage {
 		}
 		try {
 			await this.categories.of(id).saveFolderLevels(choices);
+			this.service.folderLevelsSaved(id, choices);
 		} catch (error) {
 			this.folderLevels.set(this.savedLevels());
 			this.folderLevelsError.set(apiErrorMessage(error));

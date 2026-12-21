@@ -1,6 +1,6 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { ChosenFolder, Library, LibraryChange, SnapshotList } from '@app/models/library';
+import { ChosenFolder, FolderLevelChoices, Library, LibraryChange, SnapshotList } from '@app/models/library';
 import { API, isNotFound } from '@app/shared/api';
 import { importingWork, indexingWork, tidyingWork } from '@app/shared/background-work';
 import { firstValueFrom, map, Observable } from 'rxjs';
@@ -50,6 +50,14 @@ export class LibrariesService {
 	async change(id: string, change: LibraryChange): Promise<void> {
 		const library = await firstValueFrom(this.http.patch<Library>(`${API}/libraries/${encodeURIComponent(id)}`, change));
 		this.changeList((libraries) => libraries.map((l) => (l.id === id ? library : l)));
+	}
+
+	folderLevelsSaved(id: string, choices: FolderLevelChoices): void {
+		this.changeList((libraries) =>
+			libraries.map((l) =>
+				l.id === id ? { ...l, nestedLevels: choices.nested, fallbackCategoryId: choices.fallback, keepSorted: false } : l,
+			),
+		);
 	}
 
 	async remove(id: string): Promise<void> {
