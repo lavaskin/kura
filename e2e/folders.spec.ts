@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 
-test("adding a library imports its folders as tags after a review with a name decided once and a correction, a file saved later into a folder whose images share tags gets them, and importing again from the review opened in settings starts from the import's choices and tags a folder added since, whose series stays implied by its character once taken off", async ({ page, kura }) => {
+test("adding a library imports its folders as tags after a review with a name decided once and a correction, a file saved later into a folder whose images share tags gets them, and importing again from the review opened in settings, whose back link goes to them, starts from the import's choices and tags a folder added since, whose series stays implied by its character once taken off", async ({ page, kura }) => {
 	const folder = await kura.folder('anime');
 	await kura.image(folder, 'genshin/hutao/hu-tao.png', 'maroon', '300x200');
 	await kura.image(folder, 'genshin/hutao/hu-tao-2.png', 'brown', '310x200');
@@ -63,6 +63,9 @@ test("adding a library imports its folders as tags after a review with a name de
 	await page.keyboard.press('Escape');
 	await kura.image(folder, 'genshin/zhongli/zhongli.png', 'gold', '130x90');
 	await page.getByRole('link', { name: 'Settings' }).click();
+	await page.getByRole('link', { name: 'Import from folders' }).click();
+	await page.getByRole('main').getByRole('link', { name: 'Settings', exact: true }).click();
+	await expect(page).toHaveURL('/libraries/anime/settings');
 	await page.getByRole('link', { name: 'Import from folders' }).click();
 
 	await expect(page).toHaveURL('/libraries/anime/import');
