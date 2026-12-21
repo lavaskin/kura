@@ -22,6 +22,7 @@ public sealed class TidyTests : LibraryFolderTest
 		[new ImportNameRequest("_lewd", true, Lewd)],
 		[
 			new ImportFolderRequest("minah", new FolderGivesRequest([new TypedTagRequest("artist:minah", null)], [], false)),
+			new ImportFolderRequest("mai shiranui", new FolderGivesRequest([new TypedTagRequest("character:mai_shiranui", null)], [], false)),
 			new ImportFolderRequest("_tosort", Inbox),
 		],
 		Implications: true);
@@ -35,6 +36,8 @@ public sealed class TidyTests : LibraryFolderTest
 		"genshin/raiden/bikini set/raiden-bikini.png",
 		"genshin/yae.png",
 		"minah/minah.png",
+		"mai shiranui/mai.png",
+		"mai shiranui/_lewd/mai-lewd.png",
 		"_tosort/new.png",
 	];
 
@@ -46,6 +49,8 @@ public sealed class TidyTests : LibraryFolderTest
 		"genshin/raiden/raiden-lewd.png",
 		"genshin/raiden/raiden.png",
 		"genshin/yae miko/yae.png",
+		"mai shiranui/mai-lewd.png",
+		"mai shiranui/mai.png",
 		"unsorted/minah.png",
 		"_tosort/new.png",
 	];
@@ -61,12 +66,12 @@ public sealed class TidyTests : LibraryFolderTest
 
 		Assert.Equal((false, false, null), (before.KeepSorted, before.TidiedAt is not null, before.MovedAt));
 		Assert.Equal([categories["series"], categories["character"]], before.Levels);
-		Assert.Equal((5, 4, false), (summary.Plan.Files, summary.Plan.Folders, summary.Plan.Retrying));
+		Assert.Equal((6, 5, false), (summary.Plan.Files, summary.Plan.Folders, summary.Plan.Retrying));
 		Assert.Equal(["genshin/yae miko", "unsorted"], summary.Plan.NewFolders);
 		Assert.Empty(summary.Plan.InTheWay);
-		Assert.Equal(["genshin/hutao/_lewd", "genshin/raiden/_lewd", "minah"], summary.Plan.RemovedFolders);
+		Assert.Equal(["genshin/hutao/_lewd", "genshin/raiden/_lewd", "mai shiranui/_lewd", "minah"], summary.Plan.RemovedFolders);
 		Assert.Equal(
-			[("genshin/raiden", 2), ("genshin/hutao", 1), ("genshin/yae miko", 1), ("unsorted", 1)],
+			[("genshin/raiden", 2), ("genshin/hutao", 1), ("genshin/yae miko", 1), ("mai shiranui", 1), ("unsorted", 1)],
 			summary.Plan.Gaining.Select(f => (f.Path, f.Files)));
 		Assert.Equal(5, summary.Plan.Losing.Count);
 		Assert.Null(summary.Last);
@@ -81,7 +86,7 @@ public sealed class TidyTests : LibraryFolderTest
 		Assert.False(Directory.Exists(Path.Combine(LibraryFolder, "minah")));
 		Assert.True(Directory.Exists(Path.Combine(LibraryFolder, "_tosort")));
 		var after = await TidyOf(kura, library.Id);
-		Assert.Equal((0, 5), (after.Plan.Files, after.Last!.Files));
+		Assert.Equal((0, 6), (after.Plan.Files, after.Last!.Files));
 
 		int fresh = (await kura.Images(library.Id)).Single(i => i.FileName == "new.png").Id;
 		await kura.Tag(library.Id, fresh, "series:genshin");
@@ -149,11 +154,11 @@ public sealed class TidyTests : LibraryFolderTest
 		var first = await LockedAsync("genshin/raiden/_lewd", () => TidyAsync(kura, library.Id));
 		var retry = await TidyOf(kura, library.Id);
 
-		Assert.Equal((1, true, 4), (retry.Plan.Files, retry.Plan.Retrying, retry.Last!.Files));
+		Assert.Equal((1, true, 5), (retry.Plan.Files, retry.Plan.Retrying, retry.Last!.Files));
 
 		var again = await TidyAsync(kura, library.Id);
 
-		Assert.Equal((first.TidiedAt, 5), (again.TidiedAt, (await TidyOf(kura, library.Id)).Last!.Files));
+		Assert.Equal((first.TidiedAt, 6), (again.TidiedAt, (await TidyOf(kura, library.Id)).Last!.Files));
 
 		await UndoAsync(kura, library.Id);
 
@@ -174,7 +179,7 @@ public sealed class TidyTests : LibraryFolderTest
 
 		var failed = await LockedAsync("genshin", () => TidyAsync(kura, library.Id));
 
-		Assert.Equal((1, first.TidiedAt, 5), (failed.UnmovedCount, failed.TidiedAt, (await TidyOf(kura, library.Id)).Last!.Files));
+		Assert.Equal((1, first.TidiedAt, 6), (failed.UnmovedCount, failed.TidiedAt, (await TidyOf(kura, library.Id)).Last!.Files));
 
 		await UndoAsync(kura, library.Id);
 

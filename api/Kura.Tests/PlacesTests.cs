@@ -59,11 +59,32 @@ public sealed class PlacesTests
 	}
 
 	[Fact]
+	public void A_character_with_no_series_gets_a_top_level_folder_of_its_own_chosen_as_a_series_is_and_several_with_none_go_in_unsorted()
+	{
+		var places = Make(
+		[
+			Image([], [Ubel], "chaesu/a.png"),
+			Image([], [Ubel], "chaesu/Nov26/b.png"),
+			Image([], [Yae], "chaesu/c.png"),
+			Image([], [Yae], "chaesu/d.png"),
+			Image([], [Yae], "yae/e.png"),
+			Image([Frieren], [Ubel], "frieren/f.png"),
+		]);
+
+		Assert.Equal("chaesu", places.Of(Image([], [Ubel], "chaesu/_lewd/g.png")));
+		Assert.Equal("chaesu", places.FolderOfAlone(Yae));
+		Assert.Equal("tifa lockhart", places.FolderOfAlone(Tifa));
+		Assert.Equal(Places.Unsorted, places.Of(Image([], [Ubel, Yae], "chaesu/h.png")));
+		Assert.Equal("frieren/ubel", places.Of(Image([Frieren], [Ubel], "chaesu/i.png")));
+	}
+
+	[Fact]
 	public void With_levels_that_stand_on_their_own_only_the_first_makes_a_place()
 	{
 		var places = Make([Image([GenshinImpact], [Raiden], "genshin/raiden/a.png")], second: false);
 
 		Assert.Equal("genshin", places.Of(Image([GenshinImpact], [Raiden], "genshin/raiden/b.png")));
+		Assert.Equal(Places.Unsorted, places.Of(Image([], [Raiden], "genshin/raiden/c.png")));
 	}
 
 	[Fact]

@@ -14,8 +14,10 @@ public sealed class Places
 	private readonly bool _second;
 	private readonly Dictionary<int, Dictionary<string, int>> _firstCounts = [];
 	private readonly Dictionary<(int First, int Second), Dictionary<string, int>> _secondCounts = [];
+	private readonly Dictionary<int, Dictionary<string, int>> _aloneCounts = [];
 	private readonly Dictionary<int, string> _firstFolders = [];
 	private readonly Dictionary<(int First, int Second), string> _secondFolders = [];
+	private readonly Dictionary<int, string> _aloneFolders = [];
 
 	public Places(
 		IEnumerable<ArchivedImage> archived,
@@ -28,14 +30,25 @@ public sealed class Places
 		_levels = levels;
 		_canHold = CanHold;
 		_second = levels.Count > 1;
-		foreach (var image in archived.Where(image => image.First.Count == 1))
+		foreach (var image in archived.Where(image => image.First.Count == 1 || (_second && image.First.Count == 0 && image.Second.Count == 1)))
 		{
-			int first = image.First.Single();
 			var folders = image.Files
 				.Select(file => LibraryFolders.FolderOf(file.Path))
 				.Where(folder => folder != LibraryFolders.Root && !inbox(folder))
 				.ToList();
-			foreach (string top in folders.Select(folder => AncestorAt(folder, 1)).Where(CanHold).Distinct(StringComparer.Ordinal))
+			var tops = folders.Select(folder => AncestorAt(folder, 1)).Where(CanHold).Distinct(StringComparer.Ordinal).ToList();
+			if (image.First.Count == 0)
+			{
+				foreach (string top in tops)
+				{
+					Count(_aloneCounts, image.Second.Single(), top);
+				}
+
+				continue;
+			}
+
+			int first = image.First.Single();
+			foreach (string top in tops)
 			{
 				Count(_firstCounts, first, top);
 			}
@@ -66,6 +79,11 @@ public sealed class Places
 
 	public string Of(ArchivedImage image)
 	{
+		if (image.First.Count == 0 && _second && image.Second.Count == 1)
+		{
+			return FolderOfAlone(image.Second.Single());
+		}
+
 		if (image.First.Count != 1)
 		{
 			return Unsorted;
@@ -97,6 +115,17 @@ public sealed class Places
 				.ToDictionary(StringComparer.Ordinal);
 			string? most = Most(inside, named);
 			folder = _secondFolders[(first, second)] = most is null || most == within ? named : most;
+		}
+
+		return folder;
+	}
+
+	public string FolderOfAlone(int second)
+	{
+		if (!_aloneFolders.TryGetValue(second, out string? folder))
+		{
+			string named = Free(FolderNameOf(_names[second]), 1);
+			folder = _aloneFolders[second] = Most(_aloneCounts.GetValueOrDefault(second), named) ?? named;
 		}
 
 		return folder;
