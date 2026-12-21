@@ -17,7 +17,7 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		var images = await db.Images
-			.Where(ImageFilters.Unresolved)
+			.Where(ImageFilters.DuplicateNotKept)
 			.OrderByDescending(i => i.ImageId)
 			.Select(ImageQuery.Response)
 			.ToListAsync(cancellation);
@@ -117,16 +117,8 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 
 	private static string NotKept(IReadOnlyList<(string Path, string Why)> notKept)
 	{
-		var (path, why) = notKept[0];
-		int others = notKept.Count - 1;
-		string which = others switch
-		{
-			0 => path,
-			1 => $"{path} and 1 other file",
-			_ => $"{path} and {others} other files",
-		};
-		string whose = others == 0 ? "its image's" : "their images'";
-		return $"Couldn't keep {which}: {why}, so kura left {whose} other files where they are.";
+		string whose = notKept.Count == 1 ? "its image's" : "their images'";
+		return $"Couldn't keep {LibraryTrash.Named([.. notKept.Select(n => n.Path)])}: {notKept[0].Why}, so kura left {whose} other files where they are.";
 	}
 
 	private async Task<KeptFilesResponse> KeepAsync(Library library, List<int> ids, CancellationToken cancellation)

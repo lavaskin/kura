@@ -54,15 +54,8 @@ public sealed class LibraryTrash(Trash trash, ILogger<LibraryTrash> logger)
 
 	public static string WhyNotDeleted(string thing, int kept, int chosen, IReadOnlyList<TrashProblem> problems)
 	{
-		var (path, problem) = problems[0];
-		int others = problems.Count - 1;
-		string files = others switch
-		{
-			0 => path,
-			1 => $"{path} and 1 other file",
-			_ => $"{path} and {others} other files",
-		};
-		string why = problem switch
+		string files = Named([.. problems.Select(p => p.Path)]);
+		string why = problems[0].Problem switch
 		{
 			UnauthorizedAccessException => $"kura isn't allowed to move {files} to the trash.",
 			NoTrashException noTrash => $"{noTrash.Message}, so it can't move {files} there.",
@@ -70,6 +63,13 @@ public sealed class LibraryTrash(Trash trash, ILogger<LibraryTrash> logger)
 		};
 		return $"Couldn't delete {Which(thing, kept, chosen)}: {why}";
 	}
+
+	public static string Named(IReadOnlyList<string> paths) => (paths.Count - 1) switch
+	{
+		0 => paths[0],
+		1 => $"{paths[0]} and 1 other file",
+		var others => $"{paths[0]} and {others} other files",
+	};
 
 	public static string Which(string thing, int some, int chosen) => chosen switch
 	{

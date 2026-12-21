@@ -14,7 +14,7 @@
 				<div class="flex flex-col gap-4">
 					<div class="flex items-center justify-between gap-4">
 						<p class="text-sm text-muted-foreground">
-							{{ duplicates.value().length | count: 'image' }} with {{ duplicates.value().length + trashing() | count: 'file' }}
+							{{ duplicates.value().length | count: 'image' }} with {{ files() | count: 'file' }}
 						</p>
 						<button hlmBtn [id]="keepSuggestedId" type="button" [disabled]="acting()" (click)="keepSuggested()">
 							<ng-icon name="lucideListChecks" aria-hidden="true" />
@@ -67,7 +67,7 @@
 												<div class="mt-auto flex items-center gap-2">
 													<button
 														hlmBtn
-														[id]="keepId(file)"
+														[id]="keepId(file.id)"
 														variant="destructive"
 														size="sm"
 														type="button"

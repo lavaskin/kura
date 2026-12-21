@@ -17,8 +17,7 @@ public static class ImageFilters
 
 	public static readonly Expression<Func<Image, bool>> Duplicated = i => i.Files.Count(f => !f.Missing) > 1;
 
-	public static readonly Expression<Func<Image, bool>> Unresolved = i =>
-		i.Files.Count(f => !f.Missing) > 1 && i.Files.Count(f => !f.Missing) > i.FilesKept;
+	public static readonly Expression<Func<Image, bool>> DuplicateNotKept = i => i.Files.Count(f => !f.Missing) > (i.FilesKept > 1 ? i.FilesKept : 1);
 
 	public static Expression<Func<Image, bool>> Tagged(int tagId) => i => i.Tags.Any(t => t.TagId == tagId);
 }

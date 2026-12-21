@@ -397,7 +397,7 @@ public sealed class Library : IAsyncDisposable
 			.GroupBy(f => f.Ignored)
 			.Select(g => new { Ignored = g.Key, Count = g.Count() })
 			.ToDictionaryAsync(g => g.Ignored, g => g.Count, cancellation);
-		int duplicates = await db.Images.CountAsync(ImageFilters.Unresolved, cancellation);
+		int duplicates = await db.Images.CountAsync(ImageFilters.DuplicateNotKept, cancellation);
 		await ForgetUnmovedGoneAsync(db, cancellation);
 		Update(status => status with
 		{

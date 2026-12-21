@@ -80,5 +80,5 @@ export function termHint(word: string): string | null {
 
 export function isTerm(word: string): boolean {
 	const typed = word.toLowerCase();
-	return typed.indexOf(':') > 0 ? keyed(typed) !== undefined : WORDS.some((word) => word.term === typed);
+	return typed.indexOf(':') > 0 ? keyed(typed) !== undefined : WORDS.some((term) => term.term === typed);
 }

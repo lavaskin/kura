@@ -14,11 +14,11 @@ import {
 	untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { BigChange, injectConfirmBigChange } from '@app/components/big-change-dialog/big-change-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { Duplicate, DuplicateFile } from '@app/models/duplicate';
-import { BigChange, injectConfirmBigChange } from '@app/pages/library/big-change-dialog';
 import { DuplicatesService } from '@app/services/duplicates.service';
 import { ImagesService } from '@app/services/images.service';
 import { apiErrorMessage } from '@app/shared/api';
@@ -105,7 +105,8 @@ export class DuplicatesPage {
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 	protected readonly viewerQuery = { q: 'duplicates' };
 	private readonly list = computed(() => (this.duplicates.hasValue() ? this.duplicates.value() : []));
-	protected readonly trashing = computed(() => this.list().reduce((files, duplicate) => files + duplicate.files.length - 1, 0));
+	protected readonly files = computed(() => this.list().reduce((files, duplicate) => files + duplicate.files.length, 0));
+	private readonly trashing = computed(() => this.files() - this.list().length);
 	protected readonly acting = signal(false);
 	protected readonly actionError = signal<string | null>(null);
 
@@ -137,8 +138,8 @@ export class DuplicatesPage {
 		return others === 1 ? 'the other' : `the ${formatNumber(others, this.locale)} others`;
 	}
 
-	protected keepId(file: DuplicateFile): string {
-		return `keep-${file.id}`;
+	protected keepId(fileId: number): string {
+		return `keep-${fileId}`;
 	}
 
 	protected keepAllId(duplicate: Duplicate): string {
@@ -146,7 +147,7 @@ export class DuplicatesPage {
 	}
 
 	protected keep(duplicate: Duplicate, file: DuplicateFile): Promise<void> {
-		return this.act({ kind: 'keep', index: this.list().indexOf(duplicate), control: this.keepId(file) }, async (id) => {
+		return this.act({ kind: 'keep', index: this.list().indexOf(duplicate), control: this.keepId(file.id) }, async (id) => {
 			const kept = await this.service.keep(id, [file.id]);
 			return { warning: kept.warning, resolved: resolvedBy([duplicate], () => file.id, kept.trashed) };
 		});
@@ -220,7 +221,7 @@ export class DuplicatesPage {
 		if (resolved && acted.kind !== 'keepSuggested') {
 			const next = listed[acted.index] ?? listed[acted.index - 1];
 			if (next) {
-				control = acted.kind === 'keepAll' ? this.keepAllId(next) : `keep-${next.suggested}`;
+				control = acted.kind === 'keepAll' ? this.keepAllId(next) : this.keepId(next.suggested);
 			}
 		}
 		(this.document.getElementById(control) ?? this.document.getElementById(KEEP_SUGGESTED_ID) ?? this.document.getElementById(BACK_ID))?.focus();

@@ -11,12 +11,12 @@ import {
 	signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { injectConfirmBigChange } from '@app/components/big-change-dialog/big-change-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { FolderLevels } from '@app/components/folder-levels/folder-levels';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { FolderLevelChoices } from '@app/models/library';
-import { injectConfirmBigChange } from '@app/pages/library/big-change-dialog';
 import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
