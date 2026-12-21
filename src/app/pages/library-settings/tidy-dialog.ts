@@ -72,12 +72,9 @@ export class TidyDialog {
 		computation: (value, previous) => value ?? previous?.value,
 	});
 	protected readonly imported = computed(() => !!this.library()?.importedAt);
-	protected readonly levelled = computed(() => (this.library()?.levels.length ?? 0) > 0);
-	protected readonly place = computed(() => {
-		const place = placeOf(this.library()?.levels ?? [], this.categories);
-		return place === null ? 'its place' : `its place: ${place}`;
-	});
-	protected readonly moving = computed(() => {
+	protected readonly hasLevels = computed(() => (this.library()?.levels.length ?? 0) > 0);
+	protected readonly place = computed(() => placeOf(this.library()?.levels ?? [], this.categories));
+	protected readonly movingSummary = computed(() => {
 		const plan = this.shown()?.plan;
 		if (!plan) return '';
 		const also = [
@@ -91,9 +88,8 @@ export class TidyDialog {
 		const library = this.library();
 		return library?.state !== 'ready' || library.tidying !== null || library.importing !== null;
 	});
-	protected readonly canTidy = computed(() => !this.busy() && this.shown() !== undefined && this.imported() && this.levelled());
-	protected readonly sending = signal(false);
-	protected readonly keeping = signal(false);
+	protected readonly canTidy = computed(() => !this.busy() && this.shown() !== undefined && this.imported() && this.hasLevels());
+	protected readonly pending = signal(false);
 	protected readonly error = signal<string | null>(null);
 
 	protected retry(): void {
@@ -103,45 +99,45 @@ export class TidyDialog {
 
 	protected async tidy(): Promise<void> {
 		if (!this.canTidy()) return;
-		await this.send(() => this.service.tidy(this.libraryId));
+		await this.run(async () => {
+			await this.service.tidy(this.libraryId);
+			this.dialog.close();
+		});
 	}
 
 	protected async keep(rename: TidyRename): Promise<void> {
-		if (this.keeping() || this.sending()) return;
-		this.keeping.set(true);
-		this.error.set(null);
+		if (this.pending()) return;
 		this.planRegion()?.nativeElement.focus();
-		try {
+		await this.run(async () => {
 			await this.tags.addAlias(this.libraryId, rename.tagId, rename.alias);
 			this.summary.reload();
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-		} finally {
-			this.keeping.set(false);
-		}
+		});
 	}
 
 	protected async undo(files: number): Promise<void> {
-		if (this.busy() || this.sending()) return;
+		if (this.busy() || this.pending()) return;
 		const confirmed = await this.confirm({
 			title: 'Undo the last Tidy?',
 			description: `kura puts the ${count(files, this.locale, 'file')} it moved back where ${files === 1 ? 'it was' : 'they were'}, unless something else is there now, and the folders it removed back too. Keep sorted turns off until the library is tidied again.`,
 			confirm: 'Undo the last Tidy',
 		});
-		if (confirmed) await this.send(() => this.service.undo(this.libraryId));
+		if (!confirmed) return;
+		await this.run(async () => {
+			await this.service.undo(this.libraryId);
+			this.dialog.close();
+		});
 	}
 
-	private async send(request: () => Promise<void>): Promise<void> {
-		if (this.sending()) return;
-		this.sending.set(true);
+	private async run(work: () => Promise<void>): Promise<void> {
+		if (this.pending()) return;
+		this.pending.set(true);
 		this.error.set(null);
 		try {
-			await request();
-			this.dialog.close();
+			await work();
 		} catch (error) {
 			this.error.set(apiErrorMessage(error));
 		} finally {
-			this.sending.set(false);
+			this.pending.set(false);
 		}
 	}
 }

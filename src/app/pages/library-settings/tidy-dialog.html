@@ -4,7 +4,7 @@
 		@if (!imported()) {
 			This library's folders haven't been imported yet, so kura doesn't know which are its inbox. Import from folders, in
 			its settings, first.
-		} @else if (!levelled()) {
+		} @else if (!hasLevels()) {
 			This library has no folder levels, so its images have no places to go in. Import from folders, in its settings, to
 			choose them.
 		} @else {
@@ -17,7 +17,7 @@
 	<kura-background-progress [work]="work" />
 } @else if (shown(); as current) {
 	@let plan = current.plan;
-	@if (current.unmoved.length > 0 || levelled()) {
+	@if (current.unmoved.length > 0 || hasLevels()) {
 		<div
 			#planRegion
 			class="flex max-h-96 flex-col gap-4 overflow-y-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -39,11 +39,11 @@
 					</ul>
 				</div>
 			}
-			@if (levelled()) {
+			@if (hasLevels()) {
 				@if (plan.files === 0) {
 					<p class="text-sm">Every archived image is in its place.</p>
 				} @else {
-					<p class="text-sm">{{ moving() }}</p>
+					<p class="text-sm">{{ movingSummary() }}</p>
 					@if (plan.renames.length > 0) {
 						<div class="flex flex-col gap-1">
 							<h3 class="text-sm font-semibold">Renamed folders</h3>
@@ -67,7 +67,7 @@
 												variant="outline"
 												size="sm"
 												type="button"
-												[disabled]="keeping() || busy()"
+												[disabled]="pending() || busy()"
 												(click)="keep(rename)"
 											>
 												Keep this name

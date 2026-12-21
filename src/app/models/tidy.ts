@@ -5,7 +5,6 @@ export interface TidyFolder {
 
 export interface TidyRename {
 	tagId: number;
-	tag: string;
 	from: string;
 	to: string;
 	files: number;

@@ -44,7 +44,7 @@ export class LibraryPage {
 
 	protected readonly list = inject(ImageList);
 	protected readonly library = injectOpenLibrary(this.id);
-	protected readonly tidy = injectTidyDialog();
+	protected readonly openTidy = injectTidyDialog();
 	private readonly document = inject(DOCUMENT);
 	private readonly tagsLink = viewChild<ElementRef<HTMLElement>>('tagsLink');
 

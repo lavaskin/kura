@@ -71,7 +71,7 @@
 					size="sm"
 					type="button"
 					[disabled]="library.state !== 'ready' || !library.importedAt"
-					(click)="tidy(library.id)"
+					(click)="openTidy(library.id)"
 				>
 					<ng-icon name="lucideFolderTree" aria-hidden="true" />
 					Tidy

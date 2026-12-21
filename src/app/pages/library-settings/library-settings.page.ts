@@ -70,8 +70,7 @@ export class LibrarySettingsPage {
 	});
 	protected readonly place = computed(() => {
 		const library = this.library();
-		const place = library ? placeOf(library.levels, this.categories.of(library.id)) : null;
-		return place === null ? 'its place' : `its place: ${place}`;
+		return library ? placeOf(library.levels, this.categories.of(library.id)) : 'its place';
 	});
 	protected readonly unreadableTotal = computed(() => (this.library()?.unreadableCount ?? 0) + (this.library()?.ignoredCount ?? 0));
 	protected readonly unreadableSummary = computed(() => {
@@ -87,7 +86,7 @@ export class LibrarySettingsPage {
 	protected readonly ratingsError = signal<string | null>(null);
 	protected readonly keepSorted = linkedSignal(() => this.library()?.keepSorted ?? false);
 	protected readonly keepSortedError = signal<string | null>(null);
-	protected readonly tidy = injectTidyDialog();
+	protected readonly openTidy = injectTidyDialog();
 
 	protected async setRatings(id: string, ratings: boolean): Promise<void> {
 		this.ratings.set(ratings);
