@@ -3,14 +3,12 @@ import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { setTimeout } from 'node:timers/promises';
 import path from 'node:path';
 
 export { expect };
 
 const APP = path.resolve('artifacts/kura');
 const LISTENING = /Now listening on: (http:\/\/127\.0\.0\.1:\d+)/;
-const PAUSE_ANSWER_KEPT_MS = 2_000;
 
 export interface Kura {
 	readonly url: string;
@@ -47,6 +45,8 @@ class KuraProcess implements Kura {
 			this.trash,
 			'--Kura:PauseCommand',
 			`test -e '${this.paused}'`,
+			'--Kura:PauseCheckEvery',
+			'00:00:00.1',
 		];
 		const app = spawn('./Kura', ['--urls', `http://127.0.0.1:${port}`, ...settings], {
 			cwd: APP,
@@ -80,7 +80,6 @@ class KuraProcess implements Kura {
 
 	async pause(): Promise<void> {
 		await writeFile(this.paused, '');
-		await setTimeout(PAUSE_ANSWER_KEPT_MS + 500);
 	}
 
 	async resume(): Promise<void> {

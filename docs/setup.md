@@ -22,7 +22,8 @@ Settings are in `api/Kura/appsettings.json` (the published app's address in `app
 | `AllowedHosts` | The host names a request may be addressed to. Keep it to the machine's own: it's what stops a web page reaching kura by DNS rebinding (ADR 0002). | `localhost;127.0.0.1` |
 | `Kura:ConfigFolder` | The folder kura keeps its list of libraries in (`libraries.json`); it can start with `~/`. The tests point it at a temporary folder. | `$XDG_CONFIG_HOME/kura`, or `~/.config/kura`; `~/.config/kura-development` under `npm run api` (`appsettings.Development.json`) |
 | `Kura:TrashFolder` | The trash deleting sends files to when they're on the same mount (`files/` and `info/` inside, as file managers use them); it can start with `~/`. Files on other mounts go to that mount's own trash. The tests point it at a temporary folder. | `$XDG_DATA_HOME/Trash`, or `~/.local/share/Trash` |
-| `Kura:PauseCommand` | A command run (with `sh -c`) before indexing each file, at most every 2 seconds: while it exits 0, indexing waits. The installed service gets it from `KURA_PAUSE_COMMAND` ([Deploy settings](#deploy-settings)). | None: indexing never waits |
+| `Kura:PauseCommand` | A command run (with `sh -c`) before indexing each file, at most every `Kura:PauseCheckEvery`: while it exits 0, indexing waits. The installed service gets it from `KURA_PAUSE_COMMAND` ([Deploy settings](#deploy-settings)). | None: indexing never waits |
+| `Kura:PauseCheckEvery` | How long kura keeps the pause command's answer, and waits between asking while it says to wait (`hh:mm:ss`). The end-to-end tests make it short, so a pause is seen at once. | `00:00:02` |
 
 ## What kura needs on the machine
 
