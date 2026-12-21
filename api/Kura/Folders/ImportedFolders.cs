@@ -16,10 +16,7 @@ public sealed class ImportedFolders(IReadOnlyDictionary<string, bool> correction
 			choices.Where(c => c.Kind == ImportChoiceKind.Name).ToDictionary(c => c.Key, c => c.Inbox, StringComparer.Ordinal));
 	}
 
-	public bool IsInbox(string folder) =>
-		folder == LibraryFolders.Root
-			? corrections.GetValueOrDefault(LibraryFolders.Root, true)
-			: LibraryFolders.Chain(folder).Skip(1).Any(GivesInbox);
+	public bool IsInbox(string folder) => LibraryFolders.Chain(folder).Skip(1).Any(GivesInbox);
 
 	public bool CanHoldTag(string folder) =>
 		!IsInbox(folder) && (corrections.ContainsKey(folder) || !kinds.ContainsKey(FolderReviewer.KeyOf(LibraryFolders.NameOf(folder))));

@@ -111,7 +111,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		var (taken, typed) = await tags.ResolveAsync(request.Name, Refusal, cancellation);
 		if (taken is not null)
 		{
-			throw RefusedException.Conflict($"{Refusal}: {Taken(typed.Name, taken)}");
+			throw RefusedException.Conflict($"{Refusal}: {LibraryTags.Taken(typed.Name, taken)}");
 		}
 
 		int category = typed.CategoryId
@@ -152,9 +152,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		}
 
 		await db.SaveChangesAsync(cancellation);
-		var changed = result != tag || tag.CategoryId != category || tag.Name != name
-			? await db.ImageTags.Where(t => t.TagId == result.TagId).Select(t => t.ImageId).ToListAsync(cancellation)
-			: [];
+		var changed = result != tag || tag.CategoryId != category || tag.Name != name ? await tags.ImagesTaggedAsync(result.TagId, cancellation) : [];
 		await transaction.CommitAsync(cancellation);
 		library.ImagesChanged(changed);
 		return await DetailsAsync(db, result.TagId, cancellation);
@@ -187,28 +185,27 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tag = await db.Tags.SingleOrDefaultAsync(t => t.TagId == tagId, cancellation) ?? throw NotFound();
 		const string Refusal = "Couldn't add the alias";
-		string name = (await TagNames.OfLibraryAsync(db, cancellation)).Required(TagNames.Normalise(request.Name), Refusal);
+		var tags = new LibraryTags(db, time);
+		string name = (await tags.NamesAsync(cancellation)).Required(TagNames.Normalise(request.Name), Refusal);
 		if (name == tag.Name)
 		{
 			throw RefusedException.BadRequest($"{Refusal}: {name} is the tag's own name.");
 		}
 
-		if (await db.Tags.AnyAsync(t => t.Name == name, cancellation))
+		var taken = await tags.FindAsync(name, cancellation);
+		if (taken is not null && taken.TagId != tagId)
 		{
-			throw RefusedException.Conflict($"{Refusal}: there's already a tag called {name}. Rename {tag.Name} to {name} to merge them.");
-		}
-
-		if (await db.TagAliases.Where(a => a.Name == name && a.TagId != tagId).Select(a => a.Tag!.Name).SingleOrDefaultAsync(cancellation) is { } other)
-		{
-			throw RefusedException.Conflict($"{Refusal}: {name} is already an alias of {other}.");
+			throw RefusedException.Conflict(taken.Name == name
+				? $"{Refusal}: {LibraryTags.Taken(name, taken)} Rename {tag.Name} to {name} to merge them."
+				: $"{Refusal}: {LibraryTags.Taken(name, taken)}");
 		}
 
 		List<int> changed = [];
-		if (!await db.TagAliases.AnyAsync(a => a.Name == name, cancellation))
+		if (taken is null)
 		{
 			db.TagAliases.Add(new TagAlias { Name = name, TagId = tagId });
 			await db.SaveChangesAsync(cancellation);
-			changed = await db.ImageTags.Where(t => t.TagId == tagId).Select(t => t.ImageId).ToListAsync(cancellation);
+			changed = await tags.ImagesTaggedAsync(tagId, cancellation);
 		}
 
 		await transaction.CommitAsync(cancellation);
@@ -222,7 +219,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		string alias = TagNames.Normalise(name);
 		if (await db.TagAliases.Where(a => a.TagId == tagId && a.Name == alias).ExecuteDeleteAsync(cancellation) > 0)
 		{
-			library.ImagesChanged(await db.ImageTags.Where(t => t.TagId == tagId).Select(t => t.ImageId).ToListAsync(cancellation));
+			library.ImagesChanged(await new LibraryTags(db, time).ImagesTaggedAsync(tagId, cancellation));
 		}
 	}
 
@@ -315,7 +312,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 
 		if (!merge)
 		{
-			throw RefusedException.Conflict($"{refusal}: {Taken(name, other)}");
+			throw RefusedException.Conflict($"{refusal}: {LibraryTags.Taken(name, other)}");
 		}
 
 		await MergeAsync(db, tags, tag, other, cancellation);
@@ -374,9 +371,6 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await db.SaveChangesAsync(cancellation);
 		await tags.RecomputeImpliedAsync(merging.Graph, affected, cancellation);
 	}
-
-	private static string Taken(string name, Tag taken) =>
-		taken.Name == name ? $"there's already a tag called {name}." : $"{name} is an alias of {taken.Name}.";
 
 	private static TagSource? Stronger(TagSource? kept, TagSource? moved) =>
 		kept == TagSource.Hand || moved == TagSource.Hand ? TagSource.Hand : kept ?? moved;

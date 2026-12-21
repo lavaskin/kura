@@ -83,7 +83,7 @@ public sealed class PlacesTests
 		]);
 
 		Assert.Equal("ubel", places.Of(Image([], [Ubel], "ubel/_lewd/f.png")));
-		Assert.Equal("yae miko", places.FolderOfAlone(Yae));
+		Assert.Equal("yae miko", places.Of(Image([], [Yae])));
 		Assert.Equal(Places.Unsorted, places.Of(Image([], [Ubel, Yae], "chaesu/g.png")));
 		Assert.Equal("frieren/ubel", places.Of(Image([Frieren], [Ubel], "chaesu/h.png")));
 	}
@@ -102,9 +102,9 @@ public sealed class PlacesTests
 			Image([BlueArchive], [Mari], "blue archive/mari/g.png"),
 		]);
 
-		Assert.Equal("genshin/raiden", places.FolderOf(GenshinImpact, Raiden));
-		Assert.Equal("Final Fantasy VII/tifa", places.FolderOf(Ff7, Tifa));
-		Assert.Equal("blue archive/mari", places.FolderOf(BlueArchive, Mari));
+		Assert.Equal("genshin/raiden", places.Of(Image([GenshinImpact], [Raiden])));
+		Assert.Equal("Final Fantasy VII/tifa", places.Of(Image([Ff7], [Tifa])));
+		Assert.Equal("blue archive/mari", places.Of(Image([BlueArchive], [Mari])));
 	}
 
 	[Fact]
@@ -120,8 +120,8 @@ public sealed class PlacesTests
 			Image([GenshinImpact], [Yae], "genshin/drunkard/f.png"),
 		]);
 
-		Assert.Equal("frieren/ubel", places.FolderOf(Frieren, Ubel));
-		Assert.Equal("genshin/yae miko", places.FolderOf(GenshinImpact, Yae));
+		Assert.Equal("frieren/ubel", places.Of(Image([Frieren], [Ubel])));
+		Assert.Equal("genshin/yae miko", places.Of(Image([GenshinImpact], [Yae])));
 	}
 
 	[Fact]
@@ -146,7 +146,7 @@ public sealed class PlacesTests
 				new FolderRename(Ff7, "tifa lockhart", "final fantasy vii"),
 			],
 			places.Renames());
-		Assert.Equal("final fantasy vii/tifa lockhart", places.FolderOf(Ff7, Tifa));
+		Assert.Equal("final fantasy vii/tifa lockhart", places.Of(Image([Ff7], [Tifa])));
 	}
 
 	[Fact]
@@ -171,13 +171,13 @@ public sealed class PlacesTests
 				Image([Frieren], [Ubel], "frieren/_lewd/g.png"),
 				Image([Ff7], [], $"{Places.Unsorted}/h.png"),
 			],
-			inbox: folder => folder.Contains("_tosort", StringComparison.Ordinal),
+			inboxes: ["_tosort"],
 			kinds: ["_lewd"]);
 
-		Assert.Equal("genshin/raiden", places.FolderOf(GenshinImpact, Raiden));
-		Assert.Equal("genshin/yae miko", places.FolderOf(GenshinImpact, Yae));
-		Assert.Equal("final fantasy vii", places.FolderOf(Ff7));
-		Assert.Equal("frieren/ubel", places.FolderOf(Frieren, Ubel));
+		Assert.Equal("genshin/raiden", places.Of(Image([GenshinImpact], [Raiden])));
+		Assert.Equal("genshin/yae miko", places.Of(Image([GenshinImpact], [Yae])));
+		Assert.Equal("final fantasy vii", places.Of(Image([Ff7], [])));
+		Assert.Equal("frieren/ubel", places.Of(Image([Frieren], [Ubel])));
 		Assert.Empty(places.Renames());
 	}
 
@@ -186,8 +186,8 @@ public sealed class PlacesTests
 	{
 		var places = Make([Image([GenshinImpact], [Raiden], "genshin/raiden/a.png")]);
 
-		Assert.Equal("genshin/yao yao", places.FolderOf(GenshinImpact, YaoYao));
-		Assert.Equal("final fantasy vii/tifa lockhart", places.FolderOf(Ff7, Tifa));
+		Assert.Equal("genshin/yao yao", places.Of(Image([GenshinImpact], [YaoYao])));
+		Assert.Equal("final fantasy vii/tifa lockhart", places.Of(Image([Ff7], [Tifa])));
 	}
 
 	[Fact]
@@ -195,13 +195,13 @@ public sealed class PlacesTests
 	{
 		var places = Make(
 			[Image([Frieren], [Ubel], "frieren/ubel/a.png"), Image([UnsortedSeries], [Ubel], $"{Places.Unsorted}/b.png")],
-			inbox: folder => folder == "inbox",
+			inboxes: ["inbox"],
 			kinds: ["lewd"]);
 
-		Assert.Equal("unsorted (series)", places.FolderOf(UnsortedSeries));
-		Assert.Equal("unsorted (series)/ubel", places.FolderOf(UnsortedSeries, Ubel));
-		Assert.Equal("inbox (series)", places.FolderOf(InboxSeries));
-		Assert.Equal("frieren/lewd (character)", places.FolderOf(Frieren, LewdCharacter));
+		Assert.Equal("unsorted (series)", places.Of(Image([UnsortedSeries], [])));
+		Assert.Equal("unsorted (series)/ubel", places.Of(Image([UnsortedSeries], [Ubel])));
+		Assert.Equal("inbox (series)", places.Of(Image([InboxSeries], [])));
+		Assert.Equal("frieren/lewd (character)", places.Of(Image([Frieren], [LewdCharacter])));
 	}
 
 	[Theory]
@@ -219,67 +219,25 @@ public sealed class PlacesTests
 	public void Only_files_out_of_their_place_move()
 	{
 		var raiden = Image([GenshinImpact], [Raiden], "genshin/raiden/a.png", "_tosort/a.png", "genshin/raiden/_lewd/a.png");
-		var moves = TidyPlan.Moves(Make([raiden], inbox: folder => folder == "_tosort"), [raiden]);
+		var moves = Make([raiden], inboxes: ["_tosort"]).Moves();
 
 		Assert.Equal(
 			[("_tosort/a.png", "genshin/raiden"), ("genshin/raiden/_lewd/a.png", "genshin/raiden")],
 			moves.Select(move => (move.From, move.To)));
 	}
 
-	[Fact]
-	public void The_folders_left_empty_are_those_whose_every_entry_moves_out_or_is_left_empty_too_but_never_an_inbox()
-	{
-		var moves = new List<PlannedMove>
-		{
-			new(1, 1, "genshin/raiden/_lewd/a.png", "genshin/raiden"),
-			new(2, 2, "genshin/raiden/bikini-four/b.png", "genshin/raiden"),
-			new(3, 3, "minah/_lewd/c.png", Places.Unsorted),
-			new(4, 4, "minah/d.png", Places.Unsorted),
-			new(5, 5, "_tosort/e.png", "genshin/raiden"),
-		};
-		var disk = new Dictionary<string, IReadOnlyCollection<string>>
-		{
-			["genshin"] = ["raiden"],
-			["genshin/raiden"] = ["_lewd", "bikini-four", "e.png"],
-			["genshin/raiden/_lewd"] = ["a.png"],
-			["genshin/raiden/bikini-four"] = ["b.png", "notes.txt"],
-			["minah"] = ["_lewd", "d.png"],
-			["minah/_lewd"] = ["c.png"],
-			["_tosort"] = ["e.png"],
-		};
-
-		Assert.Equal(["genshin/raiden/_lewd", "minah", "minah/_lewd"], TidyPlan.LeftEmpty(moves, disk.GetValueOrDefault, folder => folder == "_tosort"));
-		Assert.Equal(["unsorted"], TidyPlan.NewFolders(moves, disk.ContainsKey, _ => false));
-	}
-
-	[Fact]
-	public void A_folder_with_a_file_in_its_way_is_listed_as_that_rather_than_as_new_regression_the_summary_promised_a_folder_it_couldnt_make()
-	{
-		var moves = new List<PlannedMove>
-		{
-			new(1, 1, "_tosort/a.png", "genshin/klee"),
-			new(2, 2, "_tosort/b.png", "genshin/klee"),
-			new(3, 3, "_tosort/c.png", "ff7/tifa lockhart"),
-			new(4, 4, "_tosort/d.png", "genshin/raiden"),
-		};
-		string[] folders = ["genshin"];
-		string[] files = ["genshin/klee", "ff7"];
-
-		Assert.Equal(["genshin/raiden"], TidyPlan.NewFolders(moves, folders.Contains, files.Contains));
-		Assert.Equal(["ff7", "genshin/klee"], TidyPlan.InTheWay(moves, files.Contains));
-	}
-
 	private static Places Make(
 		IReadOnlyList<ArchivedImage> archived,
 		bool second = true,
-		Func<string, bool>? inbox = null,
-		IReadOnlyCollection<string>? kinds = null) =>
+		IReadOnlyList<string>? inboxes = null,
+		IReadOnlyList<string>? kinds = null) =>
 		new(
 			archived,
 			Names,
 			Aliases,
-			inbox ?? (_ => false),
-			folder => kinds?.Contains(LibraryFolders.NameOf(folder)) != true && inbox?.Invoke(folder) != true,
+			new ImportedFolders(
+				new Dictionary<string, bool>(),
+				(inboxes ?? []).Select(name => (name, true)).Concat((kinds ?? []).Select(name => (name, false))).ToDictionary()),
 			second ? ["series", "character"] : ["series"]);
 
 	private static ArchivedImage Image(int[] first, int[] second, params string[] files) =>

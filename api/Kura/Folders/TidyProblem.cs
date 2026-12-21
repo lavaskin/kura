@@ -25,7 +25,6 @@ public static class TidyProblems
 		FileTakenException => TidyProblem.Taken,
 		IOException { HResult: Renames.Errno.NoSpace } => TidyProblem.DiskFull,
 		IOException { HResult: Renames.Errno.ReadOnly } => TidyProblem.ReadOnly,
-		IOException { HResult: Renames.Errno.NameTooLong } => TidyProblem.NameTooLong,
 		_ => TidyProblem.Unexpected,
 	};
 

@@ -4,20 +4,6 @@ public sealed record PlannedMove(int FileId, int ImageId, string From, string To
 
 public static class TidyPlan
 {
-	public static List<PlannedMove> Moves(Places places, IEnumerable<ArchivedImage> images) =>
-	[
-		.. images.SelectMany(image =>
-		{
-			string place = places.Of(image);
-			return image.Files
-				.Where(file => LibraryFolders.FolderOf(file.Path) != place)
-				.Select(file => new PlannedMove(file.FileId, image.ImageId, file.Path, place));
-		}),
-	];
-
-	public static bool Retrying(IReadOnlyCollection<PlannedMove> moves, Unmoved unmoved) =>
-		moves.Count > 0 && moves.All(move => unmoved.Has(move.FileId));
-
 	public static List<string> NewFolders(IEnumerable<PlannedMove> moves, Func<string, bool> exists, Func<string, bool> inTheWay) =>
 	[
 		.. moves

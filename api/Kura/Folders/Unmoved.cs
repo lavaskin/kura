@@ -26,11 +26,11 @@ public sealed class Unmoved
 		}
 	}
 
-	public bool Has(int fileId)
+	public bool OnlyRetries(IReadOnlyCollection<PlannedMove> moves)
 	{
 		lock (_lock)
 		{
-			return _files.ContainsKey(fileId);
+			return moves.Count > 0 && moves.All(move => _files.ContainsKey(move.FileId));
 		}
 	}
 

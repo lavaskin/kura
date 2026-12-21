@@ -248,6 +248,19 @@ public sealed class Library : IAsyncDisposable
 		}
 	}
 
+	public async Task OneMoveAtATimeAsync(Func<Task> work, CancellationToken cancellation)
+	{
+		await _moving.WaitAsync(cancellation);
+		try
+		{
+			await work();
+		}
+		finally
+		{
+			_moving.Release();
+		}
+	}
+
 	public Task RefreshAsync(LibraryDb db, CancellationToken cancellation) => CountAsync(db, null, cancellation);
 
 	public Task RefreshAfterPassAsync(LibraryDb db, CancellationToken cancellation) =>

@@ -7,27 +7,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Folders;
 
-public sealed class TidyService(LibraryService libraries)
+public sealed class TidyService(LibraryService libraries, TimeProvider time)
 {
 	private const int MostListed = 5;
+
+	private static readonly TidyPlanResponse NoPlaces = new(0, 0, [], [], [], [], [], [], false);
 
 	public async Task<TidyResponse> GetAsync(string libraryId, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		await library.ForgetUnmovedGoneAsync(db, cancellation);
-		var inputs = await TidyInputs.LoadAsync(db, cancellation);
-		var moves = inputs.Places is { } places ? TidyPlan.Moves(places, inputs.Archived) : [];
-		var plan = new TidyPlanResponse(
-			moves.Count,
-			moves.Select(move => move.To).Distinct(StringComparer.Ordinal).Count(),
-			inputs.Places is { } placed ? await RenamesAsync(db, placed.Renames(), moves, cancellation) : [],
-			TidyPlan.NewFolders(moves, folder => Directory.Exists(library.PathOf(folder)), InTheWay),
-			TidyPlan.InTheWay(moves, InTheWay),
-			TidyPlan.LeftEmpty(moves, folder => EntriesOf(library, folder), inputs.GivesInbox),
-			Most(moves.GroupBy(move => move.To, StringComparer.Ordinal)),
-			Most(moves.GroupBy(move => LibraryFolders.FolderOf(move.From), StringComparer.Ordinal)),
-			TidyPlan.Retrying(moves, library.Unmoved));
+		var places = await Places.LoadAsync(db, cancellation);
+		var plan = places is null ? NoPlaces : await PlanAsync(library, db, places, cancellation);
 		var lastAt = await db.Settings.Select(s => s.LastTidyAt).SingleAsync(cancellation);
 		int lastMoved = await db.TidyMoves.CountAsync(cancellation);
 		var last = lastAt is { } at && lastMoved > 0 ? new LastTidyResponse(DateTime.SpecifyKind(at, DateTimeKind.Utc), lastMoved) : null;
@@ -35,8 +27,6 @@ public sealed class TidyService(LibraryService libraries)
 			plan,
 			last,
 			[.. library.Unmoved.List().Select(file => new UnmovedFileResponse(file.FileId, file.Path, file.To, file.Problem.Reason()))]);
-
-		bool InTheWay(string folder) => Tidier.InTheWay(new DirectoryInfo(library.PathOf(folder)));
 	}
 
 	public async Task TidyAsync(string libraryId, CancellationToken cancellation)
@@ -94,41 +84,6 @@ public sealed class TidyService(LibraryService libraries)
 	private static RefusedException Busy(string refusal) =>
 		RefusedException.Conflict($"{refusal}: kura is tidying it, or putting its files back, already.");
 
-	private static async Task<List<TidyRenameResponse>> RenamesAsync(
-		LibraryDb db,
-		IReadOnlyList<FolderRename> renames,
-		IReadOnlyList<PlannedMove> moves,
-		CancellationToken cancellation)
-	{
-		var aliases = renames.Select(rename => TagNames.Normalise(LibraryFolders.NameOf(rename.From))).Distinct(StringComparer.Ordinal).ToList();
-		var ids = renames.Select(rename => rename.TagId).Distinct().ToList();
-		var tags = await db.Tags.Where(t => ids.Contains(t.TagId)).ToDictionaryAsync(t => t.TagId, t => t.Name, cancellation);
-		var tagsNamed = await db.Tags.Where(t => aliases.Contains(t.Name)).Select(t => t.Name).ToListAsync(cancellation);
-		var aliasesNamed = await db.TagAliases
-			.Where(a => aliases.Contains(a.Name))
-			.ToDictionaryAsync(a => a.Name, a => a.Tag!.Name, cancellation);
-		var libraryNames = await TagNames.OfLibraryAsync(db, cancellation);
-		return
-		[
-			.. renames
-				.Select(rename =>
-				{
-					string alias = TagNames.Normalise(LibraryFolders.NameOf(rename.From));
-					string? cantKeep = libraryNames.WhyNot(alias) is { } why ? $"Can't be kept: {why}"
-						: tagsNamed.Contains(alias) ? $"Can't be kept: there's a tag called {alias} already."
-						: aliasesNamed.TryGetValue(alias, out string? other) ? $"Can't be kept: {alias} is an alias of {other} already."
-						: null;
-					int files = moves.Count(move => Within(LibraryFolders.FolderOf(move.From), rename.From) && Within(move.To, rename.To));
-					return new TidyRenameResponse(rename.TagId, tags[rename.TagId], rename.From, rename.To, files, alias, cantKeep);
-				})
-				.Where(rename => rename.Files > 0)
-				.OrderByDescending(rename => rename.Files)
-				.ThenBy(rename => rename.From, StringComparer.Ordinal),
-		];
-
-		static bool Within(string folder, string root) => folder == root || folder.StartsWith($"{root}/", StringComparison.Ordinal);
-	}
-
 	private static IReadOnlyCollection<string>? EntriesOf(Library library, string folder)
 	{
 		var info = new DirectoryInfo(library.PathOf(folder));
@@ -143,4 +98,47 @@ public sealed class TidyService(LibraryService libraries)
 			.ThenBy(folder => folder.Path, StringComparer.Ordinal)
 			.Take(MostListed),
 	];
+
+	private static bool Within(string folder, string root) => folder == root || folder.StartsWith($"{root}/", StringComparison.Ordinal);
+
+	private async Task<TidyPlanResponse> PlanAsync(Library library, LibraryDb db, Places places, CancellationToken cancellation)
+	{
+		var moves = places.Moves();
+		return new TidyPlanResponse(
+			moves.Count,
+			moves.Select(move => move.To).Distinct(StringComparer.Ordinal).Count(),
+			await RenamesAsync(db, places.Renames(), moves, cancellation),
+			TidyPlan.NewFolders(moves, folder => Directory.Exists(library.PathOf(folder)), InTheWay),
+			TidyPlan.InTheWay(moves, InTheWay),
+			TidyPlan.LeftEmpty(moves, folder => EntriesOf(library, folder), places.Imported.GivesInbox),
+			Most(moves.GroupBy(move => move.To, StringComparer.Ordinal)),
+			Most(moves.GroupBy(move => LibraryFolders.FolderOf(move.From), StringComparer.Ordinal)),
+			library.Unmoved.OnlyRetries(moves));
+
+		bool InTheWay(string folder) => Tidier.InTheWay(new DirectoryInfo(library.PathOf(folder)));
+	}
+
+	private async Task<List<TidyRenameResponse>> RenamesAsync(
+		LibraryDb db,
+		IReadOnlyList<FolderRename> renames,
+		IReadOnlyList<PlannedMove> moves,
+		CancellationToken cancellation)
+	{
+		var tags = new LibraryTags(db, time);
+		var listed = new List<TidyRenameResponse>();
+		foreach (var rename in renames)
+		{
+			int files = moves.Count(move => Within(LibraryFolders.FolderOf(move.From), rename.From) && Within(move.To, rename.To));
+			if (files == 0)
+			{
+				continue;
+			}
+
+			string alias = TagNames.Normalise(LibraryFolders.NameOf(rename.From));
+			string? cantKeep = await tags.WhyNotAliasAsync(rename.TagId, alias, cancellation) is { } why ? $"Can't be kept: {why}" : null;
+			listed.Add(new TidyRenameResponse(rename.TagId, rename.From, rename.To, files, alias, cantKeep));
+		}
+
+		return [.. listed.OrderByDescending(rename => rename.Files).ThenBy(rename => rename.From, StringComparer.Ordinal)];
+	}
 }

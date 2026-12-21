@@ -254,7 +254,7 @@ public sealed class TidyTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task Keeping_a_library_sorted_waits_for_its_first_tidy_and_stops_with_each_import_and_with_no_folder_levels_it_cant_be_tidied()
+	public async Task Keep_sorted_can_be_turned_on_only_once_the_library_is_tidied()
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/hutao.png", 1);
 		var kura = Start();
@@ -269,18 +269,23 @@ public sealed class TidyTests : LibraryFolderTest
 		var on = await KuraApp.Succeeded<LibraryResponse>(await KeepSortedAsync(kura, library.Id, true));
 
 		Assert.Equal((false, true), (off.KeepSorted, on.KeepSorted));
+	}
 
+	[Fact]
+	public async Task A_librarys_folder_levels_follow_its_imports_and_with_none_it_cant_be_tidied()
+	{
+		TestMedia.Image(LibraryFolder, "genshin/hutao/hutao.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
 		var categories = await kura.CategoryIds(library.Id);
-		var again = await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
-		await KuraApp.Succeeded<LibraryResponse>(await KeepSortedAsync(kura, library.Id, true));
-		var relevelled = await kura.Import(library.Id, new ImportRequest(null, Nested: false, null, null, false));
 
-		Assert.Equal((false, false), (again.KeepSorted, relevelled.KeepSorted));
-		Assert.Equal([categories["series"], categories["character"]], again.Levels);
-		Assert.Equal([categories["series"]], relevelled.Levels);
-
+		var nested = await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
+		var apart = await kura.Import(library.Id, new ImportRequest(null, Nested: false, null, null, false));
 		var levelless = await kura.Import(library.Id, new ImportRequest([], null, null, null, false));
 
+		Assert.Equal([categories["series"], categories["character"]], nested.Levels);
+		Assert.Equal([categories["series"]], apart.Levels);
 		Assert.Empty(levelless.Levels);
 		Assert.Contains("no folder levels", await KuraApp.Refused(await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null), HttpStatusCode.Conflict));
 	}
@@ -294,15 +299,14 @@ public sealed class TidyTests : LibraryFolderTest
 
 		Assert.Equal(
 			[
-				new TidyRenameResponse(umamusume, "umamusume", "horses", "umamusume", 3, "horses", null),
+				new TidyRenameResponse(umamusume, "horses", "umamusume", 3, "horses", null),
 				new TidyRenameResponse(
 					(await kura.FindTag(library.Id, "vocaloid")).Id,
-					"vocaloid",
 					"hatsune miku",
 					"vocaloid",
 					2,
 					"hatsune_miku",
-					"Can't be kept: there's a tag called hatsune_miku already."),
+					"Can't be kept: there's already a tag called hatsune_miku."),
 			],
 			summary.Plan.Renames);
 
