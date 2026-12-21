@@ -4,6 +4,17 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Add files to a library from kura, by dropping them on its page or with Add files in its header: kura copies them into its inbox folder and says which it has already (#73).
+- A batch of files can be tagged and archived as it's added, so a library kept sorted files them straight into their place (#73).
+- A tag an image got from its folders is marked with a folder icon (#73).
+- Tidy's summary says when it flattens a folder that rates its images by its name (#73).
+
+### Changed
+
+- The empty inbox says how to add files, and the Folders card in a library's settings says new files wait in the inbox until they're archived (#73).
+
 ## [0.6.1] - 2026-12-21
 
 ### Fixed

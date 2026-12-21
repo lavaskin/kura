@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { TypedTagName } from '@app/components/typed-tag-name/typed-tag-name';
 import { FolderGives } from '@app/models/folder';
 import { ratingsLabel } from '@app/shared/tags';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
-import { TypedTagName } from './typed-tag-name';
 
 @Component({
 	selector: 'kura-folder-summary',

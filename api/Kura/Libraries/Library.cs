@@ -54,6 +54,8 @@ public sealed class Library : IAsyncDisposable
 
 	public string DatabasePath => Path.Combine(KuraFolder, "library.db");
 
+	public string AddingFolder => Path.Combine(KuraFolder, "adding");
+
 	public Thumbnails Thumbnails { get; }
 
 	public Snapshots Snapshots { get; }
@@ -118,6 +120,7 @@ public sealed class Library : IAsyncDisposable
 			}
 
 			await Snapshots.MakeDailyIfDueAsync().WaitAsync(closing);
+			ClearAdding();
 			if (StartWatching() is { } unwatched)
 			{
 				return Unavailable(unwatched);
@@ -348,6 +351,21 @@ public sealed class Library : IAsyncDisposable
 		{
 			_logger.LogError(e, "Couldn't snapshot the database of the library at {Root} before the migration {Migration}", Root, migration);
 			return $"kura couldn't make a snapshot of its database in {Snapshots.Folder} before upgrading it, so it hasn't upgraded it.";
+		}
+	}
+
+	private void ClearAdding()
+	{
+		try
+		{
+			if (Directory.Exists(AddingFolder))
+			{
+				Directory.Delete(AddingFolder, recursive: true);
+			}
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+		{
+			_logger.LogWarning(e, "Couldn't clear the files left half-added in {Folder}", AddingFolder);
 		}
 	}
 

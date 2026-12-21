@@ -9,6 +9,8 @@ public enum FileKind
 
 public static class IndexableFiles
 {
+	public const string Described = "kura reads pictures and animations in PNG, JPEG, WebP, GIF, AVIF and BMP, and videos in MP4, WebM, MOV and MKV.";
+
 	private static readonly Dictionary<string, FileKind> Kinds = new(StringComparer.OrdinalIgnoreCase)
 	{
 		[".png"] = FileKind.Image,
@@ -23,6 +25,8 @@ public static class IndexableFiles
 		[".mov"] = FileKind.Video,
 		[".mkv"] = FileKind.Video,
 	};
+
+	public static IEnumerable<string> Extensions => Kinds.Keys;
 
 	public static FileKind? KindOf(string path) =>
 		Kinds.TryGetValue(Path.GetExtension(path), out var kind) ? kind : null;

@@ -1,0 +1,137 @@
+<hlm-dialog-header>
+	<h2 hlmDialogTitle>Add files</h2>
+	<p hlmDialogDescription>kura copies them into the library's inbox folder, so the files you chose stay where they are.</p>
+</hlm-dialog-header>
+@if (stage() === 'choosing' || stage() === 'starting') {
+	<div class="flex flex-col gap-1">
+		<p class="text-sm">{{ files.length | count: 'file' }}, {{ size | bytes }}</p>
+		@if (context.folders > 0) {
+			<p class="text-sm text-muted-foreground">
+				kura adds files, so the {{ context.folders === 1 ? 'folder' : context.folders + ' folders' }} you dropped
+				{{ context.folders === 1 ? "isn't" : "aren't" }} added.
+			</p>
+		}
+	</div>
+	@if (files.length > 0) {
+		<div class="flex flex-col gap-2">
+			<label hlmLabel [for]="tagFieldId">Tags</label>
+			@if (tags().length > 0) {
+				<ul class="flex flex-wrap gap-2" aria-label="Their tags">
+					@for (chosen of tags(); track chosen.tag.name) {
+						<li kura-removable-chip [removeLabel]="'Remove ' + chosen.tag.name" (removed)="removeTag(chosen)">
+							<kura-typed-tag-name [libraryId]="context.libraryId" [tag]="chosen.tag" />
+						</li>
+					}
+				</ul>
+			}
+			<kura-tag-field
+				placeholder="Add a tag to them all…"
+				[inputId]="tagFieldId"
+				[libraryId]="context.libraryId"
+				(added)="addTag($event)"
+				(removeLast)="removeLastTag()"
+			/>
+		</div>
+		<div class="flex items-start justify-between gap-6">
+			<div class="flex flex-col gap-1">
+				<span hlmLabel id="add-files-archive">Archive them</span>
+				<p id="add-files-archive-hint" class="text-sm text-muted-foreground">
+					@if (library()?.keepSorted) {
+						Keep sorted moves each one into its place once kura has read it, so tag them with their series and character.
+					} @else {
+						Each one is archived as kura reads it, rather than waiting in the inbox.
+					}
+				</p>
+			</div>
+			<hlm-switch
+				aria-labelledby="add-files-archive"
+				aria-describedby="add-files-archive-hint"
+				[checked]="archive()"
+				(checkedChange)="archive.set($event)"
+			/>
+		</div>
+	}
+	@if (error()) {
+		<p class="text-sm text-destructive">{{ error() }}</p>
+	}
+	<hlm-dialog-footer>
+		<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
+		<button hlmBtn type="button" [disabled]="files.length === 0 || stage() === 'starting'" (click)="start()">
+			Add {{ files.length | count: 'file' }}
+		</button>
+	</hlm-dialog-footer>
+} @else if (stage() === 'adding') {
+	<kura-background-progress [work]="progress()" />
+	<hlm-dialog-footer>
+		<button hlmBtn variant="outline" type="button" (click)="stop()">Stop</button>
+	</hlm-dialog-footer>
+} @else {
+	<div
+		class="-mr-4 flex max-h-96 flex-col gap-4 overflow-y-auto rounded-md pr-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+		role="region"
+		aria-label="What was added"
+		tabindex="0"
+	>
+		<p class="text-sm">{{ addedSummary() }}</p>
+		@if (already().length > 0) {
+			<div class="flex flex-col gap-1">
+				<h3 class="text-sm font-semibold">{{ already().length | count: 'file' }} already in the library</h3>
+				<p class="text-sm text-muted-foreground">They weren't added again.</p>
+				<ul class="flex flex-col text-sm" aria-label="Already in the library">
+					@for (result of already(); track $index) {
+						<li class="wrap-break-word">
+							@if (result.added?.imageId; as imageId) {
+								<a
+									class="rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+									[routerLink]="['/libraries', context.libraryId, 'images', imageId]"
+									[state]="closeGoesBack"
+									(click)="dialog.close()"
+								>
+									{{ result.name }}
+								</a>
+							} @else {
+								{{ result.name }}
+							}
+						</li>
+					}
+				</ul>
+			</div>
+		}
+		@if (deletedBefore().length > 0) {
+			<div class="flex flex-col gap-1">
+				<h3 class="flex items-center gap-2 text-sm font-semibold">
+					{{ deletedBefore().length | count: 'file' }} deleted before
+					<span hlmBadge variant="secondary" aria-hidden="true"><ng-icon name="lucideHistory" /></span>
+				</h3>
+				<p class="text-sm text-muted-foreground">They're added, and the grid marks them Deleted before.</p>
+				<ul class="flex flex-col text-sm" aria-label="Deleted before">
+					@for (result of deletedBefore(); track $index) {
+						<li class="wrap-break-word">{{ result.name }}</li>
+					}
+				</ul>
+			</div>
+		}
+		@if (failed().length > 0) {
+			<div class="flex flex-col gap-1">
+				<h3 class="text-sm font-semibold text-destructive">{{ failed().length | count: 'file' }} kura couldn't add</h3>
+				<ul class="flex flex-col gap-2 text-sm" aria-label="Files kura couldn't add">
+					@for (result of failed(); track $index) {
+						<li class="flex flex-col">
+							<span class="wrap-break-word">{{ result.name }}</span>
+							<span class="wrap-break-word text-muted-foreground">{{ result.error }}</span>
+						</li>
+					}
+				</ul>
+			</div>
+		}
+	</div>
+	@if (triageable() && reading()) {
+		<p class="text-sm text-muted-foreground">kura is still reading them, so they can be triaged once it's done.</p>
+	}
+	<hlm-dialog-footer>
+		<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Close</button>
+		@if (triageable()) {
+			<button hlmBtn type="button" [disabled]="reading()" (click)="triage()">Triage them</button>
+		}
+	</hlm-dialog-footer>
+}

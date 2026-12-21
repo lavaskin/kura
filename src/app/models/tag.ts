@@ -59,6 +59,7 @@ export interface SelectedTag {
 	categoryId: number;
 	count: number;
 	given: number;
+	fromFolders: number;
 	impliedBy: string[];
 }
 

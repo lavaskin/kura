@@ -126,7 +126,7 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 		var counts = await db.ImageTags
 			.Where(t => ids.Contains(t.ImageId))
 			.GroupBy(t => t.TagId)
-			.Select(g => new { TagId = g.Key, Count = g.Count(), Given = g.Count(t => t.Source != null) })
+			.Select(g => new { TagId = g.Key, Count = g.Count(), Given = g.Count(t => t.Source != null), FromFolders = g.Count(t => t.Source == TagSource.Folder) })
 			.ToListAsync(cancellation);
 		var tagIds = counts.Select(c => c.TagId).ToList();
 		var found = await db.Tags
@@ -153,6 +153,7 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 						t.Tag.CategoryId,
 						t.Counted.Count,
 						t.Counted.Given,
+						t.Counted.FromFolders,
 						t.Counted.Given < t.Counted.Count
 							? [.. implying[t.Tag.TagId].Select(id => found[id].Name).Order(StringComparer.Ordinal)]
 							: [])),
