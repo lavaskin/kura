@@ -78,6 +78,9 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 		}
 	}
 
+	public static RefusedException Tidying(string refusal) =>
+		RefusedException.Conflict($"{refusal}: kura is tidying the library, or putting its files back. Try again once that's done.");
+
 	private static RefusedException Importing(string refusal) =>
 		RefusedException.Conflict($"{refusal}: kura is importing its folders. Try again once that's done.");
 

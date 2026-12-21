@@ -115,16 +115,16 @@ public sealed class CategoryService(LibraryService libraries)
 		var others = await db.Categories.Where(c => c.CategoryId != categoryId).OrderBy(c => c.Position).ToListAsync(cancellation);
 		Renumber(others);
 		var settings = await db.Settings.SingleAsync(cancellation);
-		bool fallback = settings.FallbackCategoryId == categoryId;
-		FolderLevels.Save(
+		bool wasFallback = settings.FallbackCategoryId == categoryId;
+		FolderLevels.Apply(
 			others,
 			settings,
 			[.. others.Where(c => c.FolderLevel != null).OrderBy(c => c.FolderLevel).Select(c => c.CategoryId)],
 			settings.NestedLevels,
-			fallback ? null : settings.FallbackCategoryId);
+			wasFallback ? null : settings.FallbackCategoryId);
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
-		if (category.FolderLevel is not null || fallback)
+		if (category.FolderLevel is not null || wasFallback)
 		{
 			await library.SetKeepSortedAsync(false, cancellation);
 			await library.RefreshLevelsAsync(db, cancellation);
@@ -153,7 +153,7 @@ public sealed class CategoryService(LibraryService libraries)
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		if (library.Tidying)
 		{
-			throw RefusedException.Conflict($"{Refusal}: kura is tidying the library, or putting its files back. Try again once that's done.");
+			throw TidyService.Tidying(Refusal);
 		}
 
 		await using var db = library.OpenDb();
@@ -169,7 +169,7 @@ public sealed class CategoryService(LibraryService libraries)
 			throw RefusedException.BadRequest($"{Refusal}: {categories[fallback].Name} is a folder level, so it can't be the fallback category too.");
 		}
 
-		bool changed = FolderLevels.Save(categories.Values, await db.Settings.SingleAsync(cancellation), levels, nested, request.Fallback);
+		bool changed = FolderLevels.Apply(categories.Values, await db.Settings.SingleAsync(cancellation), levels, nested, request.Fallback);
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
 		if (changed)

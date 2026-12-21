@@ -141,8 +141,7 @@ export class LibrarySettingsPage {
 		if (this.library()?.keepSorted) {
 			const confirmed = await this.confirm({
 				title: 'Change the folder levels?',
-				description:
-					"Keep sorted turns off until the next Tidy, whose summary shows what the new levels would move.",
+				description: 'Keep sorted turns off until the next Tidy, whose summary shows what the new levels would move.',
 				confirm: 'Change the levels',
 			});
 			if (!confirmed) {

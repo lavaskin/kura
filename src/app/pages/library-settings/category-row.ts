@@ -33,7 +33,7 @@ export class CategoryRow {
 
 	protected readonly label = computed(() => categoryLabel(this.category().name));
 	protected readonly colour = computed(() => COLOUR_TEXT[this.category().colour]);
-	protected readonly sorts = computed(() => {
+	protected readonly levelBadge = computed(() => {
 		const level = this.category().folderLevel;
 		return level !== null ? folderLevelLabel(level - 1) : this.fallback() ? 'Fallback' : null;
 	});

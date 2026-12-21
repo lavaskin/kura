@@ -12,9 +12,9 @@ export class LibraryCategories extends CachedList<Category> {
 
 	constructor(
 		http: HttpClient,
-		private readonly library: string,
+		private readonly libraryId: string,
 	) {
-		super(http, `${library}/categories`);
+		super(http, `${libraryUrl(libraryId)}/categories`);
 	}
 
 	colour(categoryId: number): string {
@@ -48,13 +48,13 @@ export class LibraryCategories extends CachedList<Category> {
 	}
 
 	saveFolderLevels(choices: FolderLevelChoices): Promise<void> {
-		return this.apply(this.http.put<Category[]>(`${this.library}/folder-levels`, choices));
+		return this.apply(this.http.put<Category[]>(`${libraryUrl(this.libraryId)}/folder-levels`, choices));
 	}
 }
 
 @Injectable({ providedIn: 'root' })
 export class CategoriesService extends PerLibrary<LibraryCategories> {
 	protected make(libraryId: string): LibraryCategories {
-		return new LibraryCategories(this.http, libraryUrl(libraryId));
+		return new LibraryCategories(this.http, libraryId);
 	}
 }

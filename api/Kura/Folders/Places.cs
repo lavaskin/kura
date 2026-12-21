@@ -23,7 +23,7 @@ public sealed partial class Places
 	private readonly IReadOnlyDictionary<int, string> _names;
 	private readonly IReadOnlyList<string> _categories;
 	private readonly bool _second;
-	private readonly int? _fallback;
+	private readonly int? _fallbackLevel;
 	private readonly Dictionary<int, Dictionary<string, int>> _ranks = [];
 	private readonly Dictionary<int, Dictionary<string, int>> _named = [];
 	private readonly Dictionary<Owner, Dictionary<string, int>> _held = [];
@@ -38,13 +38,13 @@ public sealed partial class Places
 		IReadOnlyDictionary<int, IReadOnlyList<string>> aliases,
 		ImportedFolders imported,
 		IReadOnlyList<string> levels,
-		string? fallback = null)
+		string? fallbackCategory)
 	{
 		_archived = archived;
 		_names = names;
-		_categories = fallback is null ? levels : [.. levels, fallback];
+		_categories = fallbackCategory is null ? levels : [.. levels, fallbackCategory];
 		_second = levels.Count > 1;
-		_fallback = fallback is null ? null : levels.Count;
+		_fallbackLevel = fallbackCategory is null ? null : levels.Count;
 		Imported = imported;
 		foreach (var (tag, name) in names)
 		{
@@ -77,7 +77,7 @@ public sealed partial class Places
 				Name(image.Second.Single(), chain);
 			}
 
-			if (_fallback is not null && image.Fallback.Count == 1)
+			if (_fallbackLevel is not null && image.Fallback.Count == 1)
 			{
 				Name(image.Fallback.Single(), chain);
 			}
@@ -231,7 +231,7 @@ public sealed partial class Places
 			1 when second is { } character => new Owner(character, 1, image.First.Single()),
 			1 => new Owner(image.First.Single(), 0, null),
 			0 when second is { } alone => new Owner(alone, 1, null),
-			0 when _fallback is { } level && image.Fallback.Count == 1 => new Owner(image.Fallback.Single(), level, null),
+			0 when _fallbackLevel is { } level && image.Fallback.Count == 1 => new Owner(image.Fallback.Single(), level, null),
 			_ => null,
 		};
 	}
@@ -285,7 +285,7 @@ public sealed partial class Places
 	}
 
 	private string NameOf(Owner owner) =>
-		Matched(owner.Tag) ?? (owner.Level == _fallback ? HoldingMost(owner) : null) ?? FolderNameOf(_names[owner.Tag]);
+		Matched(owner.Tag) ?? (owner.Level == _fallbackLevel ? HoldingMost(owner) : null) ?? FolderNameOf(_names[owner.Tag]);
 
 	private string? HoldingMost(Owner owner) =>
 		_held.GetValueOrDefault(owner) is { Count: > 0 } held
