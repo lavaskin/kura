@@ -10,8 +10,9 @@ namespace Kura.Search;
 public static partial class SearchParser
 {
 	private const string OrderKey = "order";
+	private const string DuplicatesWord = "duplicates";
 
-	public static readonly IReadOnlyDictionary<string, bool> Statuses = new Dictionary<string, bool>
+	private static readonly Dictionary<string, bool> Statuses = new()
 	{
 		["inbox"] = false,
 		["archived"] = true,
@@ -82,6 +83,8 @@ public static partial class SearchParser
 
 	public static readonly IReadOnlyList<string> Keys = [.. Readers.Keys, OrderKey];
 
+	public static readonly IReadOnlyList<string> Words = [.. Statuses.Keys, DuplicatesWord];
+
 	public static SearchQuery Parse(string? text)
 	{
 		var terms = new List<SearchTerm>();
@@ -141,6 +144,7 @@ public static partial class SearchParser
 		}
 
 		return Statuses.TryGetValue(name, out bool archived) ? new ArchivedCondition(archived)
+			: name == DuplicatesWord ? new DuplicatesCondition()
 			: name.Contains('*') ? new WildcardCondition(name)
 			: new TagCondition(name);
 	}

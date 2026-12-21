@@ -20,6 +20,7 @@ public sealed partial class Places
 	public const string Unsorted = "unsorted";
 
 	private readonly IReadOnlyList<ArchivedImage> _archived;
+	private readonly Dictionary<int, ArchivedImage> _byId;
 	private readonly IReadOnlyDictionary<int, string> _names;
 	private readonly IReadOnlyList<string> _categories;
 	private readonly bool _second;
@@ -41,6 +42,7 @@ public sealed partial class Places
 		string? fallbackCategory)
 	{
 		_archived = archived;
+		_byId = archived.ToDictionary(image => image.ImageId);
 		_names = names;
 		_categories = fallbackCategory is null ? levels : [.. levels, fallbackCategory];
 		_second = levels.Count > 1;
@@ -150,6 +152,8 @@ public sealed partial class Places
 	}
 
 	public string Of(ArchivedImage image) => OwnerOf(image) is { } owner ? FolderOf(owner) : Unsorted;
+
+	public string? Of(int imageId) => _byId.TryGetValue(imageId, out var image) ? Of(image) : null;
 
 	public List<PlannedMove> Moves() => MovesOf(_archived);
 

@@ -1,0 +1,123 @@
+using System.Net;
+using Kura.Models;
+
+namespace Kura.Tests.Integration;
+
+public sealed class DuplicateTests : LibraryFolderTest
+{
+	private static readonly DateTime Earlier = DateTime.UtcNow.AddHours(-3);
+
+	[Fact]
+	public async Task An_image_with_more_than_one_file_is_listed_and_counted_suggesting_the_file_in_its_place_then_the_one_whose_folder_gives_it_the_most_tags_then_the_oldest()
+	{
+		string a = Modified(TestMedia.Image(LibraryFolder, "genshin/hutao/a.png", 1), Earlier.AddHours(2));
+		Copy(a, "genshin/hutao/set/a.png", Earlier.AddHours(1));
+		Copy(a, "genshin/a.png", Earlier);
+		string b = Modified(TestMedia.Image(LibraryFolder, "genshin/b (1).png", 2), Earlier.AddHours(1));
+		Copy(b, "genshin/b.png", Earlier);
+		string c = Modified(TestMedia.Image(LibraryFolder, "genshin/hutao/c.png", 3), Earlier.AddHours(1));
+		Copy(c, "zzz/c.png", Earlier);
+		Modified(TestMedia.Image(LibraryFolder, "genshin/single.png", 4), Earlier);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 4);
+		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
+
+		var duplicates = await kura.Duplicates(library.Id);
+
+		Assert.Equal(
+			[
+				["genshin/b.png", "genshin/b (1).png"],
+				["genshin/hutao/a.png", "genshin/a.png", "genshin/hutao/set/a.png"],
+				["genshin/hutao/c.png", "zzz/c.png"],
+			],
+			duplicates.Select(d => d.Files.Select(f => f.Path).ToList()).OrderBy(paths => paths[0], StringComparer.Ordinal));
+		Assert.All(duplicates, d => Assert.Equal(d.Files[0].Id, d.Suggested));
+		Assert.Equal(duplicates.Select(d => d.Image.Id).OrderDescending(), duplicates.Select(d => d.Image.Id));
+		Assert.Equal(3, (await kura.Library(library.Id)).DuplicateCount);
+		Assert.Equal(duplicates.Select(d => d.Image.Id), (await kura.Images(library.Id, "&q=duplicates")).Select(i => i.Id));
+		Assert.Equal(["single.png"], (await kura.Images(library.Id, "&q=-duplicates")).Select(i => i.FileName));
+	}
+
+	[Fact]
+	public async Task Keeping_one_file_sends_its_images_other_files_to_the_trash_and_keeping_all_stops_listing_it_until_another_file_comes()
+	{
+		string a = Modified(TestMedia.Image(LibraryFolder, "x/a.png", 1), Earlier);
+		Copy(a, "y/a.png", Earlier);
+		string b = Modified(TestMedia.Image(LibraryFolder, "x/b.png", 2), Earlier);
+		Copy(b, "y/b.png", Earlier);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 2);
+		var duplicates = (await kura.Duplicates(library.Id)).ToDictionary(d => d.Image.FileName);
+		var keep = duplicates["a.png"].Files.Single(f => f.Path == "x/a.png");
+		var trash = duplicates["a.png"].Files.Single(f => f.Path == "y/a.png");
+
+		var kept = await KuraApp.Succeeded<KeptFilesResponse>(await kura.Keep(library.Id, [keep.Id]));
+
+		Assert.Equal([trash.Id], kept.Trashed);
+		Assert.Null(kept.Warning);
+		Assert.True(File.Exists(a));
+		Assert.False(File.Exists(Path.Combine(LibraryFolder, "y", "a.png")));
+		Assert.Equal(["a.png"], Directory.GetFiles(Path.Combine(kura.TrashFolder, "files")).Select(Path.GetFileName));
+		Assert.Equal(["x/a.png"], (await kura.Details(library.Id, duplicates["a.png"].Image.Id)).Files.Select(f => f.Path));
+		Assert.Equal(["b.png"], (await kura.Duplicates(library.Id)).Select(d => d.Image.FileName));
+		Assert.Equal((2, 1), await Counts(kura, library.Id));
+
+		var keptAll = await kura.KeepAll(library.Id, [duplicates["b.png"].Image.Id]);
+
+		Assert.Equal(HttpStatusCode.NoContent, keptAll.StatusCode);
+		Assert.Empty(await kura.Duplicates(library.Id));
+		Assert.Equal((2, 0), await Counts(kura, library.Id));
+		Assert.True(File.Exists(b) && File.Exists(Path.Combine(LibraryFolder, "y", "b.png")));
+		Assert.Equal(["b.png"], (await kura.Images(library.Id, "&q=duplicates")).Select(i => i.FileName));
+
+		Copy(b, "z/b.png", Earlier);
+
+		await KuraApp.Eventually(() => Counts(kura, library.Id), counts => counts == (2, 1), "the third file listed");
+		Assert.Equal(["x/b.png", "y/b.png", "z/b.png"], (await kura.Duplicates(library.Id)).Single().Files.Select(f => f.Path).Order(StringComparer.Ordinal));
+
+		Assert.Contains("choose some first", await KuraApp.Refused(await kura.Keep(library.Id, []), HttpStatusCode.BadRequest));
+		Assert.Contains("choose some first", await KuraApp.Refused(await kura.KeepAll(library.Id, null), HttpStatusCode.BadRequest));
+		await KuraApp.Refused(await kura.Keep(library.Id, [999]), HttpStatusCode.NotFound);
+		await KuraApp.Refused(await kura.KeepAll(library.Id, [999]), HttpStatusCode.NotFound);
+	}
+
+	[Fact]
+	public async Task Keeping_a_file_thats_gone_is_refused_leaving_the_images_other_files_where_they_are()
+	{
+		string a = Modified(TestMedia.Image(LibraryFolder, "x/a.png", 1), Earlier);
+		string copy = Copy(a, "y/a.png", Earlier);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		var files = (await kura.Duplicates(library.Id)).Single().Files;
+		File.Delete(a);
+
+		string refusal = await KuraApp.Refused(await kura.Keep(library.Id, [files.Single(f => f.Path == "x/a.png").Id]), HttpStatusCode.Conflict);
+
+		Assert.Equal("Couldn't keep x/a.png: it isn't there any more, so kura left its image's other files where they are.", refusal);
+		Assert.True(File.Exists(copy));
+		Assert.False(Directory.Exists(Path.Combine(kura.TrashFolder, "files")));
+	}
+
+	private static string Modified(string file, DateTime modified)
+	{
+		File.SetLastWriteTimeUtc(file, modified);
+		return file;
+	}
+
+	private static async Task<(int Images, int Duplicates)> Counts(KuraApp kura, string libraryId)
+	{
+		var library = await kura.Library(libraryId);
+		return (library.ImageCount, library.DuplicateCount);
+	}
+
+	private string Copy(string original, string relativePath, DateTime modified)
+	{
+		string copy = Path.Combine(LibraryFolder, relativePath);
+		Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+		File.Copy(original, copy);
+		return Modified(copy, modified);
+	}
+}

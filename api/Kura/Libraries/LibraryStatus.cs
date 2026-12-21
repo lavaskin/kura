@@ -14,6 +14,7 @@ public sealed record LibraryStatus(
 	int ImageCount,
 	int UnreadableCount,
 	int IgnoredCount,
+	int DuplicateCount,
 	IndexingProgress? Indexing,
 	DateTime? IndexedAt,
 	int NewestImageId,
@@ -29,7 +30,7 @@ public sealed record LibraryStatus(
 	int? FallbackCategoryId,
 	DateTime? MovedAt)
 {
-	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, null, null, 0, true, null, null, false, null, null, 0, [], true, null, null);
+	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, 0, null, null, 0, true, null, null, false, null, null, 0, [], true, null, null);
 
 	public string? Error => Reason is null ? null : $"Couldn't open the library: {Reason}";
 }

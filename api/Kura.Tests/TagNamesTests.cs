@@ -42,6 +42,7 @@ public sealed class TagNamesTests
 	[InlineData("brand:toyota", false)]
 	[InlineData("inbox", false)]
 	[InlineData("archived", false)]
+	[InlineData("duplicates", false)]
 	[InlineData("rating:g", false)]
 	[InlineData("order:fast", false)]
 	[InlineData("inboxes", true)]

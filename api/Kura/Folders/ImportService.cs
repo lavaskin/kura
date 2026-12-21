@@ -63,6 +63,16 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 			f.Gives.Inbox))));
 	}
 
+	public static async Task<ImportPlan> GivenNowAsync(Library library, LibraryDb db, CancellationToken cancellation)
+	{
+		var (review, _) = await ReviewFoldersAsync(db, OnDisk(library), new ImportRequest(null, null, null, null, false), "Couldn't review the folders", cancellation);
+		return new ImportPlan(review.Folders.Select(f => new PlannedFolder(
+			f.Path,
+			f.Gives.Tags.Where(t => t.Id is not null).Select(t => t.Id!.Value).ToHashSet(),
+			f.Gives.Ratings,
+			f.Gives.Inbox)));
+	}
+
 	private static Dictionary<string, int> OnDisk(Library library) =>
 		Directory.Exists(library.Root) ? FolderScan.Folders(library.Root) : new() { [LibraryFolders.Root] = 0 };
 

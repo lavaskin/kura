@@ -2,6 +2,7 @@ using Kura.Data;
 using Kura.Folders;
 using Kura.Indexing;
 using Kura.Models;
+using Kura.Search;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -396,12 +397,14 @@ public sealed class Library : IAsyncDisposable
 			.GroupBy(f => f.Ignored)
 			.Select(g => new { Ignored = g.Key, Count = g.Count() })
 			.ToDictionaryAsync(g => g.Ignored, g => g.Count, cancellation);
+		int duplicates = await db.Images.CountAsync(ImageFilters.Unresolved, cancellation);
 		await ForgetUnmovedGoneAsync(db, cancellation);
 		Update(status => status with
 		{
 			ImageCount = images,
 			UnreadableCount = unreadable.GetValueOrDefault(false),
 			IgnoredCount = unreadable.GetValueOrDefault(true),
+			DuplicateCount = duplicates,
 			NewestImageId = newest,
 			IndexedAt = indexedAt ?? status.IndexedAt,
 		});
