@@ -42,9 +42,10 @@ const KEYED: readonly KeyedTerm[] = [
 	{ key: 'order', label: 'The order', values: Object.entries(ORDERS).map(([value, sort]) => ({ value, label: SORT_LABELS[sort] })) },
 ];
 
-const STATUSES: readonly TermCompletion[] = [
+const WORDS: readonly TermCompletion[] = [
 	{ term: 'inbox', label: 'In the inbox', finished: true },
 	{ term: 'archived', label: 'Archived', finished: true },
+	{ term: 'duplicates', label: 'With more than one file', finished: true },
 ];
 
 function keyed(word: string): KeyedTerm | undefined {
@@ -69,7 +70,7 @@ export function termCompletions(word: string, ratings: boolean): TermCompletion[
 	if (typed.length < 2) return [];
 	return [
 		...KEYED.filter((other) => ratings || other.key !== 'rating').map((other) => ({ term: `${other.key}:`, label: other.label, finished: false })),
-		...STATUSES,
+		...WORDS,
 	].filter((completion) => completion.term.startsWith(typed) && completion.term !== typed);
 }
 
@@ -79,5 +80,5 @@ export function termHint(word: string): string | null {
 
 export function isTerm(word: string): boolean {
 	const typed = word.toLowerCase();
-	return typed.indexOf(':') > 0 ? keyed(typed) !== undefined : STATUSES.some((status) => status.term === typed);
+	return typed.indexOf(':') > 0 ? keyed(typed) !== undefined : WORDS.some((word) => word.term === typed);
 }

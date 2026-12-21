@@ -1,0 +1,81 @@
+import { existsSync } from 'node:fs';
+import { copyFile, mkdir, utimes } from 'node:fs/promises';
+import path from 'node:path';
+import { addLibrary, expect, test } from './fixtures';
+
+const HOUR = 60 * 60;
+
+async function copied(original: string, folder: string, relativePath: string): Promise<string> {
+	const copy = path.join(folder, relativePath);
+	await mkdir(path.dirname(copy), { recursive: true });
+	await copyFile(original, copy);
+	const modified = Date.now() / 1000 - HOUR;
+	await utimes(copy, modified, modified);
+	return copy;
+}
+
+async function older(file: string): Promise<string> {
+	const modified = Date.now() / 1000 - 2 * HOUR;
+	await utimes(file, modified, modified);
+	return file;
+}
+
+test('duplicates are listed with their files, and keeping one, keeping all and keeping the suggested files clear them', async ({ page, kura }) => {
+	const folder = await kura.folder('pictures');
+	const hutao = await older(await kura.image(folder, 'genshin/hu tao.png', 'red'));
+	const hutaoCopy = await copied(hutao, folder, '_tosort/hu tao.png');
+	const miku = await older(await kura.image(folder, 'vocaloid/miku.png', 'teal'));
+	const mikuCopy = await copied(miku, folder, 'vocaloid/miku copy.png');
+	const raiden = await older(await kura.image(folder, 'genshin/raiden.png', 'purple'));
+	const raidenCopy = await copied(raiden, folder, 'downloads/raiden.png');
+	const aru = await older(await kura.image(folder, 'blue archive/aru.png', 'orange'));
+	const aruCopy = await copied(aru, folder, '_tosort/aru.png');
+	await older(await kura.image(folder, 'single.png', 'white'));
+	await addLibrary(page, folder, 5);
+	await page.goto('/libraries/pictures');
+	const main = page.getByRole('main');
+	const duplicates = main.getByRole('link', { name: /^Duplicates/ });
+	const cards = main.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Keep all' }) });
+	const card = (name: string) => cards.filter({ hasText: name });
+	const file = (name: string, folderName: string) => card(name).getByRole('listitem').filter({ hasText: folderName });
+
+	await expect(duplicates).toHaveAccessibleName('Duplicates 4');
+	await duplicates.click();
+
+	await expect(page).toHaveURL('/libraries/pictures/duplicates');
+	await expect(page).toHaveTitle('pictures duplicates | kura');
+	await expect(cards).toHaveCount(4);
+	await expect(file('hu tao.png', 'genshin')).toContainText('Suggested');
+	await expect(file('hu tao.png', '_tosort')).not.toContainText('Suggested');
+
+	await file('hu tao.png', '_tosort').getByRole('button', { name: 'Keep this one' }).click();
+
+	await expect(cards).toHaveCount(3);
+	await expect(card('hu tao.png')).toHaveCount(0);
+	await expect(page.locator(':focus')).toHaveAccessibleName('Keep this one');
+	expect(existsSync(hutaoCopy)).toBe(true);
+	expect(existsSync(hutao)).toBe(false);
+	expect(existsSync(path.join(kura.trash, 'files', 'hu tao.png'))).toBe(true);
+
+	await card('miku.png').getByRole('button', { name: 'Keep all' }).click();
+
+	await expect(cards).toHaveCount(2);
+	expect(existsSync(miku) && existsSync(mikuCopy)).toBe(true);
+	await main.getByRole('link', { name: 'pictures', exact: true }).click();
+	await expect(duplicates).toHaveAccessibleName('Duplicates 2');
+	await duplicates.click();
+
+	await main.getByRole('button', { name: 'Keep the suggested files' }).click();
+	const dialog = page.getByRole('alertdialog');
+	await expect(dialog).toContainText('Each of the 2 images keeps its suggested file, and their other 2 files go to the trash.');
+	await dialog.getByRole('button', { name: 'Delete 2 files' }).click();
+
+	await expect(main.getByRole('heading', { name: 'No duplicates' })).toBeVisible();
+	await expect(main.getByRole('link', { name: 'pictures', exact: true })).toBeFocused();
+	expect([existsSync(raiden), existsSync(raidenCopy), existsSync(aru), existsSync(aruCopy)]).toEqual([true, false, true, false]);
+	expect(existsSync(path.join(kura.trash, 'files', 'raiden.png'))).toBe(true);
+	expect(existsSync(path.join(kura.trash, 'files', 'aru.png'))).toBe(true);
+	await main.getByRole('link', { name: 'pictures', exact: true }).click();
+	await expect(main.getByRole('link', { name: /^miku/ })).toBeVisible();
+	await expect(duplicates).toHaveCount(0);
+});

@@ -1,0 +1,117 @@
+@if (library(); as library) {
+	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+		<div class="flex flex-col items-start gap-2">
+			<a hlmBtn [id]="backId" variant="ghost" size="sm" [routerLink]="['/libraries', library.id]">
+				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
+				{{ library.name }}
+			</a>
+			<h1 class="text-title font-semibold">Duplicates</h1>
+			<p class="text-sm text-muted-foreground">
+				Images saved more than once, in different folders or under different names. Keep one file of each and kura sends the others to the
+				trash, or keep them all when they're there on purpose.
+			</p>
+		</div>
+		@if (duplicates.hasValue()) {
+			@if (duplicates.value().length === 0) {
+				<kura-empty-state icon="lucideCopyCheck" title="No duplicates" description="Every image in this library has one file." [level]="2" />
+			} @else {
+				<div class="flex flex-col gap-4">
+					<div class="flex items-center justify-between gap-4">
+						<p class="text-sm text-muted-foreground">
+							{{ duplicates.value().length | count: 'image' }} with {{ duplicates.value().length + trashing() | count: 'file' }}
+						</p>
+						<button hlmBtn [id]="keepSuggestedId" type="button" [disabled]="acting()" (click)="keepSuggested()">
+							<ng-icon name="lucideListChecks" aria-hidden="true" />
+							Keep the suggested files
+						</button>
+					</div>
+					@if (actionError()) {
+						<p class="text-sm text-destructive">{{ actionError() }}</p>
+					}
+					<ul class="flex flex-col gap-4">
+						@for (duplicate of duplicates.value(); track duplicate.image.id) {
+							<li class="flex gap-4 rounded-lg border bg-card p-4">
+								<a
+									class="size-32 shrink-0 overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+									[routerLink]="['/libraries', library.id, 'images', duplicate.image.id]"
+									[queryParams]="viewerQuery"
+									[state]="closeGoesBack"
+								>
+									<img
+										class="size-full object-contain"
+										loading="lazy"
+										decoding="async"
+										[src]="thumbnail(duplicate.image.sha256)"
+										[alt]="duplicate.image.fileName"
+									/>
+								</a>
+								<div class="flex min-w-0 flex-1 flex-col gap-4">
+									<div class="flex items-center justify-between gap-4">
+										<p class="flex items-center gap-2 text-sm text-muted-foreground">
+											<ng-icon name="lucideFiles" aria-hidden="true" />
+											{{ duplicate.files.length | count: 'file' }}, {{ duplicate.image.size | bytes }} each
+										</p>
+										<button hlmBtn [id]="keepAllId(duplicate)" variant="outline" size="sm" type="button" [disabled]="acting()" (click)="keepAll(duplicate)">
+											Keep all
+										</button>
+									</div>
+									<ul class="grid grid-cols-2 gap-4">
+										@for (file of duplicate.files; track file.id) {
+											<li class="flex min-w-0 flex-col gap-3 rounded-md border p-3 text-sm">
+												<div class="flex min-w-0 flex-col gap-1">
+													<div class="flex items-start justify-between gap-2">
+														<span class="min-w-0 font-medium break-all" [id]="'file-' + file.id">{{ nameOf(file.path) }}</span>
+														@if (file.id === duplicate.suggested) {
+															<span hlmBadge variant="secondary">Suggested</span>
+														}
+													</div>
+													<span class="break-all text-muted-foreground">{{ folderOf(file.path) ?? library.name }}</span>
+													<span class="text-xs text-muted-foreground">Modified {{ file.modified | date: 'medium' }}</span>
+												</div>
+												<div class="mt-auto flex items-center gap-2">
+													<button
+														hlmBtn
+														[id]="keepId(file)"
+														variant="outline"
+														size="sm"
+														type="button"
+														[attr.aria-describedby]="'file-' + file.id"
+														[disabled]="acting()"
+														(click)="keep(duplicate, file)"
+													>
+														Keep this one
+													</button>
+													<button
+														hlmBtn
+														variant="ghost"
+														size="icon-sm"
+														type="button"
+														[attr.aria-label]="'Show ' + file.path + ' in its folder'"
+														[hlmTooltip]="'Show ' + file.path + ' in its folder'"
+														(click)="showInFolder(file)"
+													>
+														<ng-icon name="lucideFolderOpen" aria-hidden="true" />
+													</button>
+												</div>
+											</li>
+										}
+									</ul>
+								</div>
+							</li>
+						}
+					</ul>
+				</div>
+			}
+		} @else if (duplicates.error()) {
+			<kura-load-error title="Couldn't load the duplicates" [error]="duplicates.error()" [level]="2" (retry)="duplicates.reload()" />
+		} @else {
+			<div class="flex flex-col gap-4">
+				@for (row of placeholders; track row) {
+					<hlm-skeleton class="h-40 w-full" />
+				}
+			</div>
+		}
+	</div>
+} @else {
+	<kura-library-fallback />
+}
