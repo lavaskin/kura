@@ -45,6 +45,7 @@ interface FileResult {
 	name: string;
 	added?: AddedFile;
 	error?: string;
+	errorNamesFile?: boolean;
 }
 
 type Stage = 'choosing' | 'starting' | 'adding' | 'done';
@@ -110,7 +111,7 @@ export class AddFilesDialog {
 	protected readonly added = computed(() =>
 		this.results().filter((result) => result.added?.outcome === 'added' || result.added?.outcome === 'deletedBefore'),
 	);
-	protected readonly addedBefore = computed(() => this.results().filter((result) => result.added?.outcome === 'waiting'));
+	protected readonly waiting = computed(() => this.results().filter((result) => result.added?.outcome === 'waiting'));
 	protected readonly already = computed(() => this.results().filter((result) => result.added?.outcome === 'already'));
 	protected readonly deletedBefore = computed(() => this.results().filter((result) => result.added?.outcome === 'deletedBefore'));
 	protected readonly failed = computed(() => this.results().filter((result) => result.error !== undefined));
@@ -123,16 +124,20 @@ export class AddFilesDialog {
 	protected readonly triageable = computed(() => this.added().length > 0 && !this.archived());
 	protected readonly reading = computed(() => this.added().length > 0 && this.unread() !== 0);
 	protected readonly paused = computed(() => this.library()?.indexing?.paused === true);
+	protected readonly checkError = signal<string | null>(null);
 	private readonly unread = signal<number | null>(null);
 	private checks = 0;
+	private destroyed = false;
 
 	constructor() {
-		inject(DestroyRef).onDestroy(() => this.sending?.unsubscribe());
+		inject(DestroyRef).onDestroy(() => {
+			this.destroyed = true;
+			this.sending?.unsubscribe();
+		});
 		effect(() => {
 			this.library();
-			const addition = this.addition();
-			if (this.stage() !== 'done' || addition === null || this.added().length === 0) return;
-			untracked(() => this.checkUnread(addition.id));
+			if (this.stage() !== 'done' || this.added().length === 0) return;
+			untracked(() => this.checkUnread());
 		});
 	}
 
@@ -165,6 +170,7 @@ export class AddFilesDialog {
 		this.stage.set('starting');
 		this.error.set(null);
 		await this.resolving;
+		if (this.destroyed) return;
 		if (this.error()) {
 			this.stage.set('choosing');
 			return;
@@ -181,18 +187,19 @@ export class AddFilesDialog {
 			this.stage.set('choosing');
 			return;
 		}
+		if (this.destroyed) return;
 		this.addition.set(addition);
 		this.archived.set(this.archive());
 		this.stage.set('adding');
-		const unread = this.files.filter((file) => !isAddable(file.name));
-		this.results.set(unread.map((file) => ({ name: file.name, error: `Couldn't add ${file.name}: ${WHAT_KURA_READS}` })));
+		const unaddable = this.files.filter((file) => !isAddable(file.name));
+		this.results.set(unaddable.map((file) => failure(file.name, `Couldn't add ${file.name}: ${WHAT_KURA_READS}`)));
 		this.sending = from(this.files.filter((file) => isAddable(file.name)))
 			.pipe(
 				mergeMap(
 					(file) =>
 						this.additions.add(this.context.libraryId, addition.id, file).pipe(
 							map((added): FileResult => ({ name: file.name, added })),
-							catchError((error: unknown) => of<FileResult>({ name: file.name, error: apiErrorMessage(error) })),
+							catchError((error: unknown) => of(failure(file.name, apiErrorMessage(error)))),
 						),
 					AT_ONCE,
 				),
@@ -210,13 +217,19 @@ export class AddFilesDialog {
 		this.stage.set('done');
 	}
 
-	private checkUnread(additionId: number): void {
+	protected checkUnread(): void {
+		const addition = this.addition();
+		if (addition === null) return;
 		const check = ++this.checks;
-		this.additions.get(this.context.libraryId, additionId).then(
+		this.additions.get(this.context.libraryId, addition.id).then(
 			(batch) => {
-				if (check === this.checks) this.unread.set(batch.waiting);
+				if (check !== this.checks) return;
+				this.checkError.set(null);
+				this.unread.set(batch.waiting);
 			},
-			() => undefined,
+			(error: unknown) => {
+				if (check === this.checks) this.checkError.set(apiErrorMessage(error));
+			},
 		);
 	}
 
@@ -226,6 +239,10 @@ export class AddFilesDialog {
 		this.dialog.close();
 		void this.router.navigate(['/libraries', this.context.libraryId, 'triage'], { queryParams: { q }, state: CLOSE_GOES_BACK });
 	}
+}
+
+function failure(name: string, error: string): FileResult {
+	return { name, error, errorNamesFile: error.startsWith(`Couldn't add ${name}`) };
 }
 
 export function injectAddFilesDialog(): (context: AddFilesContext) => void {

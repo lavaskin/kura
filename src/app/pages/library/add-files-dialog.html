@@ -94,10 +94,10 @@
 				}
 			</kura-summary-group>
 		}
-		@if (addedBefore().length > 0) {
+		@if (waiting().length > 0) {
 			<kura-summary-group label="Added already">
-				<span summaryTitle>Skipped {{ addedBefore().length | count: 'file' }} added already, not read yet</span>
-				@for (result of addedBefore(); track $index) {
+				<span summaryTitle>Skipped {{ waiting().length | count: 'file' }} added already, not read yet</span>
+				@for (result of waiting(); track $index) {
 					<li class="truncate" [title]="result.name">{{ result.name }}</li>
 				}
 			</kura-summary-group>
@@ -118,7 +118,7 @@
 				<span summaryTitle class="text-destructive">Couldn't add {{ failed().length | count: 'file' }}</span>
 				@for (result of failed(); track $index) {
 					<li class="flex flex-col">
-						@if (!result.error?.includes(result.name)) {
+						@if (!result.errorNamesFile) {
 							<span class="truncate text-foreground" [title]="result.name">{{ result.name }}</span>
 						}
 						<span class="wrap-break-word">{{ result.error }}</span>
@@ -127,7 +127,12 @@
 			</kura-summary-group>
 		}
 	</div>
-	@if (reading()) {
+	@if (checkError()) {
+		<div class="flex items-center gap-2">
+			<p class="min-w-0 text-sm text-destructive">Couldn't check whether kura has read them. {{ checkError() }}</p>
+			<button hlmBtn variant="ghost" size="sm" type="button" (click)="checkUnread()">Try again</button>
+		</div>
+	} @else if (reading()) {
 		<p class="text-sm text-muted-foreground">
 			@if (paused()) {
 				Indexing is paused, so they show in the grid once it carries on.
