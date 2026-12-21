@@ -77,6 +77,11 @@ public sealed class LibraryService(
 				throw RefusedException.Conflict("Couldn't keep the library sorted: tidy it first, to see what kura would move.");
 			}
 
+			if (keepSorted && library.Tidying)
+			{
+				throw RefusedException.Conflict("Couldn't keep the library sorted: kura is tidying it, or putting its files back. Try again once that's done.");
+			}
+
 			await library.SetKeepSortedAsync(keepSorted, cancellation);
 		}
 

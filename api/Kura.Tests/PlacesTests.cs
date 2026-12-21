@@ -150,6 +150,19 @@ public sealed class PlacesTests
 	}
 
 	[Fact]
+	public void A_folder_holding_most_of_a_tags_images_is_renamed_even_when_a_folder_named_after_the_tag_holds_a_few_so_its_name_can_be_kept()
+	{
+		var places = Make(
+		[
+			Image([GenshinImpact], [YaoYao], "genshin/yaoyao/a.png"),
+			Image([GenshinImpact], [YaoYao], "genshin/yaoyao/b.png"),
+			Image([GenshinImpact], [YaoYao], "genshin/yao yao/c.png"),
+		]);
+
+		Assert.Equal([new FolderRename(YaoYao, "genshin/yaoyao", "genshin/yao yao")], places.Renames());
+	}
+
+	[Fact]
 	public void With_levels_that_stand_on_their_own_only_the_first_makes_a_place()
 	{
 		var places = Make([Image([GenshinImpact], [Raiden], "genshin/raiden/a.png")], second: false);

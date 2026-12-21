@@ -10,7 +10,6 @@ public enum TidyProblem
 	DiskFull,
 	ReadOnly,
 	InTheWay,
-	Taken,
 	Unexpected,
 }
 
@@ -22,7 +21,6 @@ public static class TidyProblems
 		PathTooLongException => TidyProblem.NameTooLong,
 		CrossDeviceException => TidyProblem.OtherDisk,
 		InTheWayException => TidyProblem.InTheWay,
-		FileTakenException => TidyProblem.Taken,
 		IOException { HResult: Renames.Errno.NoSpace } => TidyProblem.DiskFull,
 		IOException { HResult: Renames.Errno.ReadOnly } => TidyProblem.ReadOnly,
 		_ => TidyProblem.Unexpected,
@@ -36,7 +34,6 @@ public static class TidyProblems
 		TidyProblem.DiskFull => "The disk is full.",
 		TidyProblem.ReadOnly => "The disk is read-only.",
 		TidyProblem.InTheWay => "There's a file or a link where its folder would be.",
-		TidyProblem.Taken => "There's another file where it was.",
 		_ => "Something went wrong in kura while moving it.",
 	};
 }

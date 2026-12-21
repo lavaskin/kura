@@ -2,12 +2,14 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Runtime.Versioning;
 using Kura.Data;
+using Kura.Desktop;
 using Kura.Libraries;
 using Kura.Models;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Kura.Tests.Integration;
 
@@ -122,6 +124,21 @@ public sealed class TidyTests : LibraryFolderTest
 		Assert.Null((await TidyOf(kura, library.Id)).Last);
 		await KuraApp.Refused(await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy/undo", null), HttpStatusCode.NotFound);
 		await KuraApp.Refused(await KeepSortedAsync(kura, library.Id, true), HttpStatusCode.Conflict);
+	}
+
+	[Fact]
+	[UnsupportedOSPlatform("windows")]
+	public async Task Undo_leaves_a_file_it_cant_put_back_where_it_is_rather_than_listing_it_as_one_kura_couldnt_move()
+	{
+		var (kura, library) = await ImportedAsync();
+		await TidyAsync(kura, library.Id);
+
+		var undone = await LockedAsync("genshin/raiden", () => UndoAsync(kura, library.Id));
+
+		Assert.Equal((0, false), (undone.UnmovedCount, undone.KeepSorted));
+		Assert.Empty((await TidyOf(kura, library.Id)).Unmoved);
+		Assert.Contains("genshin/raiden/raiden-lewd.png", OnDisk());
+		Assert.Contains("minah/minah.png", OnDisk());
 	}
 
 	[Fact]
@@ -269,10 +286,13 @@ public sealed class TidyTests : LibraryFolderTest
 		var on = await KuraApp.Succeeded<LibraryResponse>(await KeepSortedAsync(kura, library.Id, true));
 
 		Assert.Equal((false, true), (off.KeepSorted, on.KeepSorted));
+		Assert.Contains(
+			"nothing to put back",
+			await KuraApp.Refused(await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy/undo", null), HttpStatusCode.NotFound));
 	}
 
 	[Fact]
-	public async Task A_librarys_folder_levels_follow_its_imports_and_with_none_it_cant_be_tidied()
+	public async Task A_librarys_folder_levels_follow_its_imports_and_deleting_one_stops_keeping_it_sorted_and_with_none_it_cant_be_tidied()
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/hutao.png", 1);
 		var kura = Start();
@@ -282,12 +302,47 @@ public sealed class TidyTests : LibraryFolderTest
 
 		var nested = await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
 		var apart = await kura.Import(library.Id, new ImportRequest(null, Nested: false, null, null, false));
+		await TidyAsync(kura, library.Id);
+		await KuraApp.Succeeded<IReadOnlyList<CategoryResponse>>(await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/categories/{categories["series"]}"));
+		var deleted = await kura.Library(library.Id);
 		var levelless = await kura.Import(library.Id, new ImportRequest([], null, null, null, false));
 
 		Assert.Equal([categories["series"], categories["character"]], nested.Levels);
 		Assert.Equal([categories["series"]], apart.Levels);
+		Assert.False(deleted.KeepSorted);
+		Assert.Equal([categories["character"]], deleted.Levels);
 		Assert.Empty(levelless.Levels);
 		Assert.Contains("no folder levels", await KuraApp.Refused(await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null), HttpStatusCode.Conflict));
+	}
+
+	[Fact]
+	public async Task An_import_and_keeping_the_library_sorted_are_refused_while_a_tidy_runs()
+	{
+		var (kura, library) = await ImportedAsync(services => services.AddSingleton<Trash, WaitingTrash>());
+		await TidyAsync(kura, library.Id);
+		await KuraApp.Succeeded<LibraryResponse>(await KeepSortedAsync(kura, library.Id, false));
+		var images = await kura.Images(library.Id);
+		await kura.Tag(library.Id, images.Single(i => i.FileName == "yae.png").Id, "character:raiden");
+		var trash = (WaitingTrash)kura.Service<Trash>();
+		trash.HoldAfter(1);
+		Task<HttpResponseMessage> deleting;
+		try
+		{
+			deleting = kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/delete", new DeleteImagesRequest([images.Single(i => i.FileName == "new.png").Id]));
+			await trash.Holding;
+			Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
+
+			Assert.Contains("tidying", await KuraApp.Refused(await kura.PostImport(library.Id, Choices), HttpStatusCode.Conflict));
+			Assert.Contains("tidying", await KuraApp.Refused(await KeepSortedAsync(kura, library.Id, true), HttpStatusCode.Conflict));
+		}
+		finally
+		{
+			trash.Release();
+		}
+
+		await KuraApp.Succeeded<DeletedImagesResponse>(await deleting);
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null, "the library tidied");
+		Assert.Contains("genshin/yae.png", OnDisk());
 	}
 
 	[Fact]
@@ -378,7 +433,7 @@ public sealed class TidyTests : LibraryFolderTest
 			HttpStatusCode.NoContent,
 			(await kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}/aliases", new AddAliasRequest(alias), KuraApp.Json)).StatusCode);
 
-	private async Task<(KuraApp Kura, LibraryResponse Library)> ImportedAsync()
+	private async Task<(KuraApp Kura, LibraryResponse Library)> ImportedAsync(Action<IServiceCollection>? services = null)
 	{
 		int seed = 0;
 		foreach (string file in Unsorted)
@@ -387,7 +442,7 @@ public sealed class TidyTests : LibraryFolderTest
 		}
 
 		await File.WriteAllTextAsync(Path.Combine(LibraryFolder, "genshin/raiden/bikini set/notes.txt"), "from the artist's page");
-		var kura = Start();
+		var kura = Start(services: services);
 		var library = await kura.AddLibrary(LibraryFolder);
 		await kura.Indexed(library.Id, Unsorted.Length);
 		await kura.Import(library.Id, Choices);
@@ -408,10 +463,10 @@ public sealed class TidyTests : LibraryFolderTest
 		return await KuraApp.Eventually(() => kura.Library(libraryId), library => library.Tidying is null, "the library tidied");
 	}
 
-	private static async Task UndoAsync(KuraApp kura, string libraryId)
+	private static async Task<LibraryResponse> UndoAsync(KuraApp kura, string libraryId)
 	{
 		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{libraryId}/tidy/undo", null)).StatusCode);
-		await KuraApp.Eventually(() => kura.Library(libraryId), l => l.Tidying is null && l.TidiedAt is null, "the last Tidy undone");
+		return await KuraApp.Eventually(() => kura.Library(libraryId), l => l.Tidying is null && l.TidiedAt is null, "the last Tidy undone");
 	}
 
 	[UnsupportedOSPlatform("windows")]

@@ -1,4 +1,5 @@
 using Kura.Data;
+using Kura.Http;
 using Kura.Indexing;
 using Kura.Libraries;
 using Kura.Models;
@@ -34,6 +35,11 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 	public async Task ImportAsync(string libraryId, ImportRequest request, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		if (library.Tidying)
+		{
+			throw RefusedException.Conflict("Couldn't import the folders: kura is tidying the library, or putting its files back. Try again once that's done.");
+		}
+
 		var onDisk = OnDisk(library);
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);

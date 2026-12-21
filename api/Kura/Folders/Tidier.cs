@@ -523,16 +523,10 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 			done += batch.Length;
 			library.SetTidying(new TidyProgress(done, moves.Count, true));
-			library.SetUnmoved(Unmoved.Count);
 		}
 
 		await library.OneMoveAtATimeAsync(() => PutFoldersBackAsync(folders), cancellation);
-		logger.LogInformation(
-			"Undid the last Tidy of the library at {Root}: put back {Back} of {Moved} files, and couldn't put back {Unmoved}",
-			library.Root,
-			back,
-			moves.Count,
-			Unmoved.Count);
+		logger.LogInformation("Undid the last Tidy of the library at {Root}: put back {Back} of {Moved} files", library.Root, back, moves.Count);
 		library.Tidied(null);
 	}
 
@@ -552,13 +546,14 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 					continue;
 				}
 
+				if (await db.Files.AnyAsync(f => f.Path == move.From, CancellationToken.None))
+				{
+					logger.LogInformation("Left {Path} where it is in the library at {Root}: another file is at {From} now", move.To, library.Root, move.From);
+					continue;
+				}
+
 				try
 				{
-					if (await db.Files.AnyAsync(f => f.Path == move.From, CancellationToken.None))
-					{
-						throw new FileTakenException(move.From);
-					}
-
 					MakeFolder(LibraryFolders.FolderOf(move.From), null);
 					Renames.WithoutReplacing(library.PathOf(move.To), library.PathOf(move.From));
 				}
@@ -568,8 +563,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 				}
 				catch (Exception e) when (e is IOException or UnauthorizedAccessException)
 				{
-					logger.LogWarning(e, "Couldn't put {Path} back at {From} in the library at {Root}", move.To, move.From, library.Root);
-					Unmoved.Add(new UnmovedFile(move.FileId, row.ImageId ?? 0, move.To, LibraryFolders.FolderOf(move.From), TidyProblems.Of(e)));
+					logger.LogWarning(e, "Couldn't put {Path} back at {From} in the library at {Root}, so it's left where it is", move.To, move.From, library.Root);
 					continue;
 				}
 

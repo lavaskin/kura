@@ -62,9 +62,9 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 		const string Refusal = "Couldn't undo the last Tidy";
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
-		if (await db.Settings.Select(s => s.LastTidyAt).SingleAsync(cancellation) is null)
+		if (!await db.TidyMoves.AnyAsync(cancellation))
 		{
-			throw RefusedException.NotFound($"{Refusal}: this library hasn't been tidied since kura last put its files back.");
+			throw RefusedException.NotFound($"{Refusal}: there's nothing to put back.");
 		}
 
 		if (library.Status.Importing is not null)

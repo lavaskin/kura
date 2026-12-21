@@ -139,13 +139,13 @@ public sealed partial class Places
 		foreach (var (owner, held) in _held)
 		{
 			var most = held.OrderByDescending(count => count.Value).ThenBy(count => count.Key, StringComparer.Ordinal).First();
-			if (Matched(owner.Tag) is not null || most.Value * 2 <= _counted[owner] || most.Value * 2 <= _inside[most.Key])
+			if (most.Value * 2 <= _counted[owner] || most.Value * 2 <= _inside[most.Key])
 			{
 				continue;
 			}
 
 			string to = FolderOf(owner);
-			if (to != most.Key)
+			if (LibraryFolders.NameOf(most.Key) != LibraryFolders.NameOf(to))
 			{
 				renames.Add(new FolderRename(owner.Tag, most.Key, to));
 			}
