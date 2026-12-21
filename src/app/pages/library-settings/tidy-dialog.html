@@ -17,7 +17,7 @@
 	@if (current.unmoved.length > 0 || hasLevels()) {
 		<div
 			#planRegion
-			class="flex max-h-96 flex-col gap-4 overflow-y-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+			class="-mr-4 flex max-h-96 flex-col gap-4 overflow-y-auto rounded-md pr-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 			role="region"
 			aria-label="What Tidy would do"
 			tabindex="0"
@@ -29,8 +29,8 @@
 					<ul class="flex flex-col gap-2 text-sm" aria-label="Files kura couldn't move">
 						@for (file of current.unmoved; track file.fileId) {
 							<li class="flex flex-col">
-								<span class="break-all">{{ file.path }}</span>
-								<span class="break-all text-muted-foreground">Into {{ file.to || "the library's own folder" }}: {{ file.reason }}</span>
+								<span class="wrap-break-word">{{ file.path }}</span>
+								<span class="wrap-break-word text-muted-foreground">Into {{ file.to || "the library's own folder" }}: {{ file.reason }}</span>
 							</li>
 						}
 					</ul>
@@ -51,7 +51,7 @@
 								@for (rename of plan.renames; track rename.tagId + rename.from) {
 									<li class="flex items-center justify-between gap-4">
 										<span class="flex min-w-0 flex-col">
-											<span class="break-all">{{ rename.from }} → {{ rename.to }}</span>
+											<span class="wrap-break-word">{{ rename.from }} → {{ rename.to }}</span>
 											<span class="text-muted-foreground">{{ rename.files | count: 'file' }}</span>
 											@if (rename.cantKeep) {
 												<span class="text-muted-foreground">{{ rename.cantKeep }}</span>
@@ -80,7 +80,7 @@
 						<ul class="flex flex-col text-sm" aria-label="Gaining the most">
 							@for (folder of plan.gaining; track folder.path) {
 								<li class="flex justify-between gap-4">
-									<span class="min-w-0 break-all">{{ folder.path }}</span>
+									<span class="min-w-0 wrap-break-word">{{ folder.path }}</span>
 									<span class="shrink-0 text-muted-foreground">+{{ folder.files | count: 'file' }}</span>
 								</li>
 							}
@@ -91,7 +91,7 @@
 						<ul class="flex flex-col text-sm" aria-label="Losing the most">
 							@for (folder of plan.losing; track folder.path) {
 								<li class="flex justify-between gap-4">
-									<span class="min-w-0 break-all">{{ folder.path || "The library's own folder" }}</span>
+									<span class="min-w-0 wrap-break-word">{{ folder.path || "The library's own folder" }}</span>
 									<span class="shrink-0 text-muted-foreground">−{{ folder.files | count: 'file' }}</span>
 								</li>
 							}
@@ -102,7 +102,7 @@
 							<h3 class="text-sm font-semibold">New folders</h3>
 							<ul class="flex flex-col text-sm" aria-label="New folders">
 								@for (folder of plan.newFolders; track folder) {
-									<li class="break-all">{{ folder }}</li>
+									<li class="wrap-break-word">{{ folder }}</li>
 								}
 							</ul>
 						</div>
@@ -115,7 +115,7 @@
 							</p>
 							<ul class="flex flex-col text-sm" aria-label="Folders kura can't make">
 								@for (folder of plan.inTheWay; track folder) {
-									<li class="break-all">{{ folder }}</li>
+									<li class="wrap-break-word">{{ folder }}</li>
 								}
 							</ul>
 						</div>
@@ -125,7 +125,7 @@
 							<h3 class="text-sm font-semibold">Empty folders removed</h3>
 							<ul class="flex flex-col text-sm" aria-label="Empty folders removed">
 								@for (folder of plan.removedFolders; track folder) {
-									<li class="break-all">{{ folder }}</li>
+									<li class="wrap-break-word">{{ folder }}</li>
 								}
 							</ul>
 						</div>
