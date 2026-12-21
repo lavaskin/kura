@@ -12,13 +12,17 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
+import { FolderLevels } from '@app/components/folder-levels/folder-levels';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
+import { FolderLevelChoices } from '@app/models/library';
+import { injectConfirmBigChange } from '@app/pages/library/big-change-dialog';
 import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
+import { folderLevelsOf } from '@app/shared/folder-levels';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput, lucideFolderTree } from '@ng-icons/lucide';
@@ -41,6 +45,7 @@ import { injectTidyDialog } from './tidy-dialog';
 		LibraryFallback,
 		LoadError,
 		CategorySettings,
+		FolderLevels,
 		HlmButtonImports,
 		HlmSkeletonImports,
 		HlmSwitchImports,
@@ -70,7 +75,7 @@ export class LibrarySettingsPage {
 	});
 	protected readonly place = computed(() => {
 		const library = this.library();
-		return library ? placeOf(library.levels, this.categories.of(library.id)) : 'its place';
+		return library ? placeOf(library.levels, this.categories.of(library.id), library.fallbackCategoryId) : 'its place';
 	});
 	protected readonly unreadableTotal = computed(() => (this.library()?.unreadableCount ?? 0) + (this.library()?.ignoredCount ?? 0));
 	protected readonly unreadableSummary = computed(() => {
@@ -87,6 +92,24 @@ export class LibrarySettingsPage {
 	protected readonly keepSorted = linkedSignal(() => this.library()?.keepSorted ?? false);
 	protected readonly keepSortedError = signal<string | null>(null);
 	protected readonly openTidy = injectTidyDialog();
+	private readonly confirm = injectConfirmBigChange();
+	protected readonly levelCategories = computed(() => {
+		const library = this.library();
+		return library ? this.categories.of(library.id) : null;
+	});
+	private readonly savedLevels = computed(
+		() => {
+			const library = this.library();
+			return {
+				levels: folderLevelsOf(this.levelCategories()?.list() ?? []),
+				nested: library?.nestedLevels ?? true,
+				fallback: library?.fallbackCategoryId ?? null,
+			};
+		},
+		{ equal: (a, b) => a.levels.join() === b.levels.join() && a.nested === b.nested && a.fallback === b.fallback },
+	);
+	protected readonly folderLevels = linkedSignal<FolderLevelChoices>(() => this.savedLevels());
+	protected readonly folderLevelsError = signal<string | null>(null);
 
 	protected async setRatings(id: string, ratings: boolean): Promise<void> {
 		this.ratings.set(ratings);
@@ -96,6 +119,42 @@ export class LibrarySettingsPage {
 		} catch (error) {
 			this.ratings.set(this.library()?.ratings ?? !ratings);
 			this.ratingsError.set(apiErrorMessage(error));
+		}
+	}
+
+	protected changeLevels(id: string, levels: number[]): Promise<void> {
+		const fallback = this.folderLevels().fallback;
+		return this.saveLevels(id, { ...this.folderLevels(), levels, fallback: fallback !== null && levels.includes(fallback) ? null : fallback });
+	}
+
+	protected changeNested(id: string, nested: boolean): Promise<void> {
+		return this.saveLevels(id, { ...this.folderLevels(), nested });
+	}
+
+	protected changeFallback(id: string, fallback: number | null): Promise<void> {
+		return this.saveLevels(id, { ...this.folderLevels(), fallback });
+	}
+
+	private async saveLevels(id: string, choices: FolderLevelChoices): Promise<void> {
+		this.folderLevels.set(choices);
+		this.folderLevelsError.set(null);
+		if (this.library()?.keepSorted) {
+			const confirmed = await this.confirm({
+				title: 'Change the folder levels?',
+				description:
+					"Every image's place changes with them, so Keep sorted turns off until the library is tidied again, and Tidy's summary shows what the new levels would move. Nothing moves until then.",
+				confirm: 'Change the levels',
+			});
+			if (!confirmed) {
+				this.folderLevels.set(this.savedLevels());
+				return;
+			}
+		}
+		try {
+			await this.categories.of(id).saveFolderLevels(choices);
+		} catch (error) {
+			this.folderLevels.set(this.savedLevels());
+			this.folderLevelsError.set(apiErrorMessage(error));
 		}
 	}
 

@@ -4,6 +4,7 @@ import { Category, CategoryColour } from '@app/models/category';
 import { LibraryCategories } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
+import { folderLevelLabel } from '@app/shared/folder-levels';
 import { categoryLabel, COLOUR_TEXT, normaliseName } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowDown, lucideArrowUp, lucideTrash2 } from '@ng-icons/lucide';
@@ -26,11 +27,16 @@ export class CategoryRow {
 	readonly category = input.required<Category>();
 	readonly index = input.required<number>();
 	readonly last = input.required<boolean>();
+	readonly fallback = input(false);
 
 	private readonly deleteCategory = injectDeleteCategory();
 
 	protected readonly label = computed(() => categoryLabel(this.category().name));
 	protected readonly colour = computed(() => COLOUR_TEXT[this.category().colour]);
+	protected readonly sorts = computed(() => {
+		const level = this.category().folderLevel;
+		return level !== null ? folderLevelLabel(level - 1) : this.fallback() ? 'Fallback' : null;
+	});
 	protected readonly name = linkedSignal(() => this.label());
 	protected readonly prefix = signal('');
 	protected readonly error = signal<string | null>(null);

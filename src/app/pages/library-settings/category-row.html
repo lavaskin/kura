@@ -73,6 +73,9 @@
 		/>
 		<button hlmBtn variant="outline" type="submit" [disabled]="acting() || !prefix().trim()">Add</button>
 	</form>
+	@if (sorts(); as sorts) {
+		<span hlmBadge class="ml-auto" variant="outline">{{ sorts }}</span>
+	}
 </div>
 @if (error()) {
 	<p class="pl-21 text-sm text-destructive">{{ error() }}</p>

@@ -37,7 +37,15 @@ export interface Library {
 	tidying: Tidying | null;
 	unmovedCount: number;
 	levels: number[];
+	nestedLevels: boolean;
+	fallbackCategoryId: number | null;
 	movedAt: string | null;
+}
+
+export interface FolderLevelChoices {
+	levels: number[];
+	nested: boolean;
+	fallback: number | null;
 }
 
 export interface LibraryChange {

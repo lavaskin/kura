@@ -64,7 +64,15 @@ export class TidyDialog {
 		params: () => {
 			const library = this.library();
 			if (library?.tidying) return 'tidying';
-			return [library?.state, library?.importedAt, library?.levels.join(','), library?.tidiedAt, library?.movedAt, library?.unmovedCount].join(' ');
+			return [
+				library?.state,
+				library?.importedAt,
+				library?.levels.join(','),
+				library?.fallbackCategoryId,
+				library?.tidiedAt,
+				library?.movedAt,
+				library?.unmovedCount,
+			].join(' ');
 		},
 		loader: () => this.service.summary(this.libraryId),
 	});
@@ -73,7 +81,7 @@ export class TidyDialog {
 		computation: (value, previous) => (value === null ? undefined : (value ?? previous?.value)),
 	});
 	protected readonly hasLevels = computed(() => (this.library()?.levels.length ?? 0) > 0);
-	protected readonly place = computed(() => placeOf(this.library()?.levels ?? [], this.categories));
+	protected readonly place = computed(() => placeOf(this.library()?.levels ?? [], this.categories, this.library()?.fallbackCategoryId ?? null));
 	protected readonly movingSummary = computed(() => {
 		const plan = this.shown()?.plan;
 		if (!plan) return '';

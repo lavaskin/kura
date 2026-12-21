@@ -1,5 +1,7 @@
+import { HttpClient } from '@angular/common/http';
 import { computed, Injectable } from '@angular/core';
 import { Category, CategoryChange, CategoryColour } from '@app/models/category';
+import { FolderLevelChoices } from '@app/models/library';
 import { CachedList, PerLibrary } from '@app/services/per-library';
 import { libraryUrl } from '@app/shared/api';
 import { categoryLabel, COLOUR_TEXT } from '@app/shared/tags';
@@ -7,6 +9,13 @@ import { categoryLabel, COLOUR_TEXT } from '@app/shared/tags';
 export class LibraryCategories extends CachedList<Category> {
 	readonly byId = computed(() => new Map(this.list().map((category) => [category.id, category])));
 	readonly default = computed(() => this.list().find((category) => category.default));
+
+	constructor(
+		http: HttpClient,
+		private readonly library: string,
+	) {
+		super(http, `${library}/categories`);
+	}
 
 	colour(categoryId: number): string {
 		const category = this.byId().get(categoryId);
@@ -37,11 +46,15 @@ export class LibraryCategories extends CachedList<Category> {
 	removePrefix(categoryId: number, name: string): Promise<void> {
 		return this.apply(this.http.delete<Category[]>(`${this.url}/${categoryId}/prefixes`, { params: { name } }));
 	}
+
+	saveFolderLevels(choices: FolderLevelChoices): Promise<void> {
+		return this.apply(this.http.put<Category[]>(`${this.library}/folder-levels`, choices));
+	}
 }
 
 @Injectable({ providedIn: 'root' })
 export class CategoriesService extends PerLibrary<LibraryCategories> {
 	protected make(libraryId: string): LibraryCategories {
-		return new LibraryCategories(this.http, `${libraryUrl(libraryId)}/categories`);
+		return new LibraryCategories(this.http, libraryUrl(libraryId));
 	}
 }
