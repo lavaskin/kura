@@ -1,4 +1,5 @@
 using Kura.Data;
+using Kura.Folders;
 using Kura.Http;
 using Kura.Libraries;
 using Kura.Models;
@@ -111,10 +112,19 @@ public sealed class CategoryService(LibraryService libraries)
 			.Where(t => t.CategoryId == categoryId)
 			.ExecuteUpdateAsync(set => set.SetProperty(t => t.CategoryId, to), cancellation);
 		db.Categories.Remove(category);
-		Renumber(await db.Categories.Where(c => c.CategoryId != categoryId).OrderBy(c => c.Position).ToListAsync(cancellation));
+		var others = await db.Categories.Where(c => c.CategoryId != categoryId).OrderBy(c => c.Position).ToListAsync(cancellation);
+		Renumber(others);
+		var settings = await db.Settings.SingleAsync(cancellation);
+		bool fallback = settings.FallbackCategoryId == categoryId;
+		FolderLevels.Save(
+			others,
+			settings,
+			[.. others.Where(c => c.FolderLevel != null).OrderBy(c => c.FolderLevel).Select(c => c.CategoryId)],
+			settings.NestedLevels,
+			fallback ? null : settings.FallbackCategoryId);
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
-		if (category.FolderLevel is not null)
+		if (category.FolderLevel is not null || fallback)
 		{
 			await library.SetKeepSortedAsync(false, cancellation);
 			await library.RefreshLevelsAsync(db, cancellation);
@@ -124,6 +134,50 @@ public sealed class CategoryService(LibraryService libraries)
 			library.ImagesChanged(changed);
 		}
 
+		return await ListAsync(db, cancellation);
+	}
+
+	public async Task<IReadOnlyList<CategoryResponse>> SaveFolderLevelsAsync(
+		string libraryId,
+		FolderLevelsRequest request,
+		CancellationToken cancellation)
+	{
+		const string Refusal = "Couldn't save the folder levels";
+		var levels = request.Levels ?? throw RefusedException.Unreadable("levels");
+		bool nested = request.Nested ?? throw RefusedException.Unreadable("nested");
+		if (levels.Distinct().Count() != levels.Count)
+		{
+			throw RefusedException.BadRequest($"{Refusal}: a category can only be one folder level.");
+		}
+
+		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		if (library.Tidying)
+		{
+			throw RefusedException.Conflict($"{Refusal}: kura is tidying the library, or putting its files back. Try again once that's done.");
+		}
+
+		await using var db = library.OpenDb();
+		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+		var categories = await db.Categories.ToDictionaryAsync(c => c.CategoryId, cancellation);
+		if (!levels.All(categories.ContainsKey) || (request.Fallback is { } chosen && !categories.ContainsKey(chosen)))
+		{
+			throw LibraryTags.NoSuchCategory(Refusal);
+		}
+
+		if (request.Fallback is { } fallback && levels.Contains(fallback))
+		{
+			throw RefusedException.BadRequest($"{Refusal}: {categories[fallback].Name} is a folder level, so it can't be the fallback category too.");
+		}
+
+		bool changed = FolderLevels.Save(categories.Values, await db.Settings.SingleAsync(cancellation), levels, nested, request.Fallback);
+		await db.SaveChangesAsync(cancellation);
+		await transaction.CommitAsync(cancellation);
+		if (changed)
+		{
+			await library.SetKeepSortedAsync(false, cancellation);
+		}
+
+		await library.RefreshLevelsAsync(db, cancellation);
 		return await ListAsync(db, cancellation);
 	}
 
@@ -234,6 +288,7 @@ public sealed class CategoryService(LibraryService libraries)
 				c.Colour,
 				Prefixes = c.Prefixes.Select(p => p.Name).ToList(),
 				Tags = db.Tags.Count(t => t.CategoryId == c.CategoryId),
+				c.FolderLevel,
 			})
 			.ToListAsync(cancellation);
 		return
@@ -244,7 +299,8 @@ public sealed class CategoryService(LibraryService libraries)
 				c.Colour,
 				[.. c.Prefixes.Order(StringComparer.Ordinal)],
 				c.CategoryId == defaultId,
-				c.Tags)),
+				c.Tags,
+				c.FolderLevel)),
 		];
 	}
 

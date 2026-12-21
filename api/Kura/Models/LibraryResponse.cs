@@ -20,4 +20,6 @@ public sealed record LibraryResponse(
 	TidyingResponse? Tidying,
 	int UnmovedCount,
 	IReadOnlyList<int> Levels,
+	bool NestedLevels,
+	int? FallbackCategoryId,
 	DateTime? MovedAt);

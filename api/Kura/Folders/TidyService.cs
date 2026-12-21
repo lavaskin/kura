@@ -48,7 +48,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 		if (!await db.Categories.AnyAsync(c => c.FolderLevel != null, cancellation))
 		{
 			throw RefusedException.Conflict(
-				$"{Refusal}: it has no folder levels, so its images have no places to go in. Import from folders, in its settings, to choose them.");
+				$"{Refusal}: it has no folder levels, so its images have no places to go in. Choose them in Folder levels, in its settings.");
 		}
 
 		if (!library.Tidy())

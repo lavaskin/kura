@@ -6,7 +6,12 @@ namespace Kura.Folders;
 
 public sealed record PlacedFile(int FileId, string Path);
 
-public sealed record ArchivedImage(int ImageId, IReadOnlySet<int> First, IReadOnlySet<int> Second, IReadOnlyList<PlacedFile> Files);
+public sealed record ArchivedImage(
+	int ImageId,
+	IReadOnlySet<int> First,
+	IReadOnlySet<int> Second,
+	IReadOnlySet<int> Fallback,
+	IReadOnlyList<PlacedFile> Files);
 
 public sealed record FolderRename(int TagId, string From, string To);
 
@@ -16,8 +21,9 @@ public sealed partial class Places
 
 	private readonly IReadOnlyList<ArchivedImage> _archived;
 	private readonly IReadOnlyDictionary<int, string> _names;
-	private readonly IReadOnlyList<string> _levels;
+	private readonly IReadOnlyList<string> _categories;
 	private readonly bool _second;
+	private readonly int? _fallback;
 	private readonly Dictionary<int, Dictionary<string, int>> _ranks = [];
 	private readonly Dictionary<int, Dictionary<string, int>> _named = [];
 	private readonly Dictionary<Owner, Dictionary<string, int>> _held = [];
@@ -31,12 +37,14 @@ public sealed partial class Places
 		IReadOnlyDictionary<int, string> names,
 		IReadOnlyDictionary<int, IReadOnlyList<string>> aliases,
 		ImportedFolders imported,
-		IReadOnlyList<string> levels)
+		IReadOnlyList<string> levels,
+		string? fallback = null)
 	{
 		_archived = archived;
 		_names = names;
-		_levels = levels;
+		_categories = fallback is null ? levels : [.. levels, fallback];
 		_second = levels.Count > 1;
+		_fallback = fallback is null ? null : levels.Count;
 		Imported = imported;
 		foreach (var (tag, name) in names)
 		{
@@ -69,6 +77,11 @@ public sealed partial class Places
 				Name(image.Second.Single(), chain);
 			}
 
+			if (_fallback is not null && image.Fallback.Count == 1)
+			{
+				Name(image.Fallback.Single(), chain);
+			}
+
 			if (OwnerOf(image) is { } owner)
 			{
 				Hold(owner, folders);
@@ -90,11 +103,13 @@ public sealed partial class Places
 			return null;
 		}
 
+		int? fallback = await db.Settings.Select(s => s.FallbackCategoryId).SingleAsync(cancellation);
+		List<int> placing = fallback is { } category ? [.. levels, category] : levels;
 		var categories = await db.Categories
-			.Where(c => levels.Contains(c.CategoryId))
+			.Where(c => placing.Contains(c.CategoryId))
 			.ToDictionaryAsync(c => c.CategoryId, c => c.Name, cancellation);
 		var tags = (await db.ImageTags
-				.Where(t => t.Image!.Archived && levels.Contains(t.Tag!.CategoryId))
+				.Where(t => t.Image!.Archived && placing.Contains(t.Tag!.CategoryId))
 				.Select(t => new { t.ImageId, t.TagId, t.Tag!.CategoryId })
 				.ToListAsync(cancellation))
 			.ToLookup(t => t.ImageId);
@@ -104,9 +119,9 @@ public sealed partial class Places
 				.Select(f => new { ImageId = f.ImageId!.Value, f.FileId, f.Path })
 				.ToListAsync(cancellation))
 			.GroupBy(f => f.ImageId);
-		var names = await db.Tags.Where(t => levels.Contains(t.CategoryId)).ToDictionaryAsync(t => t.TagId, t => t.Name, cancellation);
+		var names = await db.Tags.Where(t => placing.Contains(t.CategoryId)).ToDictionaryAsync(t => t.TagId, t => t.Name, cancellation);
 		var aliases = (await db.TagAliases
-				.Where(a => levels.Contains(a.Tag!.CategoryId))
+				.Where(a => placing.Contains(a.Tag!.CategoryId))
 				.Select(a => new { a.TagId, a.Name })
 				.ToListAsync(cancellation))
 			.GroupBy(a => a.TagId)
@@ -116,9 +131,16 @@ public sealed partial class Places
 				image.Key,
 				tags[image.Key].Where(t => t.CategoryId == levels[0]).Select(t => t.TagId).ToHashSet(),
 				tags[image.Key].Where(t => levels.Count > 1 && t.CategoryId == levels[1]).Select(t => t.TagId).ToHashSet(),
+				tags[image.Key].Where(t => t.CategoryId == fallback).Select(t => t.TagId).ToHashSet(),
 				[.. image.Select(f => new PlacedFile(f.FileId, f.Path))]))
 			.ToList();
-		return new Places(archived, names, aliases, await ImportedFolders.ReadAsync(db, cancellation), [.. levels.Select(level => categories[level])]);
+		return new Places(
+			archived,
+			names,
+			aliases,
+			await ImportedFolders.ReadAsync(db, cancellation),
+			[.. levels.Select(level => categories[level])],
+			fallback is { } chosen ? categories[chosen] : null);
 	}
 
 	public static string FolderNameOf(string tagName)
@@ -209,6 +231,7 @@ public sealed partial class Places
 			1 when second is { } character => new Owner(character, 1, image.First.Single()),
 			1 => new Owner(image.First.Single(), 0, null),
 			0 when second is { } alone => new Owner(alone, 1, null),
+			0 when _fallback is { } level && image.Fallback.Count == 1 => new Owner(image.Fallback.Single(), level, null),
 			_ => null,
 		};
 	}
@@ -217,7 +240,7 @@ public sealed partial class Places
 	{
 		if (!_folders.TryGetValue(owner, out string? folder))
 		{
-			string named = owner.Within is { } within ? $"{FolderOf(new Owner(within, 0, null))}/{NameOf(owner.Tag)}" : NameOf(owner.Tag);
+			string named = owner.Within is { } within ? $"{FolderOf(new Owner(within, 0, null))}/{NameOf(owner)}" : NameOf(owner);
 			folder = _folders[owner] = Free(named, owner.Level);
 		}
 
@@ -261,7 +284,13 @@ public sealed partial class Places
 		}
 	}
 
-	private string NameOf(int tag) => Matched(tag) ?? FolderNameOf(_names[tag]);
+	private string NameOf(Owner owner) =>
+		Matched(owner.Tag) ?? (owner.Level == _fallback ? HoldingMost(owner) : null) ?? FolderNameOf(_names[owner.Tag]);
+
+	private string? HoldingMost(Owner owner) =>
+		_held.GetValueOrDefault(owner) is { Count: > 0 } held
+			? held.OrderByDescending(count => count.Value).ThenBy(count => count.Key, StringComparer.Ordinal).First().Key
+			: null;
 
 	private string? Matched(int tag)
 	{
@@ -282,7 +311,7 @@ public sealed partial class Places
 
 	private string Free(string named, int level)
 	{
-		string category = FolderNameOf(_levels[level]);
+		string category = FolderNameOf(_categories[level]);
 		string free = named;
 		for (int tried = 1; !CanHold(free); tried++)
 		{
