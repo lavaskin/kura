@@ -79,12 +79,31 @@ public sealed class PlacesTests
 	}
 
 	[Fact]
+	public void A_top_level_folder_named_after_one_of_a_series_characters_isnt_the_series_folder_so_the_series_gets_its_own_with_the_characters_inside_it()
+	{
+		var places = Make(
+		[
+			Image([Frieren], [Ubel], "ubel/a.png"),
+			Image([Frieren], [Ubel], "ubel/costume/b.png"),
+			Image([Ff7], [Tifa], "tifa lockhart/c.png"),
+			Image([Ff7], [Tifa], "tifa lockhart/d.png"),
+			Image([Ff7], [], "ff7/e.png"),
+			Image([GenshinImpact], [GenshinImpact], "genshin impact/f.png"),
+		]);
+
+		Assert.Equal("frieren/ubel", places.Of(Image([Frieren], [Ubel], "ubel/g.png")));
+		Assert.Equal("ff7/tifa lockhart", places.Of(Image([Ff7], [Tifa], "tifa lockhart/h.png")));
+		Assert.Equal("genshin impact", places.FolderOf(GenshinImpact));
+	}
+
+	[Fact]
 	public void With_levels_that_stand_on_their_own_only_the_first_makes_a_place()
 	{
 		var places = Make([Image([GenshinImpact], [Raiden], "genshin/raiden/a.png")], second: false);
 
 		Assert.Equal("genshin", places.Of(Image([GenshinImpact], [Raiden], "genshin/raiden/b.png")));
 		Assert.Equal(Places.Unsorted, places.Of(Image([], [Raiden], "genshin/raiden/c.png")));
+		Assert.Equal("raiden shogun", Make([Image([GenshinImpact], [Raiden], "raiden shogun/d.png")], second: false).FolderOf(GenshinImpact));
 	}
 
 	[Fact]

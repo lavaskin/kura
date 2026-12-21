@@ -15,6 +15,7 @@ public sealed class Places
 	private readonly Dictionary<int, Dictionary<string, int>> _firstCounts = [];
 	private readonly Dictionary<(int First, int Second), Dictionary<string, int>> _secondCounts = [];
 	private readonly Dictionary<int, Dictionary<string, int>> _aloneCounts = [];
+	private readonly Dictionary<int, HashSet<int>> _secondsOf = [];
 	private readonly Dictionary<int, string> _firstFolders = [];
 	private readonly Dictionary<(int First, int Second), string> _secondFolders = [];
 	private readonly Dictionary<int, string> _aloneFolders = [];
@@ -51,6 +52,16 @@ public sealed class Places
 			foreach (string top in tops)
 			{
 				Count(_firstCounts, first, top);
+			}
+
+			if (_second)
+			{
+				if (!_secondsOf.TryGetValue(first, out var seconds))
+				{
+					seconds = _secondsOf[first] = [];
+				}
+
+				seconds.UnionWith(image.Second);
 			}
 
 			if (!_second || image.Second.Count != 1)
@@ -98,7 +109,14 @@ public sealed class Places
 		if (!_firstFolders.TryGetValue(first, out string? folder))
 		{
 			string named = Free(FolderNameOf(_names[first]), 0);
-			folder = _firstFolders[first] = Most(_firstCounts.GetValueOrDefault(first), named) ?? named;
+			var seconds = _secondsOf.GetValueOrDefault(first)?
+				.Select(second => KeyOfTag(_names[second]))
+				.Where(key => key != KeyOfTag(_names[first]))
+				.ToHashSet(StringComparer.Ordinal);
+			var counts = _firstCounts.GetValueOrDefault(first)?
+				.Where(count => seconds?.Contains(FolderReviewer.KeyOf(count.Key)) != true)
+				.ToDictionary(StringComparer.Ordinal);
+			folder = _firstFolders[first] = Most(counts, named) ?? named;
 		}
 
 		return folder;
@@ -130,6 +148,8 @@ public sealed class Places
 
 		return folder;
 	}
+
+	private static string KeyOfTag(string tagName) => FolderReviewer.KeyOf(FolderNameOf(tagName));
 
 	private string Free(string named, int level)
 	{
