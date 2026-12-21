@@ -43,7 +43,10 @@ test("files dropped on a library's page are tagged and archived as they're added
 	await dialog.getByRole('button', { name: 'Add 3 files' }).click();
 
 	await expect(dialog).toContainText('Added 2 files, archived.');
-	await expect(dialog.getByRole('list', { name: 'Already in the library' })).toHaveText('copy.png');
+	const already = dialog.getByRole('list', { name: 'Already in the library' });
+	await expect(already).toBeHidden();
+	await dialog.getByRole('button', { name: 'Skipped 1 file already in the library' }).click();
+	await expect(already).toHaveText('copy.png');
 	await expect
 		.poll(() => ['new-a.png', 'new-b.png'].every((name) => existsSync(path.join(folder, 'genshin/hutao', name))), { timeout: 15_000 })
 		.toBe(true);

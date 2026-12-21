@@ -17,10 +17,11 @@ import { BackgroundWork } from '@app/shared/background-work';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideHistory } from '@ng-icons/lucide';
+import { lucideChevronRight, lucideHistory } from '@ng-icons/lucide';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmCollapsibleImports } from '@spartan-ng/helm/collapsible';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
@@ -61,11 +62,12 @@ type Stage = 'choosing' | 'starting' | 'adding' | 'done';
 		TypedTagName,
 		HlmBadgeImports,
 		HlmButtonImports,
+		HlmCollapsibleImports,
 		HlmDialogImports,
 		HlmLabelImports,
 		HlmSwitchImports,
 	],
-	providers: [provideIcons({ lucideHistory })],
+	providers: [provideIcons({ lucideChevronRight, lucideHistory })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-w-0 flex-col gap-6' },
 	templateUrl: './add-files-dialog.html',

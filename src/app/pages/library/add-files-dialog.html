@@ -74,15 +74,17 @@
 	>
 		<p class="text-sm">{{ addedSummary() }}</p>
 		@if (already().length > 0) {
-			<div class="flex flex-col gap-1">
-				<h3 class="text-sm font-semibold">{{ already().length | count: 'file' }} already in the library</h3>
-				<p class="text-sm text-muted-foreground">They weren't added again.</p>
-				<ul class="flex flex-col text-sm" aria-label="Already in the library">
+			<div hlmCollapsible class="flex flex-col gap-1">
+				<button hlmCollapsibleTrigger hlmBtn class="group -ml-2.5 self-start" variant="ghost" size="sm" type="button">
+					<ng-icon name="lucideChevronRight" class="transition-transform group-aria-expanded:rotate-90" aria-hidden="true" />
+					Skipped {{ already().length | count: 'file' }} already in the library
+				</button>
+				<ul hlmCollapsibleContent class="flex flex-col pl-5 text-sm text-muted-foreground" aria-label="Already in the library">
 					@for (result of already(); track $index) {
-						<li class="wrap-break-word">
+						<li class="truncate" [title]="result.name">
 							@if (result.added?.imageId; as imageId) {
 								<a
-									class="rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+									class="rounded-sm outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
 									[routerLink]="['/libraries', context.libraryId, 'images', imageId]"
 									[state]="closeGoesBack"
 									(click)="dialog.close()"
@@ -98,44 +100,45 @@
 			</div>
 		}
 		@if (addedBefore().length > 0) {
-			<div class="flex flex-col gap-1">
-				<h3 class="text-sm font-semibold">{{ addedBefore().length | count: 'file' }} added already</h3>
-				<p class="text-sm text-muted-foreground">
-					kura hasn't read them yet, so they aren't in the grid. They weren't added again.
-				</p>
-				<ul class="flex flex-col text-sm" aria-label="Added already">
+			<div hlmCollapsible class="flex flex-col gap-1">
+				<button hlmCollapsibleTrigger hlmBtn class="group -ml-2.5 self-start" variant="ghost" size="sm" type="button">
+					<ng-icon name="lucideChevronRight" class="transition-transform group-aria-expanded:rotate-90" aria-hidden="true" />
+					Skipped {{ addedBefore().length | count: 'file' }} added already, not read yet
+				</button>
+				<ul hlmCollapsibleContent class="flex flex-col pl-5 text-sm text-muted-foreground" aria-label="Added already">
 					@for (result of addedBefore(); track $index) {
-						<li class="wrap-break-word">{{ result.name }}</li>
+						<li class="truncate" [title]="result.name">{{ result.name }}</li>
 					}
 				</ul>
 			</div>
 		}
 		@if (deletedBefore().length > 0) {
-			<div class="flex flex-col gap-1">
-				<h3 class="flex items-center gap-2 text-sm font-semibold">
+			<div hlmCollapsible class="flex flex-col gap-1">
+				<button hlmCollapsibleTrigger hlmBtn class="group -ml-2.5 self-start" variant="ghost" size="sm" type="button">
+					<ng-icon name="lucideChevronRight" class="transition-transform group-aria-expanded:rotate-90" aria-hidden="true" />
 					{{ deletedBefore().length | count: 'file' }} deleted before
 					<span hlmBadge variant="secondary" aria-hidden="true"><ng-icon name="lucideHistory" /></span>
-				</h3>
-				<p class="text-sm text-muted-foreground">They're added, and the grid marks them Deleted before.</p>
-				<ul class="flex flex-col text-sm" aria-label="Deleted before">
+				</button>
+				<ul hlmCollapsibleContent class="flex flex-col pl-5 text-sm text-muted-foreground" aria-label="Deleted before">
 					@for (result of deletedBefore(); track $index) {
-						<li class="wrap-break-word">{{ result.name }}</li>
+						<li class="truncate" [title]="result.name">{{ result.name }}</li>
 					}
 				</ul>
 			</div>
 		}
 		@if (failed().length > 0) {
-			<div class="flex flex-col gap-1">
-				<h3 class="text-sm font-semibold text-destructive">{{ failed().length | count: 'file' }} kura couldn't add</h3>
-				<ul class="flex flex-col gap-2 text-sm" aria-label="Files kura couldn't add">
+			<div hlmCollapsible class="flex flex-col gap-1">
+				<button hlmCollapsibleTrigger hlmBtn class="group -ml-2.5 self-start" variant="ghost" size="sm" type="button">
+					<ng-icon name="lucideChevronRight" class="transition-transform group-aria-expanded:rotate-90" aria-hidden="true" />
+					<span class="text-destructive">Couldn't add {{ failed().length | count: 'file' }}</span>
+				</button>
+				<ul hlmCollapsibleContent class="flex flex-col gap-2 pl-5 text-sm text-muted-foreground" aria-label="Files kura couldn't add">
 					@for (result of failed(); track $index) {
 						<li class="flex flex-col">
 							@if (!result.error?.includes(result.name)) {
-								<span class="wrap-break-word">{{ result.name }}</span>
-								<span class="wrap-break-word text-muted-foreground">{{ result.error }}</span>
-							} @else {
-								<span class="wrap-break-word">{{ result.error }}</span>
+								<span class="truncate text-foreground" [title]="result.name">{{ result.name }}</span>
 							}
+							<span class="wrap-break-word">{{ result.error }}</span>
 						</li>
 					}
 				</ul>
