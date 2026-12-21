@@ -44,7 +44,9 @@ A new image whose file is in a folder with at least three other images that all 
 
 ## Folder levels are a column on the categories
 
-A library's folder levels are its categories' `FolderLevel`, 1 for the top level, so a deleted category takes its level with it and a renamed one keeps it, and whether they belong to each other is `library_settings.NestedLevels`, one for all the levels. The migration sets series then character for a library with both, which new libraries get too, since they're made by the same migrations. `api/Kura/Data/Category.cs`, `api/Kura/Migrations/20261219054558_FolderLevels.cs`
+A library's folder levels are its categories' `FolderLevel`, 1 for the top level, so a deleted category takes its level with it (the levels below it move up) and a renamed one keeps it, and whether they belong to each other is `library_settings.NestedLevels`, one for all the levels. The fallback category ([0016](0016-tidying.md#a-fallback-category-places-what-the-levels-cant)) is `library_settings.FallbackCategoryId`, cleared when its category is deleted. The migration sets series then character for a library with both, which new libraries get too, since they're made by the same migrations.
+
+The import saves the levels it was given, and so do the library's settings (`PUT …/folder-levels`), through the same code (`FolderLevels.Save`), so they're changed without importing again. The settings show the same control as the review (`FolderLevels`), with the fallback category under it, which the review leaves out, since an import has nothing to do with it; an import that makes the fallback a level clears it. `api/Kura/Data/Category.cs`, `api/Kura/Folders/FolderLevels.cs`, `api/Kura/Migrations/20261219054558_FolderLevels.cs`, `api/Kura/Migrations/20261221044549_FallbackCategory.cs`
 
 ## The grid loads again when an import finishes
 
