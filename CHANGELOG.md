@@ -4,6 +4,11 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+
+- Tidy and Keep sorted put an image whose series implies another series (`final_fantasy_vii` → `final_fantasy`) in its series' folder, rather than `unsorted` as a crossover, and the same for a character implying another character (#77).
+- Tidy's summary no longer lists a folder as renamed when it stays another tag's folder (#77).
+
 ## [0.6.0] - 2026-12-21
 
 ### Added

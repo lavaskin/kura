@@ -415,6 +415,29 @@ public sealed class TidyTests : LibraryFolderTest
 		await MovedAsync(kura, library.Id, "umamusume/a.png");
 	}
 
+	[Fact]
+	public async Task A_series_implying_another_places_its_images_in_its_own_folder_regression_ff7s_images_went_to_unsorted_with_final_fantasy()
+	{
+		string[] files = ["ff7/cloud.png", "ff7/tifa lockhart/tifa.png", "ff14/yshtola.png", "ff7/crossover.png"];
+		int seed = 0;
+		foreach (string file in files)
+		{
+			TestMedia.Image(LibraryFolder, file, ++seed);
+		}
+
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, files.Length);
+		await kura.Import(library.Id, new ImportRequest(null, null, null, null, true));
+		await kura.Imply(library.Id, (await kura.FindTag(library.Id, "ff7")).Id, "series:final_fantasy");
+		await kura.Imply(library.Id, (await kura.FindTag(library.Id, "ff14")).Id, "series:final_fantasy");
+		await kura.Tag(library.Id, (await kura.Images(library.Id)).Single(i => i.FileName == "crossover.png").Id, "series:ff14");
+
+		await TidyAsync(kura, library.Id);
+
+		Assert.Equal(["ff14/yshtola.png", "ff7/cloud.png", "ff7/tifa lockhart/tifa.png", "unsorted/crossover.png"], OnDisk());
+	}
+
 	private static readonly string[] RenamingFiles = ["horses/a.png", "horses/agnes tachyon/tachyon.png", "horses/b.png", "hatsune miku/one.png", "hatsune miku/two.png"];
 
 	private async Task<(KuraApp Kura, LibraryResponse Library)> RenamingAsync()

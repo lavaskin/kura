@@ -22,6 +22,18 @@ public sealed class TagGraphTests
 	}
 
 	[Fact]
+	public void The_most_specific_tags_leave_out_those_another_of_them_implies_however_far_up()
+	{
+		var graph = new TagGraph([new(HuTao, GenshinImpact), new(GenshinImpact, Mihoyo), new(Hutao, GenshinImpact), new(Bikini, Swimsuit)]);
+
+		Assert.Equal([HuTao], graph.MostSpecific([HuTao, GenshinImpact, Mihoyo]).Order());
+		Assert.Equal([HuTao], graph.MostSpecific([HuTao, Mihoyo]).Order());
+		Assert.Equal([HuTao, Hutao], graph.MostSpecific([HuTao, Hutao, GenshinImpact]).Order());
+		Assert.Equal([GenshinImpact, Bikini], graph.MostSpecific([GenshinImpact, Mihoyo, Bikini]).Order());
+		Assert.Empty(graph.MostSpecific([]));
+	}
+
+	[Fact]
 	public void Each_implied_tag_knows_which_of_the_given_tags_imply_it()
 	{
 		var graph = new TagGraph([new(HuTao, GenshinImpact), new(GenshinImpact, Mihoyo), new(Hutao, GenshinImpact), new(Bikini, Swimsuit)]);

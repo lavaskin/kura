@@ -20,6 +20,10 @@ public sealed class PlacesTests
 	private const int Minah = 14;
 	private const int Imoco = 15;
 	private const int Raichiyo = 16;
+	private const int Vtuber = 17;
+	private const int Hololive = 18;
+	private const int Ina = 19;
+	private const int Ironmouse = 20;
 
 	private static readonly Dictionary<int, string> Names = new()
 	{
@@ -39,6 +43,10 @@ public sealed class PlacesTests
 		[Minah] = "minah",
 		[Imoco] = "imoco",
 		[Raichiyo] = "raichiyo33",
+		[Vtuber] = "vtuber",
+		[Hololive] = "hololive",
+		[Ina] = "ina",
+		[Ironmouse] = "ironmouse",
 	};
 
 	private static readonly Dictionary<int, IReadOnlyList<string>> Aliases = new()
@@ -222,6 +230,21 @@ public sealed class PlacesTests
 		]);
 
 		Assert.Equal([new FolderRename(YaoYao, "genshin/yaoyao", "genshin/yao yao")], places.Renames());
+	}
+
+	[Fact]
+	public void A_folder_that_stays_another_tags_isnt_listed_as_renamed_after_the_tag_most_of_its_images_have()
+	{
+		var places = Make(
+		[
+			Image([Hololive], [Ina], "vtuber/ina/a.png"),
+			Image([Hololive], [Ina], "vtuber/ina/b.png"),
+			Image([Vtuber], [Ironmouse], "vtuber/ironmouse/c.png"),
+		]);
+
+		Assert.Empty(places.Renames());
+		Assert.Equal("hololive/ina", places.Of(Image([Hololive], [Ina])));
+		Assert.Equal("vtuber/ironmouse", places.Of(Image([Vtuber], [Ironmouse])));
 	}
 
 	[Fact]
