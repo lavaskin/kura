@@ -285,6 +285,95 @@ public sealed class TidyTests : LibraryFolderTest
 		Assert.Contains("no folder levels", await KuraApp.Refused(await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null), HttpStatusCode.Conflict));
 	}
 
+	[Fact]
+	public async Task A_folder_not_named_after_its_tag_or_an_alias_is_listed_as_renamed_after_the_tag_unless_its_name_is_kept_as_an_alias()
+	{
+		var (kura, library) = await RenamingAsync();
+		var summary = await TidyOf(kura, library.Id);
+		int umamusume = (await kura.FindTag(library.Id, "umamusume")).Id;
+
+		Assert.Equal(
+			[
+				new TidyRenameResponse(umamusume, "umamusume", "horses", "umamusume", 3, "horses", null),
+				new TidyRenameResponse(
+					(await kura.FindTag(library.Id, "vocaloid")).Id,
+					"vocaloid",
+					"hatsune miku",
+					"vocaloid",
+					2,
+					"hatsune_miku",
+					"Can't be kept: there's a tag called hatsune_miku already."),
+			],
+			summary.Plan.Renames);
+
+		await AddAliasAsync(kura, library.Id, umamusume, "horses");
+		var kept = await TidyOf(kura, library.Id);
+
+		Assert.Equal(["hatsune miku"], kept.Plan.Renames.Select(rename => rename.From));
+		Assert.Equal(2, kept.Plan.Files);
+
+		await TidyAsync(kura, library.Id);
+
+		Assert.Equal(
+			["horses/a.png", "horses/agnes tachyon/tachyon.png", "horses/b.png", "vocaloid/hatsune miku/one.png", "vocaloid/hatsune miku/two.png"],
+			OnDisk());
+	}
+
+	[Fact]
+	public async Task Renaming_a_tag_or_removing_the_alias_its_folder_is_named_after_moves_its_images_once_the_library_is_kept_sorted()
+	{
+		var (kura, library) = await RenamingAsync();
+		int umamusume = (await kura.FindTag(library.Id, "umamusume")).Id;
+		await AddAliasAsync(kura, library.Id, umamusume, "horses");
+		await TidyAsync(kura, library.Id);
+		int tachyon = (await kura.FindTag(library.Id, "agnes_tachyon")).Id;
+
+		var renamed = await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}/tags/{tachyon}", new ChangeTagRequest("tachyon", null, null, null), KuraApp.Json);
+		Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
+
+		await MovedAsync(kura, library.Id, "horses/tachyon/tachyon.png");
+
+		var removed = await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/tags/{umamusume}/aliases?name=horses");
+		Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+
+		await MovedAsync(kura, library.Id, "umamusume/tachyon/tachyon.png");
+		await MovedAsync(kura, library.Id, "umamusume/a.png");
+	}
+
+	private static readonly string[] RenamingFiles = ["horses/a.png", "horses/agnes tachyon/tachyon.png", "horses/b.png", "hatsune miku/one.png", "hatsune miku/two.png"];
+
+	private async Task<(KuraApp Kura, LibraryResponse Library)> RenamingAsync()
+	{
+		int seed = 0;
+		foreach (string file in RenamingFiles)
+		{
+			TestMedia.Image(LibraryFolder, file, ++seed);
+		}
+
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, RenamingFiles.Length);
+		await kura.Import(
+			library.Id,
+			new ImportRequest(
+				null,
+				null,
+				null,
+				[
+					new ImportFolderRequest("horses", new FolderGivesRequest([new TypedTagRequest("series:umamusume", null)], [], false)),
+					new ImportFolderRequest(
+						"hatsune miku",
+						new FolderGivesRequest([new TypedTagRequest("series:vocaloid", null), new TypedTagRequest("character:hatsune_miku", null)], [], false)),
+				],
+				false));
+		return (kura, library);
+	}
+
+	private static async Task AddAliasAsync(KuraApp kura, string libraryId, int tagId, string alias) =>
+		Assert.Equal(
+			HttpStatusCode.NoContent,
+			(await kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}/aliases", new AddAliasRequest(alias), KuraApp.Json)).StatusCode);
+
 	private async Task<(KuraApp Kura, LibraryResponse Library)> ImportedAsync()
 	{
 		int seed = 0;

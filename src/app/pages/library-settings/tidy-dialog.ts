@@ -13,10 +13,11 @@ import {
 } from '@angular/core';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
 import { LoadError } from '@app/components/load-error/load-error';
-import { TidySummary } from '@app/models/tidy';
+import { TidyRename, TidySummary } from '@app/models/tidy';
 import { injectConfirmBigChange } from '@app/pages/library/big-change-dialog';
 import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
+import { TagsService } from '@app/services/tags.service';
 import { TidyService } from '@app/services/tidy.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { tidyingWork } from '@app/shared/background-work';
@@ -41,12 +42,14 @@ interface TidyContext {
 export class TidyDialog {
 	protected readonly dialog = inject(BrnDialogRef);
 	private readonly service = inject(TidyService);
+	private readonly tags = inject(TagsService);
 	private readonly confirm = injectConfirmBigChange();
 	private readonly libraryId = injectBrnDialogContext<TidyContext>().libraryId;
 	private readonly categories = inject(CategoriesService).of(this.libraryId);
 	private readonly libraries = inject(LibrariesService);
 	private readonly locale = inject(LOCALE_ID);
 	private readonly closeButton = viewChild.required<ElementRef<HTMLButtonElement>>('close');
+	private readonly planRegion = viewChild<ElementRef<HTMLElement>>('planRegion');
 
 	protected readonly placeholderLists = [0, 1];
 	protected readonly placeholderRows = [0, 1, 2, 3, 4];
@@ -90,6 +93,7 @@ export class TidyDialog {
 	});
 	protected readonly canTidy = computed(() => !this.busy() && this.shown() !== undefined && this.imported() && this.levelled());
 	protected readonly sending = signal(false);
+	protected readonly keeping = signal(false);
 	protected readonly error = signal<string | null>(null);
 
 	protected retry(): void {
@@ -100,6 +104,21 @@ export class TidyDialog {
 	protected async tidy(): Promise<void> {
 		if (!this.canTidy()) return;
 		await this.send(() => this.service.tidy(this.libraryId));
+	}
+
+	protected async keep(rename: TidyRename): Promise<void> {
+		if (this.keeping() || this.sending()) return;
+		this.keeping.set(true);
+		this.error.set(null);
+		this.planRegion()?.nativeElement.focus();
+		try {
+			await this.tags.addAlias(this.libraryId, rename.tagId, rename.alias);
+			this.summary.reload();
+		} catch (error) {
+			this.error.set(apiErrorMessage(error));
+		} finally {
+			this.keeping.set(false);
+		}
 	}
 
 	protected async undo(files: number): Promise<void> {

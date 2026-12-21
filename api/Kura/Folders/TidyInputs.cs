@@ -28,6 +28,12 @@ public sealed record TidyInputs(Places? Places, IReadOnlyList<ArchivedImage> Arc
 				.ToListAsync(cancellation))
 			.GroupBy(f => f.ImageId);
 		var names = await db.Tags.Where(t => levels.Contains(t.CategoryId)).ToDictionaryAsync(t => t.TagId, t => t.Name, cancellation);
+		var aliases = (await db.TagAliases
+				.Where(a => levels.Contains(a.Tag!.CategoryId))
+				.Select(a => new { a.TagId, a.Name })
+				.ToListAsync(cancellation))
+			.GroupBy(a => a.TagId)
+			.ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.Select(a => a.Name)]);
 		var archived = files
 			.Select(image => new ArchivedImage(
 				image.Key,
@@ -36,7 +42,7 @@ public sealed record TidyInputs(Places? Places, IReadOnlyList<ArchivedImage> Arc
 				[.. image.Select(f => new PlacedFile(f.FileId, f.Path))]))
 			.ToList();
 		var imported = await ImportedFolders.ReadAsync(db, cancellation);
-		var places = new Places(archived, names, imported.IsInbox, imported.CanHoldTag, [.. levels.Select(level => categories[level])]);
+		var places = new Places(archived, names, aliases, imported.IsInbox, imported.CanHoldTag, [.. levels.Select(level => categories[level])]);
 		return new TidyInputs(places, archived, imported.GivesInbox);
 	}
 }

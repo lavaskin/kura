@@ -3,9 +3,20 @@ export interface TidyFolder {
 	files: number;
 }
 
+export interface TidyRename {
+	tagId: number;
+	tag: string;
+	from: string;
+	to: string;
+	files: number;
+	alias: string;
+	cantKeep: string | null;
+}
+
 export interface TidyPlan {
 	files: number;
 	folders: number;
+	renames: TidyRename[];
 	newFolders: string[];
 	inTheWay: string[];
 	removedFolders: string[];

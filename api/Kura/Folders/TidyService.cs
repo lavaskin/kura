@@ -1,6 +1,8 @@
+using Kura.Data;
 using Kura.Http;
 using Kura.Libraries;
 using Kura.Models;
+using Kura.Tags;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Folders;
@@ -19,6 +21,7 @@ public sealed class TidyService(LibraryService libraries)
 		var plan = new TidyPlanResponse(
 			moves.Count,
 			moves.Select(move => move.To).Distinct(StringComparer.Ordinal).Count(),
+			inputs.Places is { } placed ? await RenamesAsync(db, placed.Renames(), moves, cancellation) : [],
 			TidyPlan.NewFolders(moves, folder => Directory.Exists(library.PathOf(folder)), InTheWay),
 			TidyPlan.InTheWay(moves, InTheWay),
 			TidyPlan.LeftEmpty(moves, folder => EntriesOf(library, folder), inputs.GivesInbox),
@@ -90,6 +93,41 @@ public sealed class TidyService(LibraryService libraries)
 
 	private static RefusedException Busy(string refusal) =>
 		RefusedException.Conflict($"{refusal}: kura is tidying it, or putting its files back, already.");
+
+	private static async Task<List<TidyRenameResponse>> RenamesAsync(
+		LibraryDb db,
+		IReadOnlyList<FolderRename> renames,
+		IReadOnlyList<PlannedMove> moves,
+		CancellationToken cancellation)
+	{
+		var aliases = renames.Select(rename => TagNames.Normalise(LibraryFolders.NameOf(rename.From))).Distinct(StringComparer.Ordinal).ToList();
+		var ids = renames.Select(rename => rename.TagId).Distinct().ToList();
+		var tags = await db.Tags.Where(t => ids.Contains(t.TagId)).ToDictionaryAsync(t => t.TagId, t => t.Name, cancellation);
+		var tagsNamed = await db.Tags.Where(t => aliases.Contains(t.Name)).Select(t => t.Name).ToListAsync(cancellation);
+		var aliasesNamed = await db.TagAliases
+			.Where(a => aliases.Contains(a.Name))
+			.ToDictionaryAsync(a => a.Name, a => a.Tag!.Name, cancellation);
+		var libraryNames = await TagNames.OfLibraryAsync(db, cancellation);
+		return
+		[
+			.. renames
+				.Select(rename =>
+				{
+					string alias = TagNames.Normalise(LibraryFolders.NameOf(rename.From));
+					string? cantKeep = libraryNames.WhyNot(alias) is { } why ? $"Can't be kept: {why}"
+						: tagsNamed.Contains(alias) ? $"Can't be kept: there's a tag called {alias} already."
+						: aliasesNamed.TryGetValue(alias, out string? other) ? $"Can't be kept: {alias} is an alias of {other} already."
+						: null;
+					int files = moves.Count(move => Within(LibraryFolders.FolderOf(move.From), rename.From) && Within(move.To, rename.To));
+					return new TidyRenameResponse(rename.TagId, tags[rename.TagId], rename.From, rename.To, files, alias, cantKeep);
+				})
+				.Where(rename => rename.Files > 0)
+				.OrderByDescending(rename => rename.Files)
+				.ThenBy(rename => rename.From, StringComparer.Ordinal),
+		];
+
+		static bool Within(string folder, string root) => folder == root || folder.StartsWith($"{root}/", StringComparison.Ordinal);
+	}
 
 	private static IReadOnlyCollection<string>? EntriesOf(Library library, string folder)
 	{

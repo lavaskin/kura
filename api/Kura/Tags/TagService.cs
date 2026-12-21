@@ -138,6 +138,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		var tags = new LibraryTags(db, time);
 		var tag = await db.Tags.SingleOrDefaultAsync(t => t.TagId == tagId, cancellation) ?? throw NotFound();
 		int category = tag.CategoryId;
+		string name = tag.Name;
 		var result = tag;
 		if (request.Name is not null)
 		{
@@ -151,7 +152,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		}
 
 		await db.SaveChangesAsync(cancellation);
-		var changed = result != tag || tag.CategoryId != category
+		var changed = result != tag || tag.CategoryId != category || tag.Name != name
 			? await db.ImageTags.Where(t => t.TagId == result.TagId).Select(t => t.ImageId).ToListAsync(cancellation)
 			: [];
 		await transaction.CommitAsync(cancellation);
@@ -202,13 +203,16 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 			throw RefusedException.Conflict($"{Refusal}: {name} is already an alias of {other}.");
 		}
 
+		List<int> changed = [];
 		if (!await db.TagAliases.AnyAsync(a => a.Name == name, cancellation))
 		{
 			db.TagAliases.Add(new TagAlias { Name = name, TagId = tagId });
 			await db.SaveChangesAsync(cancellation);
+			changed = await db.ImageTags.Where(t => t.TagId == tagId).Select(t => t.ImageId).ToListAsync(cancellation);
 		}
 
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged(changed);
 	}
 
 	public async Task RemoveAliasAsync(string libraryId, int tagId, string? name, CancellationToken cancellation)
@@ -216,7 +220,10 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		string alias = TagNames.Normalise(name);
-		await db.TagAliases.Where(a => a.TagId == tagId && a.Name == alias).ExecuteDeleteAsync(cancellation);
+		if (await db.TagAliases.Where(a => a.TagId == tagId && a.Name == alias).ExecuteDeleteAsync(cancellation) > 0)
+		{
+			library.ImagesChanged(await db.ImageTags.Where(t => t.TagId == tagId).Select(t => t.ImageId).ToListAsync(cancellation));
+		}
 	}
 
 	public Task AddParentAsync(string libraryId, int tagId, AddImplicationRequest request, CancellationToken cancellation) =>
