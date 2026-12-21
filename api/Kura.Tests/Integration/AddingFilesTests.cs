@@ -88,6 +88,47 @@ public sealed class AddingFilesTests : LibraryFolderTest
 	}
 
 	[Fact]
+	public async Task A_file_added_but_deleted_before_kura_read_it_isnt_waiting_any_more_and_its_contents_can_be_added_again()
+	{
+		string game = Path.Combine(ConfigFolder, "game-running");
+		await File.WriteAllTextAsync(game, "");
+		var kura = Start($"test -e '{game}'");
+		var library = await kura.AddLibrary(LibraryFolder);
+		var batch = await StartAsync(kura, library.Id);
+		byte[] miku = Picked(ConfigFolder, 1);
+
+		var first = await AddAsync(kura, library.Id, batch.Id, "miku.png", miku);
+		var waiting = await BatchAsync(kura, library.Id, batch.Id);
+		File.Delete(Path.Combine(LibraryFolder, first.Path));
+		var gone = await BatchAsync(kura, library.Id, batch.Id);
+		var again = await AddAsync(kura, library.Id, batch.Id, "miku.png", miku);
+
+		Assert.Equal((1, 0), (waiting.Waiting, gone.Waiting));
+		Assert.Equal(new AddedFileResponse(AddedOutcome.Added, "miku.png", null), again);
+		Assert.Equal(1, (await BatchAsync(kura, library.Id, batch.Id)).Waiting);
+	}
+
+	[Fact]
+	public async Task A_file_that_cant_be_placed_is_refused_and_leaves_nothing_half_added()
+	{
+		TestMedia.Image(LibraryFolder, "_tosort/waiting.png", 1);
+		var kura = Start(time: new TestClock(StartedAt));
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		await kura.Import(library.Id, new ImportRequest(null, null, null, [InboxFolder], false));
+		var batch = await StartAsync(kura, library.Id);
+		Assert.Equal(Batch, batch.Folder);
+		await File.WriteAllTextAsync(Path.Combine(LibraryFolder, batch.Folder), "in the way");
+
+		string refused = await KuraApp.Refused(
+			await PostFile(kura, library.Id, batch.Id, "miku.png", Picked(ConfigFolder, 2)),
+			HttpStatusCode.Conflict);
+
+		Assert.Equal("Couldn't add miku.png: there's a file or a link where its folder would be.", refused);
+		Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(LibraryFolder, Library.KuraFolderName, "adding")));
+	}
+
+	[Fact]
 	public async Task A_file_already_in_the_library_isnt_written_again_and_one_deleted_before_is_written_and_marked()
 	{
 		TestMedia.Image(LibraryFolder, "kept.png", 1);

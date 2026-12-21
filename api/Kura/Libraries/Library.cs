@@ -30,6 +30,7 @@ public sealed class Library : IAsyncDisposable
 	private FolderWatcher? _watcher;
 	private LibraryStatus _status = LibraryStatus.Opening;
 	private int _disposed;
+	private bool _addingCleared;
 
 	public Library(LibraryEntry entry, BackgroundWork work, MediaReader reader, LibraryChanges changes, TimeProvider time, ILoggerFactory loggers)
 	{
@@ -356,6 +357,12 @@ public sealed class Library : IAsyncDisposable
 
 	private void ClearAdding()
 	{
+		if (_addingCleared)
+		{
+			return;
+		}
+
+		_addingCleared = true;
 		try
 		{
 			if (Directory.Exists(AddingFolder))

@@ -1,4 +1,5 @@
 using Kura.Data;
+using Kura.Libraries;
 using Kura.Tags;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,6 +30,15 @@ public static class AddedFiles
 		}
 
 		return true;
+	}
+
+	public static async Task<int> WaitingAsync(LibraryDb db, Library library, int additionId, CancellationToken cancellation)
+	{
+		var paths = await db.AddedFiles
+			.Where(f => f.AdditionId == additionId && !db.Files.Any(read => read.Path == f.Path))
+			.Select(f => f.Path)
+			.ToListAsync(cancellation);
+		return paths.Count(path => File.Exists(library.PathOf(path)));
 	}
 
 	public static Task ForgetAsync(LibraryDb db, string path, CancellationToken cancellation) =>

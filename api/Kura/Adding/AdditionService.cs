@@ -22,9 +22,14 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 
 	public async Task<AdditionResponse> StartAsync(string libraryId, StartAdditionRequest request, CancellationToken cancellation)
 	{
-		const string Refusal = "Couldn't add the files";
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		var started = time.GetLocalNow();
+		return await library.OneMoveAtATimeAsync(() => StartAsync(library, request, started, cancellation), cancellation);
+	}
+
+	private async Task<AdditionResponse> StartAsync(Library library, StartAdditionRequest request, DateTimeOffset started, CancellationToken cancellation)
+	{
+		const string Refusal = "Couldn't add the files";
 		await using var db = library.OpenDb();
 		var imported = await ImportedFolders.ReadAsync(db, cancellation);
 		string inbox = InboxFolder.Choose(FolderScan.Folders(library.Root).Keys, imported);
@@ -50,11 +55,9 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
-		return await db.Additions
-			.Where(a => a.AdditionId == additionId)
-			.Select(a => new AdditionResponse(a.AdditionId, a.Folder, db.AddedFiles.Count(f => f.AdditionId == a.AdditionId)))
-			.SingleOrDefaultAsync(cancellation)
+		string folder = await db.Additions.Where(a => a.AdditionId == additionId).Select(a => a.Folder).SingleOrDefaultAsync(cancellation)
 			?? throw RefusedException.NotFound("Couldn't find that batch of files in this library.");
+		return new AdditionResponse(additionId, folder, await AddedFiles.WaitingAsync(db, library, additionId, cancellation));
 	}
 
 	public async Task<AddedFileResponse> AddFileAsync(
@@ -154,6 +157,8 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 				sha256.AppendData(buffer, 0, read);
 				await WritingAsync(file.WriteAsync(buffer.AsMemory(0, read), cancellation).AsTask(), refusal);
 			}
+
+			Writing(() => file.Flush(flushToDisk: true), refusal);
 		}
 		finally
 		{

@@ -6,7 +6,7 @@ namespace Kura.Folders;
 public sealed class ImportedFolders(
 	IReadOnlyDictionary<string, bool> corrections,
 	IReadOnlyDictionary<string, bool> kinds,
-	IReadOnlySet<string>? ratingKinds = null)
+	IReadOnlySet<string> ratingKinds)
 {
 	public static async Task<ImportedFolders> ReadAsync(LibraryDb db, CancellationToken cancellation)
 	{
@@ -34,5 +34,5 @@ public sealed class ImportedFolders(
 	public bool RatesByName(string folder) =>
 		folder != LibraryFolders.Root
 		&& !corrections.ContainsKey(folder)
-		&& ratingKinds?.Contains(FolderReviewer.KeyOf(LibraryFolders.NameOf(folder))) == true;
+		&& ratingKinds.Contains(FolderReviewer.KeyOf(LibraryFolders.NameOf(folder)));
 }
