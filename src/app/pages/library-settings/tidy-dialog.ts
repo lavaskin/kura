@@ -12,9 +12,9 @@ import {
 	viewChild,
 } from '@angular/core';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
+import { injectConfirmBigChange } from '@app/components/big-change-dialog/big-change-dialog';
 import { LoadError } from '@app/components/load-error/load-error';
 import { TidyRename, TidySummary } from '@app/models/tidy';
-import { injectConfirmBigChange } from '@app/pages/library/big-change-dialog';
 import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { TagsService } from '@app/services/tags.service';

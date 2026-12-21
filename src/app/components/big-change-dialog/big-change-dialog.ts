@@ -9,6 +9,7 @@ export interface BigChange {
 	title: string;
 	description: string;
 	confirm: string;
+	destructive?: boolean;
 }
 
 @Component({
@@ -23,7 +24,7 @@ export interface BigChange {
 		</hlm-dialog-header>
 		<hlm-dialog-footer>
 			<button hlmBtn variant="outline" type="button" (click)="dialog.close(false)">Cancel</button>
-			<button hlmBtn type="button" (click)="dialog.close(true)">{{ change.confirm }}</button>
+			<button hlmBtn type="button" [variant]="change.destructive ? 'destructive' : 'default'" (click)="dialog.close(true)">{{ change.confirm }}</button>
 		</hlm-dialog-footer>
 	`,
 })

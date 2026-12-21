@@ -28,6 +28,8 @@ public sealed record RatingCondition(IReadOnlyList<Rating> Ratings) : Condition;
 
 public sealed record ArchivedCondition(bool Archived) : Condition;
 
+public sealed record DuplicatesCondition : Condition;
+
 public sealed record MediaCondition(IReadOnlyList<MediaType> Types) : Condition;
 
 public sealed record NumberCondition(NumberField Field, long? Min, long? Max) : Condition;

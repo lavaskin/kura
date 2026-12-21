@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import {
 	libraryBucketsTitle,
+	libraryDuplicatesTitle,
 	libraryImportTitle,
 	librarySettingsTitle,
 	libraryTagsTitle,
@@ -25,6 +26,11 @@ export const routes: Routes = [
 		path: 'libraries/:id/unreadable',
 		title: libraryUnreadableTitle,
 		loadComponent: () => import('./pages/unreadable-files/unreadable-files.page').then((m) => m.UnreadableFilesPage),
+	},
+	{
+		path: 'libraries/:id/duplicates',
+		title: libraryDuplicatesTitle,
+		loadComponent: () => import('./pages/duplicates/duplicates.page').then((m) => m.DuplicatesPage),
 	},
 	{
 		path: 'libraries/:id/tags',

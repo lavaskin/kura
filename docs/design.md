@@ -143,6 +143,7 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | image | one picture, animation or video, told apart by its contents | post, item, media |
   | picture | an image that's a still, not an animation or a video | photo, still |
   | file | a copy of an image on disk | |
+  | duplicate | an image with more than one file, saved in more than one folder or under more than one name; Duplicates is the page that keeps one of its files, or all of them | copy (when it means the image) |
   | unreadable file | a file in the library kura couldn't read, so it has no image; kura reads it again whenever it changes | broken file, error |
   | ignore | keep an unreadable file as it is, without kura counting it as a problem, until it changes | dismiss, hide |
   | inbox | where new images land until they're sorted; the rest are archived | |
@@ -171,7 +172,8 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
   | trash | the desktop's trash, where deleting sends files | bin, recycle bin |
 
-- **Delete** means sending an image's files, or an unreadable file, to the trash: kura never deletes a file outright, and its words never suggest it might. An image whose contents come back after being deleted is "Deleted before".
+- **Delete** means sending an image's files, a duplicate's other files, or an unreadable file, to the trash: kura never deletes a file outright, and its words never suggest it might. An image whose contents come back after being deleted is "Deleted before".
+- **Open** is the button on a settings row that goes to that row's page (Import from folders, Unreadable files, Duplicates): the row's heading already says what it is, so the button doesn't repeat it. Its accessible name is both, the button then the heading (`aria-labelledby`, "Open Duplicates"), so a list of the page's links tells them apart. It has no icon: a button's icon shows what it does, and one here would only show what the row is about. A row whose button does the thing itself is named for it (Tidy).
 - **Errors** say what couldn't happen: "Couldn't …". The API's error bodies are written for the person using kura and shown as they are.
 - **"…" not three dots.**
 - **The app's name is "kura",** in lowercase, everywhere.

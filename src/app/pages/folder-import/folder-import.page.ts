@@ -7,6 +7,7 @@ import { FolderGives, ImportChoices, ImportFolder, ImportName, ImportReview, Nam
 import { CategoriesService } from '@app/services/categories.service';
 import { FolderImportService } from '@app/services/folder-import.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { injectBackLink } from '@app/shared/back-to-settings';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { categoryWords } from '@app/shared/tags';
@@ -52,6 +53,7 @@ export class FolderImportPage {
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
+	protected readonly back = injectBackLink(this.library);
 
 	private readonly levels = signal<number[] | null>(null);
 	private readonly nested = signal<boolean | null>(null);

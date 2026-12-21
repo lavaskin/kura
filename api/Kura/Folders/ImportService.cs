@@ -56,11 +56,13 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 		await transaction.CommitAsync(cancellation);
 		await library.SetKeepSortedAsync(false, cancellation);
 		await library.RefreshLevelsAsync(db, cancellation);
-		library.Import(new ImportPlan(review.Folders.Select(f => new PlannedFolder(
-			f.Path,
-			f.Gives.Tags.Select(t => tags[t.Name].TagId).ToHashSet(),
-			f.Gives.Ratings,
-			f.Gives.Inbox))));
+		library.Import(ImportPlan.Of(review.Folders, t => tags[t.Name].TagId));
+	}
+
+	public static async Task<ImportPlan> GivenNowAsync(Library library, LibraryDb db, CancellationToken cancellation)
+	{
+		var (review, _) = await ReviewFoldersAsync(db, OnDisk(library), new ImportRequest(null, null, null, null, false), "Couldn't review the folders", cancellation);
+		return ImportPlan.Of(review.Folders, t => t.Id);
 	}
 
 	private static Dictionary<string, int> OnDisk(Library library) =>

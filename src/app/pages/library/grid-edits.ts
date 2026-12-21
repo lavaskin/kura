@@ -1,4 +1,5 @@
 import { computed, effect, inject, Injectable, LOCALE_ID, signal, untracked } from '@angular/core';
+import { BigChange, injectConfirmBigChange } from '@app/components/big-change-dialog/big-change-dialog';
 import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-images-dialog';
 import { ImageChoice, ImagesBefore, ImagesChange, Rating, SelectedImages } from '@app/models/library-image';
 import { SelectedTag } from '@app/models/tag';
@@ -8,7 +9,6 @@ import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage, isNotFound } from '@app/shared/api';
 import { count } from '@app/shared/count-pipe';
 import { RATING_LABELS } from '@app/shared/tags';
-import { BigChange, injectConfirmBigChange } from './big-change-dialog';
 import { ImageList } from './image-list';
 import { Chosen, SelectionSummary } from './selection-summary';
 

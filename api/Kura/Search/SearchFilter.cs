@@ -63,6 +63,8 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 				return i => ratings.Contains(i.Rating);
 			case ArchivedCondition status:
 				return ImageFilters.Archived(status.Archived);
+			case DuplicatesCondition:
+				return ImageFilters.Duplicated;
 			case MediaCondition media:
 				return ImageFilters.OfTypes(media.Types);
 			case NumberCondition number:

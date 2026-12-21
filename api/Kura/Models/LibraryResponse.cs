@@ -9,6 +9,7 @@ public sealed record LibraryResponse(
 	int ImageCount,
 	int UnreadableCount,
 	int IgnoredCount,
+	int DuplicateCount,
 	IndexingResponse? Indexing,
 	DateTime? IndexedAt,
 	int NewestImageId,

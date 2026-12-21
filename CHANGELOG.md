@@ -10,11 +10,16 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Keep sorted, on from each Tidy until an import from folders, moves an archived image into its place a few seconds after it's archived or its series or character changes (#12).
 - A library's folder levels can be changed in its settings, beside its categories, which each say the folders they name (#72).
 - A fallback category, such as artist, puts an archived image with no other place into its tag's top-level folder rather than `unsorted` (#72).
+- Duplicates, in a library's settings beside its unreadable files, lists each image saved more than once with its files side by side and one suggested to keep (#13).
+- Keep one of a duplicate's files and send the rest to the trash, keep them all, or keep the suggested file of every duplicate at once (#13).
+- `duplicates` in a search finds images with more than one file (#13).
 
 ### Changed
 
 - Importing from folders suggests no tag for `unsorted`, Tidy's folder for images with no other place (#12).
 - A library's settings put Import from folders, Tidy and Keep sorted in one Folders card, after Folder levels, with Ratings first (#72).
+- Import from folders and Unreadable files, opened from a library's settings, go back to them rather than the library (#13).
+- The settings' Unreadable files card is now Files, with Duplicates in it, and its rows and Import from folders open their pages with a button that says Open (#13).
 
 ## [0.5.0] - 2026-12-20
 
