@@ -101,7 +101,8 @@ Colour only where it means something.
   - `LoadError`: an `EmptyState` saying what couldn't load, with the API's message and a Try again button. Every load that can fail shows it, with `(retry)` loading again, and takes the same `[level]`, except in a bar or a dialog's list too small to hold one (triage's presets, the buckets), which says the same in a line: what couldn't load, the API's message, and Try again.
   - `TagLink`: a tag's name in its category's colour, linking to a search of its library for it (in the grid's sort and filters when it's given them, as the viewer does), and a pencil linking to its page. Every tag listed is one, except in the import's review, whose tags may not exist yet and which leaving would lose the choices made: there, `TypedTagName` shows a tag's name in its category's colour, marked new when importing will make it.
   - `TagField`: a field that adds a tag as you type, with suggestions from the library's tags and their aliases. Every place a tag is typed uses it.
-  - `CategoryPicker`: a button showing the category chosen, in its colour, that opens a menu of the library's categories, each in its colour. Every place a tag's category is chosen uses it. Categories are chosen from menus, the tags page's filter too (a menu of checkboxes), never a toggle group: a library can have any number of them, and a toggle group's joined buttons break apart when they wrap onto a second line.
+  - `CategoryPicker`: a button showing the category chosen, in its colour, that opens a menu of the library's categories, each in its colour. Every place a tag's category is chosen uses it, and one where it can be none too (a library's fallback category) gives it `none`, the label of a choice at the top of its menu. Categories are chosen from menus, the tags page's filter too (a menu of checkboxes), never a toggle group: a library can have any number of them, and a toggle group's joined buttons break apart when they wrap onto a second line.
+  - `FolderLevels`: a library's folder levels, top level first, each a `CategoryPicker` with its ×, Add a level, whether they belong to each other, and its fallback category with `withFallback`, with what's projected under them. The import's review and the library's settings both use it, and both give it the fallback category, which Add a level skips.
   - `LibraryFallback`: what a library's page shows while its library isn't there: placeholders while the list of libraries loads, then "Library not found" or a `LoadError`. Every page under `/libraries/{id}` uses it in the branch where its library is missing (`grid` for the library's own page, whose placeholders are its grid's).
   - `SelectionActions`: how many are selected ("2 files selected"), with the actions for them projected beside it. Every toolbar that acts on what's selected shows it while anything is, each action disabled when nothing selected is one it applies to. The grid's selection panel isn't a toolbar: it says how many in its own heading, with its actions under it.
   - `KeyList`: a screen's keys and what each does, under a Keys heading at the bottom of its side panel. Every screen with keys of its own lists them with it, always in view, rather than behind a button or a dialog.
@@ -129,7 +130,7 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
 - **Loading is placeholders** (`hlm-skeleton`, the size of what it stands in for), never a spinner or "Loading…".
 - **Nothing to show** is an `EmptyState`, saying what would be here and how to get it.
 - **A load that failed** is a `LoadError`.
-- **Work in the background** shows its progress as a count and a progress bar (`BackgroundProgress`): "Indexing 1,234 of 5,000 files", "Importing from folders: 120 of 500 images". The top bar shows it on every page, across every library that's busy, and the libraries page shows each library's own beside it.
+- **Work in the background** shows its progress as a count and a progress bar (`BackgroundProgress`): "Indexing 1,234 of 5,000 files", "Importing from folders: 120 of 500 images", "Tidying: 40 of 300 files". The top bar shows it on every page, across every library that's busy, and the libraries page shows each library's own beside it.
 
 ## Wording
 
@@ -142,6 +143,7 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | image | one picture, animation or video, told apart by its contents | post, item, media |
   | picture | an image that's a still, not an animation or a video | photo, still |
   | file | a copy of an image on disk | |
+  | duplicate | an image with more than one file, saved in more than one folder or under more than one name; Duplicates is the page that keeps one of its files, or all of them | copy (when it means the image) |
   | unreadable file | a file in the library kura couldn't read, so it has no image; kura reads it again whenever it changes | broken file, error |
   | ignore | keep an unreadable file as it is, without kura counting it as a problem, until it changes | dismiss, hide |
   | inbox | where new images land until they're sorted; the rest are archived | |
@@ -151,7 +153,11 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | import from folders | tagging a library's images, once, from the folders they're in, after reviewing what each folder gives | folder rules, sync |
   | inbox folder | a folder whose images wait in the inbox when the folders are imported, like `_tosort` | |
   | folder level | one of the categories a library's folders name, top level first: series, then character | |
+  | fallback category | the category whose tag gives an archived image with no other place its folder, rather than `unsorted`: artist, say | |
   | correct | change what a folder gives in the import's review from what was suggested | override, edit |
+  | place | the folder an archived image belongs in, from its tags of the folder levels: its series' folder with its character's inside it, its character's own folder when it has no series, its artist's (the fallback category's) when it has neither, each named after its tag or one of its aliases, or `unsorted` | location, destination |
+  | Tidy | moving every archived image's files into its place, after a summary of what it would do; Undo the last Tidy puts them back | sort, organise, clean up |
+  | Keep sorted | kura moving an archived image into its place by itself, a few seconds after it's archived or its tags change | auto-sort, sync |
   | tag | a name an image is tagged with | label, keyword |
   | category | one of a library's kinds of tag (Danbooru's artist, series, character, general and meta to start with): the kind of thing a tag names | type (that's an image's picture, animation or video) |
   | prefix | what's typed before a tag's name, with a colon, to make it in a category: the category's name or another of its prefixes (`character:`, `char:`) | |
@@ -166,7 +172,8 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
   | trash | the desktop's trash, where deleting sends files | bin, recycle bin |
 
-- **Delete** means sending an image's files, or an unreadable file, to the trash: kura never deletes a file outright, and its words never suggest it might. An image whose contents come back after being deleted is "Deleted before".
+- **Delete** means sending an image's files, a duplicate's other files, or an unreadable file, to the trash: kura never deletes a file outright, and its words never suggest it might. An image whose contents come back after being deleted is "Deleted before".
+- **Open** is the button on a settings row that goes to that row's page (Import from folders, Unreadable files, Duplicates): the row's heading already says what it is, so the button doesn't repeat it. Its accessible name is both, the button then the heading (`aria-labelledby`, "Open Duplicates"), so a list of the page's links tells them apart. It has no icon: a button's icon shows what it does, and one here would only show what the row is about. A row whose button does the thing itself is named for it (Tidy).
 - **Errors** say what couldn't happen: "Couldn't …". The API's error bodies are written for the person using kura and shown as they are.
 - **"…" not three dots.**
 - **The app's name is "kura",** in lowercase, everywhere.

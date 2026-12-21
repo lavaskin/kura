@@ -63,7 +63,7 @@ test("adding a library imports its folders as tags after a review with a name de
 	await page.keyboard.press('Escape');
 	await kura.image(folder, 'genshin/zhongli/zhongli.png', 'gold', '130x90');
 	await page.getByRole('link', { name: 'Settings' }).click();
-	await page.getByRole('link', { name: 'Import from folders' }).click();
+	await page.getByRole('link', { name: 'Open Import from folders' }).click();
 
 	await expect(page).toHaveURL('/libraries/anime/import');
 	await expect(folders.filter({ hasText: '_tosort' })).toContainText('Inbox');

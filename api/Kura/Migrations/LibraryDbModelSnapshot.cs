@@ -107,6 +107,9 @@ namespace Kura.Migrations
                     b.Property<double?>("DurationSeconds")
                         .HasColumnType("REAL");
 
+                    b.Property<int>("FilesKept")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Height")
                         .HasColumnType("INTEGER");
 
@@ -254,6 +257,18 @@ namespace Kura.Migrations
                     b.Property<int>("DefaultCategoryId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("FallbackCategoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("KeepSorted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastImportAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastTidyAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("NestedLevels")
                         .HasColumnType("INTEGER");
 
@@ -263,6 +278,8 @@ namespace Kura.Migrations
                     b.HasKey("LibrarySettingsId");
 
                     b.HasIndex("DefaultCategoryId");
+
+                    b.HasIndex("FallbackCategoryId");
 
                     b.ToTable("library_settings", (string)null);
                 });
@@ -325,6 +342,43 @@ namespace Kura.Migrations
                     b.HasIndex("ImpliedTagId");
 
                     b.ToTable("tag_implication", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.TidyFolder", b =>
+                {
+                    b.Property<string>("Path")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Path");
+
+                    b.ToTable("tidy_folder", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.TidyMove", b =>
+                {
+                    b.Property<int>("TidyMoveId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FileId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("From")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("To")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("TidyMoveId");
+
+                    b.HasIndex("FileId");
+
+                    b.ToTable("tidy_move", (string)null);
                 });
 
             modelBuilder.Entity("Kura.Data.TriagePreset", b =>
@@ -421,7 +475,14 @@ namespace Kura.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Kura.Data.Category", "FallbackCategory")
+                        .WithMany()
+                        .HasForeignKey("FallbackCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("DefaultCategory");
+
+                    b.Navigation("FallbackCategory");
                 });
 
             modelBuilder.Entity("Kura.Data.Tag", b =>
@@ -463,6 +524,17 @@ namespace Kura.Migrations
                     b.Navigation("ImpliedTag");
 
                     b.Navigation("Tag");
+                });
+
+            modelBuilder.Entity("Kura.Data.TidyMove", b =>
+                {
+                    b.HasOne("Kura.Data.LibraryFile", "File")
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("File");
                 });
 
             modelBuilder.Entity("Kura.Data.TriagePreset", b =>

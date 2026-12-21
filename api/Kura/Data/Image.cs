@@ -26,6 +26,8 @@ public sealed class Image
 
 	public DateTime DateAdded { get; set; }
 
+	public int FilesKept { get; set; }
+
 	public List<LibraryFile> Files { get; } = [];
 
 	public List<ImageTag> Tags { get; } = [];

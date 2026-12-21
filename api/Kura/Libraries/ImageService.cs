@@ -196,6 +196,11 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 		}
 
 		await transaction.CommitAsync(cancellation);
+		if (archived == true)
+		{
+			library.ImagesChanged(ids);
+		}
+
 		return new ChangedImagesResponse([
 			.. changing
 				.GroupBy(i => (Archived: archived is null ? null : (bool?)i.Archived, Rating: rating is null ? null : (Rating?)i.Rating))

@@ -34,17 +34,17 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 	public async Task ImportAsync(string libraryId, ImportRequest request, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		if (library.Tidying)
+		{
+			throw TidyService.Tidying("Couldn't import the folders");
+		}
+
 		var onDisk = OnDisk(library);
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var (review, choices) = await ReviewFoldersAsync(db, onDisk, request, "Couldn't import the folders", cancellation);
-		foreach (var category in await db.Categories.ToListAsync(cancellation))
-		{
-			int level = choices.Levels.ToList().IndexOf(category.CategoryId);
-			category.FolderLevel = level < 0 ? null : level + 1;
-		}
-
-		(await db.Settings.SingleAsync(cancellation)).NestedLevels = choices.Nested;
+		var settings = await db.Settings.SingleAsync(cancellation);
+		FolderLevels.Apply(await db.Categories.ToListAsync(cancellation), settings, choices.Levels, choices.Nested, settings.FallbackCategoryId);
 		var tags = await MakeTagsAsync(db, review, cancellation);
 		if (request.Implications && choices.Nested)
 		{
@@ -54,11 +54,15 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 		await LastImport.SaveAsync(db, review, tags, cancellation);
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
-		library.Import(new ImportPlan(review.Folders.Select(f => new PlannedFolder(
-			f.Path,
-			f.Gives.Tags.Select(t => tags[t.Name].TagId).ToHashSet(),
-			f.Gives.Ratings,
-			f.Gives.Inbox))));
+		await library.SetKeepSortedAsync(false, cancellation);
+		await library.RefreshLevelsAsync(db, cancellation);
+		library.Import(ImportPlan.Of(review.Folders, t => tags[t.Name].TagId));
+	}
+
+	public static async Task<ImportPlan> GivenNowAsync(Library library, LibraryDb db, CancellationToken cancellation)
+	{
+		var (review, _) = await ReviewFoldersAsync(db, OnDisk(library), new ImportRequest(null, null, null, null, false), "Couldn't review the folders", cancellation);
+		return ImportPlan.Of(review.Folders, t => t.Id);
 	}
 
 	private static Dictionary<string, int> OnDisk(Library library) =>

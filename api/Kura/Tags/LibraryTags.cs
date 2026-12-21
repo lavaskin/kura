@@ -49,6 +49,16 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		await db.Tags.SingleOrDefaultAsync(t => t.Name == name, cancellation)
 		?? await db.TagAliases.Where(a => a.Name == name).Select(a => a.Tag).SingleOrDefaultAsync(cancellation);
 
+	public static string Taken(string name, Tag taken) =>
+		taken.Name == name ? $"there's already a tag called {name}." : $"{name} is an alias of {taken.Name}.";
+
+	public async Task<string?> WhyNotAliasAsync(int tagId, string name, CancellationToken cancellation) =>
+		(await NamesAsync(cancellation)).WhyNot(name)
+		?? (await FindAsync(name, cancellation) is { } taken && taken.TagId != tagId ? Taken(name, taken) : null);
+
+	public Task<List<int>> ImagesTaggedAsync(int tagId, CancellationToken cancellation) =>
+		db.ImageTags.Where(t => t.TagId == tagId).Select(t => t.ImageId).ToListAsync(cancellation);
+
 	public Tag Add(string name, int categoryId) =>
 		db.Tags.Add(new Tag { Name = name, CategoryId = categoryId, DateAdded = time.GetUtcNow().UtcDateTime }).Entity;
 
@@ -109,7 +119,7 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 	public async Task<TagGraph> GraphAsync(CancellationToken cancellation) =>
 		new(await db.TagImplications.Select(i => new Implication(i.TagId, i.ImpliedTagId)).ToListAsync(cancellation));
 
-	public async Task AddImplicationsAsync(TagGraph graph, IReadOnlyCollection<Implication> implications, CancellationToken cancellation)
+	public async Task<List<int>> AddImplicationsAsync(TagGraph graph, IReadOnlyCollection<Implication> implications, CancellationToken cancellation)
 	{
 		foreach (var implication in implications)
 		{
@@ -120,6 +130,7 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		db.TagImplications.AddRange(implications.Select(i => new TagImplication { TagId = i.Tag, ImpliedTagId = i.Implies }));
 		await db.SaveChangesAsync(cancellation);
 		await RecomputeImpliedAsync(graph, affected, cancellation);
+		return affected;
 	}
 
 	public Task<List<int>> ImagesGivenAsync(IReadOnlyCollection<int> tags, CancellationToken cancellation) =>

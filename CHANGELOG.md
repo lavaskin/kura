@@ -4,6 +4,25 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-21
+
+### Added
+
+- Tidy, in a library's settings, moves every archived image's files into its series' and character's folder, or `unsorted`, after a summary of what it would do, including the folders it would rename after their tags, each with Keep this name to keep it. Undo the last Tidy puts it all back (#12).
+- Keep sorted, on from each Tidy until an import from folders, moves an archived image into its place a few seconds after it's archived or its series or character changes (#12).
+- A library's folder levels can be changed in its settings, beside its categories, which each say the folders they name (#72).
+- A fallback category, such as artist, puts an archived image with no other place into its tag's top-level folder rather than `unsorted` (#72).
+- Duplicates, in a library's settings beside its unreadable files, lists each image saved more than once with its files side by side and one suggested to keep (#13).
+- Keep one of a duplicate's files and send the rest to the trash, keep them all, or keep the suggested file of every duplicate at once (#13).
+- `duplicates` in a search finds images with more than one file (#13).
+
+### Changed
+
+- Importing from folders suggests no tag for `unsorted`, Tidy's folder for images with no other place (#12).
+- A library's settings put Import from folders, Tidy and Keep sorted in one Folders card, after Folder levels, with Ratings first (#72).
+- Import from folders and Unreadable files, opened from a library's settings, go back to them rather than the library (#13).
+- The settings' Unreadable files card is now Files, with Duplicates in it, and its rows and Import from folders open their pages with a button that says Open (#13).
+
 ## [0.5.0] - 2026-12-20
 
 ### Added
@@ -116,7 +135,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.5.0...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.6.0...dev
+[0.6.0]: https://github.com/lavaskin/kura/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/lavaskin/kura/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/lavaskin/kura/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/lavaskin/kura/compare/v0.2.0...v0.3.0

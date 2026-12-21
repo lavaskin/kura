@@ -13,6 +13,7 @@ const ORIGINS: Record<FolderOrigin, (folder: ImportFolder) => string> = {
 	inInbox: () => 'In an inbox folder',
 	undecided: (folder) => `Not decided: what every folder named ${folder.name} gives`,
 	inUndecided: () => "In a folder whose name isn't decided",
+	unsorted: () => 'Where Tidy puts images with no other place',
 };
 
 function topOf(path: string): string {

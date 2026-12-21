@@ -10,12 +10,20 @@
 >
 	@if (chosen(); as category) {
 		<span [class]="colours[category.colour]">{{ label(category.name) }}</span>
+	} @else if (none(); as none) {
+		<span>{{ none }}</span>
 	}
 	<ng-icon name="lucideChevronDown" aria-hidden="true" />
 </button>
 <ng-template #menu>
 	<hlm-dropdown-menu class="min-w-44">
 		<hlm-dropdown-menu-group>
+			@if (none(); as none) {
+				<button hlmDropdownMenuRadio type="button" keepOpen="false" [checked]="chosen() === undefined" (triggered)="categoryId.set(undefined)">
+					<hlm-dropdown-menu-radio-indicator />
+					<span>{{ none }}</span>
+				</button>
+			}
 			@for (category of categories(); track category.id) {
 				<button
 					hlmDropdownMenuRadio

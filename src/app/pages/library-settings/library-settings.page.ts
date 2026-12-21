@@ -11,37 +11,47 @@ import {
 	signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { injectConfirmBigChange } from '@app/components/big-change-dialog/big-change-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
+import { FolderLevels } from '@app/components/folder-levels/folder-levels';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
+import { FolderLevelChoices } from '@app/models/library';
+import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { BACK_TO_SETTINGS } from '@app/shared/back-to-settings';
 import { BytesPipe } from '@app/shared/bytes-pipe';
-import { count } from '@app/shared/count-pipe';
+import { count, CountPipe } from '@app/shared/count-pipe';
+import { folderLevelsOf } from '@app/shared/folder-levels';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { CategorySettings } from './category-settings';
+import { placeOf } from './place';
+import { injectTidyDialog } from './tidy-dialog';
 
 @Component({
 	selector: 'kura-library-settings-page',
 	imports: [
 		DatePipe,
 		BytesPipe,
+		CountPipe,
 		RouterLink,
 		NgIcon,
 		EmptyState,
 		LibraryFallback,
 		LoadError,
 		CategorySettings,
+		FolderLevels,
 		HlmButtonImports,
 		HlmSkeletonImports,
 		HlmSwitchImports,
 	],
-	providers: [provideIcons({ lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput })],
+	providers: [provideIcons({ lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './library-settings.page.html',
@@ -50,6 +60,7 @@ export class LibrarySettingsPage {
 	readonly id = input.required<string>();
 
 	private readonly service = inject(LibrariesService);
+	private readonly categories = inject(CategoriesService);
 	private readonly locale = inject(LOCALE_ID);
 
 	protected readonly library = injectOpenLibrary(this.id);
@@ -63,6 +74,11 @@ export class LibrarySettingsPage {
 		},
 		loader: ({ params }) => this.service.snapshots(params.id),
 	});
+	protected readonly place = computed(() => {
+		const library = this.library();
+		return library ? placeOf(library.levels, this.categories.of(library.id), library.fallbackCategoryId) : 'its place';
+	});
+	protected readonly backToSettings = BACK_TO_SETTINGS;
 	protected readonly unreadableTotal = computed(() => (this.library()?.unreadableCount ?? 0) + (this.library()?.ignoredCount ?? 0));
 	protected readonly unreadableSummary = computed(() => {
 		const total = this.unreadableTotal();
@@ -73,8 +89,39 @@ export class LibrarySettingsPage {
 		if (ignored === total) return `${couldnt}, and ${total === 1 ? "it's" : "they're"} ignored.`;
 		return `${couldnt}, and ${formatNumber(ignored, this.locale)} of them ${ignored === 1 ? 'is' : 'are'} ignored.`;
 	});
+	protected readonly duplicateSummary = computed(() => {
+		const duplicates = this.library()?.duplicateCount ?? 0;
+		if (duplicates === 0) return 'Every image in this library has one file, or keeps all of its files.';
+		const are = duplicates === 1 ? 'is' : 'are';
+		return `${count(duplicates, this.locale, 'image')} in this library ${are} saved more than once, in different folders or under different names.`;
+	});
 	protected readonly ratings = linkedSignal(() => this.library()?.ratings ?? true);
 	protected readonly ratingsError = signal<string | null>(null);
+	protected readonly keepSorted = linkedSignal(() => this.library()?.keepSorted ?? false);
+	protected readonly keepSortedError = signal<string | null>(null);
+	protected readonly openTidy = injectTidyDialog();
+	private readonly confirm = injectConfirmBigChange();
+	protected readonly levelCategories = computed(() => {
+		const library = this.library();
+		return library ? this.categories.of(library.id) : null;
+	});
+	private readonly savedLevels = computed(
+		() => {
+			const library = this.library();
+			return {
+				levels: folderLevelsOf(this.levelCategories()?.list() ?? []),
+				nested: library?.nestedLevels ?? true,
+				fallback: library?.fallbackCategoryId ?? null,
+			};
+		},
+		{ equal: (a, b) => a.levels.join() === b.levels.join() && a.nested === b.nested && a.fallback === b.fallback },
+	);
+	protected readonly folderLevels = linkedSignal<FolderLevelChoices>(() => this.savedLevels());
+	protected readonly folderLevelsError = signal<string | null>(null);
+	protected readonly sortingFallback = computed(() => {
+		const saved = this.savedLevels();
+		return saved.levels.length > 0 ? saved.fallback : null;
+	});
 
 	protected async setRatings(id: string, ratings: boolean): Promise<void> {
 		this.ratings.set(ratings);
@@ -84,6 +131,53 @@ export class LibrarySettingsPage {
 		} catch (error) {
 			this.ratings.set(this.library()?.ratings ?? !ratings);
 			this.ratingsError.set(apiErrorMessage(error));
+		}
+	}
+
+	protected changeLevels(id: string, levels: number[]): Promise<void> {
+		const fallback = this.folderLevels().fallback;
+		return this.saveLevels(id, { ...this.folderLevels(), levels, fallback: fallback !== null && levels.includes(fallback) ? null : fallback });
+	}
+
+	protected changeNested(id: string, nested: boolean): Promise<void> {
+		return this.saveLevels(id, { ...this.folderLevels(), nested });
+	}
+
+	protected changeFallback(id: string, fallback: number | null): Promise<void> {
+		return this.saveLevels(id, { ...this.folderLevels(), fallback });
+	}
+
+	private async saveLevels(id: string, choices: FolderLevelChoices): Promise<void> {
+		this.folderLevels.set(choices);
+		this.folderLevelsError.set(null);
+		if (this.library()?.keepSorted) {
+			const confirmed = await this.confirm({
+				title: 'Change the folder levels?',
+				description: 'Keep sorted turns off until the next Tidy, whose summary shows what the new levels would move.',
+				confirm: 'Change the levels',
+			});
+			if (!confirmed) {
+				this.folderLevels.set(this.savedLevels());
+				return;
+			}
+		}
+		try {
+			await this.categories.of(id).saveFolderLevels(choices);
+			this.service.folderLevelsSaved(id, choices);
+		} catch (error) {
+			this.folderLevels.set(this.savedLevels());
+			this.folderLevelsError.set(apiErrorMessage(error));
+		}
+	}
+
+	protected async setKeepSorted(id: string, keepSorted: boolean): Promise<void> {
+		this.keepSorted.set(keepSorted);
+		this.keepSortedError.set(null);
+		try {
+			await this.service.change(id, { keepSorted });
+		} catch (error) {
+			this.keepSorted.set(this.library()?.keepSorted ?? !keepSorted);
+			this.keepSortedError.set(apiErrorMessage(error));
 		}
 	}
 }

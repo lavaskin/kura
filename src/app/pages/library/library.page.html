@@ -15,7 +15,22 @@
 							<span hlmBadge variant="destructive">{{ library.unreadableCount | number }}</span>
 						</a>
 					}
-					<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'tags']">
+					@if (library.unmovedCount > 0) {
+						<button
+							id="files-not-moved"
+							hlmBtn
+							variant="ghost"
+							size="sm"
+							type="button"
+							(click)="openTidy(library.id, '#files-not-moved, #library-tags')"
+							(focusout)="unmovedLeft($event)"
+						>
+							<ng-icon name="lucideFolderX" aria-hidden="true" />
+							Files not moved
+							<span hlmBadge variant="destructive">{{ library.unmovedCount | number }}</span>
+						</button>
+					}
+					<a #tagsLink id="library-tags" hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'tags']">
 						<ng-icon name="lucideTags" aria-hidden="true" />
 						Tags
 					</a>

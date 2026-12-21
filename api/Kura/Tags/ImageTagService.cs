@@ -22,6 +22,7 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 		await db.SaveChangesAsync(cancellation);
 		await tags.RecomputeImpliedAsync(await tags.GraphAsync(cancellation), [imageId], cancellation);
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged([imageId]);
 		return new ImageTagsResponse(tag.TagId, await tags.OfImageAsync(imageId, cancellation));
 	}
 
@@ -53,6 +54,7 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 		}
 
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged([imageId]);
 		return new ImageTagsResponse(tagId, await tags.OfImageAsync(imageId, cancellation));
 	}
 
@@ -98,6 +100,7 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 		}
 
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged(given);
 		return new TaggedImagesResponse(tag.TagId, given);
 	}
 
@@ -135,6 +138,7 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 		}
 
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged(taken);
 		return new TaggedImagesResponse(request.TagId, taken);
 	}
 

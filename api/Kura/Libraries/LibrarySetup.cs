@@ -24,6 +24,7 @@ public static class LibrarySetup
 		services.AddSingleton<FolderPicker>();
 		services.AddSingleton<ImageService>();
 		services.AddSingleton<DeletionService>();
+		services.AddSingleton<DuplicateService>();
 		services.AddSingleton<UnreadableFileService>();
 		services.AddSingleton<TagService>();
 		services.AddSingleton<ImageTagService>();
@@ -31,6 +32,7 @@ public static class LibrarySetup
 		services.AddSingleton<PresetService>();
 		services.AddSingleton<BucketService>();
 		services.AddSingleton<ImportService>();
+		services.AddSingleton<TidyService>();
 		return services;
 	}
 }

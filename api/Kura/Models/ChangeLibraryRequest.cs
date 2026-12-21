@@ -1,3 +1,3 @@
 namespace Kura.Models;
 
-public sealed record ChangeLibraryRequest(bool? Ratings);
+public sealed record ChangeLibraryRequest(bool? Ratings, bool? KeepSorted = null);

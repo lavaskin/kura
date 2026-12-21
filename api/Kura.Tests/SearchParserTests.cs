@@ -28,6 +28,7 @@ public sealed class SearchParserTests
 		{ "rating:unrated", new RatingCondition([Rating.Unrated]) },
 		{ "inbox", new ArchivedCondition(false) },
 		{ "archived", new ArchivedCondition(true) },
+		{ "Duplicates", new DuplicatesCondition() },
 		{ "type:image", new MediaCondition([MediaType.Image]) },
 		{ "type:animation,video", new MediaCondition([MediaType.Animation, MediaType.Video]) },
 		{ "type:picture", new MediaCondition([MediaType.Image]) },

@@ -18,6 +18,13 @@ public sealed class ImportPlan
 
 	public IReadOnlySet<int> Tags { get; }
 
+	public static ImportPlan Of(IEnumerable<ReviewedFolder> folders, Func<PlannedTag, int?> tagIdOf) =>
+		new(folders.Select(f => new PlannedFolder(
+			f.Path,
+			f.Gives.Tags.Select(tagIdOf).Where(id => id is not null).Select(id => id!.Value).ToHashSet(),
+			f.Gives.Ratings,
+			f.Gives.Inbox)));
+
 	public ImportPlan Keeping(IReadOnlySet<int> tags) =>
 		new(_folders.Values.Select(f => f with { Tags = f.Tags.Where(tags.Contains).ToHashSet() }));
 

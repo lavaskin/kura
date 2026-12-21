@@ -1,8 +1,8 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { ChosenFolder, Library, LibraryChange, SnapshotList } from '@app/models/library';
+import { ChosenFolder, FolderLevelChoices, Library, LibraryChange, SnapshotList } from '@app/models/library';
 import { API, isNotFound } from '@app/shared/api';
-import { importingWork, indexingWork } from '@app/shared/background-work';
+import { importingWork, indexingWork, tidyingWork } from '@app/shared/background-work';
 import { firstValueFrom, map, Observable } from 'rxjs';
 
 const LIBRARIES_EVENT = 'libraries';
@@ -21,6 +21,7 @@ export class LibrariesService {
 	private readonly all = computed(() => (this.libraries.hasValue() ? this.libraries.value() : []));
 	readonly indexing = computed(() => indexingWork(this.all()));
 	readonly importing = computed(() => importingWork(this.all()));
+	readonly tidying = computed(() => tidyingWork(this.all()));
 
 	constructor() {
 		let events: EventSource | undefined;
@@ -49,6 +50,14 @@ export class LibrariesService {
 	async change(id: string, change: LibraryChange): Promise<void> {
 		const library = await firstValueFrom(this.http.patch<Library>(`${API}/libraries/${encodeURIComponent(id)}`, change));
 		this.changeList((libraries) => libraries.map((l) => (l.id === id ? library : l)));
+	}
+
+	folderLevelsSaved(id: string, choices: FolderLevelChoices): void {
+		this.changeList((libraries) =>
+			libraries.map((l) =>
+				l.id === id ? { ...l, nestedLevels: choices.nested, fallbackCategoryId: choices.fallback, keepSorted: false } : l,
+			),
+		);
 	}
 
 	async remove(id: string): Promise<void> {
