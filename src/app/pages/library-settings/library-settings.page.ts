@@ -110,6 +110,10 @@ export class LibrarySettingsPage {
 	);
 	protected readonly folderLevels = linkedSignal<FolderLevelChoices>(() => this.savedLevels());
 	protected readonly folderLevelsError = signal<string | null>(null);
+	protected readonly sortingFallback = computed(() => {
+		const saved = this.savedLevels();
+		return saved.levels.length > 0 ? saved.fallback : null;
+	});
 
 	protected async setRatings(id: string, ratings: boolean): Promise<void> {
 		this.ratings.set(ratings);

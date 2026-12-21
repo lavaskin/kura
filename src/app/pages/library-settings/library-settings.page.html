@@ -10,7 +10,7 @@
 				<p class="text-sm text-destructive">{{ error }}</p>
 			}
 		</div>
-		<section kura-category-settings [libraryId]="library.id"></section>
+		<section kura-category-settings [libraryId]="library.id" [fallback]="sortingFallback()"></section>
 		@if (levelCategories()?.ready()) {
 			<section
 				kura-folder-levels

@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, li
 import { LoadError } from '@app/components/load-error/load-error';
 import { CategoryColour } from '@app/models/category';
 import { CategoriesService } from '@app/services/categories.service';
-import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { TAG_COLOURS } from '@app/shared/tags';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -21,15 +20,11 @@ import { ColourPicker } from './colour-picker';
 })
 export class CategorySettings {
 	readonly libraryId = input.required<string>();
+	readonly fallback = input.required<number | null>();
 
 	private readonly service = inject(CategoriesService);
-	private readonly libraries = inject(LibrariesService);
 
 	protected readonly categories = computed(() => this.service.of(this.libraryId()));
-	protected readonly fallback = computed(() => {
-		const libraries = this.libraries.libraries.hasValue() ? this.libraries.libraries.value() : [];
-		return libraries.find((library) => library.id === this.libraryId())?.fallbackCategoryId ?? null;
-	});
 	protected readonly name = signal('');
 	protected readonly colour = linkedSignal<CategoryColour>(() => {
 		const used = new Set(this.categories().list().map((category) => category.colour));
