@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { addLibrary, expect, test } from './fixtures';
 
-test('unreadable files are listed with why, ignored until shown again, and deleted to the trash', async ({ page, kura }) => {
+test('unreadable files are listed with why, ignored until shown again, and deleted to the trash, going back to the grid or the settings, whichever they were opened from', async ({ page, kura }) => {
 	const folder = await kura.folder('downloads');
 	await kura.image(folder, 'fine.png', 'teal');
 	const cutOff = await kura.image(folder, 'cut-off.png', 'red', '256x256');
@@ -38,11 +38,16 @@ test('unreadable files are listed with why, ignored until shown again, and delet
 	await expect(rows.nth(1)).toContainText('Ignored');
 	await back.click();
 	await expect(unreadable).toHaveAccessibleName('Unreadable files 1');
-	await unreadable.click();
+	await main.getByRole('link', { name: 'Settings' }).click();
+	const files = main.getByRole('region', { name: 'Files' });
+	await expect(files).toContainText("kura couldn't read 2 files in this library, and 1 of them is ignored.");
+	await files.getByRole('link', { name: 'Show the files' }).click();
 	await main.getByRole('checkbox', { name: 'Select cut-off.png' }).click();
 	await main.getByRole('button', { name: 'Stop ignoring' }).click();
 	await expect(rows.nth(0)).toContainText('cut-off.png');
 	await expect(rows.nth(0)).not.toContainText('Ignored');
+	await main.getByRole('link', { name: 'Settings', exact: true }).click();
+	await expect(files).toContainText("kura couldn't read 2 files in this library.");
 	await back.click();
 	await expect(unreadable).toHaveAccessibleName('Unreadable files 2');
 	await unreadable.click();

@@ -65,7 +65,7 @@
 						folders.
 					</p>
 				</div>
-				<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', library.id, 'import']">
+				<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', library.id, 'import']" [state]="backToSettings">
 					<ng-icon name="lucideFolderInput" aria-hidden="true" />
 					Import from folders
 				</a>
@@ -133,7 +133,7 @@
 					<p class="text-sm text-muted-foreground">{{ unreadableSummary() }}</p>
 				</div>
 				@if (unreadableTotal() > 0) {
-					<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', library.id, 'unreadable']">
+					<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', library.id, 'unreadable']" [state]="backToSettings">
 						<ng-icon name="lucideFileWarning" aria-hidden="true" />
 						Show the files
 					</a>

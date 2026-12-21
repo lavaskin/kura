@@ -20,6 +20,7 @@ import { injectConfirmBigChange } from '@app/pages/library/big-change-dialog';
 import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { BACK_TO_SETTINGS } from '@app/shared/back-to-settings';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { folderLevelsOf } from '@app/shared/folder-levels';
@@ -77,6 +78,7 @@ export class LibrarySettingsPage {
 		const library = this.library();
 		return library ? placeOf(library.levels, this.categories.of(library.id), library.fallbackCategoryId) : 'its place';
 	});
+	protected readonly backToSettings = BACK_TO_SETTINGS;
 	protected readonly unreadableTotal = computed(() => (this.library()?.unreadableCount ?? 0) + (this.library()?.ignoredCount ?? 0));
 	protected readonly unreadableSummary = computed(() => {
 		const total = this.unreadableTotal();

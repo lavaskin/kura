@@ -4,7 +4,6 @@ import { Router } from '@angular/router';
 import { FolderImportService } from '@app/services/folder-import.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
-import { IMPORT_OFFERED } from '@app/shared/import-offered';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFolderOpen } from '@ng-icons/lucide';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
@@ -63,8 +62,7 @@ export class AddLibraryDialog {
 			const library = await this.libraries.add(this.path());
 			const offer = await this.imports.offered(library.id).catch(() => false);
 			this.dialog.close(library);
-			if (offer) await this.router.navigate(['/libraries', library.id, 'import'], { state: IMPORT_OFFERED });
-			else await this.router.navigate(['/libraries', library.id]);
+			await this.router.navigate(offer ? ['/libraries', library.id, 'import'] : ['/libraries', library.id]);
 		} catch (error) {
 			this.error.set(apiErrorMessage(error));
 		} finally {

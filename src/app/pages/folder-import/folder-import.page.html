@@ -1,9 +1,9 @@
 @if (library(); as library) {
 	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
 		<div class="flex flex-col items-start gap-2">
-			<a hlmBtn variant="ghost" size="sm" [routerLink]="offered() ? ['/libraries', library.id] : ['/libraries', library.id, 'settings']">
+			<a hlmBtn variant="ghost" size="sm" [routerLink]="backToSettings() ? ['/libraries', library.id, 'settings'] : ['/libraries', library.id]">
 				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
-				{{ offered() ? library.name : 'Settings' }}
+				{{ backToSettings() ? 'Settings' : library.name }}
 			</a>
 			<h1 class="text-title font-semibold">Import from folders</h1>
 			<p class="text-sm text-muted-foreground">

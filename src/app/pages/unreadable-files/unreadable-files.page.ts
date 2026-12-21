@@ -9,6 +9,7 @@ import { UnreadableFile } from '@app/models/library';
 import { ImagesService } from '@app/services/images.service';
 import { UnreadableFilesService } from '@app/services/unreadable-files.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { injectBackToSettings } from '@app/shared/back-to-settings';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
@@ -61,6 +62,7 @@ export class UnreadableFilesPage {
 	private readonly images = inject(ImagesService);
 
 	protected readonly library = injectOpenLibrary(this.id);
+	protected readonly backToSettings = injectBackToSettings();
 	private readonly libraryId = computed(() => this.library()?.id);
 	private readonly listChanges = computed(() => {
 		const library = this.library();

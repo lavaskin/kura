@@ -7,8 +7,8 @@ import { FolderGives, ImportChoices, ImportFolder, ImportName, ImportReview, Nam
 import { CategoriesService } from '@app/services/categories.service';
 import { FolderImportService } from '@app/services/folder-import.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { injectBackToSettings } from '@app/shared/back-to-settings';
 import { CountPipe } from '@app/shared/count-pipe';
-import { ImportOfferedState } from '@app/shared/import-offered';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { categoryWords } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -53,9 +53,7 @@ export class FolderImportPage {
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
-	protected readonly offered = computed(
-		() => (this.router.lastSuccessfulNavigation()?.extras.state as ImportOfferedState | undefined)?.offered === true,
-	);
+	protected readonly backToSettings = injectBackToSettings();
 
 	private readonly levels = signal<number[] | null>(null);
 	private readonly nested = signal<boolean | null>(null);
