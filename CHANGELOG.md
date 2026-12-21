@@ -6,10 +6,14 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Added
 
-- Tidy, in a library's settings: one summary of what it would do, then every archived image's files move into its place, its series' folder with its character's inside it (or `unsorted` with no series or several), with folders like `_lewd` and sets flattened into it and the empty folders left behind removed, in the background with its progress in the top bar (#12).
-- Keep sorted moves an archived image into its place a few seconds after it's archived or its series or character changes. It starts with a library's first Tidy, and has a switch beside Tidy to turn it off (#12).
-- Undo the last Tidy puts the files it moved back where they were, and the folders it removed back too (#12).
+- Tidy, in a library's settings once its folders have been imported: one summary of what it would do, then every archived image's files move into its place, its series' folder with its character's inside it (or `unsorted` with no series or several), with folders like `_lewd` and sets flattened into it and the empty folders left behind removed, in the background with its progress in the top bar (#12).
+- Keep sorted moves an archived image into its place a few seconds after it's archived or its series or character changes. Each Tidy turns it on and each import from folders turns it off, so nothing an import changes moves before a Tidy's summary, and it has a switch beside Tidy to turn it off (#12).
+- Undo the last Tidy puts the files it moved back where they were, and the folders it removed back too. A Tidy that only retries the files kura couldn't move adds them to it (#12).
 - Files kura couldn't move into their places are listed in Tidy's dialog with why, which the library's page links to while there are any (#12).
+
+### Changed
+
+- Importing from folders suggests no tag for `unsorted`, Tidy's folder for images with no series or several (#12).
 
 ## [0.5.0] - 2026-12-20
 
