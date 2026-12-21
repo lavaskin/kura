@@ -14,6 +14,7 @@ import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
+import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BytesPipe } from '@app/shared/bytes-pipe';
@@ -25,6 +26,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { CategorySettings } from './category-settings';
+import { placeOf } from './place';
 import { injectTidyDialog } from './tidy-dialog';
 
 @Component({
@@ -52,6 +54,7 @@ export class LibrarySettingsPage {
 	readonly id = input.required<string>();
 
 	private readonly service = inject(LibrariesService);
+	private readonly categories = inject(CategoriesService);
 	private readonly locale = inject(LOCALE_ID);
 
 	protected readonly library = injectOpenLibrary(this.id);
@@ -64,6 +67,11 @@ export class LibrarySettingsPage {
 			return id === undefined ? undefined : { id, state: this.state() };
 		},
 		loader: ({ params }) => this.service.snapshots(params.id),
+	});
+	protected readonly place = computed(() => {
+		const library = this.library();
+		const place = library ? placeOf(library.levels, this.categories.of(library.id)) : null;
+		return place === null ? 'its place' : `its place: ${place}`;
 	});
 	protected readonly unreadableTotal = computed(() => (this.library()?.unreadableCount ?? 0) + (this.library()?.ignoredCount ?? 0));
 	protected readonly unreadableSummary = computed(() => {

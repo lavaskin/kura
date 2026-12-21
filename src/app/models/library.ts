@@ -36,6 +36,8 @@ export interface Library {
 	tidiedAt: string | null;
 	tidying: Tidying | null;
 	unmovedCount: number;
+	levels: number[];
+	movedAt: string | null;
 }
 
 export interface LibraryChange {

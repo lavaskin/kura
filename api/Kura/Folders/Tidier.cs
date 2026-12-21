@@ -27,6 +27,13 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		Undo,
 	}
 
+	private sealed class Record(DateTime at, bool replacing)
+	{
+		public DateTime At { get; } = at;
+
+		public bool Started { get; set; } = !replacing;
+	}
+
 	public Unmoved Unmoved { get; } = new();
 
 	public bool Busy
@@ -39,6 +46,8 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 			}
 		}
 	}
+
+	public static bool InTheWay(DirectoryInfo folder) => folder.LinkTarget is not null || (!folder.Exists && File.Exists(folder.FullName));
 
 	public bool Tidy() => Request(Job.Tidy);
 
@@ -214,13 +223,14 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		}
 
 		var moves = TidyPlan.Moves(places, inputs.Archived);
+		bool retrying = TidyPlan.Retrying(moves, Unmoved);
 
-		await library.OneMoveAtATimeAsync(() => StartAsync(at, moves.Count > 0, cancellation), cancellation);
+		var record = await library.OneMoveAtATimeAsync(() => StartAsync(at, retrying, cancellation), cancellation);
 		await library.SetKeepSortedAsync(true, cancellation);
 		Unmoved.Clear();
 		library.SetUnmoved(0);
 		library.SetTidying(new TidyProgress(0, moves.Count, false));
-		var moved = await MoveAsync(moves, inputs.GivesInbox, record: true, done => library.SetTidying(new TidyProgress(done, moves.Count, false)), cancellation);
+		var moved = await MoveAsync(moves, inputs.GivesInbox, record, done => library.SetTidying(new TidyProgress(done, moves.Count, false)), cancellation);
 		logger.LogInformation(
 			"Tidied the library at {Root}: moved {Moved} of {Planned} files, and couldn't move {Unmoved}",
 			library.Root,
@@ -231,21 +241,25 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		library.Tidied(await after.Settings.Select(s => s.LastTidyAt).SingleAsync(cancellation));
 	}
 
-	private async Task<bool> StartAsync(DateTime at, bool moving, CancellationToken cancellation)
+	private async Task<Record> StartAsync(DateTime at, bool retrying, CancellationToken cancellation)
 	{
 		await using var db = library.OpenDb();
-		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-		var settings = await db.Settings.SingleAsync(cancellation);
-		if (moving || settings.LastTidyAt is null)
+		if (await db.Settings.Select(s => s.LastTidyAt).SingleAsync(cancellation) is not null)
 		{
-			await db.TidyMoves.ExecuteDeleteAsync(cancellation);
-			await db.TidyFolders.ExecuteDeleteAsync(cancellation);
-			settings.LastTidyAt = at;
+			return new Record(at, replacing: !retrying);
 		}
 
-		await db.SaveChangesAsync(cancellation);
+		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+		await ForgetLastAsync(db, at, cancellation);
 		await transaction.CommitAsync(cancellation);
-		return true;
+		return new Record(at, replacing: false);
+	}
+
+	private static async Task ForgetLastAsync(LibraryDb db, DateTime? at, CancellationToken cancellation)
+	{
+		await db.TidyMoves.ExecuteDeleteAsync(cancellation);
+		await db.TidyFolders.ExecuteDeleteAsync(cancellation);
+		await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.LastTidyAt, at), cancellation);
 	}
 
 	private async Task KeepSortedAsync(List<int> imageIds, CancellationToken cancellation)
@@ -269,11 +283,11 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		var changed = imageIds.ToHashSet();
 		var moves = TidyPlan.Moves(places, inputs.Archived.Where(image => changed.Contains(image.ImageId)));
 		Unmoved.ForgetImages(imageIds.Except(moves.Select(move => move.ImageId)));
-		await MoveAsync(moves, inputs.GivesInbox, record: false, null, cancellation);
+		await MoveAsync(moves, inputs.GivesInbox, null, null, cancellation);
 		library.SetUnmoved(Unmoved.Count);
 	}
 
-	private async Task<int> MoveAsync(List<PlannedMove> moves, Func<string, bool> kept, bool record, Action<int>? progress, CancellationToken cancellation)
+	private async Task<int> MoveAsync(List<PlannedMove> moves, Func<string, bool> kept, Record? record, Action<int>? progress, CancellationToken cancellation)
 	{
 		var made = new HashSet<string>(StringComparer.Ordinal);
 		var left = new HashSet<string>(StringComparer.Ordinal);
@@ -287,7 +301,13 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 				break;
 			}
 
-			moved += await library.OneMoveAtATimeAsync(() => MoveBatchAsync(batch, record, made, left), cancellation);
+			int batchMoved = await library.OneMoveAtATimeAsync(() => MoveBatchAsync(batch, record, made, left), cancellation);
+			if (batchMoved > 0)
+			{
+				moved += batchMoved;
+				library.Moved();
+			}
+
 			done += batch.Length;
 			progress?.Invoke(done);
 			library.SetUnmoved(Unmoved.Count);
@@ -301,8 +321,9 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		return moved;
 	}
 
-	private async Task<int> MoveBatchAsync(PlannedMove[] batch, bool record, HashSet<string> made, HashSet<string> left)
+	private async Task<int> MoveBatchAsync(PlannedMove[] batch, Record? record, HashSet<string> made, HashSet<string> left)
 	{
+		bool replaced = false;
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken.None);
 		var ids = batch.Select(move => move.FileId).ToList();
@@ -338,8 +359,14 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 				moved.Add((move.From, to));
 				row.Path = to;
-				if (record)
+				if (record is not null)
 				{
+					if (!record.Started && !replaced)
+					{
+						await ForgetLastAsync(db, record.At, CancellationToken.None);
+						replaced = true;
+					}
+
 					db.TidyMoves.Add(new TidyMove { FileId = move.FileId, From = move.From, To = to });
 				}
 
@@ -348,6 +375,11 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 			}
 
 			await transaction.CommitAsync(CancellationToken.None);
+			if (replaced)
+			{
+				record!.Started = true;
+			}
+
 			return moved.Count;
 		}
 		catch
@@ -390,7 +422,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		foreach (string link in LibraryFolders.Chain(folder).Skip(1))
 		{
 			var info = new DirectoryInfo(library.PathOf(link));
-			if (info.LinkTarget is not null || (!info.Exists && File.Exists(info.FullName)))
+			if (InTheWay(info))
 			{
 				throw new InTheWayException(link);
 			}
@@ -418,10 +450,10 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		}
 	}
 
-	private async Task<bool> RemoveEmptyAsync(HashSet<string> made, HashSet<string> left, Func<string, bool> kept, bool record)
+	private async Task<bool> RemoveEmptyAsync(HashSet<string> made, HashSet<string> left, Func<string, bool> kept, Record? record)
 	{
-		var removed = RemoveEmpty(TidyPlan.Above(left.Concat(made)).Where(folder => !kept(folder)));
-		if (!record)
+		var removed = RemoveEmpty(TidyPlan.Above(left).Union(made).OrderByDescending(LibraryFolders.DepthOf).Where(folder => !kept(folder)));
+		if (record is not { Started: true })
 		{
 			return true;
 		}
@@ -494,7 +526,13 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 				return;
 			}
 
-			back += await library.OneMoveAtATimeAsync(() => PutBackBatchAsync(batch), cancellation);
+			int batchBack = await library.OneMoveAtATimeAsync(() => PutBackBatchAsync(batch), cancellation);
+			if (batchBack > 0)
+			{
+				back += batchBack;
+				library.Moved();
+			}
+
 			done += batch.Length;
 			library.SetTidying(new TidyProgress(done, moves.Count, true));
 			library.SetUnmoved(Unmoved.Count);
@@ -580,9 +618,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken.None);
-		await db.TidyMoves.ExecuteDeleteAsync(CancellationToken.None);
-		await db.TidyFolders.ExecuteDeleteAsync(CancellationToken.None);
-		await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.LastTidyAt, (DateTime?)null), CancellationToken.None);
+		await ForgetLastAsync(db, null, CancellationToken.None);
 		await transaction.CommitAsync(CancellationToken.None);
 		return true;
 	}

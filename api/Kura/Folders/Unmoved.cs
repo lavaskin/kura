@@ -26,6 +26,28 @@ public sealed class Unmoved
 		}
 	}
 
+	public bool Has(int fileId)
+	{
+		lock (_lock)
+		{
+			return _files.ContainsKey(fileId);
+		}
+	}
+
+	public void ForgetGone(IReadOnlyCollection<UnmovedFile> files, IReadOnlyDictionary<int, string> paths)
+	{
+		lock (_lock)
+		{
+			foreach (var file in files.Where(file => paths.GetValueOrDefault(file.FileId) != file.Path))
+			{
+				if (_files.TryGetValue(file.FileId, out var listed) && listed == file)
+				{
+					_files.Remove(file.FileId);
+				}
+			}
+		}
+	}
+
 	public void Add(UnmovedFile file)
 	{
 		lock (_lock)

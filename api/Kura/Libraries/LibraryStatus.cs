@@ -23,9 +23,11 @@ public sealed record LibraryStatus(
 	bool KeepSorted,
 	DateTime? TidiedAt,
 	TidyProgress? Tidying,
-	int UnmovedCount)
+	int UnmovedCount,
+	IReadOnlyList<int> Levels,
+	DateTime? MovedAt)
 {
-	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, null, null, 0, true, null, null, false, null, null, 0);
+	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, null, null, 0, true, null, null, false, null, null, 0, [], null);
 
 	public string? Error => Reason is null ? null : $"Couldn't open the library: {Reason}";
 }

@@ -15,12 +15,25 @@ public static class TidyPlan
 		}),
 	];
 
-	public static List<string> NewFolders(IEnumerable<PlannedMove> moves, Func<string, bool> exists) =>
+	public static bool Retrying(IReadOnlyCollection<PlannedMove> moves, Unmoved unmoved) =>
+		moves.Count > 0 && moves.All(move => unmoved.Has(move.FileId));
+
+	public static List<string> NewFolders(IEnumerable<PlannedMove> moves, Func<string, bool> exists, Func<string, bool> inTheWay) =>
 	[
 		.. moves
+			.Where(move => !LibraryFolders.Chain(move.To).Skip(1).Any(inTheWay))
 			.SelectMany(move => LibraryFolders.Chain(move.To).Skip(1))
 			.Distinct(StringComparer.Ordinal)
 			.Where(folder => !exists(folder))
+			.Order(StringComparer.Ordinal),
+	];
+
+	public static List<string> InTheWay(IEnumerable<PlannedMove> moves, Func<string, bool> inTheWay) =>
+	[
+		.. moves
+			.Select(move => LibraryFolders.Chain(move.To).Skip(1).FirstOrDefault(inTheWay))
+			.OfType<string>()
+			.Distinct(StringComparer.Ordinal)
 			.Order(StringComparer.Ordinal),
 	];
 

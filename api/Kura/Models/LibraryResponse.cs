@@ -18,4 +18,6 @@ public sealed record LibraryResponse(
 	bool KeepSorted,
 	DateTime? TidiedAt,
 	TidyingResponse? Tidying,
-	int UnmovedCount);
+	int UnmovedCount,
+	IReadOnlyList<int> Levels,
+	DateTime? MovedAt);

@@ -52,6 +52,16 @@ public sealed class FolderReviewerTests
 	}
 
 	[Fact]
+	public void Tidys_unsorted_folder_suggests_no_tag_though_a_folder_inside_it_does_regression_the_review_suggested_a_series_named_unsorted()
+	{
+		var review = Review([Series, Character], true, [Places.Unsorted, $"{Places.Unsorted}/sketches"]);
+		var tags = Tags(review);
+
+		Assert.Equal(("", FolderOrigin.Unsorted), (tags[Places.Unsorted], review.Folders.Single(f => f.Path == Places.Unsorted).Origin));
+		Assert.Equal($"new {General}:sketches", tags[$"{Places.Unsorted}/sketches"]);
+	}
+
+	[Fact]
 	public void With_no_levels_every_folder_suggests_a_tag_in_the_default_category_except_dates_and_numbers()
 	{
 		var tags = Tags(Review([], true, ["reactions", "reactions/cats", "2023", "2023/2023-06-12", "2023/2023-06-12 kyoto trip", "_render"]));

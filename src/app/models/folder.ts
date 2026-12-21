@@ -7,7 +7,7 @@ export interface FolderGives {
 	inbox: boolean;
 }
 
-export type FolderOrigin = 'suggested' | 'name' | 'corrected' | 'inInbox' | 'undecided' | 'inUndecided';
+export type FolderOrigin = 'suggested' | 'name' | 'corrected' | 'inInbox' | 'undecided' | 'inUndecided' | 'unsorted';
 
 export interface ImportFolder {
 	path: string;

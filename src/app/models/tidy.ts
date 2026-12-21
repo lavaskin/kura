@@ -7,9 +7,11 @@ export interface TidyPlan {
 	files: number;
 	folders: number;
 	newFolders: string[];
+	inTheWay: string[];
 	removedFolders: string[];
 	gaining: TidyFolder[];
 	losing: TidyFolder[];
+	retrying: boolean;
 }
 
 export interface LastTidy {
@@ -25,7 +27,6 @@ export interface UnmovedFile {
 }
 
 export interface TidySummary {
-	levels: number[];
 	plan: TidyPlan;
 	last: LastTidy | null;
 	unmoved: UnmovedFile[];

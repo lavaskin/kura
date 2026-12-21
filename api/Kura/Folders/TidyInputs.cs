@@ -3,22 +3,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Folders;
 
-public sealed record TidyInputs(IReadOnlyList<int> Levels, Places? Places, IReadOnlyList<ArchivedImage> Archived, Func<string, bool> GivesInbox)
+public sealed record TidyInputs(Places? Places, IReadOnlyList<ArchivedImage> Archived, Func<string, bool> GivesInbox)
 {
 	public static async Task<TidyInputs> LoadAsync(LibraryDb db, CancellationToken cancellation)
 	{
-		bool nested = await db.Settings.Select(s => s.NestedLevels).SingleAsync(cancellation);
-		var levels = await db.Categories
-			.Where(c => c.FolderLevel != null)
-			.OrderBy(c => c.FolderLevel)
-			.Select(c => c.CategoryId)
-			.Take(nested ? 2 : 1)
-			.ToListAsync(cancellation);
+		var levels = await PlaceLevels.ReadAsync(db, cancellation);
 		if (levels.Count == 0)
 		{
-			return new TidyInputs(levels, null, [], _ => false);
+			return new TidyInputs(null, [], _ => false);
 		}
 
+		var categories = await db.Categories
+			.Where(c => levels.Contains(c.CategoryId))
+			.ToDictionaryAsync(c => c.CategoryId, c => c.Name, cancellation);
 		var tags = (await db.ImageTags
 				.Where(t => t.Image!.Archived && levels.Contains(t.Tag!.CategoryId))
 				.Select(t => new { t.ImageId, t.TagId, t.Tag!.CategoryId })
@@ -39,6 +36,7 @@ public sealed record TidyInputs(IReadOnlyList<int> Levels, Places? Places, IRead
 				[.. image.Select(f => new PlacedFile(f.FileId, f.Path))]))
 			.ToList();
 		var imported = await ImportedFolders.ReadAsync(db, cancellation);
-		return new TidyInputs(levels, new Places(archived, names, imported.IsInbox, imported.CanHoldTag, levels.Count > 1), archived, imported.GivesInbox);
+		var places = new Places(archived, names, imported.IsInbox, imported.CanHoldTag, [.. levels.Select(level => categories[level])]);
+		return new TidyInputs(places, archived, imported.GivesInbox);
 	}
 }

@@ -1,5 +1,5 @@
-import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
+import { DecimalPipe, DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, effect, ElementRef, inject, input, viewChild } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { injectTidyDialog } from '@app/pages/library-settings/tidy-dialog';
@@ -45,9 +45,19 @@ export class LibraryPage {
 	protected readonly list = inject(ImageList);
 	protected readonly library = injectOpenLibrary(this.id);
 	protected readonly tidy = injectTidyDialog();
+	private readonly document = inject(DOCUMENT);
+	private readonly tagsLink = viewChild<ElementRef<HTMLElement>>('tagsLink');
 
 	constructor() {
 		const categories = inject(CategoriesService);
 		effect(() => categories.of(this.id()));
+	}
+
+	protected unmovedLeft(event: FocusEvent): void {
+		const button = event.target;
+		if (event.relatedTarget !== null || !(button instanceof HTMLElement)) return;
+		queueMicrotask(() => {
+			if (!button.isConnected && this.document.activeElement === this.document.body) this.tagsLink()?.nativeElement.focus();
+		});
 	}
 }

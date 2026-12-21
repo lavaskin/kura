@@ -12,6 +12,9 @@ public sealed class PlacesTests
 	private const int Tifa = 6;
 	private const int Frieren = 7;
 	private const int Ubel = 8;
+	private const int UnsortedSeries = 9;
+	private const int InboxSeries = 10;
+	private const int LewdCharacter = 11;
 
 	private static readonly Dictionary<int, string> Names = new()
 	{
@@ -23,6 +26,9 @@ public sealed class PlacesTests
 		[Tifa] = "tifa_lockhart",
 		[Frieren] = "frieren",
 		[Ubel] = "ubel",
+		[UnsortedSeries] = "unsorted",
+		[InboxSeries] = "inbox",
+		[LewdCharacter] = "lewd",
 	};
 
 	private static int _ids;
@@ -130,6 +136,20 @@ public sealed class PlacesTests
 		Assert.Equal("final fantasy vii/tifa lockhart", places.FolderOf(Ff7, Tifa));
 	}
 
+	[Fact]
+	public void A_new_folder_is_never_unsorted_an_inbox_folder_or_a_kind_of_folder_regression_a_series_named_unsorted_made_unsorted_its_folder()
+	{
+		var places = Make(
+			[Image([Frieren], [Ubel], "frieren/ubel/a.png"), Image([UnsortedSeries], [Ubel], $"{Places.Unsorted}/b.png")],
+			inbox: folder => folder == "inbox",
+			kinds: ["lewd"]);
+
+		Assert.Equal("unsorted (series)", places.FolderOf(UnsortedSeries));
+		Assert.Equal("unsorted (series)/ubel", places.FolderOf(UnsortedSeries, Ubel));
+		Assert.Equal("inbox (series)", places.FolderOf(InboxSeries));
+		Assert.Equal("frieren/lewd (character)", places.FolderOf(Frieren, LewdCharacter));
+	}
+
 	[Theory]
 	[InlineData("yao_yao", "yao yao")]
 	[InlineData("mari_(blue_archive)", "mari (blue archive)")]
@@ -175,7 +195,24 @@ public sealed class PlacesTests
 		};
 
 		Assert.Equal(["genshin/raiden/_lewd", "minah", "minah/_lewd"], TidyPlan.LeftEmpty(moves, disk.GetValueOrDefault, folder => folder == "_tosort"));
-		Assert.Equal(["unsorted"], TidyPlan.NewFolders(moves, disk.ContainsKey));
+		Assert.Equal(["unsorted"], TidyPlan.NewFolders(moves, disk.ContainsKey, _ => false));
+	}
+
+	[Fact]
+	public void A_folder_with_a_file_in_its_way_is_listed_as_that_rather_than_as_new_regression_the_summary_promised_a_folder_it_couldnt_make()
+	{
+		var moves = new List<PlannedMove>
+		{
+			new(1, 1, "_tosort/a.png", "genshin/klee"),
+			new(2, 2, "_tosort/b.png", "genshin/klee"),
+			new(3, 3, "_tosort/c.png", "ff7/tifa lockhart"),
+			new(4, 4, "_tosort/d.png", "genshin/raiden"),
+		};
+		string[] folders = ["genshin"];
+		string[] files = ["genshin/klee", "ff7"];
+
+		Assert.Equal(["genshin/raiden"], TidyPlan.NewFolders(moves, folders.Contains, files.Contains));
+		Assert.Equal(["ff7", "genshin/klee"], TidyPlan.InTheWay(moves, files.Contains));
 	}
 
 	private static Places Make(
@@ -188,7 +225,7 @@ public sealed class PlacesTests
 			Names,
 			inbox ?? (_ => false),
 			folder => kinds?.Contains(LibraryFolders.NameOf(folder)) != true && inbox?.Invoke(folder) != true,
-			second);
+			second ? ["series", "character"] : ["series"]);
 
 	private static ArchivedImage Image(int[] first, int[] second, params string[] files) =>
 		new(Interlocked.Increment(ref _ids), first.ToHashSet(), second.ToHashSet(), [.. files.Select(path => new PlacedFile(Interlocked.Increment(ref _ids), path))]);

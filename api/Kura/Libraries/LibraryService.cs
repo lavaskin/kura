@@ -198,7 +198,9 @@ public sealed class LibraryService(
 			status.KeepSorted,
 			status.TidiedAt,
 			status.Tidying is { } tidying ? new TidyingResponse(tidying.Done, tidying.Files, tidying.Undoing) : null,
-			status.UnmovedCount);
+			status.UnmovedCount,
+			status.Levels,
+			status.MovedAt);
 	}
 
 	private static string FolderFrom(string? path)

@@ -151,11 +151,17 @@ public sealed class Library : IAsyncDisposable
 
 	public void SetImporting(ImportProgress progress) => Update(status => status with { Importing = progress });
 
-	public void EndImporting(bool finished) => Update(status => status with
+	public void EndImporting(DateTime? finishedAt) => Update(status => status with
 	{
 		Importing = null,
-		ImportedAt = finished ? _time.GetUtcNow().UtcDateTime : status.ImportedAt,
+		ImportedAt = finishedAt ?? status.ImportedAt,
 	});
+
+	public async Task RefreshLevelsAsync(LibraryDb db, CancellationToken cancellation)
+	{
+		var levels = await PlaceLevels.ReadAsync(db, cancellation);
+		Update(status => status with { Levels = levels });
+	}
 
 	public bool Tidy() => _tidier.Tidy();
 
@@ -180,6 +186,24 @@ public sealed class Library : IAsyncDisposable
 	}
 
 	public void Tidied(DateTime? at) => Update(status => status with { TidiedAt = Utc(at) });
+
+	public void Moved() => Update(status => status with { MovedAt = _time.GetUtcNow().UtcDateTime });
+
+	public async Task ForgetUnmovedGoneAsync(LibraryDb db, CancellationToken cancellation)
+	{
+		var unmoved = Unmoved.List();
+		if (unmoved.Count == 0)
+		{
+			return;
+		}
+
+		var ids = unmoved.Select(file => file.FileId).ToList();
+		var paths = await db.Files
+			.Where(f => ids.Contains(f.FileId) && !f.Missing)
+			.ToDictionaryAsync(f => f.FileId, f => f.Path, cancellation);
+		Unmoved.ForgetGone(unmoved, paths);
+		SetUnmoved(Unmoved.Count);
+	}
 
 	public async Task SetRatingsAsync(bool ratings, CancellationToken cancellation)
 	{
@@ -275,7 +299,14 @@ public sealed class Library : IAsyncDisposable
 			await db.Database.MigrateAsync(cancellation);
 			await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellation);
 			var settings = await db.Settings.AsNoTracking().SingleAsync(cancellation);
-			Update(status => status with { Ratings = settings.Ratings, KeepSorted = settings.KeepSorted, TidiedAt = Utc(settings.LastTidyAt) });
+			Update(status => status with
+			{
+				Ratings = settings.Ratings,
+				KeepSorted = settings.KeepSorted,
+				TidiedAt = Utc(settings.LastTidyAt),
+				ImportedAt = Utc(settings.LastImportAt),
+			});
+			await RefreshLevelsAsync(db, cancellation);
 			await RefreshAsync(db, cancellation);
 			return null;
 		}
@@ -351,6 +382,7 @@ public sealed class Library : IAsyncDisposable
 			.GroupBy(f => f.Ignored)
 			.Select(g => new { Ignored = g.Key, Count = g.Count() })
 			.ToDictionaryAsync(g => g.Ignored, g => g.Count, cancellation);
+		await ForgetUnmovedGoneAsync(db, cancellation);
 		Update(status => status with
 		{
 			ImageCount = images,

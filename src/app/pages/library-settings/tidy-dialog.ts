@@ -1,6 +1,20 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, LOCALE_ID, resource, signal } from '@angular/core';
+import {
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	ElementRef,
+	inject,
+	linkedSignal,
+	LOCALE_ID,
+	resource,
+	signal,
+	viewChild,
+} from '@angular/core';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
+import { LoadError } from '@app/components/load-error/load-error';
+import { TidySummary } from '@app/models/tidy';
+import { injectConfirmBigChange } from '@app/pages/library/big-change-dialog';
 import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { TidyService } from '@app/services/tidy.service';
@@ -11,19 +25,15 @@ import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { injectConfirmBigChange } from '@app/pages/library/big-change-dialog';
+import { placeOf } from './place';
 
 interface TidyContext {
 	libraryId: string;
 }
 
-function possessive(name: string): string {
-	return name.endsWith('s') ? `${name}'` : `${name}'s`;
-}
-
 @Component({
 	selector: 'kura-tidy-dialog',
-	imports: [CountPipe, DatePipe, BackgroundProgress, HlmButtonImports, HlmDialogImports, HlmSkeletonImports],
+	imports: [CountPipe, DatePipe, BackgroundProgress, LoadError, HlmButtonImports, HlmDialogImports, HlmSkeletonImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './tidy-dialog.html',
@@ -36,7 +46,10 @@ export class TidyDialog {
 	private readonly categories = inject(CategoriesService).of(this.libraryId);
 	private readonly libraries = inject(LibrariesService);
 	private readonly locale = inject(LOCALE_ID);
+	private readonly closeButton = viewChild.required<ElementRef<HTMLButtonElement>>('close');
 
+	protected readonly placeholderLists = [0, 1];
+	protected readonly placeholderRows = [0, 1, 2, 3, 4];
 	protected readonly library = computed(() =>
 		this.libraries.libraries.hasValue() ? this.libraries.libraries.value().find((library) => library.id === this.libraryId) : undefined,
 	);
@@ -47,21 +60,23 @@ export class TidyDialog {
 	protected readonly summary = resource({
 		params: () => {
 			const library = this.library();
-			return [library?.state, library?.tidying !== null, library?.tidiedAt, library?.unmovedCount].join(' ');
+			return [library?.state, library?.tidying !== null, library?.tidiedAt, library?.unmovedCount, library?.importedAt].join(' ');
 		},
 		loader: () => this.service.summary(this.libraryId),
 	});
-	protected readonly failure = computed(() => (this.summary.error() ? apiErrorMessage(this.summary.error()) : ''));
+	protected readonly shown = linkedSignal<TidySummary | undefined, TidySummary | undefined>({
+		source: () => (this.summary.hasValue() ? this.summary.value() : undefined),
+		computation: (value, previous) => value ?? previous?.value,
+	});
+	protected readonly imported = computed(() => !!this.library()?.importedAt);
+	protected readonly levelled = computed(() => (this.library()?.levels.length ?? 0) > 0);
 	protected readonly place = computed(() => {
-		if (!this.summary.hasValue()) return '';
-		const [first, second] = this.summary.value().levels.map((id) => this.categories.byId().get(id)?.name ?? 'folder level');
-		if (first === undefined) return '';
-		const folder = `its ${possessive(first)} folder`;
-		return second === undefined ? folder : `${folder}, with its ${possessive(second)} inside it`;
+		const place = placeOf(this.library()?.levels ?? [], this.categories);
+		return place === null ? 'its place' : `its place: ${place}`;
 	});
 	protected readonly moving = computed(() => {
-		if (!this.summary.hasValue()) return '';
-		const plan = this.summary.value().plan;
+		const plan = this.shown()?.plan;
+		if (!plan) return '';
 		const also = [
 			...(plan.newFolders.length > 0 ? [`making ${count(plan.newFolders.length, this.locale, 'new folder')}`] : []),
 			...(plan.removedFolders.length > 0 ? [`removing ${count(plan.removedFolders.length, this.locale, 'empty folder')}`] : []),
@@ -69,15 +84,26 @@ export class TidyDialog {
 		const moves = `${count(plan.files, this.locale, 'file')} ${plan.files === 1 ? 'moves' : 'move'} into ${count(plan.folders, this.locale, 'folder')}`;
 		return `${[moves, also.join(' and ')].filter(Boolean).join(', ')}.`;
 	});
-	protected readonly busy = computed(() => this.library()?.tidying !== null || this.library()?.state !== 'ready');
+	protected readonly busy = computed(() => {
+		const library = this.library();
+		return library?.state !== 'ready' || library.tidying !== null || library.importing !== null;
+	});
+	protected readonly canTidy = computed(() => !this.busy() && this.shown() !== undefined && this.imported() && this.levelled());
 	protected readonly sending = signal(false);
 	protected readonly error = signal<string | null>(null);
 
+	protected retry(): void {
+		this.closeButton().nativeElement.focus();
+		this.summary.reload();
+	}
+
 	protected async tidy(): Promise<void> {
+		if (!this.canTidy()) return;
 		await this.send(() => this.service.tidy(this.libraryId));
 	}
 
 	protected async undo(files: number): Promise<void> {
+		if (this.busy() || this.sending()) return;
 		const confirmed = await this.confirm({
 			title: 'Undo the last Tidy?',
 			description: `kura puts the ${count(files, this.locale, 'file')} it moved back where ${files === 1 ? 'it was' : 'they were'}, unless something else is there now, and the folders it removed back too. Keep sorted turns off until the library is tidied again.`,
@@ -87,6 +113,7 @@ export class TidyDialog {
 	}
 
 	private async send(request: () => Promise<void>): Promise<void> {
+		if (this.sending()) return;
 		this.sending.set(true);
 		this.error.set(null);
 		try {
@@ -100,9 +127,9 @@ export class TidyDialog {
 	}
 }
 
-export function injectTidyDialog(): (libraryId: string) => void {
+export function injectTidyDialog(): (libraryId: string, restoreFocus?: string) => void {
 	const dialogs = inject(HlmDialogService);
-	return (libraryId) => {
-		dialogs.open<void, TidyContext>(TidyDialog, { context: { libraryId } });
+	return (libraryId, restoreFocus) => {
+		dialogs.open<void, TidyContext>(TidyDialog, { context: { libraryId }, restoreFocus: restoreFocus ?? true });
 	};
 }

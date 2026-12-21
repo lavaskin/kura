@@ -13,31 +13,27 @@ public sealed class TidyService(LibraryService libraries)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
+		await library.ForgetUnmovedGoneAsync(db, cancellation);
 		var inputs = await TidyInputs.LoadAsync(db, cancellation);
 		var moves = inputs.Places is { } places ? TidyPlan.Moves(places, inputs.Archived) : [];
 		var plan = new TidyPlanResponse(
 			moves.Count,
 			moves.Select(move => move.To).Distinct(StringComparer.Ordinal).Count(),
-			TidyPlan.NewFolders(moves, folder => Directory.Exists(library.PathOf(folder))),
+			TidyPlan.NewFolders(moves, folder => Directory.Exists(library.PathOf(folder)), InTheWay),
+			TidyPlan.InTheWay(moves, InTheWay),
 			TidyPlan.LeftEmpty(moves, folder => EntriesOf(library, folder), inputs.GivesInbox),
 			Most(moves.GroupBy(move => move.To, StringComparer.Ordinal)),
-			Most(moves.GroupBy(move => LibraryFolders.FolderOf(move.From), StringComparer.Ordinal)));
+			Most(moves.GroupBy(move => LibraryFolders.FolderOf(move.From), StringComparer.Ordinal)),
+			TidyPlan.Retrying(moves, library.Unmoved));
 		var lastAt = await db.Settings.Select(s => s.LastTidyAt).SingleAsync(cancellation);
-		var last = lastAt is { } at ? new LastTidyResponse(DateTime.SpecifyKind(at, DateTimeKind.Utc), await db.TidyMoves.CountAsync(cancellation)) : null;
-		var unmoved = library.Unmoved.List();
-		var ids = unmoved.Select(file => file.FileId).ToList();
-		var still = await db.Files
-			.Where(f => ids.Contains(f.FileId) && !f.Missing)
-			.ToDictionaryAsync(f => f.FileId, f => f.Path, cancellation);
+		int lastMoved = await db.TidyMoves.CountAsync(cancellation);
+		var last = lastAt is { } at && lastMoved > 0 ? new LastTidyResponse(DateTime.SpecifyKind(at, DateTimeKind.Utc), lastMoved) : null;
 		return new TidyResponse(
-			inputs.Levels,
 			plan,
 			last,
-			[
-				.. unmoved
-					.Where(file => still.GetValueOrDefault(file.FileId) == file.Path)
-					.Select(file => new UnmovedFileResponse(file.FileId, file.Path, file.To, file.Problem.Reason())),
-			]);
+			[.. library.Unmoved.List().Select(file => new UnmovedFileResponse(file.FileId, file.Path, file.To, file.Problem.Reason()))]);
+
+		bool InTheWay(string folder) => Tidier.InTheWay(new DirectoryInfo(library.PathOf(folder)));
 	}
 
 	public async Task TidyAsync(string libraryId, CancellationToken cancellation)
@@ -45,10 +41,21 @@ public sealed class TidyService(LibraryService libraries)
 		const string Refusal = "Couldn't tidy the library";
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
+		if (library.Status.Importing is not null)
+		{
+			throw Importing(Refusal);
+		}
+
+		if (await db.Settings.Select(s => s.LastImportAt).SingleAsync(cancellation) is null)
+		{
+			throw RefusedException.Conflict(
+				$"{Refusal}: its folders haven't been imported yet, so kura doesn't know which are its inbox. Import from folders, in its settings, first.");
+		}
+
 		if (!await db.Categories.AnyAsync(c => c.FolderLevel != null, cancellation))
 		{
 			throw RefusedException.Conflict(
-				$"{Refusal}: it has no folder levels, so its images have no folders to go in. Import from folders, in its settings, to choose them.");
+				$"{Refusal}: it has no folder levels, so its images have no places to go in. Import from folders, in its settings, to choose them.");
 		}
 
 		if (!library.Tidy())
@@ -67,11 +74,19 @@ public sealed class TidyService(LibraryService libraries)
 			throw RefusedException.NotFound($"{Refusal}: this library hasn't been tidied since kura last put its files back.");
 		}
 
+		if (library.Status.Importing is not null)
+		{
+			throw Importing(Refusal);
+		}
+
 		if (!library.UndoTidy())
 		{
 			throw Busy(Refusal);
 		}
 	}
+
+	private static RefusedException Importing(string refusal) =>
+		RefusedException.Conflict($"{refusal}: kura is importing its folders. Try again once that's done.");
 
 	private static RefusedException Busy(string refusal) =>
 		RefusedException.Conflict($"{refusal}: kura is tidying it, or putting its files back, already.");

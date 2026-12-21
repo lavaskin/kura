@@ -9,6 +9,8 @@ public sealed class Places
 	public const string Unsorted = "unsorted";
 
 	private readonly IReadOnlyDictionary<int, string> _names;
+	private readonly IReadOnlyList<string> _levels;
+	private readonly Func<string, bool> _canHold;
 	private readonly bool _second;
 	private readonly Dictionary<int, Dictionary<string, int>> _firstCounts = [];
 	private readonly Dictionary<(int First, int Second), Dictionary<string, int>> _secondCounts = [];
@@ -20,10 +22,12 @@ public sealed class Places
 		IReadOnlyDictionary<int, string> names,
 		Func<string, bool> inbox,
 		Func<string, bool> canHoldTag,
-		bool second)
+		IReadOnlyList<string> levels)
 	{
 		_names = names;
-		_second = second;
+		_levels = levels;
+		_canHold = CanHold;
+		_second = levels.Count > 1;
 		foreach (var image in archived.Where(image => image.First.Count == 1))
 		{
 			int first = image.First.Single();
@@ -36,7 +40,7 @@ public sealed class Places
 				Count(_firstCounts, first, top);
 			}
 
-			if (!second || image.Second.Count != 1)
+			if (!_second || image.Second.Count != 1)
 			{
 				continue;
 			}
@@ -75,7 +79,7 @@ public sealed class Places
 	{
 		if (!_firstFolders.TryGetValue(first, out string? folder))
 		{
-			string named = FolderNameOf(_names[first]);
+			string named = Free(FolderNameOf(_names[first]), 0);
 			folder = _firstFolders[first] = Most(_firstCounts.GetValueOrDefault(first), named) ?? named;
 		}
 
@@ -87,7 +91,7 @@ public sealed class Places
 		if (!_secondFolders.TryGetValue((first, second), out string? folder))
 		{
 			string within = FolderOf(first);
-			string named = $"{within}/{FolderNameOf(_names[second])}";
+			string named = Free($"{within}/{FolderNameOf(_names[second])}", 1);
 			var inside = _secondCounts.GetValueOrDefault((first, second))?
 				.Where(count => count.Key == within || LibraryFolders.ParentOf(count.Key) == within)
 				.ToDictionary(StringComparer.Ordinal);
@@ -96,6 +100,18 @@ public sealed class Places
 		}
 
 		return folder;
+	}
+
+	private string Free(string named, int level)
+	{
+		string category = FolderNameOf(_levels[level]);
+		string free = named;
+		for (int tried = 1; !_canHold(free); tried++)
+		{
+			free = tried == 1 ? $"{named} ({category})" : $"{named} ({category} {tried})";
+		}
+
+		return free;
 	}
 
 	private static string? Most(Dictionary<string, int>? counts, string named) =>

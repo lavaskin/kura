@@ -77,7 +77,7 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 
 	private async Task RunAsync(ImportPlan plan, CancellationToken cancellation)
 	{
-		bool finished = false;
+		DateTime? finishedAt = null;
 		try
 		{
 			int done = 0;
@@ -114,12 +114,20 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 				cancellation.ThrowIfCancellationRequested();
 			}
 
-			finished = true;
+			finishedAt = await FinishAsync(cancellation);
 		}
 		finally
 		{
-			library.EndImporting(finished);
+			library.EndImporting(finishedAt);
 		}
+	}
+
+	private async Task<DateTime> FinishAsync(CancellationToken cancellation)
+	{
+		var at = time.GetUtcNow().UtcDateTime;
+		await using var db = library.OpenDb();
+		await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.LastImportAt, at), cancellation);
+		return at;
 	}
 
 	private int StillToIndex() => library.Status.Indexing is { } indexing ? Math.Max(indexing.Found - indexing.Done, 0) : 0;
@@ -131,9 +139,8 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 		var batch = await Shown(db).Where(i => i.ImageId > after).OrderBy(i => i.ImageId).Select(i => i.ImageId).Take(Batch).ToListAsync(cancellation);
 		if (batch.Count > 0)
 		{
-			var changed = await ApplyAsync(db, await StillThereAsync(db, plan, cancellation), batch, cancellation);
+			await ApplyAsync(db, await StillThereAsync(db, plan, cancellation), batch, cancellation);
 			await transaction.CommitAsync(cancellation);
-			library.ImagesChanged(changed);
 		}
 
 		int last = batch.Count > 0 ? batch[^1] : after;
@@ -147,7 +154,7 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 		return there.Count == planned.Count ? plan : plan.Keeping(there);
 	}
 
-	private async Task<IEnumerable<int>> ApplyAsync(LibraryDb db, ImportPlan plan, IReadOnlyCollection<int> images, CancellationToken cancellation)
+	private async Task ApplyAsync(LibraryDb db, ImportPlan plan, IReadOnlyCollection<int> images, CancellationToken cancellation)
 	{
 		var files = (await db.Files.AsNoTracking()
 				.Where(f => f.ImageId != null && images.Contains(f.ImageId.Value) && !f.Missing)
@@ -157,7 +164,6 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 		bool ratings = await db.RatingsOnAsync(cancellation);
 		var tracked = await db.Images.Where(i => images.Contains(i.ImageId)).ToListAsync(cancellation);
 		var given = new Dictionary<int, IReadOnlySet<int>>();
-		var archived = new List<int>();
 		foreach (var image in tracked.Where(image => files.Contains(image.ImageId)))
 		{
 			var gives = plan.ForFiles(files[image.ImageId]);
@@ -167,14 +173,10 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 				image.Rating = Ratings.Lowest(gives.Ratings);
 			}
 
-			if (!image.Archived && gives.Sorted)
-			{
-				image.Archived = true;
-				archived.Add(image.ImageId);
-			}
+			image.Archived |= gives.Sorted;
 		}
 
-		return archived.Union(await new LibraryTags(db, time).GiveFromFoldersAsync(given, cancellation));
+		await new LibraryTags(db, time).GiveFromFoldersAsync(given, cancellation);
 	}
 
 	private static IQueryable<Image> Shown(LibraryDb db) => db.Images.Where(i => i.Files.Any(f => !f.Missing));

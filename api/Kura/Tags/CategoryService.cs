@@ -117,6 +117,7 @@ public sealed class CategoryService(LibraryService libraries)
 		if (category.FolderLevel is not null)
 		{
 			await library.SetKeepSortedAsync(false, cancellation);
+			await library.RefreshLevelsAsync(db, cancellation);
 		}
 		else
 		{

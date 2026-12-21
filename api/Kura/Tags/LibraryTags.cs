@@ -70,7 +70,7 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		return tag;
 	}
 
-	public async Task<List<int>> GiveFromFoldersAsync(IReadOnlyDictionary<int, IReadOnlySet<int>> given, CancellationToken cancellation)
+	public async Task GiveFromFoldersAsync(IReadOnlyDictionary<int, IReadOnlySet<int>> given, CancellationToken cancellation)
 	{
 		var images = given.Keys.ToList();
 		var rows = (await db.ImageTags.Where(t => images.Contains(t.ImageId)).ToListAsync(cancellation)).ToLookup(t => t.ImageId);
@@ -104,8 +104,6 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		{
 			await RecomputeImpliedAsync(await GraphAsync(cancellation), tagged, cancellation);
 		}
-
-		return tagged;
 	}
 
 	public async Task<TagGraph> GraphAsync(CancellationToken cancellation) =>
