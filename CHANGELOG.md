@@ -18,7 +18,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 - Importing from folders suggests no tag for `unsorted`, Tidy's folder for images with no other place (#12).
 - A library's settings put Import from folders, Tidy and Keep sorted in one Folders card, after Folder levels, with Ratings first (#72).
-- Import from folders and Unreadable files, opened from a library's settings, go back to them rather than the library, and the settings' Unreadable files card is now Files, with Duplicates (#13).
+- Import from folders and Unreadable files, opened from a library's settings, go back to them rather than the library (#13).
+- The settings' Unreadable files card is now Files, with Duplicates in it (#13).
 
 ## [0.5.0] - 2026-12-20
 

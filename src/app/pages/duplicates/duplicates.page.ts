@@ -142,9 +142,8 @@ export class DuplicatesPage {
 		return slash < 0 ? null : path.slice(0, slash);
 	}
 
-	protected othersOf(duplicate: Duplicate): string {
-		const others = duplicate.files.length - 1;
-		return others === 1 ? 'the other' : `the ${formatNumber(others, this.locale)} others`;
+	protected otherFiles(duplicate: Duplicate): string {
+		return duplicate.files.length === 2 ? 'the other' : 'the others';
 	}
 
 	protected keepId(fileId: number): string {

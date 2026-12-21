@@ -23,7 +23,7 @@
 						<p class="text-sm text-muted-foreground">
 							{{ list().length | count: 'image' }} with {{ files() | count: 'file' }}{{ leftOut() }}
 						</p>
-						<button hlmBtn [id]="keepSuggestedId" type="button" [disabled]="acting()" (click)="keepSuggested()">
+						<button hlmBtn [id]="keepSuggestedId" variant="destructive" type="button" [disabled]="acting()" (click)="keepSuggested()">
 							<ng-icon name="lucideListChecks" aria-hidden="true" />
 							Keep the suggested files
 						</button>
@@ -82,7 +82,7 @@
 														[disabled]="acting()"
 														(click)="keep(duplicate, file)"
 													>
-														Keep this, delete {{ othersOf(duplicate) }}
+														Keep this, delete {{ otherFiles(duplicate) }}
 													</button>
 													<button
 														hlmBtn
