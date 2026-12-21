@@ -14,6 +14,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 ### Changed
 
 - Importing from folders suggests no tag for `unsorted`, Tidy's folder for images with no other place (#12).
+- Ratings is first in a library's settings, so the folder settings are together (#72).
 
 ## [0.5.0] - 2026-12-20
 
