@@ -117,7 +117,7 @@
 			}
 		</div>
 	}
-} @else if (summary.error()) {
+} @else if (summary.error() && !summary.isLoading()) {
 	<kura-load-error title="Couldn't load what Tidy would do" [error]="summary.error()" [level]="2" (retry)="retry()" />
 } @else {
 	<div class="flex flex-col gap-4">
