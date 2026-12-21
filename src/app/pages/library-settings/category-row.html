@@ -73,6 +73,9 @@
 		/>
 		<button hlmBtn variant="outline" type="submit" [disabled]="acting() || !prefix().trim()">Add</button>
 	</form>
+	@if (levelBadge(); as levelBadge) {
+		<span hlmBadge class="ml-auto" variant="outline">{{ levelBadge }}</span>
+	}
 </div>
 @if (error()) {
 	<p class="pl-21 text-sm text-destructive">{{ error() }}</p>

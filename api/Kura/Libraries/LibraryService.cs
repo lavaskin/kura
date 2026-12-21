@@ -205,6 +205,8 @@ public sealed class LibraryService(
 			status.Tidying is { } tidying ? new TidyingResponse(tidying.Done, tidying.Files, tidying.Undoing) : null,
 			status.UnmovedCount,
 			status.Levels,
+			status.NestedLevels,
+			status.FallbackCategoryId,
 			status.MovedAt);
 	}
 

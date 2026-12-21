@@ -48,7 +48,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 		if (!await db.Categories.AnyAsync(c => c.FolderLevel != null, cancellation))
 		{
 			throw RefusedException.Conflict(
-				$"{Refusal}: it has no folder levels, so its images have no places to go in. Import from folders, in its settings, to choose them.");
+				$"{Refusal}: it has no folder levels, so its images have no places to go in. Choose them in Folder levels, in its settings.");
 		}
 
 		if (!library.Tidy())
@@ -77,6 +77,9 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 			throw Busy(Refusal);
 		}
 	}
+
+	public static RefusedException Tidying(string refusal) =>
+		RefusedException.Conflict($"{refusal}: kura is tidying the library, or putting its files back. Try again once that's done.");
 
 	private static RefusedException Importing(string refusal) =>
 		RefusedException.Conflict($"{refusal}: kura is importing its folders. Try again once that's done.");

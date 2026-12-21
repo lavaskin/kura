@@ -21,6 +21,7 @@
 				[libraryId]="library.id"
 				[levels]="shownLevels()"
 				[nested]="shownNested()"
+				[fallback]="library.fallbackCategoryId"
 				[disabled]="importing()"
 				(changed)="changeLevels(library.id, $event)"
 				(nestedChanged)="changeNested(library.id, $event)"

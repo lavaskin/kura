@@ -160,7 +160,8 @@ public sealed class Library : IAsyncDisposable
 	public async Task RefreshLevelsAsync(LibraryDb db, CancellationToken cancellation)
 	{
 		var levels = await PlaceLevels.ReadAsync(db, cancellation);
-		Update(status => status with { Levels = levels });
+		var settings = await db.Settings.Select(s => new { s.NestedLevels, s.FallbackCategoryId }).SingleAsync(cancellation);
+		Update(status => status with { Levels = levels, NestedLevels = settings.NestedLevels, FallbackCategoryId = settings.FallbackCategoryId });
 	}
 
 	public bool Tidy() => _tidier.Tidy();

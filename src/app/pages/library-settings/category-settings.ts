@@ -20,6 +20,7 @@ import { ColourPicker } from './colour-picker';
 })
 export class CategorySettings {
 	readonly libraryId = input.required<string>();
+	readonly fallback = input.required<number | null>();
 
 	private readonly service = inject(CategoriesService);
 

@@ -10,7 +10,6 @@
 				<p class="text-sm text-destructive">{{ error }}</p>
 			}
 		</div>
-		<section kura-category-settings [libraryId]="library.id"></section>
 		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="ratings-heading">
 			<div class="flex items-start justify-between gap-6">
 				<div class="flex flex-col gap-1">
@@ -32,13 +31,38 @@
 				<p class="text-sm text-destructive">{{ ratingsError() }}</p>
 			}
 		</section>
-		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="import-heading">
-			<div class="flex items-start justify-between gap-6">
+		<section kura-category-settings [libraryId]="library.id" [fallback]="sortingFallback()"></section>
+		@if (levelCategories()?.ready()) {
+			<section
+				kura-folder-levels
+				[libraryId]="library.id"
+				[levels]="folderLevels().levels"
+				[nested]="folderLevels().nested"
+				[fallback]="folderLevels().fallback"
+				withFallback
+				[disabled]="library.state !== 'ready' || library.tidying !== null"
+				(changed)="changeLevels(library.id, $event)"
+				(nestedChanged)="changeNested(library.id, $event)"
+				(fallbackChanged)="changeFallback(library.id, $event)"
+			>
+				@if (folderLevelsError()) {
+					<p class="text-sm text-destructive">{{ folderLevelsError() }}</p>
+				}
+			</section>
+		} @else if (!levelCategories()?.failed()) {
+			<hlm-skeleton class="h-44 w-full" />
+		}
+		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="folders-heading">
+			<div class="flex flex-col gap-1">
+				<h2 id="folders-heading" class="text-sm font-semibold">Folders</h2>
+				<p class="text-sm text-muted-foreground">Tag this library's images from their folders, then sort them into folders by their tags.</p>
+			</div>
+			<div class="flex items-start justify-between gap-6 border-t pt-4">
 				<div class="flex flex-col gap-1">
-					<h2 id="import-heading" class="text-sm font-semibold">Import from folders</h2>
+					<h3 id="import-heading" class="text-sm font-medium">Import from folders</h3>
 					<p class="text-sm text-muted-foreground">
-						Tag this library's images from the folders they're in, after reviewing what each folder gives. It only adds
-						tags, so it can be run again after adding folders.
+						Shows what each folder would give, then tags its images. It only adds tags, so it can be run again after adding
+						folders.
 					</p>
 				</div>
 				<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', library.id, 'import']">
@@ -46,17 +70,15 @@
 					Import from folders
 				</a>
 			</div>
-		</section>
-		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="sorting-heading">
-			<div class="flex items-start justify-between gap-6">
+			<div class="flex items-start justify-between gap-6 border-t pt-4">
 				<div class="flex flex-col gap-1">
-					<h2 id="sorting-heading" class="text-sm font-semibold">Sorting into folders</h2>
+					<h3 id="tidy-heading" class="text-sm font-medium">Tidy</h3>
 					<p class="text-sm text-muted-foreground">
 						@if (!library.importedAt) {
 							Shows what it would move, then moves each archived image into its place. Import from folders first, so kura
 							knows which folders are the inbox.
 						} @else if (library.levels.length === 0) {
-							This library has no folder levels, so its images have no places to go in. Import from folders to choose them.
+							This library has no folder levels, so its images have no places to go in. Choose them in Folder levels, above.
 						} @else {
 							Shows what it would move, then moves each archived image into {{ place() }}.
 						}
@@ -82,10 +104,10 @@
 			}
 			<div class="flex items-start justify-between gap-6 border-t pt-4">
 				<div class="flex flex-col gap-1">
-					<h3 id="keep-sorted-heading" class="text-sm font-semibold">Keep sorted</h3>
+					<h3 id="keep-sorted-heading" class="text-sm font-medium">Keep sorted</h3>
 					<p id="keep-sorted-description" class="text-sm text-muted-foreground">
 						Moves an image a few seconds after it's archived or its tags change. Each Tidy turns it on, and each import
-						from folders turns it off.
+						from folders or change to the folder levels turns it off.
 					</p>
 				</div>
 				<hlm-switch

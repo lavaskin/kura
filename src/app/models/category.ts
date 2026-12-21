@@ -7,6 +7,7 @@ export interface Category {
 	prefixes: string[];
 	default: boolean;
 	tagCount: number;
+	folderLevel: number | null;
 }
 
 export interface CategoryChange {

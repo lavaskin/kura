@@ -254,6 +254,9 @@ namespace Kura.Migrations
                     b.Property<int>("DefaultCategoryId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("FallbackCategoryId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("KeepSorted")
                         .HasColumnType("INTEGER");
 
@@ -272,6 +275,8 @@ namespace Kura.Migrations
                     b.HasKey("LibrarySettingsId");
 
                     b.HasIndex("DefaultCategoryId");
+
+                    b.HasIndex("FallbackCategoryId");
 
                     b.ToTable("library_settings", (string)null);
                 });
@@ -467,7 +472,14 @@ namespace Kura.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Kura.Data.Category", "FallbackCategory")
+                        .WithMany()
+                        .HasForeignKey("FallbackCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("DefaultCategory");
+
+                    b.Navigation("FallbackCategory");
                 });
 
             modelBuilder.Entity("Kura.Data.Tag", b =>

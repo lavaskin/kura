@@ -17,6 +17,9 @@ public sealed class PlacesTests
 	private const int LewdCharacter = 11;
 	private const int BlueArchive = 12;
 	private const int Mari = 13;
+	private const int Minah = 14;
+	private const int Imoco = 15;
+	private const int Raichiyo = 16;
 
 	private static readonly Dictionary<int, string> Names = new()
 	{
@@ -33,6 +36,9 @@ public sealed class PlacesTests
 		[LewdCharacter] = "lewd",
 		[BlueArchive] = "blue_archive",
 		[Mari] = "mari_(blue_archive)",
+		[Minah] = "minah",
+		[Imoco] = "imoco",
+		[Raichiyo] = "raichiyo33",
 	};
 
 	private static readonly Dictionary<int, IReadOnlyList<string>> Aliases = new()
@@ -86,6 +92,62 @@ public sealed class PlacesTests
 		Assert.Equal("yae miko", places.Of(Image([], [Yae])));
 		Assert.Equal(Places.Unsorted, places.Of(Image([], [Ubel, Yae], "chaesu/g.png")));
 		Assert.Equal("frieren/ubel", places.Of(Image([Frieren], [Ubel], "chaesu/h.png")));
+	}
+
+	[Fact]
+	public void An_image_with_no_other_place_goes_into_its_fallback_tags_top_level_folder_and_one_with_none_or_several_in_unsorted()
+	{
+		var places = Make(
+			[
+				ImageOf([], [Ubel, Yae], [Minah], "Minah/a.png"),
+				ImageOf([], [], [Minah], "Minah/_lewd/b.png"),
+				ImageOf([Frieren], [Ubel], [Minah], "frieren/ubel/c.png"),
+			],
+			kinds: ["_lewd"],
+			fallback: "artist");
+
+		Assert.Equal("Minah", places.Of(ImageOf([], [Ubel, Yae], [Minah])));
+		Assert.Equal("Minah", places.Of(ImageOf([], [], [Minah])));
+		Assert.Equal("imoco", places.Of(ImageOf([], [], [Imoco])));
+		Assert.Equal("ubel", places.Of(ImageOf([], [Ubel], [Minah])));
+		Assert.Equal("frieren", places.Of(ImageOf([Frieren], [Ubel, Yae], [Minah])));
+		Assert.Equal(Places.Unsorted, places.Of(ImageOf([], [Ubel, Yae], [])));
+		Assert.Equal(Places.Unsorted, places.Of(ImageOf([], [], [Minah, Imoco])));
+		Assert.Equal(Places.Unsorted, places.Of(ImageOf([GenshinImpact, Ff7], [], [Minah])));
+	}
+
+	[Fact]
+	public void A_fallback_tag_with_no_folder_named_after_it_takes_the_top_level_folder_holding_most_of_its_images_with_no_other_place()
+	{
+		var places = Make(
+			[
+				ImageOf([], [], [Minah], "Minah/a.png"),
+				ImageOf([], [], [Minah], "art/b.png"),
+				ImageOf([], [], [Minah], "art/c.png"),
+				ImageOf([], [], [Minah], "art/d.png"),
+				ImageOf([], [Ubel, Yae], [Imoco], "chaesu/Nov26/e.png"),
+				ImageOf([], [], [Imoco], "chaesu/_lewd/f.png"),
+				ImageOf([], [], [Imoco], "sketches/g.png"),
+				ImageOf([Frieren], [], [Imoco], "frieren/h.png"),
+				ImageOf([Frieren], [], [Imoco], "frieren/i.png"),
+				ImageOf([], [], [Raichiyo], "_lewd/j.png"),
+			],
+			kinds: ["_lewd"],
+			fallback: "artist");
+
+		Assert.Equal("Minah", places.Of(ImageOf([], [], [Minah])));
+		Assert.Equal("chaesu", places.Of(ImageOf([], [], [Imoco])));
+		Assert.Equal("raichiyo33", places.Of(ImageOf([], [], [Raichiyo])));
+		Assert.Equal([new FolderRename(Minah, "art", "Minah")], places.Renames());
+	}
+
+	[Fact]
+	public void With_levels_that_stand_on_their_own_an_image_with_no_tag_of_the_first_goes_into_its_fallback_tags_folder()
+	{
+		var places = Make([ImageOf([], [Raiden], [Minah], "minah/a.png")], second: false, fallback: "artist");
+
+		Assert.Equal("minah", places.Of(ImageOf([], [Raiden], [Minah])));
+		Assert.Equal("genshin impact", places.Of(ImageOf([GenshinImpact], [Raiden], [Minah])));
 	}
 
 	[Fact]
@@ -243,7 +305,8 @@ public sealed class PlacesTests
 		IReadOnlyList<ArchivedImage> archived,
 		bool second = true,
 		IReadOnlyList<string>? inboxes = null,
-		IReadOnlyList<string>? kinds = null) =>
+		IReadOnlyList<string>? kinds = null,
+		string? fallback = null) =>
 		new(
 			archived,
 			Names,
@@ -251,8 +314,16 @@ public sealed class PlacesTests
 			new ImportedFolders(
 				new Dictionary<string, bool>(),
 				(inboxes ?? []).Select(name => (name, true)).Concat((kinds ?? []).Select(name => (name, false))).ToDictionary()),
-			second ? ["series", "character"] : ["series"]);
+			second ? ["series", "character"] : ["series"],
+			fallback);
 
-	private static ArchivedImage Image(int[] first, int[] second, params string[] files) =>
-		new(Interlocked.Increment(ref _ids), first.ToHashSet(), second.ToHashSet(), [.. files.Select(path => new PlacedFile(Interlocked.Increment(ref _ids), path))]);
+	private static ArchivedImage Image(int[] first, int[] second, params string[] files) => ImageOf(first, second, [], files);
+
+	private static ArchivedImage ImageOf(int[] first, int[] second, int[] fallback, params string[] files) =>
+		new(
+			Interlocked.Increment(ref _ids),
+			first.ToHashSet(),
+			second.ToHashSet(),
+			fallback.ToHashSet(),
+			[.. files.Select(path => new PlacedFile(Interlocked.Increment(ref _ids), path))]);
 }

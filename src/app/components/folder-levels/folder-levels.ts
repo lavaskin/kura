@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { CategoryPicker } from '@app/components/category-picker/category-picker';
 import { CategoriesService } from '@app/services/categories.service';
+import { folderLevelLabel } from '@app/shared/folder-levels';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -20,11 +21,17 @@ export class FolderLevels {
 	readonly levels = input.required<readonly number[]>();
 	readonly disabled = input(false);
 	readonly nested = input.required<boolean>();
+	readonly fallback = input.required<number | null>();
+	readonly withFallback = input(false, { transform: booleanAttribute });
 	readonly changed = output<number[]>();
 	readonly nestedChanged = output<boolean>();
+	readonly fallbackChanged = output<number | null>();
 
 	private readonly categoriesService = inject(CategoriesService);
 	protected readonly categories = computed(() => this.categoriesService.of(this.libraryId()));
+	protected readonly fallbackChoices = computed(() => this.categories().list().filter((category) => !this.levels().includes(category.id)));
+	protected readonly unused = computed(() => this.fallbackChoices().find((category) => category.id !== this.fallback()));
+	protected readonly levelLabel = folderLevelLabel;
 
 	protected set(index: number, categoryId: number | undefined): void {
 		if (categoryId === undefined || this.disabled()) return;
@@ -40,7 +47,11 @@ export class FolderLevels {
 	}
 
 	protected add(): void {
-		const unused = this.categories().list().find((category) => !this.levels().includes(category.id));
+		const unused = this.unused();
 		if (unused) this.changed.emit([...this.levels(), unused.id]);
+	}
+
+	protected chooseFallback(categoryId: number | undefined): void {
+		if (!this.disabled()) this.fallbackChanged.emit(categoryId ?? null);
 	}
 }

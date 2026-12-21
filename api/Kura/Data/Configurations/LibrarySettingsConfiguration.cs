@@ -15,5 +15,10 @@ public sealed class LibrarySettingsConfiguration : IEntityTypeConfiguration<Libr
 			.WithMany()
 			.HasForeignKey(s => s.DefaultCategoryId)
 			.OnDelete(DeleteBehavior.Restrict);
+
+		settings.HasOne(s => s.FallbackCategory)
+			.WithMany()
+			.HasForeignKey(s => s.FallbackCategoryId)
+			.OnDelete(DeleteBehavior.SetNull);
 	}
 }

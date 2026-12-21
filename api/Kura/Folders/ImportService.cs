@@ -1,5 +1,4 @@
 using Kura.Data;
-using Kura.Http;
 using Kura.Indexing;
 using Kura.Libraries;
 using Kura.Models;
@@ -37,20 +36,15 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		if (library.Tidying)
 		{
-			throw RefusedException.Conflict("Couldn't import the folders: kura is tidying the library, or putting its files back. Try again once that's done.");
+			throw TidyService.Tidying("Couldn't import the folders");
 		}
 
 		var onDisk = OnDisk(library);
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var (review, choices) = await ReviewFoldersAsync(db, onDisk, request, "Couldn't import the folders", cancellation);
-		foreach (var category in await db.Categories.ToListAsync(cancellation))
-		{
-			int level = choices.Levels.ToList().IndexOf(category.CategoryId);
-			category.FolderLevel = level < 0 ? null : level + 1;
-		}
-
-		(await db.Settings.SingleAsync(cancellation)).NestedLevels = choices.Nested;
+		var settings = await db.Settings.SingleAsync(cancellation);
+		FolderLevels.Apply(await db.Categories.ToListAsync(cancellation), settings, choices.Levels, choices.Nested, settings.FallbackCategoryId);
 		var tags = await MakeTagsAsync(db, review, cancellation);
 		if (request.Implications && choices.Nested)
 		{

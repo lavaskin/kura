@@ -323,9 +323,10 @@ public sealed class TidyTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task An_import_and_keeping_the_library_sorted_are_refused_while_a_tidy_runs()
+	public async Task An_import_saving_the_folder_levels_and_keeping_the_library_sorted_are_refused_while_a_tidy_runs()
 	{
 		var (kura, library) = await ImportedAsync(services => services.AddSingleton<Trash, WaitingTrash>());
+		var categories = await kura.CategoryIds(library.Id);
 		await TidyAsync(kura, library.Id);
 		await KuraApp.Succeeded<LibraryResponse>(await KeepSortedAsync(kura, library.Id, false));
 		var images = await kura.Images(library.Id);
@@ -340,6 +341,14 @@ public sealed class TidyTests : LibraryFolderTest
 			Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
 
 			Assert.Contains("tidying", await KuraApp.Refused(await kura.PostImport(library.Id, Choices), HttpStatusCode.Conflict));
+			Assert.Contains(
+				"tidying",
+				await KuraApp.Refused(
+					await kura.Client.PutAsJsonAsync(
+						$"/api/libraries/{library.Id}/folder-levels",
+						new FolderLevelsRequest([categories["series"]], true, categories["artist"]),
+						KuraApp.Json),
+					HttpStatusCode.Conflict));
 			Assert.Contains("tidying", await KuraApp.Refused(await KeepSortedAsync(kura, library.Id, true), HttpStatusCode.Conflict));
 		}
 		finally
