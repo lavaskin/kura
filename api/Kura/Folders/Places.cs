@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Kura.Data;
+using Kura.Tags;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Folders;
@@ -128,12 +129,13 @@ public sealed partial class Places
 				.ToListAsync(cancellation))
 			.GroupBy(a => a.TagId)
 			.ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.Select(a => a.Name)]);
+		var graph = await TagGraph.OfLibraryAsync(db, cancellation);
 		var archived = files
 			.Select(image => new ArchivedImage(
 				image.Key,
-				tags[image.Key].Where(t => t.CategoryId == levels[0]).Select(t => t.TagId).ToHashSet(),
-				tags[image.Key].Where(t => levels.Count > 1 && t.CategoryId == levels[1]).Select(t => t.TagId).ToHashSet(),
-				tags[image.Key].Where(t => t.CategoryId == fallback).Select(t => t.TagId).ToHashSet(),
+				graph.MostSpecific(tags[image.Key].Where(t => t.CategoryId == levels[0]).Select(t => t.TagId)),
+				graph.MostSpecific(tags[image.Key].Where(t => levels.Count > 1 && t.CategoryId == levels[1]).Select(t => t.TagId)),
+				graph.MostSpecific(tags[image.Key].Where(t => t.CategoryId == fallback).Select(t => t.TagId)),
 				[.. image.Select(f => new PlacedFile(f.FileId, f.Path))]))
 			.ToList();
 		return new Places(
@@ -162,10 +164,11 @@ public sealed partial class Places
 	public List<FolderRename> Renames()
 	{
 		var renames = new List<FolderRename>();
+		var kept = _counted.Keys.Select(FolderOf).ToHashSet(StringComparer.Ordinal);
 		foreach (var (owner, held) in _held)
 		{
 			var most = held.OrderByDescending(count => count.Value).ThenBy(count => count.Key, StringComparer.Ordinal).First();
-			if (most.Value * 2 <= _counted[owner] || most.Value * 2 <= _inside[most.Key])
+			if (most.Value * 2 <= _counted[owner] || most.Value * 2 <= _inside[most.Key] || kept.Contains(most.Key))
 			{
 				continue;
 			}
