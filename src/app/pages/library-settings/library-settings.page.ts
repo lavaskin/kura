@@ -25,7 +25,7 @@ import { count, CountPipe } from '@app/shared/count-pipe';
 import { folderLevelsOf } from '@app/shared/folder-levels';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput, lucideFolderTree } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideCopy, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput, lucideFolderTree } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
@@ -50,7 +50,7 @@ import { injectTidyDialog } from './tidy-dialog';
 		HlmSkeletonImports,
 		HlmSwitchImports,
 	],
-	providers: [provideIcons({ lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput, lucideFolderTree })],
+	providers: [provideIcons({ lucideArrowLeft, lucideCopy, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput, lucideFolderTree })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './library-settings.page.html',
@@ -86,6 +86,12 @@ export class LibrarySettingsPage {
 		if (ignored === 0) return `${couldnt}.`;
 		if (ignored === total) return `${couldnt}, and ${total === 1 ? "it's" : "they're"} ignored.`;
 		return `${couldnt}, and ${formatNumber(ignored, this.locale)} of them ${ignored === 1 ? 'is' : 'are'} ignored.`;
+	});
+	protected readonly duplicateSummary = computed(() => {
+		const duplicates = this.library()?.duplicateCount ?? 0;
+		if (duplicates === 0) return 'Every image in this library has one file, or keeps all of its files.';
+		const are = duplicates === 1 ? 'is' : 'are';
+		return `${count(duplicates, this.locale, 'image')} in this library ${are} saved more than once, in different folders or under different names.`;
 	});
 	protected readonly ratings = linkedSignal(() => this.library()?.ratings ?? true);
 	protected readonly ratingsError = signal<string | null>(null);

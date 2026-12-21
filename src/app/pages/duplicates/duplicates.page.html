@@ -7,13 +7,14 @@
 			</a>
 			<h1 class="text-title font-semibold">Duplicates</h1>
 			<p class="text-sm text-muted-foreground">
-				Images saved more than once, in different folders or under different names. Keep one file of each and kura sends the others to the
-				trash, or keep them all when they're there on purpose.
+				Images saved more than once, in different folders or under different names. Keeping one of an image's files deletes the
+				others, sending them to the trash, and the image keeps its tags and rating. Keep all leaves them where they are, for
+				copies saved on purpose.
 			</p>
 		</div>
 		@if (duplicates.hasValue()) {
 			@if (duplicates.value().length === 0) {
-				<kura-empty-state icon="lucideCopyCheck" title="No duplicates" description="Every image in this library has one file." [level]="2" />
+				<kura-empty-state icon="lucideCopyCheck" title="No duplicates" description="Every image in this library has one file, or keeps all of its files." [level]="2" />
 			} @else {
 				<div class="flex flex-col gap-4">
 					<div class="flex items-center justify-between gap-4">
@@ -72,14 +73,14 @@
 													<button
 														hlmBtn
 														[id]="keepId(file)"
-														variant="outline"
+														variant="destructive"
 														size="sm"
 														type="button"
 														[attr.aria-describedby]="'file-' + file.id"
 														[disabled]="acting()"
 														(click)="keep(duplicate, file)"
 													>
-														Keep this one
+														Keep this, delete {{ othersOf(duplicate) }}
 													</button>
 													<button
 														hlmBtn

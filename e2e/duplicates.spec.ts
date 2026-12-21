@@ -33,13 +33,15 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 	await older(await kura.image(folder, 'single.png', 'white'));
 	await addLibrary(page, folder, 5);
 	await page.goto('/libraries/pictures');
+	await page.getByRole('link', { name: 'Settings' }).click();
 	const main = page.getByRole('main');
-	const duplicates = main.getByRole('link', { name: /^Duplicates/ });
+	const settings = main.getByRole('region', { name: 'Files' });
+	const duplicates = settings.getByRole('link', { name: 'Show the duplicates' });
 	const cards = main.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Keep all' }) });
 	const card = (name: string) => cards.filter({ hasText: name });
 	const file = (name: string, folderName: string) => card(name).getByRole('listitem').filter({ hasText: folderName });
 
-	await expect(duplicates).toHaveAccessibleName('Duplicates 4');
+	await expect(settings).toContainText('4 images in this library are saved more than once');
 	await duplicates.click();
 
 	await expect(page).toHaveURL('/libraries/pictures/duplicates');
@@ -48,11 +50,11 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 	await expect(file('hu tao.png', 'genshin')).toContainText('Suggested');
 	await expect(file('hu tao.png', '_tosort')).not.toContainText('Suggested');
 
-	await file('hu tao.png', '_tosort').getByRole('button', { name: 'Keep this one' }).click();
+	await file('hu tao.png', '_tosort').getByRole('button', { name: 'Keep this, delete the other' }).click();
 
 	await expect(cards).toHaveCount(3);
 	await expect(card('hu tao.png')).toHaveCount(0);
-	await expect(page.locator(':focus')).toHaveAccessibleName('Keep this one');
+	await expect(page.locator(':focus')).toHaveAccessibleName('Keep this, delete the other');
 	expect(existsSync(hutaoCopy)).toBe(true);
 	expect(existsSync(hutao)).toBe(false);
 	expect(existsSync(path.join(kura.trash, 'files', 'hu tao.png'))).toBe(true);
@@ -62,7 +64,8 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 	await expect(cards).toHaveCount(2);
 	expect(existsSync(miku) && existsSync(mikuCopy)).toBe(true);
 	await main.getByRole('link', { name: 'pictures', exact: true }).click();
-	await expect(duplicates).toHaveAccessibleName('Duplicates 2');
+	await page.getByRole('link', { name: 'Settings' }).click();
+	await expect(settings).toContainText('2 images in this library are saved more than once');
 	await duplicates.click();
 
 	await main.getByRole('button', { name: 'Keep the suggested files' }).click();
@@ -77,5 +80,7 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 	expect(existsSync(path.join(kura.trash, 'files', 'aru.png'))).toBe(true);
 	await main.getByRole('link', { name: 'pictures', exact: true }).click();
 	await expect(main.getByRole('link', { name: /^miku/ })).toBeVisible();
+	await page.getByRole('link', { name: 'Settings' }).click();
+	await expect(settings).toContainText('Every image in this library has one file, or keeps all of its files.');
 	await expect(duplicates).toHaveCount(0);
 });

@@ -15,13 +15,6 @@
 							<span hlmBadge variant="destructive">{{ library.unreadableCount | number }}</span>
 						</a>
 					}
-					@if (library.duplicateCount > 0) {
-						<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'duplicates']">
-							<ng-icon name="lucideCopy" aria-hidden="true" />
-							Duplicates
-							<span hlmBadge variant="secondary">{{ library.duplicateCount | number }}</span>
-						</a>
-					}
 					@if (library.unmovedCount > 0) {
 						<button
 							id="files-not-moved"

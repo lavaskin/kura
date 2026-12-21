@@ -122,16 +122,32 @@
 				<p class="text-sm text-destructive">{{ keepSortedError() }}</p>
 			}
 		</section>
-		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="unreadable-heading">
-			<div class="flex items-start justify-between gap-6">
+		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="files-heading">
+			<div class="flex flex-col gap-1">
+				<h2 id="files-heading" class="text-sm font-semibold">Files</h2>
+				<p class="text-sm text-muted-foreground">The files kura couldn't read, and the images saved more than once.</p>
+			</div>
+			<div class="flex items-start justify-between gap-6 border-t pt-4">
 				<div class="flex flex-col gap-1">
-					<h2 id="unreadable-heading" class="text-sm font-semibold">Unreadable files</h2>
+					<h3 id="unreadable-heading" class="text-sm font-medium">Unreadable files</h3>
 					<p class="text-sm text-muted-foreground">{{ unreadableSummary() }}</p>
 				</div>
 				@if (unreadableTotal() > 0) {
 					<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', library.id, 'unreadable']">
 						<ng-icon name="lucideFileWarning" aria-hidden="true" />
 						Show the files
+					</a>
+				}
+			</div>
+			<div class="flex items-start justify-between gap-6 border-t pt-4">
+				<div class="flex flex-col gap-1">
+					<h3 id="duplicates-heading" class="text-sm font-medium">Duplicates</h3>
+					<p class="text-sm text-muted-foreground">{{ duplicateSummary() }}</p>
+				</div>
+				@if (library.duplicateCount > 0) {
+					<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', library.id, 'duplicates']">
+						<ng-icon name="lucideCopy" aria-hidden="true" />
+						Show the duplicates
 					</a>
 				}
 			</div>

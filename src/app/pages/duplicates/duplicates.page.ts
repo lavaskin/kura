@@ -1,4 +1,4 @@
-import { DatePipe, DOCUMENT } from '@angular/common';
+import { DatePipe, DOCUMENT, formatNumber } from '@angular/common';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
@@ -130,6 +130,11 @@ export class DuplicatesPage {
 	protected folderOf(path: string): string | null {
 		const slash = path.lastIndexOf('/');
 		return slash < 0 ? null : path.slice(0, slash);
+	}
+
+	protected othersOf(duplicate: Duplicate): string {
+		const others = duplicate.files.length - 1;
+		return others === 1 ? 'the other' : `the ${formatNumber(others, this.locale)} others`;
 	}
 
 	protected keepId(file: DuplicateFile): string {

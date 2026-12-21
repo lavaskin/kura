@@ -7,7 +7,7 @@ import { CategoriesService } from '@app/services/categories.service';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCopy, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags } from '@ng-icons/lucide';
+import { lucideFileWarning, lucideFolderX, lucideSettings, lucideTags } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { GridEdits } from './grid-edits';
@@ -34,7 +34,7 @@ import { SelectionSummary } from './selection-summary';
 		HlmBadgeImports,
 		HlmButtonImports,
 	],
-	providers: [ImageList, SelectionSummary, GridEdits, provideIcons({ lucideCopy, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags })],
+	providers: [ImageList, SelectionSummary, GridEdits, provideIcons({ lucideFileWarning, lucideFolderX, lucideSettings, lucideTags })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-0 flex-1 flex-col' },
 	templateUrl: './library.page.html',
