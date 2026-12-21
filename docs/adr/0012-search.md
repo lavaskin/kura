@@ -1,6 +1,6 @@
 # 0012: Search
 
-A library is searched with Danbooru-style queries typed into the box above its grid: tags, `-` to exclude, `~` for either-or, `*` wildcards, and kura's own terms (`rating:`, `inbox`, `type:`, `width:`, `size:`, `tagcount:`, `folder:`, `order:`). The search is the `q` in the library's address, and the API reads it. How it's laid out is in [architecture.md](../architecture.md#search).
+A library is searched with Danbooru-style queries typed into the box above its grid: tags, `-` to exclude, `~` for either-or, `*` wildcards, and kura's own terms (`rating:`, `inbox`, `duplicates`, `type:`, `width:`, `size:`, `tagcount:`, `folder:`, `order:`). The search is the `q` in the library's address, and the API reads it. How it's laid out is in [architecture.md](../architecture.md#search).
 
 ## The API reads the search, and the site only splits it into words
 
@@ -16,7 +16,7 @@ A tag term finds the tag it's the name or an alias of, and its images are found 
 
 ## What searches read can't be a tag's or a category's name
 
-A tag can't be called `inbox` or `archived`, or start with one of the terms and a colon (`rating:e`, `order:fast`), and a category or prefix can't be called one of the terms (`type`, `folder`), since a search would read them as the term and they could never be searched for. The terms' names come from the parser's own table of terms (`SearchParser.Keys`), so a new term is reserved as it's added. Danbooru has no tags like these, so nothing copied from it is refused. A tag with a `"` in its name is quoted when a link searches for it. `api/Kura/Tags/TagNames.cs` (`WhyNot`, `WhyNotPrefixed`), `src/app/shared/search.ts` (`searchTermFor`)
+A tag can't be called `inbox`, `archived` or `duplicates`, or start with one of the terms and a colon (`rating:e`, `order:fast`), and a category or prefix can't be called one of the terms (`type`, `folder`), since a search would read them as the term and they could never be searched for. The terms' names come from the parser's own tables of terms (`SearchParser.Keys`, and `SearchParser.Words` for those with no colon), so a new term is reserved as it's added. Danbooru has no tags like these, so nothing copied from it is refused. A tag with a `"` in its name is quoted when a link searches for it. `api/Kura/Tags/TagNames.cs` (`WhyNot`, `WhyNotPrefixed`), `src/app/shared/search.ts` (`searchTermFor`)
 
 ## A folder is matched by the start of its files' paths, in any case
 
