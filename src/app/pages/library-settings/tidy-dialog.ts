@@ -63,15 +63,15 @@ export class TidyDialog {
 	protected readonly summary = resource({
 		params: () => {
 			const library = this.library();
-			return [library?.state, library?.tidying !== null, library?.tidiedAt, library?.unmovedCount, library?.importedAt].join(' ');
+			if (library?.tidying) return 'tidying';
+			return [library?.state, library?.importedAt, library?.levels.join(','), library?.tidiedAt, library?.movedAt, library?.unmovedCount].join(' ');
 		},
 		loader: () => this.service.summary(this.libraryId),
 	});
-	protected readonly shown = linkedSignal<TidySummary | undefined, TidySummary | undefined>({
-		source: () => (this.summary.hasValue() ? this.summary.value() : undefined),
-		computation: (value, previous) => value ?? previous?.value,
+	protected readonly shown = linkedSignal<TidySummary | null | undefined, TidySummary | undefined>({
+		source: () => (this.summary.error() ? null : this.summary.hasValue() ? this.summary.value() : undefined),
+		computation: (value, previous) => (value === null ? undefined : (value ?? previous?.value)),
 	});
-	protected readonly imported = computed(() => !!this.library()?.importedAt);
 	protected readonly hasLevels = computed(() => (this.library()?.levels.length ?? 0) > 0);
 	protected readonly place = computed(() => placeOf(this.library()?.levels ?? [], this.categories));
 	protected readonly movingSummary = computed(() => {
@@ -88,7 +88,7 @@ export class TidyDialog {
 		const library = this.library();
 		return library?.state !== 'ready' || library.tidying !== null || library.importing !== null;
 	});
-	protected readonly canTidy = computed(() => !this.busy() && this.shown() !== undefined && this.imported() && this.hasLevels());
+	protected readonly canTidy = computed(() => !this.busy() && this.shown() !== undefined && this.hasLevels());
 	protected readonly pending = signal(false);
 	protected readonly error = signal<string | null>(null);
 

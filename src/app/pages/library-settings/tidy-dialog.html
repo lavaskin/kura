@@ -1,10 +1,7 @@
 <hlm-dialog-header>
 	<h2 hlmDialogTitle>Tidy the library</h2>
 	<p hlmDialogDescription>
-		@if (!imported()) {
-			This library's folders haven't been imported yet, so kura doesn't know which are its inbox. Import from folders, in
-			its settings, first.
-		} @else if (!hasLevels()) {
+		@if (!hasLevels()) {
 			This library has no folder levels, so its images have no places to go in. Import from folders, in its settings, to
 			choose them.
 		} @else {

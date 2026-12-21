@@ -70,7 +70,7 @@
 					variant="outline"
 					size="sm"
 					type="button"
-					[disabled]="library.state !== 'ready' || !library.importedAt"
+					[disabled]="library.state !== 'ready' || !library.importedAt || library.levels.length === 0"
 					(click)="openTidy(library.id)"
 				>
 					<ng-icon name="lucideFolderTree" aria-hidden="true" />
@@ -92,7 +92,7 @@
 					aria-labelledby="keep-sorted-heading"
 					aria-describedby="keep-sorted-description"
 					[checked]="keepSorted()"
-					[disabled]="library.state !== 'ready' || !library.tidiedAt"
+					[disabled]="library.state !== 'ready' || !library.tidiedAt || library.tidying !== null"
 					(checkedChange)="setKeepSorted(library.id, $event)"
 				/>
 			</div>
