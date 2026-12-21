@@ -120,8 +120,10 @@ public sealed class KuraApp : IAsyncDisposable
 	public Task<HttpResponseMessage> RetryUnreadable(string libraryId, IReadOnlyList<int>? ids) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/unreadable/retry", new RetryUnreadableFilesRequest(ids), Json);
 
-	public async Task<List<DuplicateResponse>> Duplicates(string libraryId) =>
-		(await Client.GetFromJsonAsync<List<DuplicateResponse>>($"/api/libraries/{libraryId}/duplicates", Json))!;
+	public async Task<List<DuplicateResponse>> Duplicates(string libraryId) => [.. (await DuplicateList(libraryId, safe: false)).Duplicates];
+
+	public async Task<DuplicatesResponse> DuplicateList(string libraryId, bool safe) =>
+		(await Client.GetFromJsonAsync<DuplicatesResponse>($"/api/libraries/{libraryId}/duplicates?safe={(safe ? "true" : "false")}", Json))!;
 
 	public Task<HttpResponseMessage> Keep(string libraryId, IReadOnlyList<int>? fileIds, IReadOnlyList<int>? otherIds) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/duplicates/keep", new KeepFilesRequest(fileIds, otherIds), Json);

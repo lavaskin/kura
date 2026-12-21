@@ -9,8 +9,8 @@ namespace Kura.Controllers;
 public sealed class DuplicatesController(DuplicateService duplicates) : ControllerBase
 {
 	[HttpGet]
-	public Task<IReadOnlyList<DuplicateResponse>> List(string libraryId, CancellationToken cancellation) =>
-		duplicates.ListAsync(libraryId, cancellation);
+	public Task<DuplicatesResponse> List(string libraryId, bool safe, CancellationToken cancellation) =>
+		duplicates.ListAsync(libraryId, safe, cancellation);
 
 	[HttpPost("keep")]
 	public Task<KeptFilesResponse> Keep(string libraryId, KeepFilesRequest request, CancellationToken cancellation) =>

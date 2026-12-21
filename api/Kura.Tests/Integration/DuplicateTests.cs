@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Json;
+using Kura.Data;
 using Kura.Models;
 
 namespace Kura.Tests.Integration;
@@ -43,6 +45,31 @@ public sealed class DuplicateTests : LibraryFolderTest
 		Assert.Equal(4, (await kura.Library(library.Id)).DuplicateCount);
 		Assert.Equal(duplicates.Select(d => d.Image.Id), (await kura.Images(library.Id, "&q=duplicates")).Select(i => i.Id));
 		Assert.Equal(["single.png"], (await kura.Images(library.Id, "&q=-duplicates")).Select(i => i.FileName));
+	}
+
+	[Fact]
+	public async Task Safe_mode_leaves_out_questionable_and_explicit_duplicates_saying_how_many_in_a_library_with_ratings_on()
+	{
+		string a = Modified(TestMedia.Image(LibraryFolder, "x/a.png", 1), Earlier);
+		Copy(a, "y/a.png", Earlier);
+		string b = Modified(TestMedia.Image(LibraryFolder, "x/b.png", 2), Earlier);
+		Copy(b, "y/b.png", Earlier);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 2);
+		int explicitImage = (await kura.Images(library.Id)).Single(i => i.FileName == "b.png").Id;
+		Assert.Equal(HttpStatusCode.OK, (await kura.ChangeImages(library.Id, new ChangeImagesRequest([explicitImage], null, Rating.Explicit))).StatusCode);
+
+		var safe = await kura.DuplicateList(library.Id, safe: true);
+		var all = await kura.DuplicateList(library.Id, safe: false);
+		Assert.Equal(HttpStatusCode.OK, (await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false), KuraApp.Json)).StatusCode);
+		var ratingsOff = await kura.DuplicateList(library.Id, safe: true);
+
+		Assert.Equal(["a.png"], safe.Duplicates.Select(d => d.Image.FileName));
+		Assert.Equal(1, safe.Hidden);
+		Assert.Equal(["a.png", "b.png"], all.Duplicates.Select(d => d.Image.FileName).Order(StringComparer.Ordinal));
+		Assert.Equal(0, all.Hidden);
+		Assert.Equal((2, 0), (ratingsOff.Duplicates.Count, ratingsOff.Hidden));
 	}
 
 	[Fact]

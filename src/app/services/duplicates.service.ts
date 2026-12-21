@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Duplicate, KeptFiles } from '@app/models/duplicate';
+import { DuplicateList, KeptFiles } from '@app/models/duplicate';
 import { libraryUrl } from '@app/shared/api';
 import { firstValueFrom } from 'rxjs';
 
@@ -8,8 +8,8 @@ import { firstValueFrom } from 'rxjs';
 export class DuplicatesService {
 	private readonly http = inject(HttpClient);
 
-	list(libraryId: string): Promise<Duplicate[]> {
-		return firstValueFrom(this.http.get<Duplicate[]>(`${libraryUrl(libraryId)}/duplicates`));
+	list(libraryId: string, safe: boolean): Promise<DuplicateList> {
+		return firstValueFrom(this.http.get<DuplicateList>(`${libraryUrl(libraryId)}/duplicates`, { params: safe ? { safe } : {} }));
 	}
 
 	keep(libraryId: string, files: number[], others: number[]): Promise<KeptFiles> {

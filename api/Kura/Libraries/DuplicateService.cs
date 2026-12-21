@@ -12,18 +12,20 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 	private const string CouldntKeep = "Couldn't keep the files";
 	private const string CouldntKeepAll = "Couldn't keep all the files";
 
-	public async Task<IReadOnlyList<DuplicateResponse>> ListAsync(string libraryId, CancellationToken cancellation)
+	public async Task<DuplicatesResponse> ListAsync(string libraryId, bool safe, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
-		var images = await db.Images
-			.Where(ImageFilters.DuplicateNotKept)
+		var listed = db.Images.Where(ImageFilters.DuplicateNotKept);
+		bool hiding = safe && await db.RatingsOnAsync(cancellation);
+		var images = await (hiding ? listed.Where(ImageFilters.Safe) : listed)
 			.OrderByDescending(i => i.ImageId)
 			.Select(ImageQuery.Response)
 			.ToListAsync(cancellation);
+		int hidden = hiding ? await listed.CountAsync(Predicates.Not(ImageFilters.Safe), cancellation) : 0;
 		if (images.Count == 0)
 		{
-			return [];
+			return new DuplicatesResponse([], hidden);
 		}
 
 		var ids = images.Select(i => i.Id).ToList();
@@ -39,23 +41,24 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 			.ToLookup(t => t.ImageId, t => t.TagId);
 		var given = await ImportService.GivenNowAsync(library, db, cancellation);
 		var places = await Places.LoadAsync(db, cancellation);
-		return
-		[
-			.. images.Select(image =>
-			{
-				var copies = files[image.Id].ToList();
-				var suggested = Suggest(copies, tags[image.Id].ToHashSet(), given, places?.Of(image.Id));
-				return new DuplicateResponse(
-					image,
-					[
-						.. copies
-							.OrderBy(copy => copy != suggested)
-							.ThenBy(copy => copy.Path, StringComparer.Ordinal)
-							.Select(copy => new DuplicateFileResponse(copy.FileId, copy.Path, copy.Modified)),
-					],
-					suggested.FileId);
-			}),
-		];
+		return new DuplicatesResponse(
+			[
+				.. images.Select(image =>
+				{
+					var copies = files[image.Id].ToList();
+					var suggested = Suggest(copies, tags[image.Id].ToHashSet(), given, places?.Of(image.Id));
+					return new DuplicateResponse(
+						image,
+						[
+							.. copies
+								.OrderBy(copy => copy != suggested)
+								.ThenBy(copy => copy.Path, StringComparer.Ordinal)
+								.Select(copy => new DuplicateFileResponse(copy.FileId, copy.Path, copy.Modified)),
+						],
+						suggested.FileId);
+				}),
+			],
+			hidden);
 	}
 
 	public async Task<KeptFilesResponse> KeepAsync(string libraryId, KeepFilesRequest request, CancellationToken cancellation)
