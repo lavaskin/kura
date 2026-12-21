@@ -19,6 +19,12 @@ namespace Kura.Migrations
                 defaultValue: false);
 
             migrationBuilder.AddColumn<DateTime>(
+                name: "LastImportAt",
+                table: "library_settings",
+                type: "TEXT",
+                nullable: true);
+
+            migrationBuilder.AddColumn<DateTime>(
                 name: "LastTidyAt",
                 table: "library_settings",
                 type: "TEXT",
@@ -61,6 +67,12 @@ namespace Kura.Migrations
                 name: "IX_tidy_move_FileId",
                 table: "tidy_move",
                 column: "FileId");
+
+            migrationBuilder.Sql(
+                """
+                UPDATE library_settings SET LastImportAt = CURRENT_TIMESTAMP
+                WHERE EXISTS (SELECT 1 FROM import_choice) OR EXISTS (SELECT 1 FROM image WHERE Archived = 1);
+                """);
         }
 
         /// <inheritdoc />
@@ -74,6 +86,10 @@ namespace Kura.Migrations
 
             migrationBuilder.DropColumn(
                 name: "KeepSorted",
+                table: "library_settings");
+
+            migrationBuilder.DropColumn(
+                name: "LastImportAt",
                 table: "library_settings");
 
             migrationBuilder.DropColumn(

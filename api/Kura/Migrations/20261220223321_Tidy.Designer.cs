@@ -260,6 +260,9 @@ namespace Kura.Migrations
                     b.Property<bool>("KeepSorted")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("LastImportAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("LastTidyAt")
                         .HasColumnType("TEXT");
 

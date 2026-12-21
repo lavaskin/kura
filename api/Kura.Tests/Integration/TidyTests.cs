@@ -250,15 +250,22 @@ public sealed class TidyTests : LibraryFolderTest
 		Assert.Equal(2, (await TidyOf(kura, library.Id)).Plan.Files);
 	}
 
-	[Fact]
-	public async Task A_library_imported_before_kura_kept_when_it_was_imported_can_still_be_tidied()
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task A_library_imported_before_kura_kept_when_it_was_imported_can_still_be_tidied(bool withChoices)
 	{
 		var (kura, library) = await ImportedAsync();
 		await StopAsync(kura);
 		string database = Path.Combine(LibraryFolder, Library.KuraFolderName, "library.db");
 		using (var db = LibraryDb.Open(database))
 		{
-			db.GetService<IMigrator>().Migrate(db.Database.GetMigrations().Single(m => m.EndsWith("_Tidy", StringComparison.Ordinal)));
+			var migrations = db.Database.GetMigrations().ToList();
+			db.GetService<IMigrator>().Migrate(migrations[migrations.FindIndex(m => m.EndsWith("_Tidy", StringComparison.Ordinal)) - 1]);
+			if (!withChoices)
+			{
+				db.Database.ExecuteSqlRaw("DELETE FROM import_choice_tag; DELETE FROM import_choice;");
+			}
 		}
 
 		SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(database)));
