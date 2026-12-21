@@ -6,11 +6,6 @@
 				{{ library.name }}
 			</a>
 			<h1 class="text-title font-semibold">Duplicates</h1>
-			<p class="text-sm text-muted-foreground">
-				Images saved more than once, in different folders or under different names. Keeping one of an image's files deletes the
-				others, sending them to the trash, and the image keeps its tags and rating. Keep all leaves them where they are, for
-				copies saved on purpose.
-			</p>
 		</div>
 		@if (duplicates.hasValue()) {
 			@if (duplicates.value().length === 0) {
