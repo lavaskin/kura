@@ -96,6 +96,8 @@ export class ImagePage {
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 
 	private readonly injector = inject(Injector);
+	private readonly movedAt = computed(() => this.library()?.movedAt ?? null);
+	private seenMovedAt: string | null | undefined;
 	private generation = 0;
 
 	protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -109,6 +111,13 @@ export class ImagePage {
 			untracked(() => void this.load(id, imageId, query));
 		});
 		effect(() => localStorage.setItem(INFO_KEY, this.showInfo() ? 'shown' : 'hidden'));
+		effect(() => {
+			const movedAt = this.movedAt();
+			untracked(() => {
+				if (this.seenMovedAt !== undefined && movedAt !== this.seenMovedAt) void this.refreshFiles();
+				this.seenMovedAt = movedAt;
+			});
+		});
 		onShortcut((event) => this.shortcut(event));
 	}
 
@@ -210,6 +219,15 @@ export class ImagePage {
 			this.details.set(null);
 			this.error.set(error);
 		}
+	}
+
+	private async refreshFiles(): Promise<void> {
+		const shown = this.details();
+		if (!shown) return;
+		const generation = this.generation;
+		const fresh = await this.service.details(this.id(), shown.image.id, this.query()).catch(() => null);
+		if (fresh === null || generation !== this.generation) return;
+		this.details.update((details) => (details?.image.id === fresh.image.id ? { ...details, files: fresh.files } : details));
 	}
 
 	private shortcut(event: KeyboardEvent): boolean {

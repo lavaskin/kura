@@ -111,7 +111,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		var (taken, typed) = await tags.ResolveAsync(request.Name, Refusal, cancellation);
 		if (taken is not null)
 		{
-			throw RefusedException.Conflict($"{Refusal}: {Taken(typed.Name, taken)}");
+			throw RefusedException.Conflict($"{Refusal}: {LibraryTags.Taken(typed.Name, taken)}");
 		}
 
 		int category = typed.CategoryId
@@ -137,6 +137,8 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tags = new LibraryTags(db, time);
 		var tag = await db.Tags.SingleOrDefaultAsync(t => t.TagId == tagId, cancellation) ?? throw NotFound();
+		int category = tag.CategoryId;
+		string name = tag.Name;
 		var result = tag;
 		if (request.Name is not null)
 		{
@@ -150,7 +152,9 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		}
 
 		await db.SaveChangesAsync(cancellation);
+		var changed = result != tag || tag.CategoryId != category || tag.Name != name ? await tags.ImagesTaggedAsync(result.TagId, cancellation) : [];
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged(changed);
 		return await DetailsAsync(db, result.TagId, cancellation);
 	}
 
@@ -171,6 +175,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		graph.RemoveTag(tagId);
 		await tags.RecomputeImpliedAsync(graph, affected, cancellation);
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged(affected);
 	}
 
 	public async Task AddAliasAsync(string libraryId, int tagId, AddAliasRequest request, CancellationToken cancellation)
@@ -180,29 +185,31 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tag = await db.Tags.SingleOrDefaultAsync(t => t.TagId == tagId, cancellation) ?? throw NotFound();
 		const string Refusal = "Couldn't add the alias";
-		string name = (await TagNames.OfLibraryAsync(db, cancellation)).Required(TagNames.Normalise(request.Name), Refusal);
+		var tags = new LibraryTags(db, time);
+		string name = (await tags.NamesAsync(cancellation)).Required(TagNames.Normalise(request.Name), Refusal);
 		if (name == tag.Name)
 		{
 			throw RefusedException.BadRequest($"{Refusal}: {name} is the tag's own name.");
 		}
 
-		if (await db.Tags.AnyAsync(t => t.Name == name, cancellation))
+		var taken = await tags.FindAsync(name, cancellation);
+		if (taken is not null && taken.TagId != tagId)
 		{
-			throw RefusedException.Conflict($"{Refusal}: there's already a tag called {name}. Rename {tag.Name} to {name} to merge them.");
+			throw RefusedException.Conflict(taken.Name == name
+				? $"{Refusal}: {LibraryTags.Taken(name, taken)} Rename {tag.Name} to {name} to merge them."
+				: $"{Refusal}: {LibraryTags.Taken(name, taken)}");
 		}
 
-		if (await db.TagAliases.Where(a => a.Name == name && a.TagId != tagId).Select(a => a.Tag!.Name).SingleOrDefaultAsync(cancellation) is { } other)
-		{
-			throw RefusedException.Conflict($"{Refusal}: {name} is already an alias of {other}.");
-		}
-
-		if (!await db.TagAliases.AnyAsync(a => a.Name == name, cancellation))
+		List<int> changed = [];
+		if (taken is null)
 		{
 			db.TagAliases.Add(new TagAlias { Name = name, TagId = tagId });
 			await db.SaveChangesAsync(cancellation);
+			changed = await tags.ImagesTaggedAsync(tagId, cancellation);
 		}
 
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged(changed);
 	}
 
 	public async Task RemoveAliasAsync(string libraryId, int tagId, string? name, CancellationToken cancellation)
@@ -210,7 +217,10 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		string alias = TagNames.Normalise(name);
-		await db.TagAliases.Where(a => a.TagId == tagId && a.Name == alias).ExecuteDeleteAsync(cancellation);
+		if (await db.TagAliases.Where(a => a.TagId == tagId && a.Name == alias).ExecuteDeleteAsync(cancellation) > 0)
+		{
+			library.ImagesChanged(await new LibraryTags(db, time).ImagesTaggedAsync(tagId, cancellation));
+		}
 	}
 
 	public Task AddParentAsync(string libraryId, int tagId, AddImplicationRequest request, CancellationToken cancellation) =>
@@ -256,8 +266,9 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 			throw RefusedException.Conflict($"{Refusal}: {await PathAsync(db, loop, cancellation)} would make a loop.");
 		}
 
-		await tags.AddImplicationsAsync(graph, [implication], cancellation);
+		var affected = await tags.AddImplicationsAsync(graph, [implication], cancellation);
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged(affected);
 	}
 
 	private async Task RemoveImplicationAsync(string libraryId, Implication implication, CancellationToken cancellation)
@@ -267,9 +278,10 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tags = new LibraryTags(db, time);
 		var graph = await tags.GraphAsync(cancellation);
+		List<int> affected = [];
 		if (graph.Has(implication))
 		{
-			var affected = await tags.ImagesGivenAsync(graph.AndImplying(implication.Tag), cancellation);
+			affected = await tags.ImagesGivenAsync(graph.AndImplying(implication.Tag), cancellation);
 			await db.TagImplications
 				.Where(i => i.TagId == implication.Tag && i.ImpliedTagId == implication.Implies)
 				.ExecuteDeleteAsync(cancellation);
@@ -278,6 +290,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		}
 
 		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged(affected);
 	}
 
 	private async Task<Tag> RenameAsync(LibraryDb db, LibraryTags tags, Tag tag, string name, bool merge, CancellationToken cancellation)
@@ -299,7 +312,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 
 		if (!merge)
 		{
-			throw RefusedException.Conflict($"{refusal}: {Taken(name, other)}");
+			throw RefusedException.Conflict($"{refusal}: {LibraryTags.Taken(name, other)}");
 		}
 
 		await MergeAsync(db, tags, tag, other, cancellation);
@@ -358,9 +371,6 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		await db.SaveChangesAsync(cancellation);
 		await tags.RecomputeImpliedAsync(merging.Graph, affected, cancellation);
 	}
-
-	private static string Taken(string name, Tag taken) =>
-		taken.Name == name ? $"there's already a tag called {name}." : $"{name} is an alias of {taken.Name}.";
 
 	private static TagSource? Stronger(TagSource? kept, TagSource? moved) =>
 		kept == TagSource.Hand || moved == TagSource.Hand ? TagSource.Hand : kept ?? moved;

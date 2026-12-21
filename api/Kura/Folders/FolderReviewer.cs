@@ -29,6 +29,7 @@ public enum FolderOrigin
 	InInbox,
 	Undecided,
 	InUndecided,
+	Unsorted,
 }
 
 public sealed record ReviewedFolder(string Path, FolderGives Gives, FolderOrigin Origin)
@@ -130,6 +131,11 @@ public sealed partial class FolderReviewer(int defaultCategory, Func<string, Pla
 		if (LibraryFolders.Chain(parent).Skip(1).Any(above => reviewed.GetValueOrDefault(above)?.Origin is FolderOrigin.Undecided or FolderOrigin.InUndecided))
 		{
 			return new ReviewedFolder(folder, FolderGives.Nothing, FolderOrigin.InUndecided);
+		}
+
+		if (folder == Places.Unsorted)
+		{
+			return new ReviewedFolder(folder, FolderGives.Nothing, FolderOrigin.Unsorted);
 		}
 
 		if (parts is not null)

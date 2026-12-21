@@ -77,7 +77,7 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 
 	private async Task RunAsync(ImportPlan plan, CancellationToken cancellation)
 	{
-		bool finished = false;
+		DateTime? finishedAt = null;
 		try
 		{
 			int done = 0;
@@ -114,12 +114,20 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 				cancellation.ThrowIfCancellationRequested();
 			}
 
-			finished = true;
+			finishedAt = await FinishAsync(cancellation);
 		}
 		finally
 		{
-			library.EndImporting(finished);
+			library.EndImporting(finishedAt);
 		}
+	}
+
+	private async Task<DateTime> FinishAsync(CancellationToken cancellation)
+	{
+		var at = time.GetUtcNow().UtcDateTime;
+		await using var db = library.OpenDb();
+		await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.LastImportAt, at), cancellation);
+		return at;
 	}
 
 	private int StillToIndex() => library.Status.Indexing is { } indexing ? Math.Max(indexing.Found - indexing.Done, 0) : 0;

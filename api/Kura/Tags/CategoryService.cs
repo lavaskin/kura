@@ -106,6 +106,7 @@ public sealed class CategoryService(LibraryService libraries)
 			throw RefusedException.BadRequest($"{refusal}: there's no such category to move its tags to.");
 		}
 
+		var changed = await db.ImageTags.Where(t => t.Tag!.CategoryId == categoryId).Select(t => t.ImageId).Distinct().ToListAsync(cancellation);
 		await db.Tags
 			.Where(t => t.CategoryId == categoryId)
 			.ExecuteUpdateAsync(set => set.SetProperty(t => t.CategoryId, to), cancellation);
@@ -113,6 +114,16 @@ public sealed class CategoryService(LibraryService libraries)
 		Renumber(await db.Categories.Where(c => c.CategoryId != categoryId).OrderBy(c => c.Position).ToListAsync(cancellation));
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
+		if (category.FolderLevel is not null)
+		{
+			await library.SetKeepSortedAsync(false, cancellation);
+			await library.RefreshLevelsAsync(db, cancellation);
+		}
+		else
+		{
+			library.ImagesChanged(changed);
+		}
+
 		return await ListAsync(db, cancellation);
 	}
 

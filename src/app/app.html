@@ -8,6 +8,9 @@
 		@if (importing(); as work) {
 			<kura-background-progress [work]="work" />
 		}
+		@if (tidying(); as work) {
+			<kura-background-progress [work]="work" />
+		}
 		<label hlmLabel>
 			<hlm-switch [checked]="safeMode.on()" (checkedChange)="safeMode.on.set($event)" />
 			Safe mode

@@ -6,6 +6,8 @@ public sealed record IndexingProgress(int Done, int Found);
 
 public sealed record ImportProgress(int Done, int Images);
 
+public sealed record TidyProgress(int Done, int Files, bool Undoing);
+
 public sealed record LibraryStatus(
 	LibraryState State,
 	string? Reason,
@@ -17,9 +19,15 @@ public sealed record LibraryStatus(
 	int NewestImageId,
 	bool Ratings,
 	ImportProgress? Importing,
-	DateTime? ImportedAt)
+	DateTime? ImportedAt,
+	bool KeepSorted,
+	DateTime? TidiedAt,
+	TidyProgress? Tidying,
+	int UnmovedCount,
+	IReadOnlyList<int> Levels,
+	DateTime? MovedAt)
 {
-	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, null, null, 0, true, null, null);
+	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, null, null, 0, true, null, null, false, null, null, 0, [], null);
 
 	public string? Error => Reason is null ? null : $"Couldn't open the library: {Reason}";
 }

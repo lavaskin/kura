@@ -14,4 +14,10 @@ public sealed record LibraryResponse(
 	int NewestImageId,
 	bool Ratings,
 	ImportingResponse? Importing,
-	DateTime? ImportedAt);
+	DateTime? ImportedAt,
+	bool KeepSorted,
+	DateTime? TidiedAt,
+	TidyingResponse? Tidying,
+	int UnmovedCount,
+	IReadOnlyList<int> Levels,
+	DateTime? MovedAt);

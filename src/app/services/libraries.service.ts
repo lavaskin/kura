@@ -2,7 +2,7 @@ import { HttpClient, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { ChosenFolder, Library, LibraryChange, SnapshotList } from '@app/models/library';
 import { API, isNotFound } from '@app/shared/api';
-import { importingWork, indexingWork } from '@app/shared/background-work';
+import { importingWork, indexingWork, tidyingWork } from '@app/shared/background-work';
 import { firstValueFrom, map, Observable } from 'rxjs';
 
 const LIBRARIES_EVENT = 'libraries';
@@ -21,6 +21,7 @@ export class LibrariesService {
 	private readonly all = computed(() => (this.libraries.hasValue() ? this.libraries.value() : []));
 	readonly indexing = computed(() => indexingWork(this.all()));
 	readonly importing = computed(() => importingWork(this.all()));
+	readonly tidying = computed(() => tidyingWork(this.all()));
 
 	constructor() {
 		let events: EventSource | undefined;

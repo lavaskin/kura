@@ -11,6 +11,12 @@ export interface Importing {
 	images: number;
 }
 
+export interface Tidying {
+	done: number;
+	files: number;
+	undoing: boolean;
+}
+
 export interface Library {
 	id: string;
 	name: string;
@@ -26,10 +32,17 @@ export interface Library {
 	ratings: boolean;
 	importing: Importing | null;
 	importedAt: string | null;
+	keepSorted: boolean;
+	tidiedAt: string | null;
+	tidying: Tidying | null;
+	unmovedCount: number;
+	levels: number[];
+	movedAt: string | null;
 }
 
 export interface LibraryChange {
 	ratings?: boolean;
+	keepSorted?: boolean;
 }
 
 export interface ChosenFolder {

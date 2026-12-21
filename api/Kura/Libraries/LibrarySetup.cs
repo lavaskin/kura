@@ -31,6 +31,7 @@ public static class LibrarySetup
 		services.AddSingleton<PresetService>();
 		services.AddSingleton<BucketService>();
 		services.AddSingleton<ImportService>();
+		services.AddSingleton<TidyService>();
 		return services;
 	}
 }

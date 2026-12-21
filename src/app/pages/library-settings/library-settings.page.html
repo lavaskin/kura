@@ -47,6 +47,59 @@
 				</a>
 			</div>
 		</section>
+		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="sorting-heading">
+			<div class="flex items-start justify-between gap-6">
+				<div class="flex flex-col gap-1">
+					<h2 id="sorting-heading" class="text-sm font-semibold">Sorting into folders</h2>
+					<p class="text-sm text-muted-foreground">
+						@if (!library.importedAt) {
+							Shows what it would move, then moves each archived image into its place. Import from folders first, so kura
+							knows which folders are the inbox.
+						} @else if (library.levels.length === 0) {
+							This library has no folder levels, so its images have no places to go in. Import from folders to choose them.
+						} @else {
+							Shows what it would move, then moves each archived image into {{ place() }}.
+						}
+						@if (library.tidiedAt) {
+							Last tidied {{ library.tidiedAt | date: 'mediumDate' }}.
+						}
+					</p>
+				</div>
+				<button
+					hlmBtn
+					variant="outline"
+					size="sm"
+					type="button"
+					[disabled]="library.state !== 'ready' || !library.importedAt || library.levels.length === 0"
+					(click)="openTidy(library.id)"
+				>
+					<ng-icon name="lucideFolderTree" aria-hidden="true" />
+					Tidy
+				</button>
+			</div>
+			@if (library.unmovedCount > 0) {
+				<p class="text-sm text-destructive">kura couldn't move {{ library.unmovedCount | count: 'file' }}. Tidy says why and tries again.</p>
+			}
+			<div class="flex items-start justify-between gap-6 border-t pt-4">
+				<div class="flex flex-col gap-1">
+					<h3 id="keep-sorted-heading" class="text-sm font-semibold">Keep sorted</h3>
+					<p id="keep-sorted-description" class="text-sm text-muted-foreground">
+						Moves an image a few seconds after it's archived or its tags change. Each Tidy turns it on, and each import
+						from folders turns it off.
+					</p>
+				</div>
+				<hlm-switch
+					aria-labelledby="keep-sorted-heading"
+					aria-describedby="keep-sorted-description"
+					[checked]="keepSorted()"
+					[disabled]="library.state !== 'ready' || !library.tidiedAt || library.tidying !== null"
+					(checkedChange)="setKeepSorted(library.id, $event)"
+				/>
+			</div>
+			@if (keepSortedError()) {
+				<p class="text-sm text-destructive">{{ keepSortedError() }}</p>
+			}
+		</section>
 		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="unreadable-heading">
 			<div class="flex items-start justify-between gap-6">
 				<div class="flex flex-col gap-1">

@@ -1,0 +1,173 @@
+<hlm-dialog-header>
+	<h2 hlmDialogTitle>Tidy the library</h2>
+	<p hlmDialogDescription>
+		@if (!hasLevels()) {
+			This library has no folder levels, so its images have no places to go in. Import from folders, in its settings, to
+			choose them.
+		} @else {
+			Moves each archived image's files into {{ place() }}. It flattens deeper folders and removes the empty ones left
+			behind.
+		}
+	</p>
+</hlm-dialog-header>
+@if (progress(); as work) {
+	<kura-background-progress [work]="work" />
+} @else if (shown(); as current) {
+	@let plan = current.plan;
+	@if (current.unmoved.length > 0 || hasLevels()) {
+		<div
+			#planRegion
+			class="-mr-4 flex max-h-96 flex-col gap-4 overflow-y-auto rounded-md pr-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+			role="region"
+			aria-label="What Tidy would do"
+			tabindex="0"
+		>
+			@if (current.unmoved.length > 0) {
+				<div class="flex flex-col gap-1">
+					<h3 class="text-sm font-semibold text-destructive">{{ current.unmoved.length | count: 'file' }} kura couldn't move</h3>
+					<p class="text-sm text-muted-foreground">They're where they were. Tidy tries them all again.</p>
+					<ul class="flex flex-col gap-2 text-sm" aria-label="Files kura couldn't move">
+						@for (file of current.unmoved; track file.fileId) {
+							<li class="flex flex-col">
+								<span class="wrap-break-word">{{ file.path }}</span>
+								<span class="wrap-break-word text-muted-foreground">Into {{ file.to || "the library's own folder" }}: {{ file.reason }}</span>
+							</li>
+						}
+					</ul>
+				</div>
+			}
+			@if (hasLevels()) {
+				@if (plan.files === 0) {
+					<p class="text-sm">Every archived image is in its place.</p>
+				} @else {
+					<p class="text-sm">{{ movingSummary() }}</p>
+					@if (plan.renames.length > 0) {
+						<div class="flex flex-col gap-1">
+							<h3 class="text-sm font-semibold">Renamed folders</h3>
+							<p class="text-sm text-muted-foreground">
+								Each takes its tag's name. Keep this name makes the folder's name an alias of the tag, so it stays.
+							</p>
+							<ul class="flex flex-col gap-2 text-sm" aria-label="Renamed folders">
+								@for (rename of plan.renames; track rename.tagId + rename.from) {
+									<li class="flex items-center justify-between gap-4">
+										<span class="flex min-w-0 flex-col">
+											<span class="wrap-break-word">{{ rename.from }} → {{ rename.to }}</span>
+											<span class="text-muted-foreground">{{ rename.files | count: 'file' }}</span>
+											@if (rename.cantKeep) {
+												<span class="text-muted-foreground">{{ rename.cantKeep }}</span>
+											}
+										</span>
+										@if (!rename.cantKeep) {
+											<button
+												hlmBtn
+												class="shrink-0"
+												variant="outline"
+												size="sm"
+												type="button"
+												[disabled]="pending() || busy()"
+												(click)="keep(rename)"
+											>
+												Keep this name
+											</button>
+										}
+									</li>
+								}
+							</ul>
+						</div>
+					}
+					<div class="flex flex-col gap-1">
+						<h3 class="text-sm font-semibold">Gaining the most</h3>
+						<ul class="flex flex-col text-sm" aria-label="Gaining the most">
+							@for (folder of plan.gaining; track folder.path) {
+								<li class="flex justify-between gap-4">
+									<span class="min-w-0 wrap-break-word">{{ folder.path }}</span>
+									<span class="shrink-0 text-muted-foreground">+{{ folder.files | count: 'file' }}</span>
+								</li>
+							}
+						</ul>
+					</div>
+					<div class="flex flex-col gap-1">
+						<h3 class="text-sm font-semibold">Losing the most</h3>
+						<ul class="flex flex-col text-sm" aria-label="Losing the most">
+							@for (folder of plan.losing; track folder.path) {
+								<li class="flex justify-between gap-4">
+									<span class="min-w-0 wrap-break-word">{{ folder.path || "The library's own folder" }}</span>
+									<span class="shrink-0 text-muted-foreground">−{{ folder.files | count: 'file' }}</span>
+								</li>
+							}
+						</ul>
+					</div>
+					@if (plan.newFolders.length > 0) {
+						<div class="flex flex-col gap-1">
+							<h3 class="text-sm font-semibold">New folders</h3>
+							<ul class="flex flex-col text-sm" aria-label="New folders">
+								@for (folder of plan.newFolders; track folder) {
+									<li class="wrap-break-word">{{ folder }}</li>
+								}
+							</ul>
+						</div>
+					}
+					@if (plan.inTheWay.length > 0) {
+						<div class="flex flex-col gap-1">
+							<h3 class="text-sm font-semibold text-destructive">Folders kura can't make</h3>
+							<p class="text-sm text-muted-foreground">
+								A file or a link is where each would be, so the files going into them stay where they are.
+							</p>
+							<ul class="flex flex-col text-sm" aria-label="Folders kura can't make">
+								@for (folder of plan.inTheWay; track folder) {
+									<li class="wrap-break-word">{{ folder }}</li>
+								}
+							</ul>
+						</div>
+					}
+					@if (plan.removedFolders.length > 0) {
+						<div class="flex flex-col gap-1">
+							<h3 class="text-sm font-semibold">Empty folders removed</h3>
+							<ul class="flex flex-col text-sm" aria-label="Empty folders removed">
+								@for (folder of plan.removedFolders; track folder) {
+									<li class="wrap-break-word">{{ folder }}</li>
+								}
+							</ul>
+						</div>
+					}
+				}
+			}
+		</div>
+	}
+	@if (current.last; as last) {
+		<div class="flex flex-col gap-1">
+			<div class="flex items-center justify-between gap-4">
+				<p class="text-sm text-muted-foreground">
+					Last tidied {{ last.at | date: 'medium' }}, moving {{ last.files | count: 'file' }}.
+				</p>
+				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy()" (click)="undo(last.files)">
+					Undo the last Tidy
+				</button>
+			</div>
+			@if (plan.files > 0 && !plan.retrying) {
+				<p class="text-sm text-muted-foreground">Once you tidy again, Undo puts back only the new Tidy's moves.</p>
+			}
+		</div>
+	}
+} @else if (summary.error() && !summary.isLoading()) {
+	<kura-load-error title="Couldn't load what Tidy would do" [error]="summary.error()" [level]="2" (retry)="retry()" />
+} @else {
+	<div class="flex flex-col gap-4">
+		<hlm-skeleton class="h-5 w-2/3" />
+		@for (list of placeholderLists; track list) {
+			<div class="flex flex-col gap-1">
+				<hlm-skeleton class="h-5 w-1/3" />
+				@for (row of placeholderRows; track row) {
+					<hlm-skeleton class="h-4 w-full" />
+				}
+			</div>
+		}
+	</div>
+}
+@if (error()) {
+	<p class="text-sm text-destructive">{{ error() }}</p>
+}
+<hlm-dialog-footer>
+	<button #close hlmBtn variant="outline" type="button" (click)="dialog.close()">Close</button>
+	<button hlmBtn type="button" [disabled]="!canTidy()" (click)="tidy()">Tidy</button>
+</hlm-dialog-footer>

@@ -14,23 +14,27 @@ import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
+import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BytesPipe } from '@app/shared/bytes-pipe';
-import { count } from '@app/shared/count-pipe';
+import { count, CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput, lucideFolderTree } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { CategorySettings } from './category-settings';
+import { placeOf } from './place';
+import { injectTidyDialog } from './tidy-dialog';
 
 @Component({
 	selector: 'kura-library-settings-page',
 	imports: [
 		DatePipe,
 		BytesPipe,
+		CountPipe,
 		RouterLink,
 		NgIcon,
 		EmptyState,
@@ -41,7 +45,7 @@ import { CategorySettings } from './category-settings';
 		HlmSkeletonImports,
 		HlmSwitchImports,
 	],
-	providers: [provideIcons({ lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput })],
+	providers: [provideIcons({ lucideArrowLeft, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput, lucideFolderTree })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './library-settings.page.html',
@@ -50,6 +54,7 @@ export class LibrarySettingsPage {
 	readonly id = input.required<string>();
 
 	private readonly service = inject(LibrariesService);
+	private readonly categories = inject(CategoriesService);
 	private readonly locale = inject(LOCALE_ID);
 
 	protected readonly library = injectOpenLibrary(this.id);
@@ -63,6 +68,10 @@ export class LibrarySettingsPage {
 		},
 		loader: ({ params }) => this.service.snapshots(params.id),
 	});
+	protected readonly place = computed(() => {
+		const library = this.library();
+		return library ? placeOf(library.levels, this.categories.of(library.id)) : 'its place';
+	});
 	protected readonly unreadableTotal = computed(() => (this.library()?.unreadableCount ?? 0) + (this.library()?.ignoredCount ?? 0));
 	protected readonly unreadableSummary = computed(() => {
 		const total = this.unreadableTotal();
@@ -75,6 +84,9 @@ export class LibrarySettingsPage {
 	});
 	protected readonly ratings = linkedSignal(() => this.library()?.ratings ?? true);
 	protected readonly ratingsError = signal<string | null>(null);
+	protected readonly keepSorted = linkedSignal(() => this.library()?.keepSorted ?? false);
+	protected readonly keepSortedError = signal<string | null>(null);
+	protected readonly openTidy = injectTidyDialog();
 
 	protected async setRatings(id: string, ratings: boolean): Promise<void> {
 		this.ratings.set(ratings);
@@ -84,6 +96,17 @@ export class LibrarySettingsPage {
 		} catch (error) {
 			this.ratings.set(this.library()?.ratings ?? !ratings);
 			this.ratingsError.set(apiErrorMessage(error));
+		}
+	}
+
+	protected async setKeepSorted(id: string, keepSorted: boolean): Promise<void> {
+		this.keepSorted.set(keepSorted);
+		this.keepSortedError.set(null);
+		try {
+			await this.service.change(id, { keepSorted });
+		} catch (error) {
+			this.keepSorted.set(this.library()?.keepSorted ?? !keepSorted);
+			this.keepSortedError.set(apiErrorMessage(error));
 		}
 	}
 }

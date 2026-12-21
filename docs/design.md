@@ -129,7 +129,7 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
 - **Loading is placeholders** (`hlm-skeleton`, the size of what it stands in for), never a spinner or "Loading…".
 - **Nothing to show** is an `EmptyState`, saying what would be here and how to get it.
 - **A load that failed** is a `LoadError`.
-- **Work in the background** shows its progress as a count and a progress bar (`BackgroundProgress`): "Indexing 1,234 of 5,000 files", "Importing from folders: 120 of 500 images". The top bar shows it on every page, across every library that's busy, and the libraries page shows each library's own beside it.
+- **Work in the background** shows its progress as a count and a progress bar (`BackgroundProgress`): "Indexing 1,234 of 5,000 files", "Importing from folders: 120 of 500 images", "Tidying: 40 of 300 files". The top bar shows it on every page, across every library that's busy, and the libraries page shows each library's own beside it.
 
 ## Wording
 
@@ -152,6 +152,9 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | inbox folder | a folder whose images wait in the inbox when the folders are imported, like `_tosort` | |
   | folder level | one of the categories a library's folders name, top level first: series, then character | |
   | correct | change what a folder gives in the import's review from what was suggested | override, edit |
+  | place | the folder an archived image belongs in, from its tags of the folder levels: its series' folder with its character's inside it, its character's own folder when it has no series, each named after its tag or one of its aliases, or `unsorted` | location, destination |
+  | Tidy | moving every archived image's files into its place, after a summary of what it would do; Undo the last Tidy puts them back | sort, organise, clean up |
+  | Keep sorted | kura moving an archived image into its place by itself, a few seconds after it's archived or its tags change | auto-sort, sync |
   | tag | a name an image is tagged with | label, keyword |
   | category | one of a library's kinds of tag (Danbooru's artist, series, character, general and meta to start with): the kind of thing a tag names | type (that's an image's picture, animation or video) |
   | prefix | what's typed before a tag's name, with a colon, to make it in a category: the category's name or another of its prefixes (`character:`, `char:`) | |

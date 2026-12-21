@@ -70,6 +70,21 @@ public sealed class LibraryService(
 			await library.SetRatingsAsync(ratings, cancellation);
 		}
 
+		if (request.KeepSorted is { } keepSorted)
+		{
+			if (keepSorted && library.Status.TidiedAt is null)
+			{
+				throw RefusedException.Conflict("Couldn't keep the library sorted: tidy it first, to see what kura would move.");
+			}
+
+			if (keepSorted && library.Tidying)
+			{
+				throw RefusedException.Conflict("Couldn't keep the library sorted: kura is tidying it, or putting its files back. Try again once that's done.");
+			}
+
+			await library.SetKeepSortedAsync(keepSorted, cancellation);
+		}
+
 		return Respond(library);
 	}
 
@@ -184,7 +199,13 @@ public sealed class LibraryService(
 			status.NewestImageId,
 			status.Ratings,
 			status.Importing is { } importing ? new ImportingResponse(importing.Done, importing.Images) : null,
-			status.ImportedAt);
+			status.ImportedAt,
+			status.KeepSorted,
+			status.TidiedAt,
+			status.Tidying is { } tidying ? new TidyingResponse(tidying.Done, tidying.Files, tidying.Undoing) : null,
+			status.UnmovedCount,
+			status.Levels,
+			status.MovedAt);
 	}
 
 	private static string FolderFrom(string? path)
