@@ -26,7 +26,7 @@ import { count, CountPipe } from '@app/shared/count-pipe';
 import { folderLevelsOf } from '@app/shared/folder-levels';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideCopy, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput, lucideFolderTree } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
@@ -51,7 +51,7 @@ import { injectTidyDialog } from './tidy-dialog';
 		HlmSkeletonImports,
 		HlmSwitchImports,
 	],
-	providers: [provideIcons({ lucideArrowLeft, lucideCopy, lucideDatabaseBackup, lucideFileWarning, lucideFolderInput, lucideFolderTree })],
+	providers: [provideIcons({ lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './library-settings.page.html',
