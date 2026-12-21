@@ -8,7 +8,7 @@ public sealed class DuplicateTests : LibraryFolderTest
 	private static readonly DateTime Earlier = DateTime.UtcNow.AddHours(-3);
 
 	[Fact]
-	public async Task An_image_with_more_than_one_file_is_listed_and_counted_suggesting_the_file_in_its_place_then_the_one_whose_folder_gives_it_the_most_tags_then_the_oldest()
+	public async Task An_image_with_more_than_one_file_is_listed_and_counted_suggesting_the_file_in_its_place_then_nearest_it_then_the_one_whose_folder_gives_it_the_most_tags_then_the_oldest()
 	{
 		string a = Modified(TestMedia.Image(LibraryFolder, "genshin/hutao/a.png", 1), Earlier.AddHours(2));
 		Copy(a, "genshin/hutao/set/a.png", Earlier.AddHours(1));
@@ -17,11 +17,16 @@ public sealed class DuplicateTests : LibraryFolderTest
 		Copy(b, "genshin/b.png", Earlier);
 		string c = Modified(TestMedia.Image(LibraryFolder, "genshin/hutao/c.png", 3), Earlier.AddHours(1));
 		Copy(c, "zzz/c.png", Earlier);
+		string d = Modified(TestMedia.Image(LibraryFolder, "genshin/raiden/d.png", 5), Earlier.AddHours(1));
+		Copy(d, "wallpapers/d.png", Earlier);
 		Modified(TestMedia.Image(LibraryFolder, "genshin/single.png", 4), Earlier);
 		var kura = Start();
 		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 4);
-		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
+		await kura.Indexed(library.Id, 5);
+		var wallpapers = new FolderGivesRequest([new TypedTagRequest("general:wallpaper", null)], [], false);
+		await kura.Import(library.Id, new ImportRequest(null, null, null, [new ImportFolderRequest("wallpapers", wallpapers)], false));
+		var raiden = await kura.FindTag(library.Id, "raiden");
+		await KuraApp.Succeeded<TagDetailsResponse>(await kura.ChangeTag(library.Id, raiden.Id, new ChangeTagRequest("raiden_shogun", null, null, null)));
 
 		var duplicates = await kura.Duplicates(library.Id);
 
@@ -30,11 +35,12 @@ public sealed class DuplicateTests : LibraryFolderTest
 				["genshin/b.png", "genshin/b (1).png"],
 				["genshin/hutao/a.png", "genshin/a.png", "genshin/hutao/set/a.png"],
 				["genshin/hutao/c.png", "zzz/c.png"],
+				["genshin/raiden/d.png", "wallpapers/d.png"],
 			],
 			duplicates.Select(d => d.Files.Select(f => f.Path).ToList()).OrderBy(paths => paths[0], StringComparer.Ordinal));
 		Assert.All(duplicates, d => Assert.Equal(d.Files[0].Id, d.Suggested));
 		Assert.Equal(duplicates.Select(d => d.Image.Id).OrderDescending(), duplicates.Select(d => d.Image.Id));
-		Assert.Equal(3, (await kura.Library(library.Id)).DuplicateCount);
+		Assert.Equal(4, (await kura.Library(library.Id)).DuplicateCount);
 		Assert.Equal(duplicates.Select(d => d.Image.Id), (await kura.Images(library.Id, "&q=duplicates")).Select(i => i.Id));
 		Assert.Equal(["single.png"], (await kura.Images(library.Id, "&q=-duplicates")).Select(i => i.FileName));
 	}

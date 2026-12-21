@@ -83,10 +83,29 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 
 	private static Copy Suggest(IReadOnlyList<Copy> copies, IReadOnlySet<int> tags, ImportPlan given, string? place) => copies
 		.OrderByDescending(copy => LibraryFolders.FolderOf(copy.Path) == place)
+		.ThenByDescending(copy => Shared(LibraryFolders.FolderOf(copy.Path), place))
 		.ThenByDescending(copy => given.For(LibraryFolders.FolderOf(copy.Path)).Tags.Count(tags.Contains))
 		.ThenBy(copy => copy.Modified)
 		.ThenBy(copy => copy.Path, StringComparer.Ordinal)
 		.First();
+
+	private static int Shared(string folder, string? place)
+	{
+		if (place is null || folder == LibraryFolders.Root)
+		{
+			return 0;
+		}
+
+		string[] along = folder.Split('/');
+		string[] toward = place.Split('/');
+		int shared = 0;
+		while (shared < Math.Min(along.Length, toward.Length) && along[shared] == toward[shared])
+		{
+			shared++;
+		}
+
+		return shared;
+	}
 
 	private static string? WhyNotKept(Library library, LibraryFile file)
 	{
