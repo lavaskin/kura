@@ -102,7 +102,10 @@ export class ImagePage {
 	protected readonly setNeighbours = computed(() => {
 		const images = this.setImages();
 		const index = images.findIndex((image) => image.id === this.image()?.id);
-		return index < 0 ? [] : [images[index + 1], images[index - 1]].filter((image) => image !== undefined);
+		if (index < 0 || images.length < 2) return [];
+		const next = images[(index + 1) % images.length];
+		const previous = images[(index - 1 + images.length) % images.length];
+		return next.id === previous.id ? [next] : [next, previous];
 	});
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
@@ -314,8 +317,8 @@ export class ImagePage {
 	private stepInSet(delta: -1 | 1): void {
 		const images = this.setImages();
 		const index = images.findIndex((image) => image.id === this.image()?.id);
-		const target = index >= 0 ? images[index + delta] : undefined;
-		if (target) this.goTo(target.id);
+		if (index < 0 || images.length < 2) return;
+		this.goTo(images[(index + delta + images.length) % images.length].id);
 	}
 
 	private shortcut(event: KeyboardEvent): boolean {

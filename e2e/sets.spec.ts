@@ -43,6 +43,14 @@ test('making a set from a folder, stepping through it in the viewer, changing it
 	await expect(stripButtons).toHaveCount(4);
 	await expect(stripButtons.nth(0)).toHaveAttribute('aria-current', 'true');
 
+	await page.keyboard.press('ArrowUp');
+	await expect(viewer.getByRole('heading', { name: '4.png' })).toBeVisible();
+	await expect(stripButtons.nth(3)).toHaveAttribute('aria-current', 'true');
+
+	await page.keyboard.press('ArrowDown');
+	await expect(viewer.getByRole('heading', { name: '1.png' })).toBeVisible();
+	await expect(stripButtons.nth(0)).toHaveAttribute('aria-current', 'true');
+
 	await page.keyboard.press('ArrowDown');
 	await expect(viewer.getByRole('heading', { name: '2.png' })).toBeVisible();
 	await expect(stripButtons.nth(1)).toHaveAttribute('aria-current', 'true');
