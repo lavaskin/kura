@@ -26,7 +26,7 @@ import { CountPipe } from '@app/shared/count-pipe';
 					<kura-background-progress [work]="work" />
 				}
 				@for (failure of failures(); track failure.work) {
-					<kura-background-failure [failure]="failure" [focusAfter]="focusAfter()" />
+					<kura-background-failure [failure]="failure" />
 				}
 			</div>
 		} @else {
@@ -41,5 +41,4 @@ export class LibrarySummary {
 	protected readonly importing = computed(() => importingWork([this.library()]));
 	protected readonly tidying = computed(() => tidyingWork([this.library()]));
 	protected readonly failures = computed(() => backgroundFailures([this.library()]));
-	protected readonly focusAfter = computed(() => `#remove-library-${this.library().id}`);
 }

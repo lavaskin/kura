@@ -55,6 +55,7 @@ export interface BackgroundFailure {
 
 export function backgroundFailures(libraries: readonly Library[]): BackgroundFailure[] {
 	return libraries.flatMap((library) => {
+		if (library.state !== 'ready') return [];
 		const failures: BackgroundFailure[] = [];
 		if (library.indexingError) failures.push({ library, work: 'indexing', error: library.indexingError });
 		if (library.importError) failures.push({ library, work: 'import', error: library.importError });

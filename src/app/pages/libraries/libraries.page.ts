@@ -5,6 +5,7 @@ import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LoadError } from '@app/components/load-error/load-error';
 import { Library } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
+import { RemovalFocus } from '@app/shared/removal-focus';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFolderPlus, lucideImages } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -14,7 +15,7 @@ import { injectRemoveLibrary } from './remove-library-dialog';
 
 @Component({
 	selector: 'kura-libraries-page',
-	imports: [RouterLink, NgIcon, EmptyState, LibrarySummary, LoadError, HlmButtonImports, HlmSkeletonImports],
+	imports: [RouterLink, NgIcon, EmptyState, LibrarySummary, LoadError, RemovalFocus, HlmButtonImports, HlmSkeletonImports],
 	providers: [provideIcons({ lucideFolderPlus, lucideImages })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },

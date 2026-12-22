@@ -24,7 +24,7 @@
 			}
 			<ul class="flex flex-col gap-2">
 				@for (library of libraries.value(); track library.id) {
-					<li class="flex items-center gap-4 rounded-lg border bg-card p-4">
+					<li class="flex items-center gap-4 rounded-lg border bg-card p-4" [kuraRemovalFocus]="removeButton">
 						<a
 							class="flex min-w-0 flex-1 flex-col gap-1 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 							[routerLink]="['/libraries', library.id]"
@@ -34,8 +34,8 @@
 						</a>
 						<kura-library-summary [library]="library" />
 						<button
+							#removeButton
 							hlmBtn
-							[id]="'remove-library-' + library.id"
 							variant="ghost"
 							size="sm"
 							type="button"
