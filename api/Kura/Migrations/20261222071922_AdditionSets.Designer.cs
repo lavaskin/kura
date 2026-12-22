@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Kura.Migrations
 {
     [DbContext(typeof(LibraryDb))]
-    [Migration("20261222065906_AdditionSets")]
+    [Migration("20261222071922_AdditionSets")]
     partial class AdditionSets
     {
         /// <inheritdoc />
@@ -65,6 +65,9 @@ namespace Kura.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("MakeSet")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("SetMade")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("AdditionId");
@@ -505,19 +508,15 @@ namespace Kura.Migrations
 
             modelBuilder.Entity("Kura.Data.Addition", b =>
                 {
-                    b.HasOne("Kura.Data.Image", "FirstImage")
+                    b.HasOne("Kura.Data.Image", null)
                         .WithMany()
                         .HasForeignKey("FirstImageId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("Kura.Data.ImageSet", "Set")
+                    b.HasOne("Kura.Data.ImageSet", null)
                         .WithMany()
                         .HasForeignKey("ImageSetId")
                         .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("FirstImage");
-
-                    b.Navigation("Set");
                 });
 
             modelBuilder.Entity("Kura.Data.AdditionTag", b =>

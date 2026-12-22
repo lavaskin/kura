@@ -121,11 +121,11 @@ export class AddFilesDialog {
 	protected readonly addedSummary = computed(() => {
 		const added = this.added().length;
 		const files = count(added, this.locale, 'file');
-		if (this.stopped()) return `Stopped after adding ${files} of ${this.files.length}.`;
+		const asSet = this.madeSet() && added >= 2 ? ' as a set' : '';
+		if (this.stopped()) return `Stopped after adding ${files}${asSet} of ${this.files.length}.`;
 		if (added === 0) return 'No files were added.';
-		const asSet = this.madeSet() && added >= 2;
-		if (this.archived()) return `Added ${files}${asSet ? ' as a set' : ''}, archived.`;
-		return `Added ${files} to the inbox${asSet ? ' as a set' : ''}.`;
+		if (this.archived()) return `Added ${files}${asSet}, archived.`;
+		return `Added ${files} to the inbox${asSet}.`;
 	});
 	protected readonly triageable = computed(() => this.added().length > 0 && !this.archived());
 	protected readonly reading = computed(() => this.added().length > 0 && this.unread() !== 0);
@@ -184,12 +184,11 @@ export class AddFilesDialog {
 		const makeSet = this.canMakeSet && this.makeSet();
 		let addition: Addition;
 		try {
-			addition = await this.additions.start(
-				this.context.libraryId,
-				this.tags().map((chosen) => chosen.typed),
-				this.archive(),
+			addition = await this.additions.start(this.context.libraryId, {
+				tags: this.tags().map((chosen) => chosen.typed),
+				archive: this.archive(),
 				makeSet,
-			);
+			});
 		} catch (error) {
 			this.error.set(apiErrorMessage(error));
 			this.stage.set('choosing');

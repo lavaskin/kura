@@ -12,11 +12,9 @@ public sealed class Addition
 
 	public int? FirstImageId { get; set; }
 
-	public Image? FirstImage { get; set; }
+	public bool SetMade { get; set; }
 
 	public int? ImageSetId { get; set; }
-
-	public ImageSet? Set { get; set; }
 
 	public DateTime DateStarted { get; set; }
 

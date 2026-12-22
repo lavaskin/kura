@@ -44,19 +44,19 @@ public static class AddedFiles
 			return;
 		}
 
-		List<Image> members = [];
-		int setId = 0;
-		if (addition.ImageSetId is { } made)
+		List<Image> members;
+		int setId;
+		if (addition.SetMade)
 		{
-			members = await db.Images.Where(i => i.ImageSetId == made).InSetOrder().ToListAsync(cancellation);
-			setId = made;
-			if (members.Count == 0)
+			if (addition.ImageSetId is not { } made || !await db.Images.AnyAsync(i => i.ImageSetId == made && i.Files.Any(f => !f.Missing), cancellation))
 			{
-				addition.ImageSetId = null;
+				return;
 			}
-		}
 
-		if (members.Count == 0)
+			setId = made;
+			members = await db.Images.Where(i => i.ImageSetId == setId).InSetOrder().ToListAsync(cancellation);
+		}
+		else
 		{
 			var first = addition.FirstImageId is { } firstId && firstId != image.ImageId
 				? await db.Images.SingleOrDefaultAsync(i => i.ImageId == firstId && i.ImageSetId == null && i.Files.Any(f => !f.Missing), cancellation)
@@ -70,6 +70,7 @@ public static class AddedFiles
 
 			setId = await SetMembers.NewSetAsync(db, cancellation);
 			members = [first];
+			addition.SetMade = true;
 			addition.ImageSetId = setId;
 			addition.FirstImageId = null;
 		}

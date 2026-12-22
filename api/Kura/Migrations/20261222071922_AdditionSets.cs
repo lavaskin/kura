@@ -29,6 +29,13 @@ namespace Kura.Migrations
                 nullable: false,
                 defaultValue: false);
 
+            migrationBuilder.AddColumn<bool>(
+                name: "SetMade",
+                table: "addition",
+                type: "INTEGER",
+                nullable: false,
+                defaultValue: false);
+
             migrationBuilder.CreateIndex(
                 name: "IX_addition_FirstImageId",
                 table: "addition",
@@ -85,6 +92,10 @@ namespace Kura.Migrations
 
             migrationBuilder.DropColumn(
                 name: "MakeSet",
+                table: "addition");
+
+            migrationBuilder.DropColumn(
+                name: "SetMade",
                 table: "addition");
         }
     }

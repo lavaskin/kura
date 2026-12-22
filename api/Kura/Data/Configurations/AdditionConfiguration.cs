@@ -12,12 +12,12 @@ public sealed class AdditionConfiguration : IEntityTypeConfiguration<Addition>
 
 		addition.HasIndex(a => a.Folder);
 
-		addition.HasOne(a => a.FirstImage)
+		addition.HasOne<Image>()
 			.WithMany()
 			.HasForeignKey(a => a.FirstImageId)
 			.OnDelete(DeleteBehavior.SetNull);
 
-		addition.HasOne(a => a.Set)
+		addition.HasOne<ImageSet>()
 			.WithMany()
 			.HasForeignKey(a => a.ImageSetId)
 			.OnDelete(DeleteBehavior.SetNull);
