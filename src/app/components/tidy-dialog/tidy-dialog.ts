@@ -22,11 +22,11 @@ import { TidyService } from '@app/services/tidy.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { tidyingWork } from '@app/shared/background-work';
 import { count, CountPipe } from '@app/shared/count-pipe';
+import { placeOf } from '@app/shared/place';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { placeOf } from './place';
 
 interface TidyContext {
 	libraryId: string;

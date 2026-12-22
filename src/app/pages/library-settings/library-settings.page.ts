@@ -16,6 +16,7 @@ import { EmptyState } from '@app/components/empty-state/empty-state';
 import { FolderLevels } from '@app/components/folder-levels/folder-levels';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
+import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
 import { FolderLevelChoices } from '@app/models/library';
 import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
@@ -25,14 +26,13 @@ import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { folderLevelsOf } from '@app/shared/folder-levels';
 import { injectOpenLibrary } from '@app/shared/open-library';
+import { placeOf } from '@app/shared/place';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { CategorySettings } from './category-settings';
-import { placeOf } from './place';
-import { injectTidyDialog } from './tidy-dialog';
 
 @Component({
 	selector: 'kura-library-settings-page',

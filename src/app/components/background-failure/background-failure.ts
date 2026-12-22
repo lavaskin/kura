@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { injectTidyDialog } from '@app/pages/library-settings/tidy-dialog';
+import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BackgroundFailure as Failure } from '@app/shared/background-work';

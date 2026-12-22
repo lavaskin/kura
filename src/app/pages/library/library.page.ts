@@ -1,12 +1,13 @@
-import { DecimalPipe, DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, ElementRef, inject, input, viewChild } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
-import { injectTidyDialog } from '@app/pages/library-settings/tidy-dialog';
+import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
 import { CategoriesService } from '@app/services/categories.service';
 import { ADDABLE_ACCEPT } from '@app/shared/addable-files';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
+import { RemovalFocusImports } from '@app/shared/removal-focus';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFilePlus, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -35,6 +36,7 @@ import { SelectionSummary } from './selection-summary';
 		ImageGrid,
 		SearchBox,
 		SelectionPanel,
+		RemovalFocusImports,
 		HlmBadgeImports,
 		HlmButtonImports,
 	],
@@ -51,8 +53,6 @@ export class LibraryPage {
 	protected readonly openTidy = injectTidyDialog();
 	protected readonly accept = ADDABLE_ACCEPT;
 	private readonly addFiles = injectAddFilesDialog();
-	private readonly document = inject(DOCUMENT);
-	private readonly tagsLink = viewChild<ElementRef<HTMLElement>>('tagsLink');
 
 	constructor() {
 		const categories = inject(CategoriesService);
@@ -67,13 +67,5 @@ export class LibraryPage {
 
 	protected dropped(libraryId: string, dropped: DroppedFiles): void {
 		this.addFiles({ libraryId, ...dropped });
-	}
-
-	protected unmovedLeft(event: FocusEvent): void {
-		const button = event.target;
-		if (event.relatedTarget !== null || !(button instanceof HTMLElement)) return;
-		queueMicrotask(() => {
-			if (!button.isConnected && this.document.activeElement === this.document.body) this.tagsLink()?.nativeElement.focus();
-		});
 	}
 }
