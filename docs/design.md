@@ -174,7 +174,7 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | rating | general, sensitive, questionable or explicit, or unrated, in a library with ratings on | |
   | search | what's typed in a library's search box, and finding the images it matches | query |
   | term | one word of a search: a tag, or one of kura's own like `rating:e` or `order:random` | metatag, keyword |
-  | safe mode | hiding questionable and explicit images everywhere, the switch in the top bar | NSFW filter |
+  | safe mode | hiding questionable and explicit images everywhere, the switch in the top bar: lists leave them out, and the viewer blurs one behind "Hidden by safe mode" with Show anyway | NSFW filter |
   | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
   | trash | the desktop's trash, where deleting sends files | bin, recycle bin |
 

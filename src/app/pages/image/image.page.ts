@@ -107,8 +107,8 @@ export class ImagePage {
 	protected readonly image = computed(() => this.details()?.image ?? null);
 	protected readonly setImages = computed(() => this.details()?.set?.images ?? []);
 	protected readonly hidden = computed(() => {
-		const details = this.details();
-		return details?.set != null && this.isHidden(details.image);
+		const image = this.image();
+		return image !== null && this.isHidden(image);
 	});
 	protected readonly hiddenInSet = computed(
 		() => new Set(this.setImages().filter((image) => this.isHidden(image)).map((image) => image.id)),

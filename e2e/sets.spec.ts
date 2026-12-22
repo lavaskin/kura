@@ -116,3 +116,36 @@ test('safe mode blurs questionable and explicit images in a set behind a warning
 	await expect(viewer.getByRole('img', { name: '2.png' })).toBeVisible();
 	await expect(strip.getByRole('button', { name: 'Image 2 of 2', exact: true })).toBeVisible();
 });
+
+test('an image safe mode hides stays hidden out of a set, after Remove from set (which once showed it unblurred) and opened by its address', async ({
+	page,
+	kura,
+}) => {
+	const folder = await kura.folder('safe-removed');
+	await kura.image(folder, '1.png', 'red');
+	await kura.image(folder, '2.png', 'blue');
+	await addLibrary(page, folder, 2);
+
+	const listed = await (await page.request.get('/api/libraries/safe-removed/images')).json();
+	const byName = new Map<string, number>(listed.images.map((image: { fileName: string; id: number }) => [image.fileName, image.id]));
+	await page.request.post('/api/libraries/safe-removed/sets', { data: { ids: [byName.get('1.png'), byName.get('2.png')] } });
+	await page.request.patch('/api/libraries/safe-removed/images', { data: { ids: [byName.get('2.png')], rating: 'explicit' } });
+
+	await page.goto('/libraries/safe-removed');
+	await expect(imageTiles(page)).toHaveCount(1);
+	await imageTiles(page).first().click();
+	const viewer = page.getByRole('dialog');
+	await expect(viewer.getByRole('region', { name: 'Set images' }).getByRole('button')).toHaveCount(2);
+	await page.keyboard.press('ArrowDown');
+	await expect(viewer.getByRole('heading', { name: 'Hidden by safe mode' })).toBeVisible();
+
+	await viewer.getByRole('button', { name: 'Remove from set' }).click();
+	await expect(viewer.getByRole('region', { name: 'Set images' })).toBeHidden();
+	await expect(viewer.getByRole('heading', { name: 'Hidden by safe mode' })).toBeVisible();
+	await expect(viewer.getByRole('img', { name: '2.png' })).toBeHidden();
+
+	await page.goto(`/libraries/safe-removed/images/${byName.get('2.png')}`);
+	await expect(viewer.getByRole('heading', { name: 'Hidden by safe mode' })).toBeVisible();
+	await viewer.getByRole('button', { name: 'Show anyway' }).click();
+	await expect(viewer.getByRole('img', { name: '2.png' })).toBeVisible();
+});
