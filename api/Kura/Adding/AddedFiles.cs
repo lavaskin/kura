@@ -29,7 +29,71 @@ public static class AddedFiles
 				cancellation);
 		}
 
+		if (addition.MakeSet)
+		{
+			await JoinSetAsync(db, addition, image, cancellation);
+		}
+
 		return true;
+	}
+
+	private static async Task JoinSetAsync(LibraryDb db, Addition addition, Image image, CancellationToken cancellation)
+	{
+		if (image.ImageSetId is not null)
+		{
+			return;
+		}
+
+		if (addition.ImageSetId is { } setId)
+		{
+			var members = await db.Images
+				.Where(i => i.ImageSetId == setId)
+				.InSetOrder()
+				.ToListAsync(cancellation);
+			if (members.Count > 0)
+			{
+				var fileNames = await SetService.FileNamesAsync(db, [.. members.Select(m => m.ImageId), image.ImageId], cancellation);
+				int index = members.FindIndex(m => SetService.CompareByFileName(fileNames, image, m) < 0);
+				members.Insert(index < 0 ? members.Count : index, image);
+				image.ImageSetId = setId;
+				for (int i = 0; i < members.Count; i++)
+				{
+					members[i].SetPosition = i;
+				}
+
+				await db.SaveChangesAsync(cancellation);
+				return;
+			}
+
+			addition.ImageSetId = null;
+		}
+
+		if (addition.FirstImageId is { } firstId && firstId != image.ImageId)
+		{
+			var first = await db.Images
+				.Where(i => i.ImageId == firstId && i.ImageSetId == null && i.Files.Any(f => !f.Missing))
+				.SingleOrDefaultAsync(cancellation);
+			if (first is not null)
+			{
+				var created = db.ImageSets.Add(new ImageSet()).Entity;
+				await db.SaveChangesAsync(cancellation);
+				var fileNames = await SetService.FileNamesAsync(db, [first.ImageId, image.ImageId], cancellation);
+				Image[] ordered = SetService.CompareByFileName(fileNames, first, image) <= 0 ? [first, image] : [image, first];
+				for (int i = 0; i < ordered.Length; i++)
+				{
+					ordered[i].ImageSetId = created.ImageSetId;
+					ordered[i].SetPosition = i;
+				}
+
+				addition.ImageSetId = created.ImageSetId;
+				addition.FirstImageId = null;
+				await db.SaveChangesAsync(cancellation);
+				return;
+			}
+		}
+
+		addition.FirstImageId = image.ImageId;
+		await db.SaveChangesAsync(cancellation);
 	}
 
 	public static async Task<int> WaitingAsync(LibraryDb db, Library library, int additionId, CancellationToken cancellation)

@@ -8,8 +8,8 @@ import { firstValueFrom, Observable } from 'rxjs';
 export class AdditionsService {
 	private readonly http = inject(HttpClient);
 
-	start(libraryId: string, tags: string[], archive: boolean): Promise<Addition> {
-		return firstValueFrom(this.http.post<Addition>(`${libraryUrl(libraryId)}/additions`, { tags, archive }));
+	start(libraryId: string, tags: string[], archive: boolean, makeSet = false): Promise<Addition> {
+		return firstValueFrom(this.http.post<Addition>(`${libraryUrl(libraryId)}/additions`, { tags, archive, makeSet }));
 	}
 
 	get(libraryId: string, additionId: number): Promise<Addition> {

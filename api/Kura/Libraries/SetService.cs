@@ -42,22 +42,8 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 			.Where(i => i.ImageSetId is null)
 			.ToList();
 		var looseIds = loose.Select(i => i.ImageId).ToList();
-		var fileNames = looseIds.Count == 0
-			? new Dictionary<int, string>()
-			: await db.Images
-				.Where(i => looseIds.Contains(i.ImageId))
-				.Select(i => new
-				{
-					i.ImageId,
-					Path = i.Files.Where(f => !f.Missing).OrderBy(f => f.FileId).Select(f => f.Path).FirstOrDefault()
-						?? i.Files.OrderBy(f => f.FileId).Select(f => f.Path).FirstOrDefault(),
-				})
-				.ToDictionaryAsync(i => i.ImageId, i => i.Path is null ? "" : Path.GetFileName(i.Path), cancellation);
-		loose.Sort((a, b) =>
-		{
-			int nameOrder = NaturalOrder.Compare(fileNames[a.ImageId], fileNames[b.ImageId]);
-			return nameOrder != 0 ? nameOrder : a.ImageId.CompareTo(b.ImageId);
-		});
+		var fileNames = await FileNamesAsync(db, looseIds, cancellation);
+		loose.Sort((a, b) => CompareByFileName(fileNames, a, b));
 
 		int targetSetId;
 		if (existingSetIds.Count == 0)
@@ -183,6 +169,25 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 				.Select(ImageQuery.Response)
 				.ToListAsync(cancellation);
 		return new RemovedFromSetResponse(images, endedSets);
+	}
+
+	public static Task<Dictionary<int, string>> FileNamesAsync(LibraryDb db, IReadOnlyCollection<int> imageIds, CancellationToken cancellation) =>
+		imageIds.Count == 0
+			? Task.FromResult(new Dictionary<int, string>())
+			: db.Images
+				.Where(i => imageIds.Contains(i.ImageId))
+				.Select(i => new
+				{
+					i.ImageId,
+					Path = i.Files.Where(f => !f.Missing).OrderBy(f => f.FileId).Select(f => f.Path).FirstOrDefault()
+						?? i.Files.OrderBy(f => f.FileId).Select(f => f.Path).FirstOrDefault(),
+				})
+				.ToDictionaryAsync(i => i.ImageId, i => i.Path is null ? "" : Path.GetFileName(i.Path), cancellation);
+
+	public static int CompareByFileName(IReadOnlyDictionary<int, string> fileNames, Image a, Image b)
+	{
+		int nameOrder = NaturalOrder.Compare(fileNames[a.ImageId], fileNames[b.ImageId]);
+		return nameOrder != 0 ? nameOrder : a.ImageId.CompareTo(b.ImageId);
 	}
 
 	public static async Task<ImageSetResponse> ReadAsync(LibraryDb db, int setId, CancellationToken cancellation)

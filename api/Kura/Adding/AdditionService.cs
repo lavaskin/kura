@@ -43,7 +43,7 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 		}
 
 		string folder = inbox == LibraryFolders.Root ? inbox : await BatchFolderAsync(library, db, inbox, started, cancellation);
-		var addition = db.Additions.Add(new Addition { Folder = folder, Archive = request.Archive, DateStarted = started.UtcDateTime }).Entity;
+		var addition = db.Additions.Add(new Addition { Folder = folder, Archive = request.Archive, MakeSet = request.MakeSet, DateStarted = started.UtcDateTime }).Entity;
 		addition.Tags.AddRange(chosen.Select(tagId => new AdditionTag { TagId = tagId }));
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);

@@ -50,6 +50,22 @@
 				(checkedChange)="archive.set($event)"
 			/>
 		</div>
+		@if (canMakeSet) {
+			<div class="flex items-start justify-between gap-6">
+				<div class="flex flex-col gap-1">
+					<span hlmLabel id="add-files-set">Make a set</span>
+					<p id="add-files-set-hint" class="text-sm text-muted-foreground">
+						Group the files added into one set, ordered by file name.
+					</p>
+				</div>
+				<hlm-switch
+					aria-labelledby="add-files-set"
+					aria-describedby="add-files-set-hint"
+					[checked]="makeSet()"
+					(checkedChange)="makeSet.set($event)"
+				/>
+			</div>
+		}
 	}
 	@if (error()) {
 		<p class="text-sm text-destructive">{{ error() }}</p>

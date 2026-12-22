@@ -14,6 +14,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Group variants of an image or a comic's pages into a set, shown as one tile in the grid, stepped through with `↑` and `↓` (wrapping around at its ends) and reordered in a strip in the viewer, triaged together one at a time, and searchable with `set:any` and `set:none` (#18).
 - In safe mode, the viewer blurs a questionable or explicit image, in a set's strip or opened by its address, behind a warning with Show anyway, and a set's badge in the grid still counts them (#18).
 - Undoing a delete puts the image back in its set, making the set again if the delete ended it (#18).
+- Add files has a Make a set option to group a batch of two or more files into one set in natural file name order as kura reads them (#87).
 
 ### Changed
 

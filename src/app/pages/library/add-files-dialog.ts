@@ -86,18 +86,21 @@ export class AddFilesDialog {
 	protected readonly tagFieldId = TAG_FIELD_ID;
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 	protected readonly files = this.context.files;
+	protected readonly canMakeSet = this.files.filter((file) => isAddable(file.name)).length >= 2;
 	protected readonly size = this.files.reduce((total, file) => total + file.size, 0);
 	protected readonly library = computed(() =>
 		this.libraries.libraries.hasValue() ? this.libraries.libraries.value().find((library) => library.id === this.context.libraryId) : undefined,
 	);
 	protected readonly tags = signal<ChosenTag[]>([]);
 	protected readonly archive = signal(false);
+	protected readonly makeSet = signal(false);
 	protected readonly stage = signal<Stage>('choosing');
 	protected readonly error = signal<string | null>(null);
 	protected readonly results = signal<FileResult[]>([]);
 	protected readonly stopped = signal(false);
 	private readonly addition = signal<Addition | null>(null);
 	private readonly archived = signal(false);
+	private readonly madeSet = signal(false);
 	private sending: Subscription | null = null;
 	private resolving = Promise.resolve();
 
@@ -119,7 +122,10 @@ export class AddFilesDialog {
 		const added = this.added().length;
 		const files = count(added, this.locale, 'file');
 		if (this.stopped()) return `Stopped after adding ${files} of ${this.files.length}.`;
-		return added === 0 ? 'No files were added.' : `Added ${files}${this.archived() ? ', archived' : ' to the inbox'}.`;
+		if (added === 0) return 'No files were added.';
+		const asSet = this.madeSet() && added >= 2;
+		if (this.archived()) return `Added ${files}${asSet ? ' as a set' : ''}, archived.`;
+		return `Added ${files} to the inbox${asSet ? ' as a set' : ''}.`;
 	});
 	protected readonly triageable = computed(() => this.added().length > 0 && !this.archived());
 	protected readonly reading = computed(() => this.added().length > 0 && this.unread() !== 0);
@@ -175,12 +181,14 @@ export class AddFilesDialog {
 			this.stage.set('choosing');
 			return;
 		}
+		const makeSet = this.canMakeSet && this.makeSet();
 		let addition: Addition;
 		try {
 			addition = await this.additions.start(
 				this.context.libraryId,
 				this.tags().map((chosen) => chosen.typed),
 				this.archive(),
+				makeSet,
 			);
 		} catch (error) {
 			this.error.set(apiErrorMessage(error));
@@ -190,6 +198,7 @@ export class AddFilesDialog {
 		if (this.destroyed) return;
 		this.addition.set(addition);
 		this.archived.set(this.archive());
+		this.madeSet.set(makeSet);
 		this.stage.set('adding');
 		const unaddable = this.files.filter((file) => !isAddable(file.name));
 		this.results.set(unaddable.map((file) => failure(file.name, `Couldn't add ${file.name}: ${WHAT_KURA_READS}`)));
