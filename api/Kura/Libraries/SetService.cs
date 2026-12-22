@@ -78,9 +78,8 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 		{
 			targetSetId = existingSetIds[0];
 			var inSets = (await db.Images
-				.Where(i => i.ImageSetId != null && existingSetIds.Contains(i.ImageSetId.Value))
-				.OrderBy(i => i.SetPosition)
-				.ThenBy(i => i.ImageId)
+				.InSets(existingSetIds)
+				.InSetOrder()
 				.ToListAsync(cancellation))
 				.ToLookup(i => i.ImageSetId!.Value);
 			var members = new List<Image>();
@@ -126,8 +125,7 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 
 		var members = await db.Images
 			.Where(i => i.ImageSetId == setId)
-			.OrderBy(i => i.SetPosition)
-			.ThenBy(i => i.ImageId)
+			.InSetOrder()
 			.ToListAsync(cancellation);
 		var moving = members.SingleOrDefault(i => i.ImageId == request.ImageId)
 			?? throw RefusedException.BadRequest("Couldn't move that image: it isn't in this set.");
@@ -198,8 +196,7 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 		}
 
 		var images = await query
-			.OrderBy(i => i.SetPosition)
-			.ThenBy(i => i.ImageId)
+			.InSetOrder()
 			.Select(i => new SetImageResponse(i.ImageId, i.Sha256, i.MediaType))
 			.ToListAsync(cancellation);
 		return new ImageSetResponse(setId, images);
@@ -213,9 +210,8 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 		}
 
 		var remaining = (await db.Images
-			.Where(i => i.ImageSetId != null && setIds.Contains(i.ImageSetId.Value))
-			.OrderBy(i => i.SetPosition)
-			.ThenBy(i => i.ImageId)
+			.InSets(setIds)
+			.InSetOrder()
 			.ToListAsync(cancellation))
 			.ToLookup(i => i.ImageSetId!.Value);
 		var ended = new List<int>();
@@ -252,52 +248,18 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 
 	private async Task<List<int>> ChosenInOrderAsync(LibraryDb db, MakeSetRequest request, CancellationToken cancellation)
 	{
-		if (request.Matching is { } matching)
+		if (request.Matching is not { } matching)
 		{
-			if (request.Ids is not null)
-			{
-				throw RefusedException.BadRequest("Couldn't make a set: choose them by their ids or by a search, not both.");
-			}
-
-			var query = new ImageQuery(matching);
-			var shown = await query.ShownAsync(db, new LibraryTags(db, time), cancellation);
-			if (request.Through is { } through)
-			{
-				shown = shown.Where(i => i.ImageId <= through);
-			}
-
-			var tiles = ImageQuery.Folded(shown);
-			var orderedTiles = await query.InOrder(tiles)
-				.Select(i => new { i.ImageId, i.ImageSetId })
-				.ToListAsync(cancellation);
-			var bySet = (await shown
-				.Where(i => i.ImageSetId != null)
-				.OrderBy(i => i.SetPosition)
-				.ThenBy(i => i.ImageId)
-				.Select(i => new { i.ImageId, SetId = i.ImageSetId!.Value })
-				.ToListAsync(cancellation))
-				.ToLookup(i => i.SetId, i => i.ImageId);
-			var ids = new List<int>();
-			foreach (var tile in orderedTiles)
-			{
-				if (tile.ImageSetId is { } setId)
-				{
-					ids.AddRange(bySet[setId]);
-				}
-				else
-				{
-					ids.Add(tile.ImageId);
-				}
-			}
-
-			return ids;
+			return request.Ids is { Count: > 0 } ids ? [.. ids.Distinct()] : [];
 		}
 
-		if (request.Ids is not { Count: > 0 })
-		{
-			return [];
-		}
-
-		return [.. request.Ids.Distinct()];
+		var chosen = await ChosenImages.QueryAsync(db, new LibraryTags(db, time), request, "Couldn't make a set", cancellation);
+		var tiles = await new ImageQuery(matching).InOrder(ImageQuery.Folded(chosen))
+			.Select(i => new { i.ImageId, i.ImageSetId })
+			.ToListAsync(cancellation);
+		var bySet = await chosen.IdsBySetAsync(
+			[.. tiles.Where(t => t.ImageSetId != null).Select(t => t.ImageSetId!.Value).Distinct()],
+			cancellation);
+		return [.. tiles.SelectMany(t => t.ImageSetId is { } setId ? bySet[setId] : new[] { t.ImageId })];
 	}
 }

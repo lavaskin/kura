@@ -22,21 +22,25 @@ public sealed record ImagePosition(long Key, int Id)
 	}
 }
 
-public sealed record UnfoldedPosition(long Key, int RepId, int SetPosition)
+public sealed record UnfoldedPosition(long Key, int TileId, int SetPosition)
 {
-	public string Token => string.Create(CultureInfo.InvariantCulture, $"{Key}:{RepId}:{SetPosition}");
+	public ImagePosition Tile => new(Key, TileId);
+
+	public string Token => string.Create(CultureInfo.InvariantCulture, $"{Key}:{TileId}:{SetPosition}");
 
 	public static UnfoldedPosition? Parse(string token)
 	{
 		string[] parts = token.Split(':');
 		return parts.Length == 3
 			&& long.TryParse(parts[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long key)
-			&& int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int repId)
+			&& int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int tileId)
 			&& int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int setPosition)
-				? new UnfoldedPosition(key, repId, setPosition)
+				? new UnfoldedPosition(key, tileId, setPosition)
 				: null;
 	}
 }
+
+public sealed record PlacedImage(ImageResponse Image, int? SetId, int? SetPosition);
 
 public sealed class ImageQuery
 {
@@ -58,6 +62,14 @@ public sealed class ImageQuery
 		i.Files.Count(f => !f.Missing),
 		i.Tags.Count(),
 		null);
+
+	public static readonly Expression<Func<Image, PlacedImage>> Placed = Expression.Lambda<Func<Image, PlacedImage>>(
+		Expression.New(
+			typeof(PlacedImage).GetConstructors().Single(),
+			Response.Body,
+			Expression.Property(Response.Parameters[0], nameof(Image.ImageSetId)),
+			Expression.Property(Response.Parameters[0], nameof(Image.SetPosition))),
+		Response.Parameters[0]);
 
 	private readonly MediaType[] _media;
 	private readonly bool? _archived;
