@@ -6,6 +6,7 @@ export type Rating = 'unrated' | 'general' | 'sensitive' | 'questionable' | 'exp
 export interface FoldedSet {
 	id: number;
 	ids: number[];
+	hiddenIds: number[];
 }
 
 export interface ImageSet {

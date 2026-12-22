@@ -99,6 +99,36 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 	}
 
 	[Fact]
+	public async Task A_tile_under_safe_mode_lists_the_images_of_its_set_matching_the_search_that_safe_mode_hides_so_its_badge_counts_them()
+	{
+		TestMedia.Image(LibraryFolder, "1.png", 1, 300, 300);
+		TestMedia.Image(LibraryFolder, "2.png", 2, 200, 200);
+		TestMedia.Image(LibraryFolder, "3.png", 3, 100, 100);
+		TestMedia.Image(LibraryFolder, "4.png", 4, 50, 50);
+
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 4);
+		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		await kura.MakeSet(library.Id, [byName["1.png"], byName["2.png"], byName["3.png"], byName["4.png"]]);
+		foreach (string name in new[] { "2.png", "3.png", "4.png" })
+		{
+			await kura.Tag(library.Id, byName[name], "bikini");
+		}
+		Assert.Equal(
+			HttpStatusCode.OK,
+			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["1.png"], byName["3.png"]], Archived: null, Rating: Rating.Explicit))).StatusCode);
+
+		var plain = (await kura.Images(library.Id, "&q=bikini")).Single();
+		Assert.Equal([byName["2.png"], byName["3.png"], byName["4.png"]], plain.Set?.Ids);
+		Assert.Empty(plain.Set!.HiddenIds);
+
+		var safe = (await kura.Images(library.Id, "&q=bikini&safe=true")).Single();
+		Assert.Equal([byName["2.png"], byName["4.png"]], safe.Set?.Ids);
+		Assert.Equal([byName["3.png"]], safe.Set?.HiddenIds);
+	}
+
+	[Fact]
 	public async Task Searching_by_set_finds_images_in_or_out_of_sets_and_reserves_the_set_prefix()
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);

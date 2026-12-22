@@ -191,7 +191,7 @@ export class ImageList {
 
 	rated(ids: readonly number[], rating: Rating): void {
 		if (this.query().safe && safeModeHides(rating)) {
-			this.removed(ids);
+			this.dropped(ids, [], true);
 			return;
 		}
 		const changed = new Set(ids);
@@ -252,15 +252,7 @@ export class ImageList {
 	}
 
 	removed(ids: readonly number[], endedSets: readonly number[] = []): void {
-		const gone = new Set(ids);
-		const ended = new Set(endedSets);
-		this.retile((tile) => {
-			if (!tile.set) return gone.has(tile.id) ? [] : [tile];
-			const staying = tile.set.ids.filter((id) => !gone.has(id));
-			return staying.length === 0 ? [] : [this.tileOf(tile, staying, ended.has(tile.set.id) ? null : tile.set.id)];
-		});
-		this.newer.update((images) => images.filter((image) => !gone.has(image.id)));
-		this.selection.remove(ids);
+		this.dropped(ids, endedSets, false);
 	}
 
 	knowSet(set: ImageSet): void {
@@ -274,12 +266,16 @@ export class ImageList {
 		const ids = set.images.map((image) => image.id).filter((id) => loaded.has(id));
 		if (ids.length === 0) return;
 		const firstIsTile = this.images().some((tile) => tile.id === ids[0]);
+		const isMember = (tile: LibraryImage): boolean => tileIds(tile).some((id) => members.has(id));
+		const hiddenIds = this.images()
+			.filter(isMember)
+			.flatMap((tile) => tile.set?.hiddenIds ?? []);
 		let placed = false;
 		this.retile((tile) => {
-			if (!tileIds(tile).some((id) => members.has(id))) return [tile];
+			if (!isMember(tile)) return [tile];
 			if (placed || (firstIsTile && tile.id !== ids[0])) return [];
 			placed = true;
-			return [this.tileOf(tile, ids, set.id)];
+			return [this.tileOf(tile, ids, set.id, hiddenIds)];
 		});
 	}
 
@@ -291,7 +287,8 @@ export class ImageList {
 			const popped = tile.set.ids.flatMap((id) => byId.get(id) ?? []);
 			const staying = tile.set.ids.filter((id) => !byId.has(id));
 			if (staying.length === 0) return popped;
-			return [this.tileOf(tile, staying, ended.has(tile.set.id) ? null : tile.set.id), ...popped];
+			const hiddenIds = tile.set.hiddenIds.filter((id) => !byId.has(id));
+			return [this.tileOf(tile, staying, ended.has(tile.set.id) ? null : tile.set.id, hiddenIds), ...popped];
 		});
 	}
 
@@ -307,11 +304,29 @@ export class ImageList {
 	}
 
 	tileFor(imageId: number): LibraryImage | undefined {
-		return this.images().find((image) => image.id === imageId || image.set?.ids.includes(imageId) === true);
+		return this.images().find(
+			(image) => image.id === imageId || image.set?.ids.includes(imageId) === true || image.set?.hiddenIds.includes(imageId) === true,
+		);
 	}
 
 	private isLoaded(id: number): boolean {
 		return this.tileFor(id) !== undefined;
+	}
+
+	private dropped(ids: readonly number[], endedSets: readonly number[], hidden: boolean): void {
+		const gone = new Set(ids);
+		const ended = new Set(endedSets);
+		this.retile((tile) => {
+			if (!tile.set) return gone.has(tile.id) ? [] : [tile];
+			const staying = tile.set.ids.filter((id) => !gone.has(id));
+			if (staying.length === 0) return [];
+			const hiddenIds = hidden
+				? [...tile.set.hiddenIds, ...tile.set.ids.filter((id) => gone.has(id))]
+				: tile.set.hiddenIds.filter((id) => !gone.has(id));
+			return [this.tileOf(tile, staying, ended.has(tile.set.id) ? null : tile.set.id, hiddenIds)];
+		});
+		this.newer.update((images) => images.filter((image) => !gone.has(image.id)));
+		this.selection.remove(ids);
 	}
 
 	private retile(change: (tile: LibraryImage) => LibraryImage[]): void {
@@ -321,8 +336,8 @@ export class ImageList {
 		for (const id of unfilled) void this.fillTile(id);
 	}
 
-	private tileOf(tile: LibraryImage, ids: number[], setId: number | null): LibraryImage {
-		const set = setId === null ? null : { id: setId, ids };
+	private tileOf(tile: LibraryImage, ids: number[], setId: number | null, hiddenIds = tile.set?.hiddenIds ?? []): LibraryImage {
+		const set = setId === null ? null : { id: setId, ids, hiddenIds };
 		if (ids[0] === tile.id) return { ...tile, set };
 		const known = this.known.get(ids[0]);
 		if (known) return { ...known, set };

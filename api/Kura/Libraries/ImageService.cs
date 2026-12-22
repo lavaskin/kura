@@ -39,11 +39,18 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 
 		var images = await query.InOrder(tiles).Take(take + 1).Select(ImageQuery.Placed).ToListAsync(cancellation);
 		var page = images.Take(take).ToList();
-		var folded = await shown.IdsBySetAsync(SetMembers.SetIdsOf(page), cancellation);
+		var setIds = SetMembers.SetIdsOf(page);
+		var folded = await shown.IdsBySetAsync(setIds, cancellation);
+		var matching = list.Safe
+			? await (await ShownAsync(db, new ImageQuery(list with { Safe = false }), paging, cancellation)).IdsBySetAsync(setIds, cancellation)
+			: folded;
 		return new ImagePageResponse(
-			[.. page.Select(i => i.SetId is { } setId ? i.Image with { Set = new FoldedSetResponse(setId, [.. folded[setId]]) } : i.Image)],
+			[.. page.Select(i => i.SetId is { } setId ? i.Image with { Set = FoldedSet(setId, folded, matching) } : i.Image)],
 			images.Count > take ? query.PositionOf(page[^1].Image).Token : null);
 	}
+
+	private static FoldedSetResponse FoldedSet(int setId, ILookup<int, int> folded, ILookup<int, int> matching) =>
+		new(setId, [.. folded[setId]], [.. matching[setId].Except(folded[setId])]);
 
 	private async Task<ImagePageResponse> UnfoldedPageAsync(
 		string libraryId,

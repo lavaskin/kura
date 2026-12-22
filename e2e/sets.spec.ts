@@ -99,7 +99,7 @@ test('safe mode blurs questionable and explicit images in a set behind a warning
 	await page.goto('/libraries/safe-sets');
 	const tiles = imageTiles(page);
 	await expect(tiles).toHaveCount(1);
-	await expect(tiles.first().getByLabel('In a set')).toBeVisible();
+	await expect(tiles.first().getByLabel('Set of 2 images')).toHaveText('2');
 
 	await tiles.first().click();
 	const viewer = page.getByRole('dialog');
@@ -148,4 +148,38 @@ test('an image safe mode hides stays hidden out of a set, after Remove from set 
 	await expect(viewer.getByRole('heading', { name: 'Hidden by safe mode' })).toBeVisible();
 	await viewer.getByRole('button', { name: 'Show anyway' }).click();
 	await expect(viewer.getByRole('img', { name: '2.png' })).toBeVisible();
+});
+
+test('a set badge under safe mode counts the images it hides, which it once left out, and still does after rating one explicit in the viewer', async ({
+	page,
+	kura,
+}) => {
+	const folder = await kura.folder('safe-badge');
+	await kura.image(folder, '1.png', 'red');
+	await kura.image(folder, '2.png', 'green');
+	await kura.image(folder, '3.png', 'blue');
+	await addLibrary(page, folder, 3);
+
+	const listed = await (await page.request.get('/api/libraries/safe-badge/images')).json();
+	const byName = new Map<string, number>(listed.images.map((image: { fileName: string; id: number }) => [image.fileName, image.id]));
+	await page.request.post('/api/libraries/safe-badge/sets', { data: { ids: [byName.get('1.png'), byName.get('2.png'), byName.get('3.png')] } });
+	await page.request.patch('/api/libraries/safe-badge/images', { data: { ids: [byName.get('3.png')], rating: 'explicit' } });
+
+	await page.goto('/libraries/safe-badge');
+	const tiles = imageTiles(page);
+	await expect(tiles).toHaveCount(1);
+	await expect(tiles.first().getByLabel('Set of 3 images')).toHaveText('3');
+
+	await tiles.first().click();
+	const viewer = page.getByRole('dialog');
+	await expect(viewer.getByRole('region', { name: 'Set images' }).getByRole('button')).toHaveCount(3);
+	await page.keyboard.press('ArrowDown');
+	await expect(viewer.getByRole('heading', { name: '2.png' })).toBeVisible();
+	await page.keyboard.press('e');
+	await expect(viewer.getByRole('heading', { name: 'Hidden by safe mode' })).toBeVisible();
+
+	await page.keyboard.press('Escape');
+	await expect(viewer).toBeHidden();
+	await expect(tiles).toHaveCount(1);
+	await expect(tiles.first().getByLabel('Set of 3 images')).toHaveText('3');
 });
