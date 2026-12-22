@@ -10,6 +10,9 @@ describe('termCompletions', () => {
 		expect(termCompletions('rating:e', false)).toEqual([]);
 		expect(termCompletions('Order:r', true).map((term) => term.term)).toEqual(['order:resolution', 'order:random']);
 		expect(termCompletions('order:size,r', true)).toEqual([]);
+		expect(termCompletions('se', true).map((term) => term.term)).toEqual(['set:']);
+		expect(termCompletions('set:', true).map((term) => term.term)).toEqual(['set:any', 'set:none']);
+		expect(termCompletions('set:a', true).map((term) => term.term)).toEqual(['set:any']);
 		expect(termCompletions('width:', true)).toEqual([]);
 	});
 

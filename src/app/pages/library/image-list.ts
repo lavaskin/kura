@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { ImageChoice, LibraryImage, Rating } from '@app/models/library-image';
+import { FoldedSet, ImageChoice, ImageSet, LibraryImage, Rating } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
@@ -40,17 +40,34 @@ export class ImageList {
 	readonly importedWaiting = signal(false);
 	private readonly next = signal<string | null>(null);
 	readonly more = computed(() => this.next() !== null);
-	readonly newestLoaded = computed(() => this.images().reduce((newest, image) => Math.max(newest, image.id), 0));
+	readonly loadedImageCount = computed(() => this.images().reduce((sum, image) => sum + (image.set?.ids.length ?? 1), 0));
+	readonly newestLoaded = computed(() =>
+		this.images().reduce((newest, image) => Math.max(newest, ...(image.set?.ids ?? [image.id])), 0),
+	);
 
-	private readonly selection = new Selection(() => this.images().map((image) => image.id));
+	private readonly selection = new Selection(() => this.images().map((image) => image.set?.ids ?? image.id));
 	readonly everything = signal<{ count: number; through: number } | null>(null);
 	readonly selectedCount = computed(() => this.everything()?.count ?? this.selection.ids().size);
 	readonly choice = computed<ImageChoice | null>(
 		() => {
 			const everything = this.everything();
 			if (everything) return { matching: browseFilter(this.query()), through: everything.through };
-			const ids = [...this.selection.ids()].sort((a, b) => a - b);
-			return ids.length > 0 ? { ids } : null;
+			const selected = this.selection.ids();
+			if (selected.size === 0) return null;
+			const ids: number[] = [];
+			const seen = new Set<number>();
+			for (const image of this.images()) {
+				for (const id of image.set?.ids ?? [image.id]) {
+					if (selected.has(id) && !seen.has(id)) {
+						ids.push(id);
+						seen.add(id);
+					}
+				}
+			}
+			for (const id of [...selected].sort((a, b) => a - b)) {
+				if (!seen.has(id)) ids.push(id);
+			}
+			return { ids };
 		},
 		{ equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
 	);
@@ -165,13 +182,19 @@ export class ImageList {
 	}
 
 	rated(ids: readonly number[], rating: Rating): void {
+		if (this.query().safe && (rating === 'questionable' || rating === 'explicit')) {
+			this.removed(ids);
+			return;
+		}
 		const changed = new Set(ids);
 		this.images.update((images) => images.map((image) => (changed.has(image.id) ? { ...image, rating } : image)));
 	}
 
 	isSelected(id: number): boolean {
 		const everything = this.everything();
-		return everything !== null ? id <= everything.through : this.selection.ids().has(id);
+		if (everything === null) return this.selection.ids().has(id);
+		const tile = this.images().find((image) => image.id === id);
+		return tile ? (tile.set?.ids ?? [tile.id]).some((memberId) => memberId <= everything.through) : id <= everything.through;
 	}
 
 	toggleSelected(id: number): void {
@@ -216,19 +239,134 @@ export class ImageList {
 	}
 
 	deselectHidden(ids: readonly number[]): void {
-		const shown = new Set(this.images().map((image) => image.id));
+		const shown = new Set(this.images().flatMap((image) => image.set?.ids ?? [image.id]));
 		this.selection.remove(ids.filter((id) => !shown.has(id)));
 	}
 
-	removed(ids: readonly number[]): void {
+	removed(ids: readonly number[], endedSets: readonly number[] = []): void {
 		const gone = new Set(ids);
-		this.images.update((images) => images.filter((image) => !gone.has(image.id)));
+		const ended = new Set(endedSets);
+		const needRep: { newRepId: number; set: FoldedSet | null }[] = [];
+		this.images.update((images) =>
+			images.flatMap((image) => {
+				if (!image.set) return gone.has(image.id) ? [] : [image];
+				const remaining = image.set.ids.filter((id) => !gone.has(id));
+				if (remaining.length === 0) return [];
+				const nextSet = ended.has(image.set.id) ? null : { id: image.set.id, ids: remaining };
+				if (gone.has(image.id)) {
+					needRep.push({ newRepId: remaining[0], set: nextSet });
+					return [{ ...image, id: remaining[0], set: nextSet }];
+				}
+				return [{ ...image, set: nextSet }];
+			}),
+		);
 		this.newer.update((images) => images.filter((image) => !gone.has(image.id)));
 		this.selection.remove(ids);
+		for (const tile of needRep) void this.fillTile(tile.newRepId, tile.set);
+	}
+
+	foldedIntoSet(set: ImageSet): void {
+		const members = new Set(set.images.map((image) => image.id));
+		const matched = new Set<number>();
+		for (const image of this.images()) {
+			for (const id of image.set?.ids ?? [image.id]) {
+				if (members.has(id)) matched.add(id);
+			}
+		}
+		const foldedIds = set.images.map((image) => image.id).filter((id) => matched.has(id));
+		if (foldedIds.length === 0) return;
+		const firstId = foldedIds[0];
+		const nextSet: FoldedSet = { id: set.id, ids: foldedIds };
+		const intersects = (image: LibraryImage): boolean => (image.set?.ids ?? [image.id]).some((id) => members.has(id));
+		const hasFirst = this.images().some((image) => image.id === firstId);
+		let placed = false;
+		this.images.update((images) =>
+			images.flatMap((image) => {
+				if (!intersects(image)) return [image];
+				if (hasFirst ? image.id === firstId : !placed) {
+					placed = true;
+					return [{ ...image, id: firstId, set: nextSet }];
+				}
+				return [];
+			}),
+		);
+		if (!hasFirst) void this.fillTile(firstId, nextSet);
+	}
+
+	unfoldedFromSets(unfolded: readonly LibraryImage[], endedSets: readonly number[]): void {
+		const byId = new Map(unfolded.map((image) => [image.id, { ...image, set: null }]));
+		const ended = new Set(endedSets);
+		const needRep: { newRepId: number; set: FoldedSet | null }[] = [];
+		this.images.update((images) =>
+			images.flatMap((image) => {
+				if (!image.set) return [image];
+				const removedHere = image.set.ids.filter((id) => byId.has(id));
+				if (removedHere.length === 0) {
+					return [ended.has(image.set.id) ? { ...image, set: null } : image];
+				}
+				const staying = image.set.ids.filter((id) => !byId.has(id));
+				const popped = removedHere.map((id) => byId.get(id)!);
+				if (staying.length === 0) return popped;
+				const nextSet = ended.has(image.set.id) ? null : { id: image.set.id, ids: staying };
+				if (byId.has(image.id)) {
+					needRep.push({ newRepId: staying[0], set: nextSet });
+					return [{ ...image, id: staying[0], set: nextSet }, ...popped];
+				}
+				return [{ ...image, set: nextSet }, ...popped];
+			}),
+		);
+		for (const tile of needRep) void this.fillTile(tile.newRepId, tile.set);
+	}
+
+	syncSetOrder(set: ImageSet, known?: LibraryImage): void {
+		const tile = this.images().find((image) => image.set?.id === set.id);
+		if (!tile?.set) return;
+		const current = new Set(tile.set.ids);
+		const nextIds = set.images.map((image) => image.id).filter((id) => current.has(id));
+		for (const id of tile.set.ids) {
+			if (!nextIds.includes(id)) nextIds.push(id);
+		}
+		if (nextIds.length === 0) return;
+		const nextRepId = nextIds[0];
+		const nextSet: FoldedSet = { id: set.id, ids: nextIds };
+		if (nextRepId === tile.id) {
+			this.images.update((images) => images.map((image) => (image.id === tile.id ? { ...image, set: nextSet } : image)));
+			return;
+		}
+		if (known && known.id === nextRepId) {
+			this.images.update((images) => images.map((image) => (image.id === tile.id ? { ...known, set: nextSet } : image)));
+			return;
+		}
+		this.images.update((images) =>
+			images.map((image) => (image.id === tile.id ? { ...image, id: nextRepId, set: nextSet } : image)),
+		);
+		void this.fillTile(nextRepId, nextSet);
+	}
+
+	tileFor(imageId: number): LibraryImage | undefined {
+		return this.images().find((image) => image.id === imageId || image.set?.ids.includes(imageId) === true);
+	}
+
+	clearEndedSet(imageId: number): void {
+		const tile = this.tileFor(imageId);
+		if (!tile?.set) return;
+		const endedId = tile.set.id;
+		this.images.update((images) => images.map((image) => (image.set?.id === endedId ? { ...image, set: null } : image)));
 	}
 
 	private isLoaded(id: number): boolean {
-		return this.images().some((image) => image.id === id);
+		return this.tileFor(id) !== undefined;
+	}
+
+	private async fillTile(imageId: number, fallbackSet: FoldedSet | null): Promise<void> {
+		const libraryId = this.libraryId();
+		if (libraryId === null) return;
+		const generation = this.generation;
+		const details = await this.service.details(libraryId, imageId, this.query()).catch(() => null);
+		if (details === null || generation !== this.generation) return;
+		this.images.update((images) =>
+			images.map((image) => (image.id === imageId ? { ...details.image, set: image.set ?? fallbackSet } : image)),
+		);
 	}
 
 	private async loadFirstPage(): Promise<void> {

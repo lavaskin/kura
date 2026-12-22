@@ -11,6 +11,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - A tag an image got from its folders is marked with a folder icon (#73).
 - Tidy's summary says when it flattens a folder that rates its images by its name (#73).
 - Restore a library's snapshot from its settings, even while the library is unavailable, and undo the restore from the snapshot kura makes before it (#31).
+- Group variants of an image or a comic's pages into a set, shown as one tile in the grid, stepped through and reordered in a strip in the viewer, triaged together one at a time, and searchable with `set:any` and `set:none` (#18).
 
 ### Changed
 

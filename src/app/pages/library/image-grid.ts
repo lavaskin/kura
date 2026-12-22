@@ -1,6 +1,6 @@
 import { ListRange } from '@angular/cdk/collections';
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
-import { DOCUMENT } from '@angular/common';
+import { DecimalPipe, DOCUMENT } from '@angular/common';
 import {
 	afterNextRender,
 	afterRenderEffect,
@@ -34,6 +34,7 @@ import {
 	lucideHistory,
 	lucideImages,
 	lucideInbox,
+	lucideLayers,
 	lucidePlay,
 	lucideSearchX,
 } from '@ng-icons/lucide';
@@ -71,6 +72,7 @@ interface GridRow {
 @Component({
 	selector: 'kura-image-grid',
 	imports: [
+		DecimalPipe,
 		ScrollingModule,
 		RouterLink,
 		NgIcon,
@@ -84,7 +86,18 @@ interface GridRow {
 		HlmTooltipImports,
 	],
 	providers: [
-		provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucideInbox, lucidePlay, lucideSearchX }),
+		provideIcons({
+			lucideArchive,
+			lucideArrowUp,
+			lucideCheck,
+			lucideFilm,
+			lucideHistory,
+			lucideImages,
+			lucideInbox,
+			lucideLayers,
+			lucidePlay,
+			lucideSearchX,
+		}),
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'relative flex min-h-0 flex-1 flex-col' },
@@ -366,7 +379,7 @@ export class ImageGrid {
 		const box = boxBetween(drag.x, drag.y, x, y);
 		const images = this.list.images();
 		const boxed = tilesInBox(box, { width: this.width(), columns: this.columns(), rowHeight: this.rowHeight(), gap: GAP, tiles: images.length });
-		this.list.select([...drag.base, ...boxed.map((index) => images[index].id)]);
+		this.list.select([...drag.base, ...boxed.flatMap((index) => images[index].set?.ids ?? [images[index].id])]);
 		this.box.set({
 			left: box.left,
 			right: box.right,
@@ -403,8 +416,9 @@ export class ImageGrid {
 		if (!(await this.list.loadThrough(id)) || this.list.viewerOpen()) return;
 		if (this.list.images().length !== loaded) await this.rendered();
 		const viewport = this.viewport();
-		const index = this.list.images().findIndex((image) => image.id === id);
-		if (!viewport || index < 0) return;
+		const tile = this.list.tileFor(id);
+		const index = tile ? this.list.images().indexOf(tile) : -1;
+		if (!viewport || !tile || index < 0) return;
 		const rowHeight = this.rowHeight();
 		const top = Math.floor(index / this.columns()) * rowHeight;
 		const offset = viewport.measureScrollOffset();
@@ -412,7 +426,7 @@ export class ImageGrid {
 		if (top < offset || top + rowHeight > offset + height) {
 			viewport.scrollToOffset(Math.max(0, top - (height - rowHeight) / 2));
 		}
-		this.focusing.set(id);
+		this.focusing.set(tile.id);
 	}
 
 	private rendered(): Promise<void> {

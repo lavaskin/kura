@@ -3,6 +3,27 @@ import { ImageTag, SelectedTag } from '@app/models/tag';
 export type MediaType = 'image' | 'animation' | 'video';
 export type Rating = 'unrated' | 'general' | 'sensitive' | 'questionable' | 'explicit';
 
+export interface FoldedSet {
+	id: number;
+	ids: number[];
+}
+
+export interface SetImage {
+	id: number;
+	sha256: string;
+	mediaType: MediaType;
+}
+
+export interface ImageSet {
+	id: number;
+	images: SetImage[];
+}
+
+export interface RemovedFromSet {
+	images: LibraryImage[];
+	endedSets: number[];
+}
+
 export interface LibraryImage {
 	id: number;
 	sha256: string;
@@ -20,6 +41,7 @@ export interface LibraryImage {
 	fileName: string;
 	fileCount: number;
 	tagCount: number;
+	set: FoldedSet | null;
 }
 
 export interface ImagePage {
@@ -40,6 +62,7 @@ export interface ImageDetails {
 	previous: LibraryImage | null;
 	next: LibraryImage | null;
 	remaining: number | null;
+	set: ImageSet | null;
 }
 
 export interface Restored {
@@ -87,4 +110,6 @@ export interface SelectedImages {
 	files: number;
 	ratings: RatingCount[];
 	tags: SelectedTag[];
+	inSet: number;
+	sets: number;
 }

@@ -1,5 +1,5 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { Location } from '@angular/common';
+import { DOCUMENT, Location } from '@angular/common';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
@@ -24,6 +24,7 @@ import { ImageDetails, ImageFile, LibraryImage } from '@app/models/library-image
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
+import { SetsService } from '@app/services/sets.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
@@ -42,13 +43,14 @@ import {
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { ImageInfo } from './image-info';
+import { SetMove, SetStrip } from './set-strip';
 import { viewerAction } from './viewer-keys';
 
 const INFO_KEY = 'kura.viewerInfo';
 
 @Component({
 	selector: 'kura-image-page',
-	imports: [NgIcon, LoadError, ImageInfo, ImageStage, TagEditor, HlmButtonImports, HlmSkeletonImports],
+	imports: [NgIcon, LoadError, ImageInfo, ImageStage, SetStrip, TagEditor, HlmButtonImports, HlmSkeletonImports],
 	providers: [
 		provideIcons({
 			lucideArchive,
@@ -75,10 +77,12 @@ export class ImagePage {
 	readonly imageId = input.required<number, unknown>({ transform: numberAttribute });
 
 	private readonly service = inject(ImagesService);
+	private readonly sets = inject(SetsService);
 	private readonly library = inject(LibrariesService).open;
 	private readonly list = inject(ImageList);
 	private readonly router = inject(Router);
 	private readonly location = inject(Location);
+	private readonly document = inject(DOCUMENT);
 	private readonly deleteImages = injectDeleteImages();
 	protected readonly query = this.list.query;
 	private readonly tagEditor = viewChild(TagEditor);
@@ -90,8 +94,10 @@ export class ImagePage {
 	protected readonly error = signal<unknown>(null);
 	protected readonly actionError = signal<string | null>(null);
 	protected readonly acting = signal(false);
+	protected readonly setBusy = signal(false);
 	protected readonly showInfo = signal(localStorage.getItem(INFO_KEY) !== 'hidden');
 	protected readonly image = computed(() => this.details()?.image ?? null);
+	protected readonly setImages = computed(() => this.details()?.set?.images ?? []);
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 
@@ -129,6 +135,53 @@ export class ImagePage {
 		if (to) this.goTo(to.id);
 	}
 
+	protected selectFromSet(imageId: number): void {
+		if (imageId !== this.image()?.id) this.goTo(imageId);
+	}
+
+	protected async reorderSet(move: SetMove): Promise<void> {
+		const details = this.details();
+		if (!details?.set || this.setBusy()) return;
+		this.setBusy.set(true);
+		this.actionError.set(null);
+		try {
+			const updated = await this.sets.move(this.id(), details.set.id, move.imageId, move.before, this.query().safe);
+			this.details.update((current) => (current?.image.id === details.image.id ? { ...current, set: updated } : current));
+			this.list.syncSetOrder(updated, details.image);
+			void this.refreshNeighbours();
+		} catch (error) {
+			this.actionError.set(apiErrorMessage(error));
+		} finally {
+			this.setBusy.set(false);
+			if (this.document.activeElement === this.document.body) this.host.focus();
+		}
+	}
+
+	protected async makeBase(): Promise<void> {
+		const details = this.details();
+		const first = details?.set?.images[0];
+		if (!details?.set || !first || first.id === details.image.id) return;
+		await this.reorderSet({ imageId: details.image.id, before: first.id });
+	}
+
+	protected async removeFromSet(): Promise<void> {
+		const details = this.details();
+		if (!details?.set || this.setBusy()) return;
+		this.setBusy.set(true);
+		this.actionError.set(null);
+		try {
+			const removed = await this.sets.remove(this.id(), { ids: [details.image.id] });
+			this.list.unfoldedFromSets(removed.images, removed.endedSets);
+			this.details.update((current) => (current?.image.id === details.image.id ? { ...current, set: null } : current));
+			void this.refreshNeighbours();
+		} catch (error) {
+			this.actionError.set(apiErrorMessage(error));
+		} finally {
+			this.setBusy.set(false);
+			if (this.document.activeElement === this.document.body) this.host.focus();
+		}
+	}
+
 	private goTo(imageId: number): void {
 		void this.router.navigate(['/libraries', this.id(), 'images', imageId], {
 			queryParamsHandling: 'preserve',
@@ -159,7 +212,9 @@ export class ImagePage {
 		const details = this.details();
 		if (!details) return;
 		this.actionError.set(null);
-		const { image } = details;
+		const { image, set } = details;
+		const setIndex = set ? set.images.findIndex((item) => item.id === image.id) : -1;
+		const setTarget = set && setIndex >= 0 ? (set.images[setIndex + 1] ?? set.images[setIndex - 1]) : undefined;
 		const result = await this.deleteImages({ count: 1, files: image.fileCount, name: image.fileName }, () =>
 			this.service.delete(this.id(), [image.id]),
 		);
@@ -170,12 +225,17 @@ export class ImagePage {
 			this.reload();
 			return;
 		}
-		this.list.removed([details.image.id]);
-		const to = details.next ?? details.previous;
-		if (to) {
-			this.step(to);
+		const endedSets = !this.query().safe && set !== null && set.images.length <= 2 ? [set.id] : [];
+		this.list.removed([details.image.id], endedSets);
+		if (setTarget) {
+			this.goTo(setTarget.id);
 		} else {
-			this.close();
+			const to = details.next ?? details.previous;
+			if (to) {
+				this.step(to);
+			} else {
+				this.close();
+			}
 		}
 	}
 
@@ -213,6 +273,7 @@ export class ImagePage {
 			const details = await this.service.details(id, imageId, query);
 			if (generation !== this.generation) return;
 			this.details.set(details);
+			if (details.set === null) this.list.clearEndedSet(details.image.id);
 			this.list.lastViewed.set({ id: details.image.id, query: browseQueryKey(query) });
 		} catch (error) {
 			if (generation !== this.generation) return;
@@ -230,6 +291,26 @@ export class ImagePage {
 		this.details.update((details) => (details?.image.id === fresh.image.id ? { ...details, files: fresh.files } : details));
 	}
 
+	private async refreshNeighbours(): Promise<void> {
+		const shown = this.details();
+		if (!shown) return;
+		const generation = this.generation;
+		const fresh = await this.service.details(this.id(), shown.image.id, this.query()).catch(() => null);
+		if (fresh === null || generation !== this.generation) return;
+		this.details.update((details) =>
+			details?.image.id === fresh.image.id
+				? { ...details, previous: fresh.previous, next: fresh.next, set: fresh.set }
+				: details,
+		);
+	}
+
+	private stepInSet(delta: -1 | 1): void {
+		const images = this.setImages();
+		const index = images.findIndex((image) => image.id === this.image()?.id);
+		const target = index >= 0 ? images[index + delta] : undefined;
+		if (target) this.goTo(target.id);
+	}
+
 	private shortcut(event: KeyboardEvent): boolean {
 		const action = viewerAction(event);
 		if (!action) return false;
@@ -241,6 +322,12 @@ export class ImagePage {
 				return true;
 			case 'next':
 				this.step(details?.next);
+				return true;
+			case 'setPrevious':
+				this.stepInSet(-1);
+				return true;
+			case 'setNext':
+				this.stepInSet(1);
 				return true;
 			case 'close':
 				this.close();

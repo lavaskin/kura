@@ -65,6 +65,12 @@ public static partial class SearchParser
 		["gb"] = 3,
 	};
 
+	private static readonly Dictionary<string, bool> Sets = new()
+	{
+		["any"] = true,
+		["none"] = false,
+	};
+
 	private static readonly Dictionary<string, Func<string, string, Condition>> Readers = new()
 	{
 		["rating"] = (raw, value) => new RatingCondition(Listed(
@@ -79,6 +85,13 @@ public static partial class SearchParser
 		["size"] = (raw, value) => Number(raw, value, NumberField.Size, "size:>5mb, size:<=500kb or size:1mb..2mb"),
 		["tagcount"] = (raw, value) => Number(raw, value, NumberField.TagCount, "tagcount:<3, tagcount:>=10 or tagcount:5..10"),
 		["folder"] = Folder,
+		["set"] = (raw, value) => new SetCondition(Listed(
+			raw,
+			value,
+			Sets,
+			"a set filter",
+			"Use set:any for images in a set or set:none for images not in one",
+			single: true)[0]),
 	};
 
 	public static readonly IReadOnlyList<string> Keys = [.. Readers.Keys, OrderKey];

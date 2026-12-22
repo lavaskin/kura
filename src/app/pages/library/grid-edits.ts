@@ -5,8 +5,10 @@ import { ImageChoice, ImagesBefore, ImagesChange, Rating, SelectedImages } from 
 import { SelectedTag } from '@app/models/tag';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
+import { MakeSetChoice, SetsService } from '@app/services/sets.service';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage, isNotFound } from '@app/shared/api';
+import { orderOf } from '@app/shared/browse-query';
 import { count } from '@app/shared/count-pipe';
 import { RATING_LABELS } from '@app/shared/tags';
 import { ImageList } from './image-list';
@@ -58,6 +60,7 @@ export class GridEdits {
 	private readonly list = inject(ImageList);
 	private readonly summary = inject(SelectionSummary);
 	private readonly service = inject(ImagesService);
+	private readonly sets = inject(SetsService);
 	private readonly tags = inject(TagsService);
 	private readonly locale = inject(LOCALE_ID);
 	private readonly confirm = injectConfirmBigChange();
@@ -149,6 +152,36 @@ export class GridEdits {
 			this.list.archived(changedIds(before), archived);
 			this.list.clearSelection();
 			if (before.length > 0) this.remember({ kind: 'changed', libraryId, before });
+		});
+	}
+
+	makeSet(): Promise<void> {
+		return this.act(async ({ libraryId, choice }) => {
+			let makeChoice: MakeSetChoice = choice;
+			if ('matching' in choice) {
+				const query = this.list.query();
+				makeChoice = {
+					matching: { ...choice.matching, sort: query.sort, seed: orderOf(query) === 'random' ? query.seed : undefined },
+					through: choice.through,
+				};
+			}
+			const set = await this.sets.make(libraryId, makeChoice);
+			if (this.list.everything() !== null && this.list.more()) {
+				await this.list.refresh();
+			} else {
+				this.list.foldedIntoSet(set);
+			}
+		});
+	}
+
+	removeFromSet(): Promise<void> {
+		return this.act(async ({ libraryId, choice }) => {
+			const removed = await this.sets.remove(libraryId, choice);
+			if (this.list.everything() !== null && this.list.more()) {
+				await this.list.refresh();
+			} else {
+				this.list.unfoldedFromSets(removed.images, removed.endedSets);
+			}
 		});
 	}
 

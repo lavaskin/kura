@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import {
 	ChangeDetectionStrategy,
 	Component,
@@ -32,12 +33,14 @@ import { SafeMode } from '@app/shared/safe-mode';
 import { searchTermFor } from '@app/shared/search';
 import { pageTitle } from '@app/shared/title-strategy';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideImages, lucideSearch, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideImages, lucideLayers, lucideSearch, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { injectDeleteTag } from './delete-tag-dialog';
 import { injectMergeTags } from './merge-tags-dialog';
 
@@ -47,6 +50,7 @@ const PREVIEW = 24;
 	selector: 'kura-tag-page',
 	imports: [
 		CountPipe,
+		DecimalPipe,
 		RouterLink,
 		NgIcon,
 		CategoryPicker,
@@ -56,13 +60,15 @@ const PREVIEW = 24;
 		RemovableChip,
 		TagField,
 		TagLink,
+		HlmBadgeImports,
 		HlmButtonImports,
 		HlmInputImports,
 		HlmLabelImports,
 		HlmSkeletonImports,
 		HlmTextareaImports,
+		HlmTooltipImports,
 	],
-	providers: [provideIcons({ lucideArrowLeft, lucideImages, lucideSearch, lucideTag, lucideTrash2, lucideX })],
+	providers: [provideIcons({ lucideArrowLeft, lucideImages, lucideLayers, lucideSearch, lucideTag, lucideTrash2, lucideX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './tag.page.html',
@@ -105,9 +111,10 @@ export class TagPage {
 	});
 	protected readonly previewShown = computed(() => {
 		const count = this.current()?.tag.count ?? 0;
-		const shown = this.preview.hasValue() ? this.preview.value().images.length : 0;
+		const tiles = this.preview.hasValue() ? this.preview.value().images : [];
+		const shown = tiles.reduce((sum, image) => sum + (image.set?.ids.length ?? 1), 0);
 		if (shown === 0 || shown >= count) return null;
-		return { shown, hidden: this.safe() && shown < PREVIEW ? count - shown : null };
+		return { shown, hidden: this.safe() && tiles.length < PREVIEW ? count - shown : null };
 	});
 	protected readonly search = computed(() => searchTermFor(this.current()?.tag.name ?? ''));
 

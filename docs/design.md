@@ -145,6 +145,8 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | image | one picture, animation or video, told apart by its contents | post, item, media |
   | picture | an image that's a still, not an animation or a video | photo, still |
   | file | a copy of an image on disk | |
+  | set | images that belong together in an order, such as variants of one image or a comic's pages; an image is in one set at most, and a set has two images or more | pool, group |
+  | base | a set's first image, the one the rest are variants of, which stands for the set in the grid | parent, cover |
   | duplicate | an image with more than one file, saved in more than one folder or under more than one name; Duplicates is the page that keeps one of its files, or all of them | copy (when it means the image) |
   | unreadable file | a file in the library kura couldn't read, so it has no image; kura reads it again whenever it changes | broken file, error |
   | ignore | keep an unreadable file as it is, without kura counting it as a problem, until it changes | dismiss, hide |

@@ -39,6 +39,14 @@ const KEYED: readonly KeyedTerm[] = [
 	{ key: 'size', label: 'File size', hint: 'A file size, like size:>5mb, size:<=500kb or size:1mb..2mb.' },
 	{ key: 'tagcount', label: 'How many tags', hint: 'How many tags, like tagcount:<3, tagcount:>=10 or tagcount:5..10.' },
 	{ key: 'folder', label: 'In a folder', hint: 'A folder in the library and the folders in it, like folder:"genshin/hu tao".' },
+	{
+		key: 'set',
+		label: 'In a set',
+		values: [
+			{ value: 'any', label: 'In a set' },
+			{ value: 'none', label: 'Not in a set' },
+		],
+	},
 	{ key: 'order', label: 'The order', values: Object.entries(ORDERS).map(([value, sort]) => ({ value, label: SORT_LABELS[sort] })) },
 ];
 

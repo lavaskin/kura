@@ -18,10 +18,12 @@ import {
 	lucideArchive,
 	lucideCheckCheck,
 	lucideInbox,
+	lucideLayers,
 	lucideListChecks,
 	lucidePlus,
 	lucideSquareDashedMousePointer,
 	lucideTrash2,
+	lucideUngroup,
 	lucideX,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -57,10 +59,12 @@ const FOCUSABLE = 'button, a[href], input, [tabindex]:not([tabindex="-1"])';
 			lucideArchive,
 			lucideCheckCheck,
 			lucideInbox,
+			lucideLayers,
 			lucideListChecks,
 			lucidePlus,
 			lucideSquareDashedMousePointer,
 			lucideTrash2,
+			lucideUngroup,
 			lucideX,
 		}),
 	],
@@ -97,6 +101,11 @@ export class SelectionPanel {
 		const categories = this.categories.of(this.libraryId());
 		return tagGroups(this.selected()?.tags ?? [], (categoryId) => categories.label(categoryId));
 	});
+	protected readonly canMakeSet = computed(() => {
+		const selected = this.selected();
+		return selected !== null && selected.count >= 2 && !(selected.inSet === selected.count && selected.sets === 1);
+	});
+	protected readonly canRemoveFromSet = computed(() => (this.selected()?.inSet ?? 0) > 0);
 
 	constructor() {
 		afterRenderEffect(() => {

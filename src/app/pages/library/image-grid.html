@@ -100,6 +100,17 @@
 							<span hlmBadge variant="secondary" hlmTooltip="Archived" aria-label="Archived"><ng-icon name="lucideArchive" aria-hidden="true" /></span>
 						}
 					</span>
+					@if (image.set; as set) {
+						@let label = set.ids.length === 1 ? 'In a set' : 'Set of ' + (set.ids.length | count: 'image');
+						<span class="absolute right-1.5 bottom-1.5">
+							<span hlmBadge variant="secondary" [hlmTooltip]="label" [attr.aria-label]="label">
+								<ng-icon name="lucideLayers" aria-hidden="true" />
+								@if (set.ids.length > 1) {
+									{{ set.ids.length | number }}
+								}
+							</span>
+						</span>
+					}
 				</a>
 			}
 			@for (tile of row.placeholders; track tile) {

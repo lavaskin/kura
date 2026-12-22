@@ -41,6 +41,7 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 
 		var now = time.GetUtcNow().UtcDateTime;
 		var deleted = new List<TrashedImage>();
+		var affectedSets = new HashSet<int>();
 		var problems = new List<TrashProblem>();
 		int kept = 0;
 		foreach (var image in images)
@@ -50,6 +51,11 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 			{
 				kept++;
 				continue;
+			}
+
+			if (image.ImageSetId is { } setId)
+			{
+				affectedSets.Add(setId);
 			}
 
 			DateTime? deletedBeforeAt = null;
@@ -69,7 +75,10 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 			deleted.Add(new TrashedImage(row, trashed, [.. given[image.ImageId]], deletedBeforeAt, null));
 		}
 
+		await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken.None);
 		await db.SaveChangesAsync(CancellationToken.None);
+		await SetService.RepairSetsAsync(db, affectedSets, CancellationToken.None);
+		await transaction.CommitAsync(CancellationToken.None);
 		await library.RefreshAsync(db, CancellationToken.None);
 		int forgotten = Math.Max(0, deleted.Count - RecentlyDeleted.Kept);
 		foreach (var image in deleted.Skip(forgotten))
@@ -148,7 +157,12 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		var paths = trashed.Files.Select(f => f.Path).ToList();
 		var stale = await db.Files.Where(f => paths.Contains(f.Path)).ToDictionaryAsync(f => f.Path, StringComparer.Ordinal, cancellation);
 
-		var image = db.Images.Add((Image)db.Entry(trashed.Image).CurrentValues.ToObject()).Entity;
+		var copy = (Image)db.Entry(trashed.Image).CurrentValues.ToObject();
+		int? oldSetId = copy.ImageSetId;
+		int? oldSetPosition = copy.SetPosition;
+		copy.ImageSetId = null;
+		copy.SetPosition = null;
+		var image = db.Images.Add(copy).Entity;
 		var back = new List<TrashedFile>();
 		var left = new List<TrashProblem>();
 		foreach (var file in trashed.Files)
@@ -189,6 +203,24 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 			}
 
 			await db.SaveChangesAsync(CancellationToken.None);
+			if (oldSetId is { } restoredSetId && await db.ImageSets.AnyAsync(s => s.ImageSetId == restoredSetId, CancellationToken.None))
+			{
+				var members = await db.Images
+					.Where(i => i.ImageSetId == restoredSetId)
+					.OrderBy(i => i.SetPosition)
+					.ThenBy(i => i.ImageId)
+					.ToListAsync(CancellationToken.None);
+				int at = Math.Clamp(oldSetPosition ?? members.Count, 0, members.Count);
+				image.ImageSetId = restoredSetId;
+				members.Insert(at, image);
+				for (int i = 0; i < members.Count; i++)
+				{
+					members[i].SetPosition = i;
+				}
+
+				await db.SaveChangesAsync(CancellationToken.None);
+			}
+
 			await new LibraryTags(db, time).RecomputeImpliedAsync(graph, [image.ImageId], CancellationToken.None);
 			await transaction.CommitAsync(CancellationToken.None);
 		}

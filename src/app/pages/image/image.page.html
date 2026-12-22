@@ -36,13 +36,25 @@
 		}
 	</header>
 	<div class="flex min-h-0 flex-1">
-		<kura-image-stage [libraryId]="id()" [image]="image()" [previous]="details()?.previous ?? null" [next]="details()?.next ?? null" (stepped)="step($event)">
-			@if (error()) {
-				<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
-			} @else {
-				<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
+		<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+			<kura-image-stage [libraryId]="id()" [image]="image()" [previous]="details()?.previous ?? null" [next]="details()?.next ?? null" (stepped)="step($event)">
+				@if (error()) {
+					<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
+				} @else {
+					<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
+				}
+			</kura-image-stage>
+			@if (setImages().length > 0 && image(); as current) {
+				<kura-set-strip
+					[libraryId]="id()"
+					[images]="setImages()"
+					[currentId]="current.id"
+					[busy]="setBusy()"
+					(selected)="selectFromSet($event)"
+					(reordered)="reorderSet($event)"
+				/>
 			}
-		</kura-image-stage>
+		</div>
 		@if (showInfo() && details(); as details) {
 			<aside class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l bg-card p-4" aria-label="Tags and info">
 				<kura-tag-editor
@@ -59,7 +71,14 @@
 					(left)="host.focus()"
 					(rated)="edits.rate($event)"
 				/>
-				<kura-image-info [details]="details" [ratings]="ratings()" (showInFolder)="showInFolder($event)" />
+				<kura-image-info
+					[details]="details"
+					[ratings]="ratings()"
+					[setBusy]="setBusy()"
+					(showInFolder)="showInFolder($event)"
+					(makeBase)="makeBase()"
+					(removeFromSet)="removeFromSet()"
+				/>
 			</aside>
 		}
 	</div>

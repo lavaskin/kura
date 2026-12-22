@@ -10,7 +10,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFolderOpen } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { VIEWER_KEYS } from './viewer-keys';
+import { SET_HINT, VIEWER_KEYS } from './viewer-keys';
 
 const MEDIA_TYPE_LABELS: Record<MediaType, string> = { image: 'Picture', animation: 'Animation', video: 'Video' };
 
@@ -25,8 +25,18 @@ const MEDIA_TYPE_LABELS: Record<MediaType, string> = { image: 'Picture', animati
 export class ImageInfo {
 	readonly details = input.required<ImageDetails>();
 	readonly ratings = input.required<boolean>();
+	readonly setBusy = input(false);
 	readonly showInFolder = output<ImageFile>();
+	readonly makeBase = output<void>();
+	readonly removeFromSet = output<void>();
 
 	protected readonly mediaTypes = MEDIA_TYPE_LABELS;
-	protected readonly keys = computed(() => keysWith(VIEWER_KEYS, this.ratings()));
+	protected readonly setIndex = computed(() => {
+		const set = this.details().set;
+		return set ? set.images.findIndex((image) => image.id === this.details().image.id) : -1;
+	});
+	protected readonly keys = computed(() => {
+		const base = keysWith(VIEWER_KEYS, this.ratings());
+		return this.details().set ? base : base.filter((hint) => hint !== SET_HINT);
+	});
 }

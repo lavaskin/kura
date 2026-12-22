@@ -10,6 +10,12 @@ export interface PageRequest {
 	cursor?: string;
 	after?: number;
 	limit?: number;
+	fold?: boolean;
+}
+
+export interface DetailsRequest {
+	remaining?: boolean;
+	fold?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -21,6 +27,7 @@ export class ImagesService {
 		if (request.cursor !== undefined) params = params.set('cursor', request.cursor);
 		if (request.after !== undefined) params = params.set('after', request.after);
 		if (request.limit !== undefined) params = params.set('limit', request.limit);
+		if (request.fold === false) params = params.set('fold', false);
 		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params }));
 	}
 
@@ -29,9 +36,10 @@ export class ImagesService {
 		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params }));
 	}
 
-	details(libraryId: string, imageId: number, query: BrowseQuery, remaining = false): Promise<ImageDetails> {
+	details(libraryId: string, imageId: number, query: BrowseQuery, request: DetailsRequest = {}): Promise<ImageDetails> {
 		let params = browseApiParams(query);
-		if (remaining) params = params.set('remaining', true);
+		if (request.remaining) params = params.set('remaining', true);
+		if (request.fold === false) params = params.set('fold', false);
 		return firstValueFrom(this.http.get<ImageDetails>(`${libraryUrl(libraryId)}/images/${imageId}`, { params }));
 	}
 

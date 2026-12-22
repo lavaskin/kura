@@ -22,6 +22,22 @@ public sealed record ImagePosition(long Key, int Id)
 	}
 }
 
+public sealed record UnfoldedPosition(long Key, int RepId, int SetPosition)
+{
+	public string Token => string.Create(CultureInfo.InvariantCulture, $"{Key}:{RepId}:{SetPosition}");
+
+	public static UnfoldedPosition? Parse(string token)
+	{
+		string[] parts = token.Split(':');
+		return parts.Length == 3
+			&& long.TryParse(parts[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long key)
+			&& int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int repId)
+			&& int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int setPosition)
+				? new UnfoldedPosition(key, repId, setPosition)
+				: null;
+	}
+}
+
 public sealed class ImageQuery
 {
 	public static readonly Expression<Func<Image, ImageResponse>> Response = i => new ImageResponse(
@@ -40,7 +56,8 @@ public sealed class ImageQuery
 		DateTime.SpecifyKind(i.Files.Where(f => !f.Missing).Max(f => (DateTime?)f.DateModified) ?? default, DateTimeKind.Utc),
 		Path.GetFileName(i.Files.Where(f => !f.Missing).OrderBy(f => f.FileId).Select(f => f.Path).First()),
 		i.Files.Count(f => !f.Missing),
-		i.Tags.Count());
+		i.Tags.Count(),
+		null);
 
 	private readonly MediaType[] _media;
 	private readonly bool? _archived;
@@ -107,8 +124,14 @@ public sealed class ImageQuery
 		return shown;
 	}
 
+	public static IQueryable<Image> Folded(IQueryable<Image> shown) =>
+		shown.Where(i => i.ImageSetId == null || !shown.Any(other => other.ImageSetId == i.ImageSetId && other.SetPosition < i.SetPosition));
+
 	public ImagePosition? Read(string cursor) =>
 		ImagePosition.Parse(cursor) is { } position && _key.Reads(position.Key) ? position : null;
+
+	public UnfoldedPosition? ReadUnfolded(string cursor) =>
+		UnfoldedPosition.Parse(cursor) is { } position && _key.Reads(position.Key) ? position : null;
 
 	public IQueryable<Image> InOrder(IQueryable<Image> images, bool backwards = false) =>
 		_key.InOrder(images, backwards);
