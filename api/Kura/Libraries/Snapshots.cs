@@ -394,13 +394,18 @@ public sealed partial class Snapshots(string folder, string databasePath, TimePr
 	{
 		var old = Directory.EnumerateFiles(Folder, "*.db")
 			.Where(path => KindOf(Path.GetFileName(path)) == kind)
-			.OrderByDescending(path => Path.GetFileName(path), StringComparer.Ordinal)
+			.OrderByDescending(path => MadeOrder(Path.GetFileName(path)), StringComparer.Ordinal)
 			.Skip(kept);
 		foreach (string path in old)
 		{
 			TryDelete(path);
 		}
 	}
+
+	private static string MadeOrder(string fileName) =>
+		ReplacedCopy().Match(fileName) is { Success: true } replaced
+			? $"{replaced.Groups["stamp"].Value}-{replaced.Groups["copy"].Value.PadLeft(9, '0')}"
+			: fileName;
 
 	private void TryDelete(string path)
 	{
@@ -422,4 +427,7 @@ public sealed partial class Snapshots(string folder, string databasePath, TimePr
 
 	[GeneratedRegex(@"^library-replaced-.+\.db$")]
 	private static partial Regex BeforeRestoreFile();
+
+	[GeneratedRegex(@"^library-replaced-(?<stamp>\d{4}-\d{2}-\d{2}-\d{6})(?:-(?<copy>\d{1,9}))?\.db$")]
+	private static partial Regex ReplacedCopy();
 }

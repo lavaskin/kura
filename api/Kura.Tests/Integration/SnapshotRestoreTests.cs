@@ -49,6 +49,21 @@ public sealed class SnapshotRestoreTests : LibraryFolderTest
 	}
 
 	[Fact]
+	public async Task Four_restores_in_one_second_keep_the_newest_three_snapshots_from_before_a_restore_not_the_first_and_the_last_two()
+	{
+		var (kura, library) = await SnapshottedNextDayAsync();
+		List<string> made = [];
+		for (int restore = 0; restore < 4; restore++)
+		{
+			made.Add((await RestoreAsync(kura, library.Id, NextDay)).Replaced!);
+		}
+
+		Assert.Equal(4, made.Distinct().Count());
+		var kept = (await ListSnapshots(kura, library.Id)).Snapshots.Where(s => s.Kind == SnapshotKind.BeforeRestore).Select(s => s.FileName);
+		Assert.Equal(made.Skip(1).Order(StringComparer.Ordinal), kept.Order(StringComparer.Ordinal));
+	}
+
+	[Fact]
 	public async Task A_library_whose_database_is_damaged_opens_after_a_restore_which_moves_the_damaged_one_aside()
 	{
 		var (first, library) = await SnapshottedNextDayAsync();

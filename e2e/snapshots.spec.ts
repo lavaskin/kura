@@ -1,5 +1,5 @@
 import { type Locator, type Page } from '@playwright/test';
-import { rm } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { addLibrary, expect, test } from './fixtures';
 
@@ -49,10 +49,12 @@ test("restoring a snapshot from a library's settings puts its images back as the
 	await page.goto('/libraries/drawings/settings');
 	const snapshots = page.getByRole('region', { name: 'Snapshots' });
 
-	await snapshots.getByRole('listitem').filter({ hasText: today }).getByRole('button', { name: /^Restore/ }).click();
+	const restoreToday = snapshots.getByRole('listitem').filter({ hasText: today }).getByRole('button', { name: /^Restore/ });
+	await restoreToday.click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Restore' }).click();
 
 	await expect(snapshots.getByRole('status')).toContainText('Restored the snapshot');
+	await expect(restoreToday).toBeFocused();
 	const beforeRestore = snapshots.getByRole('listitem').filter({ hasText: 'Before a restore' });
 	await expect(beforeRestore).toHaveCount(1);
 	await expect(imageTiles(grid)).toHaveCount(1);
@@ -62,4 +64,28 @@ test("restoring a snapshot from a library's settings puts its images back as the
 
 	await expect(grid.getByRole('heading', { name: 'The inbox is empty' })).toBeVisible();
 	await expect(snapshots.getByRole('listitem').filter({ hasText: 'Before a restore' })).toHaveCount(2);
+});
+
+test("a snapshot kura can't restore says why in its confirmation, which stays open, and Cancel leaves the focus on its Restore", async ({ page, kura }) => {
+	const folder = await kura.folder('paintings');
+	await kura.image(folder, 'cat.png', 'gray');
+	const id = await addLibrary(page, folder, 1);
+	await writeFile(path.join(folder, '.kura', 'backups', 'library-2020-01-01.db'), 'not a database');
+	await page.goto(`/libraries/${id}/settings`);
+	const restore = page
+		.getByRole('region', { name: 'Snapshots' })
+		.getByRole('listitem')
+		.filter({ hasText: 'library-2020-01-01.db' })
+		.getByRole('button', { name: /^Restore/ });
+	await restore.click();
+	const dialog = page.getByRole('alertdialog');
+
+	await dialog.getByRole('button', { name: 'Restore' }).click();
+
+	await expect(dialog).toContainText("Couldn't restore the snapshot: it's damaged, so SQLite can't read all of it.");
+
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+	await expect(dialog).toBeHidden();
+	await expect(restore).toBeFocused();
 });

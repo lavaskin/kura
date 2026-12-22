@@ -3,12 +3,14 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	effect,
 	inject,
 	input,
 	linkedSignal,
 	LOCALE_ID,
 	resource,
 	signal,
+	untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { injectConfirmBigChange } from '@app/components/big-change-dialog/big-change-dialog';
@@ -72,15 +74,17 @@ export class LibrarySettingsPage {
 
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
-	private readonly state = computed(() => this.library()?.state);
-	private readonly restoredAt = computed(() => this.library()?.restoredAt);
+	private readonly snapshotsChanged = computed(
+		() => {
+			const library = this.library();
+			return library ? { id: library.id, state: library.state, restoredAt: library.restoredAt } : null;
+		},
+		{ equal: (a, b) => a?.id === b?.id && a?.state === b?.state && a?.restoredAt === b?.restoredAt },
+	);
 
 	protected readonly snapshots = resource({
-		params: () => {
-			const id = this.libraryId();
-			return id === undefined ? undefined : { id, state: this.state(), restoredAt: this.restoredAt() };
-		},
-		loader: ({ params }) => this.service.snapshots(params.id),
+		params: () => this.libraryId(),
+		loader: ({ params }) => this.service.snapshots(params),
 	});
 	protected readonly place = computed(() => {
 		const library = this.library();
@@ -111,9 +115,7 @@ export class LibrarySettingsPage {
 	private readonly confirm = injectConfirmBigChange();
 	private readonly confirmRestore = injectRestoreSnapshot();
 	protected readonly snapshotKinds = SNAPSHOT_KINDS;
-	protected readonly restoring = signal(false);
 	protected readonly restored = signal<{ madeAt: string; movedAside: string | null } | null>(null);
-	protected readonly restoreError = signal<string | null>(null);
 	protected readonly levelCategories = computed(() => {
 		const library = this.library();
 		return library ? this.categories.of(library.id) : null;
@@ -135,6 +137,16 @@ export class LibrarySettingsPage {
 		const saved = this.savedLevels();
 		return saved.levels.length > 0 ? saved.fallback : null;
 	});
+
+	constructor() {
+		let seen: { id: string; state: Library['state']; restoredAt: string | null } | null = null;
+		effect(() => {
+			const changed = this.snapshotsChanged();
+			if (changed === null) return;
+			if (seen?.id === changed.id) untracked(() => this.snapshots.reload());
+			seen = changed;
+		});
+	}
 
 	protected async setRatings(id: string, ratings: boolean): Promise<void> {
 		this.ratings.set(ratings);
@@ -185,19 +197,8 @@ export class LibrarySettingsPage {
 
 	protected async restore(library: Library, snapshot: Snapshot): Promise<void> {
 		this.restored.set(null);
-		this.restoreError.set(null);
-		this.restoring.set(true);
-		try {
-			const result = await this.confirmRestore(library, snapshot);
-			if (result === undefined) return;
-			if ('error' in result) {
-				this.restoreError.set(result.error);
-				return;
-			}
-			this.restored.set({ madeAt: snapshot.madeAt, movedAside: result.restored.movedAside });
-		} finally {
-			this.restoring.set(false);
-		}
+		const restored = await this.confirmRestore(library, snapshot);
+		if (restored) this.restored.set({ madeAt: snapshot.madeAt, movedAside: restored.movedAside });
 	}
 
 	protected async setKeepSorted(id: string, keepSorted: boolean): Promise<void> {

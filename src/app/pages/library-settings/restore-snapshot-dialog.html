@@ -23,7 +23,10 @@
 		</p>
 	}
 </div>
+@if (error()) {
+	<p class="text-sm text-destructive">{{ error() }}</p>
+}
 <hlm-dialog-footer>
-	<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
-	<button hlmBtn variant="destructive" type="button" [disabled]="restoring()" (click)="restore()">Restore</button>
+	<button hlmBtn variant="outline" type="button" [disabled]="restoring()" (click)="dialog.close()">Cancel</button>
+	<button hlmBtn variant="destructive" type="button" (click)="restore()">Restore</button>
 </hlm-dialog-footer>

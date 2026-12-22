@@ -191,6 +191,14 @@
 						tomorrow, or when it next starts.
 					</p>
 				}
+				@if (restored(); as restored) {
+					<p class="text-sm" role="status">
+						Restored the snapshot from {{ restored.madeAt | date: 'medium' }}.
+						@if (restored.movedAside) {
+							kura couldn't snapshot the database it replaced, so it moved it as it was to {{ restored.movedAside }}.
+						}
+					</p>
+				}
 				@if (list.snapshots.length === 0) {
 					<kura-empty-state
 						icon="lucideDatabaseBackup"
@@ -213,7 +221,7 @@
 									size="sm"
 									type="button"
 									[attr.aria-labelledby]="'restore-snapshot-' + $index + ' snapshot-' + $index"
-									[disabled]="restoring() || library.state === 'opening' || library.tidying !== null || library.importing !== null"
+									[disabled]="library.state === 'opening' || library.tidying !== null || library.importing !== null"
 									(click)="restore(library, snapshot)"
 								>
 									<ng-icon name="lucideArchiveRestore" aria-hidden="true" />
@@ -222,17 +230,6 @@
 							</li>
 						}
 					</ul>
-				}
-				@if (restored(); as restored) {
-					<p class="text-sm" role="status">
-						Restored the snapshot from {{ restored.madeAt | date: 'medium' }}.
-						@if (restored.movedAside) {
-							kura couldn't snapshot the database it replaced, so it moved it as it was to {{ restored.movedAside }}.
-						}
-					</p>
-				}
-				@if (restoreError()) {
-					<p class="text-sm text-destructive">{{ restoreError() }}</p>
 				}
 				<div class="flex flex-col gap-1 text-xs text-muted-foreground">
 					<p>
