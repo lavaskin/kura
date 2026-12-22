@@ -56,20 +56,15 @@
 							alt=""
 							aria-hidden="true"
 						/>
-						<div class="absolute inset-0 flex items-center justify-center bg-background/60 p-6">
-							<div class="flex max-w-sm flex-col items-center gap-4 rounded-lg border bg-card p-6 text-center">
-								<span class="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-									<ng-icon name="lucideEyeOff" class="text-lg" aria-hidden="true" />
-								</span>
-								<div class="flex flex-col gap-1">
-									<h3 class="text-lg font-medium">Hidden by safe mode</h3>
-									<p class="text-sm text-muted-foreground">
-										This image is rated {{ ratingLabels[hiddenImage.rating].toLowerCase() }}.
-									</p>
-								</div>
-								<button hlmBtn variant="outline" type="button" (click)="reveal()">Show anyway</button>
-							</div>
-						</div>
+						<kura-empty-state
+							class="absolute inset-0 bg-background/60"
+							icon="lucideEyeOff"
+							title="Hidden by safe mode"
+							[description]="'This image is rated ' + ratingLabels[hiddenImage.rating].toLowerCase() + '.'"
+							[level]="2"
+						>
+							<button hlmBtn variant="outline" type="button" (click)="reveal()">Show anyway</button>
+						</kura-empty-state>
 					</div>
 				} @else {
 					<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
@@ -80,8 +75,7 @@
 					[libraryId]="id()"
 					[images]="setImages()"
 					[currentId]="current.id"
-					[safe]="query().safe"
-					[revealed]="revealed()"
+					[hiddenIds]="hiddenInSet()"
 					[busy]="setBusy()"
 					(selected)="selectFromSet($event)"
 					(reordered)="reorderSet($event)"

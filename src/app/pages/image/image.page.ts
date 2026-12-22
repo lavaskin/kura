@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-images-dialog';
+import { EmptyState } from '@app/components/empty-state/empty-state';
 import { ImageStage } from '@app/components/image-stage/image-stage';
 import { LoadError } from '@app/components/load-error/load-error';
 import { TagEditor } from '@app/components/tag-editor/tag-editor';
@@ -28,9 +29,9 @@ import { SetsService } from '@app/services/sets.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
-import { injectImageEdits } from '@app/shared/image-edits';
+import { changed, injectImageEdits } from '@app/shared/image-edits';
 import { repeatDropped } from '@app/shared/keys';
-import { hiddenBySafeMode } from '@app/shared/safe-mode';
+import { safeModeHides } from '@app/shared/safe-mode';
 import { onShortcut } from '@app/shared/shortcuts';
 import { RATING_LABELS } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -53,7 +54,7 @@ const INFO_KEY = 'kura.viewerInfo';
 
 @Component({
 	selector: 'kura-image-page',
-	imports: [NgIcon, LoadError, ImageInfo, ImageStage, SetStrip, TagEditor, HlmButtonImports, HlmSkeletonImports],
+	imports: [NgIcon, EmptyState, LoadError, ImageInfo, ImageStage, SetStrip, TagEditor, HlmButtonImports, HlmSkeletonImports],
 	providers: [
 		provideIcons({
 			lucideArchive,
@@ -104,24 +105,19 @@ export class ImagePage {
 	protected readonly revealed = signal<ReadonlySet<number>>(new Set());
 	protected readonly ratingLabels = RATING_LABELS;
 	protected readonly image = computed(() => this.details()?.image ?? null);
-	protected readonly setImages = computed(() => {
-		const details = this.details();
-		if (!details?.set) return [];
-		const current = details.image;
-		return details.set.images.map((item) => (item.id === current.id ? { ...item, rating: current.rating } : item));
-	});
+	protected readonly setImages = computed(() => this.details()?.set?.images ?? []);
 	protected readonly hidden = computed(() => {
 		const details = this.details();
 		return details?.set != null && this.isHidden(details.image);
 	});
+	protected readonly hiddenInSet = computed(
+		() => new Set(this.setImages().filter((image) => this.isHidden(image)).map((image) => image.id)),
+	);
 	protected readonly setNeighbours = computed(() => {
-		const images = this.setImages();
-		const index = images.findIndex((image) => image.id === this.image()?.id);
-		if (index < 0 || images.length < 2) return [];
-		const next = images[(index + 1) % images.length];
-		const previous = images[(index - 1 + images.length) % images.length];
-		const neighbours = next.id === previous.id ? [next] : [next, previous];
-		return neighbours.filter((neighbour) => !this.isHidden(neighbour));
+		const next = this.setNeighbour(1);
+		const previous = this.setNeighbour(-1);
+		const neighbours = next?.id === previous?.id ? [next] : [next, previous];
+		return neighbours.filter((neighbour): neighbour is LibraryImage => neighbour !== undefined && !this.isHidden(neighbour));
 	});
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
@@ -179,7 +175,14 @@ export class ImagePage {
 	}
 
 	private isHidden(image: LibraryImage): boolean {
-		return this.query().safe && hiddenBySafeMode(image.rating) && !this.revealed().has(image.id);
+		return this.query().safe && safeModeHides(image.rating) && !this.revealed().has(image.id);
+	}
+
+	private setNeighbour(delta: -1 | 1): LibraryImage | undefined {
+		const images = this.setImages();
+		const index = images.findIndex((image) => image.id === this.image()?.id);
+		if (index < 0 || images.length < 2) return undefined;
+		return images[(index + delta + images.length) % images.length];
 	}
 
 	protected reorderSet(move: SetMove, focus: SetControl | null = null): Promise<void> {
@@ -242,9 +245,7 @@ export class ImagePage {
 		this.actionError.set(null);
 		try {
 			await this.list.archive([image.id], archived);
-			this.details.update((details) =>
-				details?.image.id === image.id ? { ...details, image: { ...details.image, archived } } : details,
-			);
+			this.details.update((details) => (details?.image.id === image.id ? changed(details, { archived }) : details));
 		} catch (error) {
 			this.actionError.set(apiErrorMessage(error));
 		} finally {
@@ -349,10 +350,8 @@ export class ImagePage {
 	}
 
 	private stepInSet(delta: -1 | 1): void {
-		const images = this.setImages();
-		const index = images.findIndex((image) => image.id === this.image()?.id);
-		if (index < 0 || images.length < 2) return;
-		this.goTo(images[(index + delta + images.length) % images.length].id);
+		const target = this.setNeighbour(delta);
+		if (target) this.goTo(target.id);
 	}
 
 	private shortcut(event: KeyboardEvent): boolean {

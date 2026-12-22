@@ -5,6 +5,7 @@ import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { browseFilter, browseFilterKey, browseQueryKey, injectBrowseQuery, orderOf } from '@app/shared/browse-query';
+import { safeModeHides } from '@app/shared/safe-mode';
 import { Selection } from '@app/shared/selection';
 import { tileIds } from '@app/shared/tiles';
 import { RecentSearches } from './recent-searches';
@@ -189,7 +190,7 @@ export class ImageList {
 	}
 
 	rated(ids: readonly number[], rating: Rating): void {
-		if (this.query().safe && (rating === 'questionable' || rating === 'explicit')) {
+		if (this.query().safe && safeModeHides(rating)) {
 			this.removed(ids);
 			return;
 		}

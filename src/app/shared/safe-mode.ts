@@ -4,7 +4,7 @@ import { Rating } from '@app/models/library-image';
 
 const STORAGE_KEY = 'kura.safeMode';
 
-export function hiddenBySafeMode(rating: Rating): boolean {
+export function safeModeHides(rating: Rating): boolean {
 	return rating === 'questionable' || rating === 'explicit';
 }
 

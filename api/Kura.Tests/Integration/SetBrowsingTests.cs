@@ -64,7 +64,7 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task Details_returns_a_sets_images_with_safe_mode_applied_and_previous_and_next_around_the_sets_tile()
+	public async Task Details_returns_every_image_of_a_set_under_safe_mode_and_previous_and_next_around_the_sets_tile()
 	{
 		TestMedia.Image(LibraryFolder, "top.png", 1, 400, 400);
 		TestMedia.Image(LibraryFolder, "set_1.png", 2, 300, 300);

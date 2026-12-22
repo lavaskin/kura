@@ -21,10 +21,20 @@ export interface Undone {
 	warning?: string;
 }
 
-interface Change {
+export interface ImageChange {
 	tags?: ImageTag[];
 	rating?: Rating;
 	archived?: boolean;
+}
+
+export function changed(details: ImageDetails, change: ImageChange): ImageDetails {
+	const rating = change.rating ?? details.image.rating;
+	const archived = change.archived ?? details.image.archived;
+	const set = details.set && {
+		...details.set,
+		images: details.set.images.map((image) => (image.id === details.image.id ? { ...image, rating, archived } : image)),
+	};
+	return { ...details, tags: change.tags ?? details.tags, image: { ...details.image, rating, archived }, set };
 }
 
 export class ImageEdits {
@@ -246,20 +256,8 @@ export class ImageEdits {
 		return details?.image.id === at.image.id ? details : at;
 	}
 
-	private apply(imageId: number, change: Change): void {
-		this.details.update((details) =>
-			details?.image.id === imageId
-				? {
-						...details,
-						tags: change.tags ?? details.tags,
-						image: {
-							...details.image,
-							rating: change.rating ?? details.image.rating,
-							archived: change.archived ?? details.image.archived,
-						},
-					}
-				: details,
-		);
+	private apply(imageId: number, change: ImageChange): void {
+		this.details.update((details) => (details?.image.id === imageId ? changed(details, change) : details));
 	}
 
 	private rated(imageId: number, rating: Rating): Promise<void> {

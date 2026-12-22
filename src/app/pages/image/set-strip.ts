@@ -2,7 +2,6 @@ import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList } from '@angular/
 import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { LibraryImage } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
-import { hiddenBySafeMode } from '@app/shared/safe-mode';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideEyeOff } from '@ng-icons/lucide';
 
@@ -23,8 +22,7 @@ export class SetStrip {
 	readonly libraryId = input.required<string>();
 	readonly images = input.required<readonly LibraryImage[]>();
 	readonly currentId = input.required<number>();
-	readonly safe = input(false);
-	readonly revealed = input<ReadonlySet<number>>(new Set());
+	readonly hiddenIds = input<ReadonlySet<number>>(new Set());
 	readonly busy = input(false);
 
 	readonly selected = output<number>();
@@ -44,10 +42,6 @@ export class SetStrip {
 
 	protected thumbnail(image: LibraryImage): string {
 		return this.service.thumbnail(this.libraryId(), image.sha256);
-	}
-
-	protected isHidden(image: LibraryImage): boolean {
-		return this.safe() && hiddenBySafeMode(image.rating) && !this.revealed().has(image.id);
 	}
 
 	protected dropped(event: CdkDragDrop<readonly LibraryImage[]>): void {
