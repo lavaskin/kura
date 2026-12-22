@@ -79,7 +79,7 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 	{
 		DateTime? finishedAt = null;
 		string? error = null;
-		library.StartImporting();
+		library.ClearImportError();
 		try
 		{
 			int done = 0;
@@ -121,7 +121,7 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 		catch (Exception e) when (!cancellation.IsCancellationRequested)
 		{
 			logger.LogError(e, "Importing the folders of the library at {Root} failed", library.Root);
-			error = library.StillThere() ? BackgroundFailures.Importing(e) : null;
+			error = library.CheckStillThere() ? BackgroundFailures.Importing(e) : null;
 		}
 		finally
 		{

@@ -44,7 +44,7 @@ public sealed class Library : IAsyncDisposable
 		_indexer = new Indexer(this, work, reader, time, loggers.CreateLogger<Indexer>());
 		_importer = new Importer(this, _indexer, time, loggers.CreateLogger<Importer>());
 		_tidier = new Tidier(this, time, loggers.CreateLogger<Tidier>());
-		_checkThere = time.CreateTimer(_ => CheckStillThere(), null, CheckThereEvery, CheckThereEvery);
+		_checkThere = time.CreateTimer(_ => CheckThereEveryFewSeconds(), null, CheckThereEvery, CheckThereEvery);
 	}
 
 	public LibraryEntry Entry { get; }
@@ -148,7 +148,7 @@ public sealed class Library : IAsyncDisposable
 		Unavailable(reason);
 	}
 
-	public bool StillThere()
+	public bool CheckStillThere()
 	{
 		if (Status.State != LibraryState.Ready)
 		{
@@ -170,25 +170,13 @@ public sealed class Library : IAsyncDisposable
 
 	public void RetryIndexing() => _indexer.RetryFailed();
 
-	public void IndexingStarted()
-	{
-		if (Status.IndexingError is not null)
-		{
-			Update(status => status with { IndexingError = null });
-		}
-	}
+	public void ClearIndexingError() => Update(status => status with { IndexingError = null });
 
-	public void IndexingFailed(string error) => Update(status => status with { Indexing = null, IndexingError = error });
+	public void EndIndexing(string? error) => Update(status => status with { Indexing = null, IndexingError = error ?? status.IndexingError });
 
 	public void Import(ImportPlan plan) => _importer.Start(plan);
 
-	public void StartImporting()
-	{
-		if (Status.ImportError is not null)
-		{
-			Update(status => status with { ImportError = null });
-		}
-	}
+	public void ClearImportError() => Update(status => status with { ImportError = null });
 
 	public void SetImporting(ImportProgress progress) => Update(status => status with { Importing = progress });
 
@@ -196,7 +184,7 @@ public sealed class Library : IAsyncDisposable
 	{
 		Importing = null,
 		ImportedAt = finishedAt ?? status.ImportedAt,
-		ImportError = error,
+		ImportError = error ?? status.ImportError,
 	});
 
 	public async Task RefreshLevelsAsync(LibraryDb db, CancellationToken cancellation)
@@ -224,21 +212,9 @@ public sealed class Library : IAsyncDisposable
 
 	public void EndTidying(string? error) => Update(status => status with { Tidying = null, TidyError = error ?? status.TidyError });
 
-	public void ClearTidyError()
-	{
-		if (Status.TidyError is not null)
-		{
-			Update(status => status with { TidyError = null });
-		}
-	}
+	public void ClearTidyError() => Update(status => status with { TidyError = null });
 
-	public void SetUnmoved(int count)
-	{
-		if (Status.UnmovedCount != count)
-		{
-			Update(status => status with { UnmovedCount = count });
-		}
-	}
+	public void SetUnmoved(int count) => Update(status => status with { UnmovedCount = count });
 
 	public void Tidied(DateTime? at) => Update(status => status with { TidiedAt = Utc(at) });
 
@@ -444,18 +420,9 @@ public sealed class Library : IAsyncDisposable
 		}
 	}
 
-	private void CheckStillThere()
+	private void CheckThereEveryFewSeconds()
 	{
-		if (Status.State != LibraryState.Ready)
-		{
-			return;
-		}
-
-		if (WhyNotThere() is { } reason)
-		{
-			MarkUnavailable(reason);
-		}
-		else
+		if (CheckStillThere())
 		{
 			_ = Snapshots.MakeDailyIfDueAsync();
 		}
@@ -492,7 +459,13 @@ public sealed class Library : IAsyncDisposable
 		LibraryStatus updated;
 		lock (_statusLock)
 		{
-			updated = _status = change(_status);
+			updated = change(_status);
+			if (updated == _status)
+			{
+				return updated;
+			}
+
+			_status = updated;
 		}
 
 		_changes.Notify();

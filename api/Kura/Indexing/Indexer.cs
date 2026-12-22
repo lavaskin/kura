@@ -154,7 +154,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 
 				if (full || paths.Length > 0)
 				{
-					library.IndexingStarted();
+					library.ClearIndexingError();
 					await PassAsync(full, paths, readAgain, cancellation);
 				}
 			}
@@ -192,14 +192,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			_failedReadAgain.UnionWith(readAgain);
 		}
 
-		if (library.StillThere())
-		{
-			library.IndexingFailed(BackgroundFailures.Indexing(failure));
-		}
-		else
-		{
-			library.SetProgress(null);
-		}
+		library.EndIndexing(library.CheckStillThere() ? BackgroundFailures.Indexing(failure) : null);
 	}
 
 	private async Task PassAsync(bool full, IReadOnlyCollection<string> paths, IReadOnlySet<string> readAgain, CancellationToken cancellation)

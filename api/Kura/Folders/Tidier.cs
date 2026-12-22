@@ -228,7 +228,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 			_keepSortedFailed = job is null;
 		}
 
-		if (!library.StillThere())
+		if (!library.CheckStillThere())
 		{
 			EndJob();
 			return;
