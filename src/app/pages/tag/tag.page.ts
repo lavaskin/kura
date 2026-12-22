@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
 	ChangeDetectionStrategy,
 	Component,
@@ -19,6 +18,7 @@ import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
+import { SetBadge } from '@app/components/set-badge/set-badge';
 import { TagField } from '@app/components/tag-field/tag-field';
 import { TagLink } from '@app/components/tag-link/tag-link';
 import { Tag, TagDetails } from '@app/models/tag';
@@ -33,14 +33,12 @@ import { SafeMode } from '@app/shared/safe-mode';
 import { searchTermFor } from '@app/shared/search';
 import { pageTitle } from '@app/shared/title-strategy';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideImages, lucideLayers, lucideSearch, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
-import { HlmBadgeImports } from '@spartan-ng/helm/badge';
+import { lucideArrowLeft, lucideImages, lucideSearch, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
-import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { injectDeleteTag } from './delete-tag-dialog';
 import { injectMergeTags } from './merge-tags-dialog';
 
@@ -50,7 +48,6 @@ const PREVIEW = 24;
 	selector: 'kura-tag-page',
 	imports: [
 		CountPipe,
-		DecimalPipe,
 		RouterLink,
 		NgIcon,
 		CategoryPicker,
@@ -58,17 +55,16 @@ const PREVIEW = 24;
 		LibraryFallback,
 		LoadError,
 		RemovableChip,
+		SetBadge,
 		TagField,
 		TagLink,
-		HlmBadgeImports,
 		HlmButtonImports,
 		HlmInputImports,
 		HlmLabelImports,
 		HlmSkeletonImports,
 		HlmTextareaImports,
-		HlmTooltipImports,
 	],
-	providers: [provideIcons({ lucideArrowLeft, lucideImages, lucideLayers, lucideSearch, lucideTag, lucideTrash2, lucideX })],
+	providers: [provideIcons({ lucideArrowLeft, lucideImages, lucideSearch, lucideTag, lucideTrash2, lucideX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './tag.page.html',

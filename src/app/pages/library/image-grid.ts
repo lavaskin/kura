@@ -1,6 +1,6 @@
 import { ListRange } from '@angular/cdk/collections';
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
-import { DecimalPipe, DOCUMENT } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import {
 	afterNextRender,
 	afterRenderEffect,
@@ -17,6 +17,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LoadError } from '@app/components/load-error/load-error';
+import { SetBadge } from '@app/components/set-badge/set-badge';
 import { LibraryImage } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
@@ -25,6 +26,7 @@ import { CountPipe } from '@app/shared/count-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
 import { repeatDropped } from '@app/shared/keys';
 import { onShortcut } from '@app/shared/shortcuts';
+import { tileIds } from '@app/shared/tiles';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
 	lucideArchive,
@@ -34,7 +36,6 @@ import {
 	lucideHistory,
 	lucideImages,
 	lucideInbox,
-	lucideLayers,
 	lucidePlay,
 	lucideSearchX,
 } from '@ng-icons/lucide';
@@ -72,7 +73,6 @@ interface GridRow {
 @Component({
 	selector: 'kura-image-grid',
 	imports: [
-		DecimalPipe,
 		ScrollingModule,
 		RouterLink,
 		NgIcon,
@@ -80,24 +80,14 @@ interface GridRow {
 		DurationPipe,
 		EmptyState,
 		LoadError,
+		SetBadge,
 		HlmBadgeImports,
 		HlmButtonImports,
 		HlmSkeletonImports,
 		HlmTooltipImports,
 	],
 	providers: [
-		provideIcons({
-			lucideArchive,
-			lucideArrowUp,
-			lucideCheck,
-			lucideFilm,
-			lucideHistory,
-			lucideImages,
-			lucideInbox,
-			lucideLayers,
-			lucidePlay,
-			lucideSearchX,
-		}),
+		provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucideInbox, lucidePlay, lucideSearchX }),
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'relative flex min-h-0 flex-1 flex-col' },
@@ -379,7 +369,7 @@ export class ImageGrid {
 		const box = boxBetween(drag.x, drag.y, x, y);
 		const images = this.list.images();
 		const boxed = tilesInBox(box, { width: this.width(), columns: this.columns(), rowHeight: this.rowHeight(), gap: GAP, tiles: images.length });
-		this.list.select([...drag.base, ...boxed.flatMap((index) => images[index].set?.ids ?? [images[index].id])]);
+		this.list.select([...drag.base, ...boxed.flatMap((index) => tileIds(images[index]))]);
 		this.box.set({
 			left: box.left,
 			right: box.right,

@@ -6,6 +6,7 @@ import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { browseFilter, browseFilterKey, browseQueryKey, injectBrowseQuery, orderOf } from '@app/shared/browse-query';
 import { Selection } from '@app/shared/selection';
+import { tileIds } from '@app/shared/tiles';
 import { RecentSearches } from './recent-searches';
 
 const CATCH_UP_PAGE = 500;
@@ -42,7 +43,7 @@ export class ImageList {
 	readonly more = computed(() => this.next() !== null);
 	readonly loadedImageCount = computed(() => this.images().reduce((sum, image) => sum + (image.set?.ids.length ?? 1), 0));
 	readonly newestLoaded = computed(() =>
-		this.images().reduce((newest, image) => Math.max(newest, ...(image.set?.ids ?? [image.id])), 0),
+		this.images().reduce((newest, image) => Math.max(newest, ...tileIds(image)), 0),
 	);
 
 	private readonly selection = new Selection(() => this.images().map((image) => image.set?.ids ?? image.id));
@@ -57,7 +58,7 @@ export class ImageList {
 			const ids: number[] = [];
 			const seen = new Set<number>();
 			for (const image of this.images()) {
-				for (const id of image.set?.ids ?? [image.id]) {
+				for (const id of tileIds(image)) {
 					if (selected.has(id) && !seen.has(id)) {
 						ids.push(id);
 						seen.add(id);
@@ -194,7 +195,7 @@ export class ImageList {
 		const everything = this.everything();
 		if (everything === null) return this.selection.ids().has(id);
 		const tile = this.images().find((image) => image.id === id);
-		return tile ? (tile.set?.ids ?? [tile.id]).some((memberId) => memberId <= everything.through) : id <= everything.through;
+		return tile ? tileIds(tile).some((memberId) => memberId <= everything.through) : id <= everything.through;
 	}
 
 	toggleSelected(id: number): void {
@@ -239,7 +240,7 @@ export class ImageList {
 	}
 
 	deselectHidden(ids: readonly number[]): void {
-		const shown = new Set(this.images().flatMap((image) => image.set?.ids ?? [image.id]));
+		const shown = new Set(this.images().flatMap(tileIds));
 		this.selection.remove(ids.filter((id) => !shown.has(id)));
 	}
 
@@ -269,7 +270,7 @@ export class ImageList {
 		const members = new Set(set.images.map((image) => image.id));
 		const matched = new Set<number>();
 		for (const image of this.images()) {
-			for (const id of image.set?.ids ?? [image.id]) {
+			for (const id of tileIds(image)) {
 				if (members.has(id)) matched.add(id);
 			}
 		}
@@ -277,7 +278,7 @@ export class ImageList {
 		if (foldedIds.length === 0) return;
 		const firstId = foldedIds[0];
 		const nextSet: FoldedSet = { id: set.id, ids: foldedIds };
-		const intersects = (image: LibraryImage): boolean => (image.set?.ids ?? [image.id]).some((id) => members.has(id));
+		const intersects = (image: LibraryImage): boolean => tileIds(image).some((id) => members.has(id));
 		const hasFirst = this.images().some((image) => image.id === firstId);
 		let placed = false;
 		this.images.update((images) =>
