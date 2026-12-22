@@ -1,3 +1,9 @@
+export interface AdditionChoices {
+	tags: string[];
+	archive: boolean;
+	makeSet: boolean;
+}
+
 export interface Addition {
 	id: number;
 	folder: string;

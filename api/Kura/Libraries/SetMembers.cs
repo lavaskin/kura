@@ -9,6 +9,42 @@ public static class SetMembers
 		? images.OrderByDescending(i => i.SetPosition).ThenByDescending(i => i.ImageId)
 		: images.OrderBy(i => i.SetPosition).ThenBy(i => i.ImageId);
 
+	public static async Task<int> NewSetAsync(LibraryDb db, CancellationToken cancellation)
+	{
+		var created = db.ImageSets.Add(new ImageSet()).Entity;
+		await db.SaveChangesAsync(cancellation);
+		return created.ImageSetId;
+	}
+
+	public static void Place(IReadOnlyList<Image> members, int setId)
+	{
+		for (int i = 0; i < members.Count; i++)
+		{
+			members[i].ImageSetId = setId;
+			members[i].SetPosition = i;
+		}
+	}
+
+	public static async Task<IComparer<Image>> ByFileNameAsync(LibraryDb db, IReadOnlyCollection<int> imageIds, CancellationToken cancellation)
+	{
+		var fileNames = imageIds.Count == 0
+			? []
+			: await db.Images
+				.Where(i => imageIds.Contains(i.ImageId))
+				.Select(i => new
+				{
+					i.ImageId,
+					Path = i.Files.Where(f => !f.Missing).OrderBy(f => f.FileId).Select(f => f.Path).FirstOrDefault()
+						?? i.Files.OrderBy(f => f.FileId).Select(f => f.Path).FirstOrDefault(),
+				})
+				.ToDictionaryAsync(i => i.ImageId, i => i.Path is null ? "" : Path.GetFileName(i.Path), cancellation);
+		return Comparer<Image>.Create((a, b) =>
+		{
+			int nameOrder = NaturalOrder.Compare(fileNames[a.ImageId], fileNames[b.ImageId]);
+			return nameOrder != 0 ? nameOrder : a.ImageId.CompareTo(b.ImageId);
+		});
+	}
+
 	public static List<int> SetIdsOf(IEnumerable<PlacedImage> images) =>
 		[.. images.Where(i => i.SetId != null).Select(i => i.SetId!.Value).Distinct()];
 

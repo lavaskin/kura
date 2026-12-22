@@ -42,35 +42,13 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 			.Where(i => i.ImageSetId is null)
 			.ToList();
 		var looseIds = loose.Select(i => i.ImageId).ToList();
-		var fileNames = looseIds.Count == 0
-			? new Dictionary<int, string>()
-			: await db.Images
-				.Where(i => looseIds.Contains(i.ImageId))
-				.Select(i => new
-				{
-					i.ImageId,
-					Path = i.Files.Where(f => !f.Missing).OrderBy(f => f.FileId).Select(f => f.Path).FirstOrDefault()
-						?? i.Files.OrderBy(f => f.FileId).Select(f => f.Path).FirstOrDefault(),
-				})
-				.ToDictionaryAsync(i => i.ImageId, i => i.Path is null ? "" : Path.GetFileName(i.Path), cancellation);
-		loose.Sort((a, b) =>
-		{
-			int nameOrder = NaturalOrder.Compare(fileNames[a.ImageId], fileNames[b.ImageId]);
-			return nameOrder != 0 ? nameOrder : a.ImageId.CompareTo(b.ImageId);
-		});
+		loose.Sort(await SetMembers.ByFileNameAsync(db, looseIds, cancellation));
 
 		int targetSetId;
 		if (existingSetIds.Count == 0)
 		{
-			var created = db.ImageSets.Add(new ImageSet()).Entity;
-			await db.SaveChangesAsync(cancellation);
-			targetSetId = created.ImageSetId;
-			for (int i = 0; i < loose.Count; i++)
-			{
-				loose[i].ImageSetId = targetSetId;
-				loose[i].SetPosition = i;
-			}
-
+			targetSetId = await SetMembers.NewSetAsync(db, cancellation);
+			SetMembers.Place(loose, targetSetId);
 			await db.SaveChangesAsync(cancellation);
 		}
 		else
@@ -88,11 +66,7 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 			}
 
 			members.AddRange(loose);
-			for (int i = 0; i < members.Count; i++)
-			{
-				members[i].ImageSetId = targetSetId;
-				members[i].SetPosition = i;
-			}
+			SetMembers.Place(members, targetSetId);
 
 			await db.SaveChangesAsync(cancellation);
 			var merged = existingSetIds.Skip(1).ToList();
@@ -146,10 +120,7 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 			members.Add(moving);
 		}
 
-		for (int i = 0; i < members.Count; i++)
-		{
-			members[i].SetPosition = i;
-		}
+		SetMembers.Place(members, setId);
 
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
@@ -223,10 +194,7 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 			}
 			else
 			{
-				for (int i = 0; i < members.Count; i++)
-				{
-					members[i].SetPosition = i;
-				}
+				SetMembers.Place(members, setId);
 			}
 		}
 

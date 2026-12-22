@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { AddedFile, Addition } from '@app/models/addition';
+import { AddedFile, Addition, AdditionChoices } from '@app/models/addition';
 import { libraryUrl } from '@app/shared/api';
 import { firstValueFrom, Observable } from 'rxjs';
 
@@ -8,8 +8,8 @@ import { firstValueFrom, Observable } from 'rxjs';
 export class AdditionsService {
 	private readonly http = inject(HttpClient);
 
-	start(libraryId: string, tags: string[], archive: boolean): Promise<Addition> {
-		return firstValueFrom(this.http.post<Addition>(`${libraryUrl(libraryId)}/additions`, { tags, archive }));
+	start(libraryId: string, choices: AdditionChoices): Promise<Addition> {
+		return firstValueFrom(this.http.post<Addition>(`${libraryUrl(libraryId)}/additions`, choices));
 	}
 
 	get(libraryId: string, additionId: number): Promise<Addition> {

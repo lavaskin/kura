@@ -51,13 +51,29 @@ namespace Kura.Migrations
                     b.Property<DateTime>("DateStarted")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("FirstImageId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Folder")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("ImageSetId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("MakeSet")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("SetMade")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("AdditionId");
 
+                    b.HasIndex("FirstImageId");
+
                     b.HasIndex("Folder");
+
+                    b.HasIndex("ImageSetId");
 
                     b.ToTable("addition", (string)null);
                 });
@@ -485,6 +501,19 @@ namespace Kura.Migrations
                         .IsRequired();
 
                     b.Navigation("Addition");
+                });
+
+            modelBuilder.Entity("Kura.Data.Addition", b =>
+                {
+                    b.HasOne("Kura.Data.Image", null)
+                        .WithMany()
+                        .HasForeignKey("FirstImageId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Kura.Data.ImageSet", null)
+                        .WithMany()
+                        .HasForeignKey("ImageSetId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Kura.Data.AdditionTag", b =>

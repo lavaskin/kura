@@ -417,9 +417,9 @@ export class ImageList {
 			const page = await this.service.page(id, this.query(), { after });
 			if (generation !== this.generation) return;
 			this.seenNewest = Math.max(this.seenNewest, newest);
-			const known = new Set([...this.images(), ...this.newer()].map((image) => image.id));
+			const known = new Set([...this.images(), ...this.newer()].flatMap(tileIds));
 			const fresh = page.images.filter((image) => !known.has(image.id));
-			if (page.next !== null) this.newerMore.set(true);
+			if (page.next !== null || page.images.some((image) => image.set !== null)) this.newerMore.set(true);
 			if (fresh.length > 0) this.newer.update((newer) => [...fresh, ...newer]);
 		} catch {
 			return;

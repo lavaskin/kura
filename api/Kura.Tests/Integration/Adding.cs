@@ -12,11 +12,11 @@ public static class Adding
 
 	public static readonly ImportFolderRequest InboxFolder = new("_tosort", new FolderGivesRequest([], [], Inbox: true));
 
-	public static Task<HttpResponseMessage> PostStart(KuraApp kura, string libraryId, IReadOnlyList<string>? tags = null, bool archive = false) =>
-		kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/additions", new StartAdditionRequest(tags, archive), KuraApp.Json);
+	public static Task<HttpResponseMessage> PostStart(KuraApp kura, string libraryId, IReadOnlyList<string>? tags = null, bool archive = false, bool makeSet = false) =>
+		kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/additions", new StartAdditionRequest(tags, archive, makeSet), KuraApp.Json);
 
-	public static async Task<AdditionResponse> StartAsync(KuraApp kura, string libraryId, IReadOnlyList<string>? tags = null, bool archive = false) =>
-		await KuraApp.Succeeded<AdditionResponse>(await PostStart(kura, libraryId, tags, archive));
+	public static async Task<AdditionResponse> StartAsync(KuraApp kura, string libraryId, IReadOnlyList<string>? tags = null, bool archive = false, bool makeSet = false) =>
+		await KuraApp.Succeeded<AdditionResponse>(await PostStart(kura, libraryId, tags, archive, makeSet));
 
 	public static Task<HttpResponseMessage> PostFile(KuraApp kura, string libraryId, int additionId, string name, byte[] contents, string? contentType = "application/octet-stream")
 	{

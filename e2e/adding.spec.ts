@@ -66,6 +66,7 @@ test("Triage them waits until kura has read the files added, saying so while ind
 	const title = page.getByRole('heading', { name: 'anime', level: 1 });
 	await title.dispatchEvent('drop', { dataTransfer: await dataTransfer(page, [file]) });
 	const dialog = page.getByRole('dialog', { name: 'Add files' });
+	await expect(dialog.getByRole('switch', { name: 'Make a set' })).toBeHidden();
 	await dialog.getByRole('button', { name: 'Add 1 file' }).click();
 	await expect(dialog).toContainText('Added 1 file to the inbox.');
 	const triage = dialog.getByRole('button', { name: 'Triage them' });
@@ -79,6 +80,42 @@ test("Triage them waits until kura has read the files added, saying so while ind
 	await triage.click();
 	await expect(page).toHaveURL(/\/triage\?.*q=folder/);
 	await expect(page.getByRole('img', { name: 'new.png' })).toBeVisible();
+});
+
+test('dropping three files with Make a set on folds them into one set ordered by file name', async ({ page, kura }) => {
+	const folder = await kura.folder('anime');
+	const id = await addLibrary(page, folder, 0);
+	const picked = await kura.folder('picked');
+	const dropping = [
+		{ name: '10.png', path: await kura.image(picked, '10.png', 'maroon', '200x200') },
+		{ name: '2.png', path: await kura.image(picked, '2.png', 'navy', '200x200') },
+		{ name: '1.png', path: await kura.image(picked, '1.png', 'teal', '200x200') },
+	];
+	const files = await Promise.all(dropping.map(async (file) => ({ name: file.name, data: (await readFile(file.path)).toString('base64') })));
+
+	await page.goto(`/libraries/${id}`);
+	const title = page.getByRole('heading', { name: 'anime', level: 1 });
+	await title.dispatchEvent('drop', { dataTransfer: await dataTransfer(page, files) });
+
+	const dialog = page.getByRole('dialog', { name: 'Add files' });
+	await dialog.getByRole('switch', { name: 'Make a set' }).click();
+	await dialog.getByRole('button', { name: 'Add 3 files' }).click();
+	await expect(dialog).toContainText('Added 3 files to the inbox as a set.');
+	await expect(dialog.getByRole('button', { name: 'Triage them' })).toBeEnabled({ timeout: 15_000 });
+	await dialog.getByRole('button', { name: 'Close' }).first().click();
+
+	const tiles = page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
+	await expect(tiles).toHaveCount(1);
+	await expect(tiles.first().getByLabel('Set of 3 images')).toHaveText('3');
+	await expect(tiles.first().getByRole('img')).toHaveAttribute('alt', '1.png');
+
+	await tiles.first().click();
+	const viewer = page.getByRole('dialog');
+	await expect(viewer.getByRole('heading', { name: '1.png' })).toBeVisible();
+	await page.keyboard.press('ArrowDown');
+	await expect(viewer.getByRole('heading', { name: '2.png' })).toBeVisible();
+	await page.keyboard.press('ArrowDown');
+	await expect(viewer.getByRole('heading', { name: '10.png' })).toBeVisible();
 });
 
 async function importWithInbox(page: Page, id: string): Promise<void> {

@@ -253,11 +253,7 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		var after = set.ImageIds.SkipWhile(id => id != image.ImageId).Skip(1).ToHashSet();
 		int at = members.FindIndex(i => after.Contains(i.ImageId));
 		members.Insert(at < 0 ? members.Count : at, image);
-		for (int i = 0; i < members.Count; i++)
-		{
-			members[i].ImageSetId = set.Id;
-			members[i].SetPosition = i;
-		}
+		SetMembers.Place(members, set.Id);
 
 		await db.SaveChangesAsync(CancellationToken.None);
 	}
