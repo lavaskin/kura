@@ -62,6 +62,9 @@ public sealed class LibraryService(
 
 	public SnapshotListResponse Snapshots(string id) => Find(id).Snapshots.List();
 
+	public async Task RetryIndexingAsync(string id, CancellationToken cancellation) =>
+		(await FindOpenAsync(id, cancellation)).RetryIndexing();
+
 	public async Task<LibraryResponse> ChangeAsync(string id, ChangeLibraryRequest request, CancellationToken cancellation)
 	{
 		var library = await FindOpenAsync(id, cancellation);
@@ -208,7 +211,10 @@ public sealed class LibraryService(
 			status.Levels,
 			status.NestedLevels,
 			status.FallbackCategoryId,
-			status.MovedAt);
+			status.MovedAt,
+			status.ImportError,
+			status.IndexingError,
+			status.TidyError);
 	}
 
 	private static string FolderFrom(string? path)

@@ -68,9 +68,14 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 			{
 				return;
 			}
-			catch (Exception e)
+			catch (Exception e) when (!cancellation.IsCancellationRequested)
 			{
 				logger.LogError(e, "Importing the folders of the library at {Root} failed", library.Root);
+			}
+			catch (Exception e)
+			{
+				logger.LogWarning(e, "Importing the folders of the library at {Root} failed while it was stopping", library.Root);
+				return;
 			}
 		}
 	}
@@ -78,6 +83,8 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 	private async Task RunAsync(ImportPlan plan, CancellationToken cancellation)
 	{
 		DateTime? finishedAt = null;
+		string? error = null;
+		library.ClearImportError();
 		try
 		{
 			int done = 0;
@@ -116,9 +123,14 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 
 			finishedAt = await FinishAsync(cancellation);
 		}
+		catch (Exception e) when (!cancellation.IsCancellationRequested)
+		{
+			logger.LogError(e, "Importing the folders of the library at {Root} failed", library.Root);
+			error = library.CheckStillThere() ? BackgroundFailures.Importing(e) : null;
+		}
 		finally
 		{
-			library.EndImporting(finishedAt);
+			library.EndImporting(finishedAt, error);
 		}
 	}
 

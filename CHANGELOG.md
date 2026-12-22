@@ -15,6 +15,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 - The empty inbox says how to add files, and the Folders card in a library's settings says new files wait in the inbox until they're archived (#73).
 
+### Fixed
+
+- An import from folders, a pass of indexing, a Tidy, Undo the last Tidy or Keep sorted that fails partway says so in the top bar and on the libraries page, with a way to try again, rather than only in the log (#53).
+
 ## [0.6.1] - 2026-12-21
 
 ### Fixed

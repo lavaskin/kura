@@ -110,7 +110,7 @@ Colour only where it means something.
   - `QueueEnd`: the end of a search gone through one image at a time: all done, or the last image with Start from the top. Every screen that goes through a search (triage, buckets) shows it.
   - `QueueScreen`: a screen that goes through a search one image at a time: its bar (the way back, its title, the count done and left, its own buttons and Delete), the `ImageStage` with its `QueueEnd`, and the side panel of the `TagEditor` and `KeyList`, with the screen's `TagKeysBar` along the bottom. Every screen that goes through a search (triage, buckets) is one.
   - `TagEditor`: an image's tags by category, the tag field and its rating, with anything projected into it under the field (triage's recent tags). Every screen that tags one image uses it.
-  - `CategoryTags`: a category's heading and its tags, each a `CategoryTag` (`li[kura-category-tag]`): its `TagLink`, a `FolderMark` when it's from a folder (`[fromFolder]`), what's projected beside it (its count, and the selection panel's +), and its × or, for a tag that's only implied, its `ImpliedMark`. Every list of an image's or images' tags by category (the `TagEditor`, the selection panel) uses it, inside `TagRemovalFocus`, given the list's tag field, which moves the focus to the next tag's × when one is used.
+  - `CategoryTags`: a category's heading and its tags, each a `CategoryTag` (`li[kura-category-tag]`): its `TagLink`, a `FolderMark` when it's from a folder (`[fromFolder]`), what's projected beside it (its count, and the selection panel's +), and its × or, for a tag that's only implied, its `ImpliedMark`. Every list of an image's or images' tags by category (the `TagEditor`, the selection panel) uses it, inside `RemovalFocus`, given the list's tag field, which moves the focus to the next tag's × when one is used.
   - `ImpliedMark`: the icon in a tag's ×'s place for a tag that's only implied, saying what implies it in a tooltip, reached with Tab. Every list of an image's or images' tags uses it, through `CategoryTag`.
   - `FolderMark`: a folder icon beside a tag an image got from its folders (an import, or a new file's neighbours), with "From its folder" in a tooltip, reached with Tab, so an image that arrived tagged says why. The selection panel shows it when every one of the images that has the tag given got it from a folder. Every list of an image's or images' tags uses it, through `CategoryTag`.
   - `RatingPicker`: the Rating heading and its toggle group, one rating pressed or none, pressing the one pressed clearing it. Every place one image or many are rated uses it.
@@ -124,7 +124,7 @@ Colour only where it means something.
 
 Everything you can click or type in shows a focus ring when it's reached by the keyboard: `outline-none focus-visible:ring-3 focus-visible:ring-ring/50`, as spartan's own components do. Never remove one without that.
 
-A control that goes, or is disabled, as it's used never leaves the focus on the page, which would send the next Tab back to its top: the focus moves to the control nearest it (a tag's next ×, the control before it in the selection panel) or back to it once it's enabled again.
+A control that goes, or is disabled, as it's used never leaves the focus on the page, which would send the next Tab back to its top: the focus moves to the control nearest it (a tag's next ×, the control before it in the selection panel) or back to it once it's enabled again. A control that goes is marked `kuraRemovable` inside a `RemovalFocus` around it and the others like it, given the control to fall back on, which moves the focus to the one now in its place, else the one before, else that control.
 
 ## Empty states and loading
 
@@ -132,6 +132,7 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
 - **Nothing to show** is an `EmptyState`, saying what would be here and how to get it.
 - **A load that failed** is a `LoadError`.
 - **Work in the background** shows its progress as a count and a progress bar (`BackgroundProgress`): "Indexing 1,234 of 5,000 files", "Importing from folders: 120 of 500 images", "Tidying: 40 of 300 files". The top bar shows it on every page, across every library that's busy, and the libraries page shows each library's own beside it.
+- **Work in the background that failed** says so where its progress was, until the next of its kind starts (`BackgroundFailure`): the API's words in destructive ("Couldn't finish indexing: the disk is full."), after the library's name in the top bar when kura has more than one, and a button to try again: Try again for indexing, Import from folders (the review) for an import, and Tidy (its dialog) for a Tidy, its undo or Keep sorted. A button that goes once it's used leaves the focus on the next failure's button, else the control after them (Safe mode in the top bar, Remove on the libraries page).
 
 ## Wording
 

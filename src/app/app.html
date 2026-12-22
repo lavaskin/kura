@@ -1,7 +1,7 @@
 <header class="flex h-14 shrink-0 items-center gap-4 border-b px-4">
 	<a routerLink="/" class="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><img src="favicon.svg" alt="kura" class="block size-8" /></a>
 	<kura-library-switcher />
-	<div class="ml-auto flex items-center gap-6">
+	<div class="ml-auto flex items-center gap-6" [kuraRemovalFocus]="safeModeSwitch">
 		@if (indexing(); as work) {
 			<kura-background-progress [work]="work" />
 		}
@@ -11,7 +11,10 @@
 		@if (tidying(); as work) {
 			<kura-background-progress [work]="work" />
 		}
-		<label hlmLabel>
+		@for (failure of failures(); track failure.library.id + failure.work) {
+			<kura-background-failure [failure]="failure" [named]="several()" />
+		}
+		<label #safeModeLabel hlmLabel class="shrink-0">
 			<hlm-switch [checked]="safeMode.on()" (checkedChange)="safeMode.on.set($event)" />
 			Safe mode
 		</label>

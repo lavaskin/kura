@@ -6,7 +6,7 @@
 					<h1 class="truncate text-title font-semibold">{{ library.name }}</h1>
 					<p class="truncate text-sm text-muted-foreground">{{ library.path }}</p>
 				</div>
-				<div class="flex shrink-0 items-center gap-4">
+				<div class="flex shrink-0 items-center gap-4" [kuraRemovalFocus]="tagsLink">
 					<p class="text-sm text-muted-foreground">{{ library.imageCount | count: 'image' }}</p>
 					@if (library.unreadableCount > 0) {
 						<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'unreadable']">
@@ -19,11 +19,11 @@
 						<button
 							id="files-not-moved"
 							hlmBtn
+							kuraRemovable
 							variant="ghost"
 							size="sm"
 							type="button"
 							(click)="openTidy(library.id, '#files-not-moved, #library-tags')"
-							(focusout)="unmovedLeft($event)"
 						>
 							<ng-icon name="lucideFolderX" aria-hidden="true" />
 							Files not moved

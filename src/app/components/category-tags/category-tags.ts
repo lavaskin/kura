@@ -1,48 +1,15 @@
-import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, Directive, effect, ElementRef, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { FolderMark } from '@app/components/folder-mark/folder-mark';
 import { ImpliedMark } from '@app/components/implied-mark/implied-mark';
 import { TagLink } from '@app/components/tag-link/tag-link';
 import { Tag } from '@app/models/tag';
 import { BrowseQuery } from '@app/shared/browse-query';
+import { RemovalFocus, Removable } from '@app/shared/removal-focus';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 
 let headings = 0;
-
-function inOrder(elements: Iterable<HTMLElement>): HTMLElement[] {
-	return [...elements].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
-}
-
-@Directive({ selector: '[kuraTagRemovalFocus]' })
-export class TagRemovalFocus {
-	readonly field = input.required<{ focus(): void }>({ alias: 'kuraTagRemovalFocus' });
-
-	private readonly document = inject(DOCUMENT);
-	private readonly buttons = new Set<HTMLElement>();
-
-	register(button: HTMLElement): () => void {
-		this.buttons.add(button);
-		return () => this.buttons.delete(button);
-	}
-
-	handles(element: Element): boolean {
-		return element instanceof HTMLElement && this.buttons.has(element);
-	}
-
-	left(event: FocusEvent): void {
-		const button = event.target;
-		if (!(button instanceof HTMLElement) || event.relatedTarget !== null) return;
-		const index = inOrder(new Set([...this.buttons, button]).values()).indexOf(button);
-		queueMicrotask(() => {
-			const active = this.document.activeElement;
-			if (button.isConnected || (active !== null && active !== this.document.body)) return;
-			const after = inOrder([...this.buttons].filter((other) => other.isConnected));
-			(after[index] ?? after[index - 1] ?? this.field()).focus();
-		});
-	}
-}
 
 @Component({
 	selector: 'kura-category-tags',
@@ -65,7 +32,7 @@ export class CategoryTags {
 
 @Component({
 	selector: 'li[kura-category-tag]',
-	imports: [NgIcon, FolderMark, ImpliedMark, TagLink, HlmButtonImports],
+	imports: [NgIcon, FolderMark, ImpliedMark, TagLink, Removable, HlmButtonImports],
 	providers: [provideIcons({ lucideX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-6 items-center gap-2 text-sm' },
@@ -77,14 +44,13 @@ export class CategoryTags {
 		<ng-content />
 		@if (removable()) {
 			<button
-				#remove
 				hlmBtn
+				kuraRemovable
 				variant="ghost"
 				size="icon-xs"
 				type="button"
 				[attr.aria-label]="'Remove ' + tag().name"
 				(click)="removed.emit()"
-				(focusout)="removals?.left($event)"
 			>
 				<ng-icon name="lucideX" aria-hidden="true" />
 			</button>
@@ -100,16 +66,6 @@ export class CategoryTag {
 	readonly removable = input.required<boolean>();
 	readonly fromFolder = input(false);
 	readonly removed = output();
-
-	protected readonly removals = inject(TagRemovalFocus, { optional: true });
-	private readonly removeButton = viewChild<ElementRef<HTMLElement>>('remove');
-
-	constructor() {
-		effect((onCleanup) => {
-			const button = this.removeButton()?.nativeElement;
-			if (button && this.removals) onCleanup(this.removals.register(button));
-		});
-	}
 }
 
-export const CategoryTagsImports = [CategoryTags, CategoryTag, TagRemovalFocus] as const;
+export const CategoryTagsImports = [CategoryTags, CategoryTag, RemovalFocus] as const;

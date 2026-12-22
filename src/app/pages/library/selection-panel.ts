@@ -2,7 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { DecimalPipe, DOCUMENT } from '@angular/common';
 import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CategoryTagsImports, TagRemovalFocus } from '@app/components/category-tags/category-tags';
+import { CategoryTagsImports } from '@app/components/category-tags/category-tags';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { KeyList } from '@app/components/key-list/key-list';
 import { LoadError } from '@app/components/load-error/load-error';
@@ -11,6 +11,7 @@ import { TagField } from '@app/components/tag-field/tag-field';
 import { CategoriesService } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
+import { RemovalFocus } from '@app/shared/removal-focus';
 import { tagGroups } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -75,7 +76,7 @@ export class SelectionPanel {
 	private readonly dialogs = inject(Dialog);
 	private readonly document = inject(DOCUMENT);
 	private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
-	private readonly removals = viewChild(TagRemovalFocus);
+	private readonly removals = viewChild(RemovalFocus);
 	private lost: { element: HTMLElement; index: number } | null = null;
 
 	protected readonly keys = GRID_KEYS;

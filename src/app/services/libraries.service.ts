@@ -2,7 +2,7 @@ import { HttpClient, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { ChosenFolder, FolderLevelChoices, Library, LibraryChange, SnapshotList } from '@app/models/library';
 import { API, isNotFound } from '@app/shared/api';
-import { importingWork, indexingWork, tidyingWork } from '@app/shared/background-work';
+import { backgroundFailures, importingWork, indexingWork, tidyingWork } from '@app/shared/background-work';
 import { firstValueFrom, map, Observable } from 'rxjs';
 
 const LIBRARIES_EVENT = 'libraries';
@@ -22,6 +22,8 @@ export class LibrariesService {
 	readonly indexing = computed(() => indexingWork(this.all()));
 	readonly importing = computed(() => importingWork(this.all()));
 	readonly tidying = computed(() => tidyingWork(this.all()));
+	readonly failures = computed(() => backgroundFailures(this.all()));
+	readonly several = computed(() => this.all().length > 1);
 
 	constructor() {
 		let events: EventSource | undefined;
@@ -67,6 +69,10 @@ export class LibrariesService {
 
 	chooseFolder(from: string): Observable<string | null> {
 		return this.http.post<ChosenFolder>(`${API}/folders/choose`, { from }).pipe(map((chosen) => chosen.path));
+	}
+
+	async retryIndexing(id: string): Promise<void> {
+		await firstValueFrom(this.http.post(`${API}/libraries/${encodeURIComponent(id)}/indexing/retry`, null));
 	}
 
 	snapshots(id: string): Promise<SnapshotList> {
