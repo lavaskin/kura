@@ -178,4 +178,62 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 			Assert.Equal(["s1.png", "s2.png", "s3.png"], paged.Skip(firstInSet).Take(3).Select(i => i.FileName));
 		}
 	}
+
+	[Fact]
+	public async Task Filters_fold_only_the_images_that_match_so_the_inbox_shows_one_tile_for_new_variants_of_an_archived_base()
+	{
+		TestMedia.Image(LibraryFolder, "1.png", 1);
+		TestMedia.Image(LibraryFolder, "2.png", 2);
+		TestMedia.Image(LibraryFolder, "3.png", 3);
+		TestMedia.Image(LibraryFolder, "4.png", 4);
+
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 4);
+		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var set = await kura.MakeSet(library.Id, [byName["1.png"], byName["2.png"], byName["3.png"], byName["4.png"]]);
+		Assert.Equal(
+			HttpStatusCode.OK,
+			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["1.png"]], Archived: true, Rating: null))).StatusCode);
+
+		var inbox = Assert.Single(await kura.Images(library.Id, "&archived=false"));
+		Assert.Equal(byName["2.png"], inbox.Id);
+		Assert.Equal(set.Id, inbox.Set?.Id);
+		Assert.Equal([byName["2.png"], byName["3.png"], byName["4.png"]], inbox.Set?.Ids);
+
+		var archived = Assert.Single(await kura.Images(library.Id, "&archived=true"));
+		Assert.Equal(byName["1.png"], archived.Id);
+		Assert.Equal([byName["1.png"]], archived.Set?.Ids);
+	}
+
+	[Fact]
+	public async Task Unfolded_listing_of_a_search_lists_only_a_sets_matching_images_where_the_first_of_them_sorts_with_neighbours()
+	{
+		TestMedia.Image(LibraryFolder, "top.png", 1, 400, 400);
+		TestMedia.Image(LibraryFolder, "s1.png", 2, 300, 300);
+		TestMedia.Image(LibraryFolder, "s2.png", 3, 50, 50);
+		TestMedia.Image(LibraryFolder, "s3.png", 4, 500, 500);
+		TestMedia.Image(LibraryFolder, "bottom.png", 5, 200, 200);
+
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 5);
+		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		await kura.MakeSet(library.Id, [byName["s1.png"], byName["s2.png"], byName["s3.png"]]);
+		foreach (string name in new[] { "top.png", "s2.png", "s3.png" })
+		{
+			await kura.Tag(library.Id, byName[name], "chosen");
+		}
+
+		var matching = await kura.Images(library.Id, "&sort=resolution&q=chosen&fold=false");
+		Assert.Equal(["top.png", "s2.png", "s3.png"], matching.Select(i => i.FileName));
+
+		for (int i = 0; i < matching.Count; i++)
+		{
+			var details = await kura.Details(library.Id, matching[i].Id, "sort=resolution&q=chosen&fold=false&remaining=true");
+			Assert.Equal(i > 0 ? matching[i - 1].Id : (int?)null, details.Previous?.Id);
+			Assert.Equal(i + 1 < matching.Count ? matching[i + 1].Id : (int?)null, details.Next?.Id);
+			Assert.Equal(matching.Count - i, details.Remaining);
+		}
+	}
 }
