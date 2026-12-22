@@ -214,6 +214,8 @@ public sealed class Library : IAsyncDisposable
 
 	public void ClearTidyError() => Update(status => status with { TidyError = null });
 
+	public void KeepSortedFailed(string error) => Update(status => status with { TidyError = error });
+
 	public void SetUnmoved(int count) => Update(status => status with { UnmovedCount = count });
 
 	public void Tidied(DateTime? at) => Update(status => status with { TidiedAt = Utc(at) });

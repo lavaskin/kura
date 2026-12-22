@@ -1,8 +1,11 @@
 using System.Net;
 using Kura.Data;
+using Kura.Folders;
 using Kura.Libraries;
 using Kura.Models;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Kura.Tests.Integration;
 
@@ -85,6 +88,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 		var failed = await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.TidyError is not null, "the Tidy failed");
 
 		Assert.StartsWith("Couldn't finish tidying: ", failed.TidyError);
+		Assert.Equal((true, true), (failed.KeepSorted, failed.TidiedAt is not null));
 		Assert.True(File.Exists(Path.Combine(LibraryFolder, "genshin/hutao/_lewd/hutao.png")));
 
 		StopFailing();
@@ -94,6 +98,95 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 		Assert.Null(tidied.TidyError);
 		Assert.True(File.Exists(Path.Combine(LibraryFolder, "genshin/hutao/hutao.png")));
 	}
+
+	[Fact]
+	public async Task An_undo_whose_moves_fail_says_so_leaving_its_files_in_their_places_until_the_next_undo_starts()
+	{
+		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/hutao.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		await kura.Import(library.Id, Suggested);
+		await TidiedAsync(kura, library.Id);
+		Fail("BEFORE UPDATE OF Path ON file");
+
+		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy/undo", null)).StatusCode);
+		var failed = await TidyFailedAsync(kura, library.Id);
+
+		Assert.StartsWith("Couldn't put every file back: ", failed.TidyError);
+		Assert.True(File.Exists(Path.Combine(LibraryFolder, "genshin/hutao/hutao.png")));
+
+		StopFailing();
+		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy/undo", null)).StatusCode);
+		var undone = await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.TidiedAt is null, "the last Tidy undone");
+
+		Assert.Null(undone.TidyError);
+		Assert.True(File.Exists(Path.Combine(LibraryFolder, "genshin/hutao/_lewd/hutao.png")));
+	}
+
+	[Fact]
+	public async Task A_batch_of_keep_sorteds_moves_that_fails_says_so_until_keep_sorted_next_moves_an_image()
+	{
+		TestMedia.Image(LibraryFolder, "genshin/hutao/hutao.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		await kura.Import(library.Id, Suggested);
+		await TidiedAsync(kura, library.Id);
+		int image = (await kura.Images(library.Id)).Single().Id;
+		Fail("BEFORE UPDATE OF Path ON file");
+
+		await kura.Untag(library.Id, image, (await kura.FindTag(library.Id, "hutao")).Id);
+		await kura.Tag(library.Id, image, "character:raiden");
+		var failed = await TidyFailedAsync(kura, library.Id);
+
+		Assert.StartsWith("Couldn't move some images into their places: ", failed.TidyError);
+		Assert.True(File.Exists(Path.Combine(LibraryFolder, "genshin/hutao/hutao.png")));
+
+		StopFailing();
+		await kura.Tag(library.Id, image, "smile");
+		await MovedAsync("genshin/raiden/hutao.png");
+
+		Assert.Null((await kura.Library(library.Id)).TidyError);
+	}
+
+	[Fact]
+	public async Task Keep_sorted_neither_replaces_nor_clears_a_failed_tidys_error_regression_its_failure_replaced_the_tidys_and_its_next_move_cleared_it()
+	{
+		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/hutao.png", 1);
+		var logs = new RecordedLogs();
+		var kura = Start(services: services => services.AddSingleton<ILoggerProvider>(logs));
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		await kura.Import(library.Id, Suggested);
+		Fail("BEFORE UPDATE OF Path ON file");
+		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
+		var failed = await TidyFailedAsync(kura, library.Id);
+		int hutao = (await kura.Images(library.Id)).Single().Id;
+
+		await kura.Tag(library.Id, hutao, "smile");
+		await KuraApp.Eventually(() => Task.FromResult(logs.Errors<Tidier>()), errors => errors >= 2, "Keep sorted failed after the Tidy");
+
+		Assert.Equal(failed.TidyError, (await kura.Library(library.Id)).TidyError);
+
+		StopFailing();
+		await kura.Tag(library.Id, hutao, "hat");
+		await MovedAsync("genshin/hutao/hutao.png");
+
+		Assert.Equal(failed.TidyError, (await kura.Library(library.Id)).TidyError);
+	}
+
+	private static async Task TidiedAsync(KuraApp kura, string libraryId)
+	{
+		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{libraryId}/tidy", null)).StatusCode);
+		await KuraApp.Eventually(() => kura.Library(libraryId), l => l.Tidying is null && l.TidiedAt is not null, "the library tidied");
+	}
+
+	private static Task<LibraryResponse> TidyFailedAsync(KuraApp kura, string libraryId) =>
+		KuraApp.Eventually(() => kura.Library(libraryId), l => l.Tidying is null && l.TidyError is not null, "the tidier failed");
+
+	private Task MovedAsync(string path) =>
+		KuraApp.Eventually(() => Task.FromResult(File.Exists(Path.Combine(LibraryFolder, path))), moved => moved, $"a file moved to {path}");
 
 	private static Task<LibraryResponse> IndexingFailedAsync(KuraApp kura, string libraryId) =>
 		KuraApp.Eventually(() => kura.Library(libraryId), l => l.Indexing is null && l.IndexingError is not null, "the pass of indexing failed");

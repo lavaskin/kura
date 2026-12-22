@@ -158,11 +158,6 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 				lock (_requests)
 				{
 					_running = _jobs.TryDequeue(out var job) ? job : (Job?)null;
-					if (_running is not null)
-					{
-						_keepSortedFailed = false;
-						library.ClearTidyError();
-					}
 				}
 
 				if (_running is Job.Tidy)
@@ -211,7 +206,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 	{
 		lock (_requests)
 		{
-			if (_running is not null || error is not null)
+			if (_running is not null)
 			{
 				_running = null;
 				library.EndTidying(error);
@@ -225,7 +220,6 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		lock (_requests)
 		{
 			job = _running;
-			_keepSortedFailed = job is null;
 		}
 
 		if (!library.CheckStillThere())
@@ -234,17 +228,33 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 			return;
 		}
 
+		if (job is null)
+		{
+			KeepSortedFailed(failure);
+			return;
+		}
+
 		if (job is Job.Tidy)
 		{
 			await RefreshTidiedAsync();
 		}
 
-		EndJob(job switch
+		EndJob(job is Job.Tidy ? BackgroundFailures.Tidying(failure) : BackgroundFailures.Undoing(failure));
+	}
+
+	private void KeepSortedFailed(Exception failure)
+	{
+		lock (_requests)
 		{
-			Job.Tidy => BackgroundFailures.Tidying(failure),
-			Job.Undo => BackgroundFailures.Undoing(failure),
-			_ => BackgroundFailures.KeepingSorted(failure),
-		});
+			bool showingAJobsFailure = library.Status.TidyError is not null && !_keepSortedFailed;
+			if (_jobs.Count > 0 || showingAJobsFailure)
+			{
+				return;
+			}
+
+			_keepSortedFailed = true;
+			library.KeepSortedFailed(BackgroundFailures.KeepingSorted(failure));
+		}
 	}
 
 	private async Task RefreshTidiedAsync()
