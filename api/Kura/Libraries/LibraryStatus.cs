@@ -28,9 +28,12 @@ public sealed record LibraryStatus(
 	IReadOnlyList<int> Levels,
 	bool NestedLevels,
 	int? FallbackCategoryId,
-	DateTime? MovedAt)
+	DateTime? MovedAt,
+	string? ImportError,
+	string? IndexingError,
+	string? TidyError)
 {
-	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, 0, null, null, 0, true, null, null, false, null, null, 0, [], true, null, null);
+	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, 0, null, null, 0, true, null, null, false, null, null, 0, [], true, null, null, null, null, null);
 
 	public string? Error => Reason is null ? null : $"Couldn't open the library: {Reason}";
 }

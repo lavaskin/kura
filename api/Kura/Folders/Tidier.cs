@@ -19,6 +19,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 	private Job? _running;
 	private ITimer? _settle;
 	private bool _settling;
+	private bool _keepSortedFailed;
 	private Task? _loop;
 
 	private enum Job
@@ -99,7 +100,8 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 			}
 
 			_jobs.Enqueue(job);
-			library.SetTidying(new TidyProgress(0, 0, job == Job.Undo));
+			_keepSortedFailed = false;
+			library.StartTidying(new TidyProgress(0, 0, job == Job.Undo));
 			Wake();
 			return true;
 		}
@@ -156,6 +158,11 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 				lock (_requests)
 				{
 					_running = _jobs.TryDequeue(out var job) ? job : (Job?)null;
+					if (_running is not null)
+					{
+						_keepSortedFailed = false;
+						library.ClearTidyError();
+					}
 				}
 
 				if (_running is Job.Tidy)
@@ -183,9 +190,15 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 			{
 				return;
 			}
-			catch (Exception e)
+			catch (Exception e) when (!cancellation.IsCancellationRequested)
 			{
 				logger.LogError(e, "Tidying the library at {Root} failed", library.Root);
+				await FailedAsync(e);
+			}
+			catch (Exception e)
+			{
+				logger.LogWarning(e, "Tidying the library at {Root} failed while it was stopping", library.Root);
+				return;
 			}
 			finally
 			{
@@ -194,15 +207,56 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		}
 	}
 
-	private void EndJob()
+	private void EndJob(string? error = null)
 	{
 		lock (_requests)
 		{
-			if (_running is not null)
+			if (_running is not null || error is not null)
 			{
 				_running = null;
-				library.SetTidying(null);
+				library.EndTidying(error);
 			}
+		}
+	}
+
+	private async Task FailedAsync(Exception failure)
+	{
+		Job? job;
+		lock (_requests)
+		{
+			job = _running;
+			_keepSortedFailed = job is null;
+		}
+
+		if (!library.StillThere())
+		{
+			EndJob();
+			return;
+		}
+
+		if (job is Job.Tidy)
+		{
+			await RefreshTidiedAsync();
+		}
+
+		EndJob(job switch
+		{
+			Job.Tidy => BackgroundFailures.Tidying(failure),
+			Job.Undo => BackgroundFailures.Undoing(failure),
+			_ => BackgroundFailures.KeepingSorted(failure),
+		});
+	}
+
+	private async Task RefreshTidiedAsync()
+	{
+		try
+		{
+			await using var db = library.OpenDb();
+			library.Tidied(await db.Settings.Select(s => s.LastTidyAt).SingleAsync(CancellationToken.None));
+		}
+		catch (Exception e)
+		{
+			logger.LogWarning(e, "Couldn't read when the library at {Root} was last tidied after its Tidy failed", library.Root);
 		}
 	}
 
@@ -270,6 +324,15 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 		var moves = places.Moves(imageIds.ToHashSet());
 		Unmoved.ForgetImages(imageIds.Except(moves.Select(move => move.ImageId)));
+		lock (_requests)
+		{
+			if (moves.Count > 0 && _keepSortedFailed)
+			{
+				_keepSortedFailed = false;
+				library.ClearTidyError();
+			}
+		}
+
 		await MoveAsync(moves, places.Imported.GivesInbox, null, null, cancellation);
 		library.SetUnmoved(Unmoved.Count);
 	}

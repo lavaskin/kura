@@ -78,6 +78,8 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 	private async Task RunAsync(ImportPlan plan, CancellationToken cancellation)
 	{
 		DateTime? finishedAt = null;
+		string? error = null;
+		library.StartImporting();
 		try
 		{
 			int done = 0;
@@ -116,9 +118,14 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 
 			finishedAt = await FinishAsync(cancellation);
 		}
+		catch (Exception e) when (!cancellation.IsCancellationRequested)
+		{
+			logger.LogError(e, "Importing the folders of the library at {Root} failed", library.Root);
+			error = library.StillThere() ? BackgroundFailures.Importing(e) : null;
+		}
 		finally
 		{
-			library.EndImporting(finishedAt);
+			library.EndImporting(finishedAt, error);
 		}
 	}
 

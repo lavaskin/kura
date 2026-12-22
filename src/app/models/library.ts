@@ -41,6 +41,9 @@ export interface Library {
 	nestedLevels: boolean;
 	fallbackCategoryId: number | null;
 	movedAt: string | null;
+	importError: string | null;
+	indexingError: string | null;
+	tidyError: string | null;
 }
 
 export interface FolderLevelChoices {

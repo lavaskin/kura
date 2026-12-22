@@ -11,7 +11,10 @@
 		@if (tidying(); as work) {
 			<kura-background-progress [work]="work" />
 		}
-		<label hlmLabel>
+		@for (failure of failures(); track failure.library.id + failure.work) {
+			<kura-background-failure [failure]="failure" [named]="several()" focusAfter="header [role=switch]" />
+		}
+		<label hlmLabel class="shrink-0">
 			<hlm-switch [checked]="safeMode.on()" (checkedChange)="safeMode.on.set($event)" />
 			Safe mode
 		</label>

@@ -44,3 +44,21 @@ export function tidyingWork(libraries: readonly Library[]): BackgroundWork | nul
 		unit: 'files',
 	};
 }
+
+export type FailedWork = 'indexing' | 'import' | 'tidy';
+
+export interface BackgroundFailure {
+	library: Library;
+	work: FailedWork;
+	error: string;
+}
+
+export function backgroundFailures(libraries: readonly Library[]): BackgroundFailure[] {
+	return libraries.flatMap((library) => {
+		const failures: BackgroundFailure[] = [];
+		if (library.indexingError) failures.push({ library, work: 'indexing', error: library.indexingError });
+		if (library.importError) failures.push({ library, work: 'import', error: library.importError });
+		if (library.tidyError) failures.push({ library, work: 'tidy', error: library.tidyError });
+		return failures;
+	});
+}

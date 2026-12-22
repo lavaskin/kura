@@ -1,19 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { BackgroundFailure } from '@app/components/background-failure/background-failure';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
 import { Library } from '@app/models/library';
-import { importingWork, indexingWork, tidyingWork } from '@app/shared/background-work';
+import { backgroundFailures, importingWork, indexingWork, tidyingWork } from '@app/shared/background-work';
 import { CountPipe } from '@app/shared/count-pipe';
 
 @Component({
 	selector: 'kura-library-summary',
-	imports: [CountPipe, BackgroundProgress],
+	imports: [CountPipe, BackgroundFailure, BackgroundProgress],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex shrink-0 items-center' },
 	template: `
 		@let current = library();
 		@if (current.state === 'unavailable') {
 			<span class="text-xs text-destructive">{{ current.error }}</span>
-		} @else if (indexing() || importing() || tidying()) {
+		} @else if (indexing() || importing() || tidying() || failures().length > 0) {
 			<div class="flex flex-col items-end gap-1">
 				@if (indexing(); as work) {
 					<kura-background-progress [work]="work" />
@@ -23,6 +24,9 @@ import { CountPipe } from '@app/shared/count-pipe';
 				}
 				@if (tidying(); as work) {
 					<kura-background-progress [work]="work" />
+				}
+				@for (failure of failures(); track failure.work) {
+					<kura-background-failure [failure]="failure" [focusAfter]="focusAfter()" />
 				}
 			</div>
 		} @else {
@@ -36,4 +40,6 @@ export class LibrarySummary {
 	protected readonly indexing = computed(() => indexingWork([this.library()]));
 	protected readonly importing = computed(() => importingWork([this.library()]));
 	protected readonly tidying = computed(() => tidyingWork([this.library()]));
+	protected readonly failures = computed(() => backgroundFailures([this.library()]));
+	protected readonly focusAfter = computed(() => `#remove-library-${this.library().id}`);
 }

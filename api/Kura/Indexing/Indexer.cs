@@ -18,7 +18,10 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	private readonly Lock _requests = new();
 	private readonly HashSet<string> _paths = new(StringComparer.Ordinal);
 	private readonly HashSet<string> _readAgain = new(StringComparer.Ordinal);
+	private readonly HashSet<string> _failedPaths = new(StringComparer.Ordinal);
+	private readonly HashSet<string> _failedReadAgain = new(StringComparer.Ordinal);
 	private bool _fullPass;
+	private bool _failedFull;
 	private int _expected;
 	private TaskCompletionSource _idle = Finished();
 	private Task? _loop;
@@ -80,6 +83,17 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		}
 	}
 
+	public void RetryFailed()
+	{
+		lock (_requests)
+		{
+			if (_failedFull || _failedPaths.Count > 0)
+			{
+				Wake();
+			}
+		}
+	}
+
 	public async ValueTask DisposeAsync()
 	{
 		await _stop.CancelAsync();
@@ -119,24 +133,28 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	{
 		while (!cancellation.IsCancellationRequested)
 		{
+			bool full = false;
+			string[] paths = [];
+			HashSet<string> readAgain = [];
 			try
 			{
 				await _wake.WaitAsync(cancellation);
-				bool full;
-				string[] paths;
-				HashSet<string> readAgain;
 				lock (_requests)
 				{
-					full = _fullPass;
-					paths = [.. _paths];
-					readAgain = new HashSet<string>(_readAgain, StringComparer.Ordinal);
+					full = _fullPass || _failedFull;
+					paths = [.. _paths.Union(_failedPaths)];
+					readAgain = new HashSet<string>(_readAgain.Union(_failedReadAgain), StringComparer.Ordinal);
 					_fullPass = false;
+					_failedFull = false;
 					_paths.Clear();
+					_failedPaths.Clear();
 					_readAgain.Clear();
+					_failedReadAgain.Clear();
 				}
 
 				if (full || paths.Length > 0)
 				{
+					library.IndexingStarted();
 					await PassAsync(full, paths, readAgain, cancellation);
 				}
 			}
@@ -144,10 +162,15 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			{
 				return;
 			}
-			catch (Exception e)
+			catch (Exception e) when (!cancellation.IsCancellationRequested)
 			{
 				logger.LogError(e, "Indexing the library at {Root} failed", library.Root);
-				library.SetProgress(null);
+				Failed(e, full, paths, readAgain);
+			}
+			catch (Exception e)
+			{
+				logger.LogWarning(e, "Indexing the library at {Root} failed while it was stopping", library.Root);
+				return;
 			}
 
 			lock (_requests)
@@ -157,6 +180,25 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 					_idle.TrySetResult();
 				}
 			}
+		}
+	}
+
+	private void Failed(Exception failure, bool full, string[] paths, HashSet<string> readAgain)
+	{
+		lock (_requests)
+		{
+			_failedFull |= full;
+			_failedPaths.UnionWith(paths);
+			_failedReadAgain.UnionWith(readAgain);
+		}
+
+		if (library.StillThere())
+		{
+			library.IndexingFailed(BackgroundFailures.Indexing(failure));
+		}
+		else
+		{
+			library.SetProgress(null);
 		}
 	}
 

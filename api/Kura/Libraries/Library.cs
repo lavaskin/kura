@@ -148,18 +148,55 @@ public sealed class Library : IAsyncDisposable
 		Unavailable(reason);
 	}
 
+	public bool StillThere()
+	{
+		if (Status.State != LibraryState.Ready)
+		{
+			return false;
+		}
+
+		if (WhyNotThere() is { } gone)
+		{
+			MarkUnavailable(gone);
+			return false;
+		}
+
+		return true;
+	}
+
 	public void SetProgress(IndexingProgress? progress) => Update(status => status with { Indexing = progress });
 
 	public void ReadAgain(IReadOnlyCollection<string> paths) => _indexer.RequestReadAgain(paths);
 
+	public void RetryIndexing() => _indexer.RetryFailed();
+
+	public void IndexingStarted()
+	{
+		if (Status.IndexingError is not null)
+		{
+			Update(status => status with { IndexingError = null });
+		}
+	}
+
+	public void IndexingFailed(string error) => Update(status => status with { Indexing = null, IndexingError = error });
+
 	public void Import(ImportPlan plan) => _importer.Start(plan);
+
+	public void StartImporting()
+	{
+		if (Status.ImportError is not null)
+		{
+			Update(status => status with { ImportError = null });
+		}
+	}
 
 	public void SetImporting(ImportProgress progress) => Update(status => status with { Importing = progress });
 
-	public void EndImporting(DateTime? finishedAt) => Update(status => status with
+	public void EndImporting(DateTime? finishedAt, string? error) => Update(status => status with
 	{
 		Importing = null,
 		ImportedAt = finishedAt ?? status.ImportedAt,
+		ImportError = error,
 	});
 
 	public async Task RefreshLevelsAsync(LibraryDb db, CancellationToken cancellation)
@@ -182,6 +219,18 @@ public sealed class Library : IAsyncDisposable
 	}
 
 	public void SetTidying(TidyProgress? progress) => Update(status => status with { Tidying = progress });
+
+	public void StartTidying(TidyProgress progress) => Update(status => status with { Tidying = progress, TidyError = null });
+
+	public void EndTidying(string? error) => Update(status => status with { Tidying = null, TidyError = error ?? status.TidyError });
+
+	public void ClearTidyError()
+	{
+		if (Status.TidyError is not null)
+		{
+			Update(status => status with { TidyError = null });
+		}
+	}
 
 	public void SetUnmoved(int count)
 	{

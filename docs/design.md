@@ -132,6 +132,7 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
 - **Nothing to show** is an `EmptyState`, saying what would be here and how to get it.
 - **A load that failed** is a `LoadError`.
 - **Work in the background** shows its progress as a count and a progress bar (`BackgroundProgress`): "Indexing 1,234 of 5,000 files", "Importing from folders: 120 of 500 images", "Tidying: 40 of 300 files". The top bar shows it on every page, across every library that's busy, and the libraries page shows each library's own beside it.
+- **Work in the background that failed** says so where its progress was, until the next of its kind starts (`BackgroundFailure`): the API's words in destructive ("Couldn't finish indexing: the disk is full."), after the library's name in the top bar when kura has more than one, and a button to try again: Try again for indexing, Import from folders (the review) for an import, and Tidy (its dialog) for a Tidy, its undo or Keep sorted. A button that goes once it's used leaves the focus on the control after it.
 
 ## Wording
 

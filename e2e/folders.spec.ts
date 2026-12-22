@@ -1,4 +1,6 @@
-import { expect, test } from './fixtures';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { addLibrary, expect, test } from './fixtures';
 
 test("adding a library imports its folders as tags after a review with a name decided once and a correction, a file saved later into a folder whose images share tags gets them, and importing again from the review opened in settings starts from the import's choices and tags a folder added since, whose series stays implied by its character once taken off", async ({ page, kura }) => {
 	const folder = await kura.folder('anime');
@@ -79,4 +81,39 @@ test("adding a library imports its folders as tags after a review with a name de
 	await genshinImpact.getByRole('button', { name: 'Remove genshin_impact' }).click();
 	await genshinImpact.getByRole('img').hover();
 	await expect(page.getByRole('tooltip')).toHaveText('Implied by zhongli');
+});
+
+test("an import that fails partway says so in the top bar, and Import from folders there opens the review starting from that import's choices, whose import then tags the images and clears it", async ({ page, kura }) => {
+	const folder = await kura.folder('anime');
+	await kura.image(folder, 'genshin/hutao/hu-tao.png', 'maroon', '300x200');
+	await kura.image(folder, '_tosort/unsorted.png', 'olive', '100x100');
+	const id = await addLibrary(page, folder, 2);
+	const database = new DatabaseSync(path.join(folder, '.kura', 'library.db'));
+	database.exec("CREATE TRIGGER failing BEFORE INSERT ON image_tag BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
+	await page.goto(`/libraries/${id}/import`);
+	const dialog = page.getByRole('dialog');
+	const folders = page.getByRole('list', { name: 'Folders' }).getByRole('listitem');
+	await page.getByRole('button', { name: 'Correct _tosort' }).click();
+	await dialog.getByRole('button', { name: 'Remove tosort' }).click();
+	await dialog.getByRole('switch', { name: 'Inbox folder' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(folders.filter({ hasText: '_tosort' })).toContainText('Corrected');
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+
+	await expect(page).toHaveURL(`/libraries/${id}`);
+	const topBar = page.getByRole('banner');
+	await expect(topBar).toContainText("Couldn't finish importing from folders: something went wrong in kura.");
+	await expect(page.getByRole('link', { name: 'hu-tao.png Archived' })).toBeHidden();
+
+	database.exec('DROP TRIGGER failing;');
+	database.close();
+	await topBar.getByRole('button', { name: 'Import from folders' }).click();
+
+	await expect(page).toHaveURL(`/libraries/${id}/import`);
+	await expect(folders.filter({ hasText: '_tosort' })).toContainText('Corrected');
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+
+	await expect(page).toHaveURL(`/libraries/${id}`);
+	await expect(page.getByRole('link', { name: 'hu-tao.png Archived' })).toBeVisible();
+	await expect(topBar).not.toContainText("Couldn't finish importing");
 });
