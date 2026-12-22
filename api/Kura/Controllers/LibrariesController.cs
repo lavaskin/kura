@@ -41,4 +41,8 @@ public sealed class LibrariesController(LibraryService libraries) : ControllerBa
 
 	[HttpGet("{id}/snapshots")]
 	public SnapshotListResponse Snapshots(string id) => libraries.Snapshots(id);
+
+	[HttpPost("{id}/snapshots/restore")]
+	public Task<RestoredSnapshotResponse> RestoreSnapshot(string id, RestoreSnapshotRequest request, CancellationToken cancellation) =>
+		libraries.RestoreAsync(id, request, cancellation);
 }

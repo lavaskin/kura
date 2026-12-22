@@ -179,8 +179,8 @@
 			<div class="flex flex-col gap-1">
 				<h2 id="snapshots-heading" class="text-sm font-semibold">Snapshots</h2>
 				<p class="text-sm text-muted-foreground">
-					Copies of this library's database, made each day kura has it open and before an upgrade changes it. To restore
-					one, stop kura and follow “Restoring a snapshot” in docs/setup.md.
+					Copies of this library's database, made each day kura has it open, before an upgrade changes it and before a
+					restore replaces it. Restoring one puts its tags, ratings and inbox back as they were then.
 				</p>
 			</div>
 			@if (snapshots.hasValue()) {
@@ -189,6 +189,14 @@
 					<p class="text-sm text-destructive">
 						Couldn't make the snapshot for {{ failure.day | date: 'mediumDate' }}: {{ failure.reason }} kura tries again
 						tomorrow, or when it next starts.
+					</p>
+				}
+				@if (restored(); as restored) {
+					<p class="text-sm" role="status">
+						Restored the snapshot from {{ restored.madeAt | date: 'medium' }}.
+						@if (restored.movedAside) {
+							kura couldn't snapshot the database it replaced, so it moved it as it was to {{ restored.movedAside }}.
+						}
 					</p>
 				}
 				@if (list.snapshots.length === 0) {
@@ -202,18 +210,31 @@
 					<ul class="flex flex-col divide-y">
 						@for (snapshot of list.snapshots; track snapshot.fileName) {
 							<li class="flex items-center gap-4 py-2 text-sm">
-								<span class="w-48 shrink-0">{{ snapshot.madeAt | date: 'medium' }}</span>
-								<span class="w-36 shrink-0 text-muted-foreground">{{ snapshot.kind === 'daily' ? 'Daily' : 'Before an upgrade' }}</span>
+								<span [id]="'snapshot-' + $index" class="w-48 shrink-0">{{ snapshot.madeAt | date: 'medium' }}</span>
+								<span class="w-36 shrink-0 text-muted-foreground">{{ snapshotKinds[snapshot.kind] }}</span>
 								<span class="min-w-0 flex-1 truncate text-muted-foreground">{{ snapshot.fileName }}</span>
 								<span class="shrink-0 text-muted-foreground">{{ snapshot.size | bytes }}</span>
+								<button
+									[id]="'restore-snapshot-' + $index"
+									hlmBtn
+									variant="outline"
+									size="sm"
+									type="button"
+									[attr.aria-labelledby]="'restore-snapshot-' + $index + ' snapshot-' + $index"
+									[disabled]="library.state === 'opening' || library.tidying !== null || library.importing !== null"
+									(click)="restore(library, snapshot)"
+								>
+									<ng-icon name="lucideArchiveRestore" aria-hidden="true" />
+									Restore
+								</button>
 							</li>
 						}
 					</ul>
 				}
 				<div class="flex flex-col gap-1 text-xs text-muted-foreground">
 					<p>
-						kura keeps the last {{ list.dailyKept }} daily snapshots and the last {{ list.beforeMigrationKept }} from before
-						an upgrade.
+						kura keeps the last {{ list.dailyKept }} daily snapshots, the last {{ list.beforeMigrationKept }} from before an
+						upgrade and the last {{ list.beforeRestoreKept }} from before a restore.
 					</p>
 					<p class="truncate">In {{ list.folder }}</p>
 				</div>

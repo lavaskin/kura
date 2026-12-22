@@ -41,6 +41,7 @@ export abstract class PerLibrary<L extends CachedList<unknown>> {
 	private readonly libraries = inject(LibrariesService);
 	private readonly cached = new Map<string, L>();
 	private readonly states = new Map<string, LibraryState>();
+	private readonly restoredAt = new Map<string, string | null>();
 
 	constructor() {
 		effect(() => {
@@ -49,7 +50,12 @@ export abstract class PerLibrary<L extends CachedList<unknown>> {
 				for (const library of libraries) {
 					const was = this.states.get(library.id);
 					this.states.set(library.id, library.state);
-					if (library.state === 'ready' && was !== undefined && was !== 'ready') void this.cached.get(library.id)?.reload();
+					if (library.state !== 'ready') continue;
+					const restoredAt = this.restoredAt.get(library.id);
+					this.restoredAt.set(library.id, library.restoredAt);
+					const reopened = was !== undefined && was !== 'ready';
+					const restored = restoredAt !== undefined && restoredAt !== library.restoredAt;
+					if (reopened || restored) void this.cached.get(library.id)?.reload();
 				}
 			});
 		});

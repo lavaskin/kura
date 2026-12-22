@@ -10,6 +10,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - A batch of files can be tagged and archived as it's added, so a library kept sorted files them straight into their place (#73).
 - A tag an image got from its folders is marked with a folder icon (#73).
 - Tidy's summary says when it flattens a folder that rates its images by its name (#73).
+- Restore a library's snapshot from its settings, even while the library is unavailable, and undo the restore from the snapshot kura makes before it (#31).
 
 ### Changed
 

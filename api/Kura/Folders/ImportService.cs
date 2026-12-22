@@ -33,16 +33,17 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 
 	public async Task ImportAsync(string libraryId, ImportRequest request, CancellationToken cancellation)
 	{
-		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		const string Refusal = "Couldn't import the folders";
+		var library = await libraries.FindOpenAsync(libraryId, cancellation, Refusal);
 		if (library.Tidying)
 		{
-			throw TidyService.Tidying("Couldn't import the folders");
+			throw TidyService.Tidying(Refusal);
 		}
 
 		var onDisk = OnDisk(library);
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-		var (review, choices) = await ReviewFoldersAsync(db, onDisk, request, "Couldn't import the folders", cancellation);
+		var (review, choices) = await ReviewFoldersAsync(db, onDisk, request, Refusal, cancellation);
 		var settings = await db.Settings.SingleAsync(cancellation);
 		FolderLevels.Apply(await db.Categories.ToListAsync(cancellation), settings, choices.Levels, choices.Nested, settings.FallbackCategoryId);
 		var tags = await MakeTagsAsync(db, review, cancellation);

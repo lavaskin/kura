@@ -1,0 +1,32 @@
+<hlm-dialog-header>
+	<h2 hlmDialogTitle>Restore the snapshot from {{ snapshot.madeAt | date: 'medium' }}?</h2>
+	<p hlmDialogDescription>
+		Everything done in kura since then is lost: archiving, deleting, tags and ratings. kura snapshots the database it replaces
+		first, listed as Before a restore, so restoring that one puts it back.
+	</p>
+</hlm-dialog-header>
+<div class="flex flex-col gap-2 text-sm text-muted-foreground">
+	<p>
+		Images added to the folder since then come back into the inbox, and files gone since then are marked missing. Files moved
+		since then, by Tidy, Keep sorted or by hand, are found where they are now, with their images' tags from the snapshot.
+	</p>
+	@if (library.tidiedAt) {
+		<p>
+			Files kura moved stay where they are, and Keep sorted turns off until the next Tidy. To put the last Tidy's moves back,
+			undo it before restoring.
+		</p>
+	}
+	@if (snapshot.upgrades) {
+		<p>
+			It's from an older version of kura, so kura upgrades it again as the library opens. To go back to before that upgrade, roll
+			kura back first.
+		</p>
+	}
+</div>
+@if (error()) {
+	<p class="text-sm text-destructive">{{ error() }}</p>
+}
+<hlm-dialog-footer>
+	<button hlmBtn variant="outline" type="button" [disabled]="restoring()" (click)="dialog.close()">Cancel</button>
+	<button hlmBtn variant="destructive" type="button" (click)="restore()">Restore</button>
+</hlm-dialog-footer>

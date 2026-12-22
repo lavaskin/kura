@@ -1,5 +1,6 @@
 using Kura.Data;
 using Kura.Folders;
+using Kura.Http;
 using Kura.Indexing;
 using Kura.Models;
 using Kura.Search;
@@ -27,10 +28,15 @@ public sealed class Library : IAsyncDisposable
 	private readonly SemaphoreSlim _moving = new(1, 1);
 	private readonly CancellationTokenSource _closing = new();
 	private readonly Lock _statusLock = new();
+	private readonly Lock _dbLock = new();
 	private FolderWatcher? _watcher;
 	private LibraryStatus _status = LibraryStatus.Opening;
 	private int _disposed;
 	private bool _addingCleared;
+	private bool _forgetTidy;
+	private int _dbsOpen;
+	private bool _closedForRestore;
+	private TaskCompletionSource? _dbsClosed;
 
 	public Library(LibraryEntry entry, BackgroundWork work, MediaReader reader, LibraryChanges changes, TimeProvider time, ILoggerFactory loggers)
 	{
@@ -67,6 +73,8 @@ public sealed class Library : IAsyncDisposable
 
 	public bool Tidying => _tidier.Busy;
 
+	public bool Importing => _importer.Busy;
+
 	public LibraryStatus Status
 	{
 		get
@@ -78,7 +86,20 @@ public sealed class Library : IAsyncDisposable
 		}
 	}
 
-	public LibraryDb OpenDb() => LibraryDb.Open(DatabasePath);
+	public LibraryDb OpenDb()
+	{
+		lock (_dbLock)
+		{
+			if (_closedForRestore)
+			{
+				throw RefusedException.Conflict("Couldn't finish that: kura restored a snapshot of the library meanwhile. Try again.");
+			}
+
+			_dbsOpen++;
+		}
+
+		return LibraryDb.Open(DatabasePath, DbClosed);
+	}
 
 	public string PathOf(string relativePath) => Path.Combine(Root, relativePath);
 
@@ -140,6 +161,27 @@ public sealed class Library : IAsyncDisposable
 		{
 			_opening.Release();
 		}
+	}
+
+	public void Restored(DateTime at)
+	{
+		_forgetTidy = true;
+		Update(status => status with { RestoredAt = at });
+	}
+
+	public async Task CloseForRestoreAsync()
+	{
+		Update(status => status with { State = LibraryState.Opening, Reason = null, Indexing = null });
+		await DisposeAsync();
+		Task closed;
+		lock (_dbLock)
+		{
+			_closedForRestore = true;
+			closed = _dbsOpen == 0 ? Task.CompletedTask : (_dbsClosed = new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+		}
+
+		await closed;
+		SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(DatabasePath)));
 	}
 
 	public void MarkUnavailable(string reason)
@@ -344,6 +386,12 @@ public sealed class Library : IAsyncDisposable
 
 			await db.Database.MigrateAsync(cancellation);
 			await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellation);
+			if (_forgetTidy)
+			{
+				await ForgetTidyAsync(db, cancellation);
+				_forgetTidy = false;
+			}
+
 			var settings = await db.Settings.AsNoTracking().SingleAsync(cancellation);
 			Update(status => status with
 			{
@@ -365,6 +413,26 @@ public sealed class Library : IAsyncDisposable
 		{
 			_logger.LogError(e, "Couldn't open the database of the library at {Root}", Root);
 			return $"the database in its {KuraFolderName} folder couldn't be opened.";
+		}
+	}
+
+	private static async Task ForgetTidyAsync(LibraryDb db, CancellationToken cancellation)
+	{
+		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+		await db.TidyMoves.ExecuteDeleteAsync(cancellation);
+		await db.TidyFolders.ExecuteDeleteAsync(cancellation);
+		await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.KeepSorted, false).SetProperty(s => s.LastTidyAt, (DateTime?)null), cancellation);
+		await transaction.CommitAsync(cancellation);
+	}
+
+	private void DbClosed()
+	{
+		lock (_dbLock)
+		{
+			if (--_dbsOpen == 0)
+			{
+				_dbsClosed?.TrySetResult();
+			}
 		}
 	}
 

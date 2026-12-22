@@ -1,6 +1,6 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { ChosenFolder, FolderLevelChoices, Library, LibraryChange, SnapshotList } from '@app/models/library';
+import { ChosenFolder, FolderLevelChoices, Library, LibraryChange, RestoredSnapshot, SnapshotList } from '@app/models/library';
 import { API, isNotFound } from '@app/shared/api';
 import { backgroundFailures, importingWork, indexingWork, tidyingWork } from '@app/shared/background-work';
 import { firstValueFrom, map, Observable } from 'rxjs';
@@ -77,6 +77,14 @@ export class LibrariesService {
 
 	snapshots(id: string): Promise<SnapshotList> {
 		return firstValueFrom(this.http.get<SnapshotList>(`${API}/libraries/${encodeURIComponent(id)}/snapshots`));
+	}
+
+	async restoreSnapshot(id: string, fileName: string): Promise<RestoredSnapshot> {
+		const restored = await firstValueFrom(
+			this.http.post<RestoredSnapshot>(`${API}/libraries/${encodeURIComponent(id)}/snapshots/restore`, { fileName }),
+		);
+		this.changeList((libraries) => libraries.map((l) => (l.id === id ? restored.library : l)));
+		return restored;
 	}
 
 	async nameOf(id: string): Promise<string | null> {

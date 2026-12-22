@@ -12,6 +12,14 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	private static readonly SqlFunctions Functions = new();
 
+	private static readonly Lazy<IReadOnlySet<string>> Known = new(() =>
+	{
+		using var db = Open("library.db");
+		return db.Database.GetMigrations().ToHashSet(StringComparer.Ordinal);
+	});
+
+	private Action? _closed;
+
 	public DbSet<Image> Images => Set<Image>();
 
 	public DbSet<LibraryFile> Files => Set<LibraryFile>();
@@ -54,10 +62,15 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 	public Task<bool> RatingsOnAsync(CancellationToken cancellation) =>
 		Settings.Select(s => s.Ratings).SingleAsync(cancellation);
 
-	public static LibraryDb Open(string databasePath) => new(new DbContextOptionsBuilder<LibraryDb>()
+	public static LibraryDb Open(string databasePath, Action? closed = null) => new(new DbContextOptionsBuilder<LibraryDb>()
 		.UseSqlite(ConnectionString(databasePath), sqlite => sqlite.UseParameterizedCollectionMode(ParameterTranslationMode.Parameter))
 		.AddInterceptors(Functions)
-		.Options);
+		.Options)
+	{
+		_closed = closed,
+	};
+
+	public static IReadOnlySet<string> Migrations => Known.Value;
 
 	public static string ConnectionString(string databasePath) => new SqliteConnectionStringBuilder
 	{
@@ -75,6 +88,18 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 	}
 
 	public static string Lower(string text) => text.ToLowerInvariant();
+
+	public override void Dispose()
+	{
+		base.Dispose();
+		Interlocked.Exchange(ref _closed, null)?.Invoke();
+	}
+
+	public override async ValueTask DisposeAsync()
+	{
+		await base.DisposeAsync();
+		Interlocked.Exchange(ref _closed, null)?.Invoke();
+	}
 
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
