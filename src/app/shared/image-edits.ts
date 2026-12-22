@@ -98,8 +98,8 @@ export class ImageEdits {
 		const at = this.details();
 		if (!at) return false;
 		const deleted = await this.run(async () => {
-			await this.service.delete(this.libraryId(), [at.image.id]);
-			this.list?.removed([at.image.id]);
+			const { endedSets } = await this.service.delete(this.libraryId(), [at.image.id]);
+			this.list?.removed([at.image.id], endedSets);
 			this.history.push({ kind: 'deleted', imageId: at.image.id });
 			return true;
 		});

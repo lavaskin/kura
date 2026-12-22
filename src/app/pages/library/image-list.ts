@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { FoldedSet, ImageChoice, ImageSet, LibraryImage, Rating } from '@app/models/library-image';
+import { ImageChoice, ImageSet, LibraryImage, Rating } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
@@ -82,6 +82,8 @@ export class ImageList {
 	private seenImportedAt: string | null = null;
 	private nextPage: Promise<void> | null = null;
 	private refreshing: Promise<void> | null = null;
+	private readonly known = new Map<number, LibraryImage>();
+	private unfilled: number[] = [];
 	private fetchingNewer = false;
 
 	constructor() {
@@ -125,6 +127,10 @@ export class ImageList {
 
 	refresh(): Promise<void> {
 		return this.loadFirstPage();
+	}
+
+	refreshInPlace(): Promise<void> {
+		return this.loadFirstPage(this.images().length);
 	}
 
 	showNewer(): Promise<void> {
@@ -247,130 +253,92 @@ export class ImageList {
 	removed(ids: readonly number[], endedSets: readonly number[] = []): void {
 		const gone = new Set(ids);
 		const ended = new Set(endedSets);
-		const needRep: { newRepId: number; set: FoldedSet | null }[] = [];
-		this.images.update((images) =>
-			images.flatMap((image) => {
-				if (!image.set) return gone.has(image.id) ? [] : [image];
-				const remaining = image.set.ids.filter((id) => !gone.has(id));
-				if (remaining.length === 0) return [];
-				const nextSet = ended.has(image.set.id) ? null : { id: image.set.id, ids: remaining };
-				if (gone.has(image.id)) {
-					needRep.push({ newRepId: remaining[0], set: nextSet });
-					return [{ ...image, id: remaining[0], set: nextSet }];
-				}
-				return [{ ...image, set: nextSet }];
-			}),
-		);
+		this.retile((tile) => {
+			if (!tile.set) return gone.has(tile.id) ? [] : [tile];
+			const staying = tile.set.ids.filter((id) => !gone.has(id));
+			return staying.length === 0 ? [] : [this.tileOf(tile, staying, ended.has(tile.set.id) ? null : tile.set.id)];
+		});
 		this.newer.update((images) => images.filter((image) => !gone.has(image.id)));
 		this.selection.remove(ids);
-		for (const tile of needRep) void this.fillTile(tile.newRepId, tile.set);
+	}
+
+	knowSet(set: ImageSet): void {
+		for (const image of set.images) this.known.set(image.id, image);
 	}
 
 	foldedIntoSet(set: ImageSet): void {
+		this.knowSet(set);
 		const members = new Set(set.images.map((image) => image.id));
-		const matched = new Set<number>();
-		for (const image of this.images()) {
-			for (const id of tileIds(image)) {
-				if (members.has(id)) matched.add(id);
-			}
-		}
-		const foldedIds = set.images.map((image) => image.id).filter((id) => matched.has(id));
-		if (foldedIds.length === 0) return;
-		const firstId = foldedIds[0];
-		const nextSet: FoldedSet = { id: set.id, ids: foldedIds };
-		const intersects = (image: LibraryImage): boolean => tileIds(image).some((id) => members.has(id));
-		const hasFirst = this.images().some((image) => image.id === firstId);
+		const loaded = new Set(this.images().flatMap(tileIds));
+		const ids = set.images.map((image) => image.id).filter((id) => loaded.has(id));
+		if (ids.length === 0) return;
+		const firstIsTile = this.images().some((tile) => tile.id === ids[0]);
 		let placed = false;
-		this.images.update((images) =>
-			images.flatMap((image) => {
-				if (!intersects(image)) return [image];
-				if (hasFirst ? image.id === firstId : !placed) {
-					placed = true;
-					return [{ ...image, id: firstId, set: nextSet }];
-				}
-				return [];
-			}),
-		);
-		if (!hasFirst) void this.fillTile(firstId, nextSet);
+		this.retile((tile) => {
+			if (!tileIds(tile).some((id) => members.has(id))) return [tile];
+			if (placed || (firstIsTile && tile.id !== ids[0])) return [];
+			placed = true;
+			return [this.tileOf(tile, ids, set.id)];
+		});
 	}
 
 	unfoldedFromSets(unfolded: readonly LibraryImage[], endedSets: readonly number[]): void {
 		const byId = new Map(unfolded.map((image) => [image.id, { ...image, set: null }]));
 		const ended = new Set(endedSets);
-		const needRep: { newRepId: number; set: FoldedSet | null }[] = [];
-		this.images.update((images) =>
-			images.flatMap((image) => {
-				if (!image.set) return [image];
-				const removedHere = image.set.ids.filter((id) => byId.has(id));
-				if (removedHere.length === 0) {
-					return [ended.has(image.set.id) ? { ...image, set: null } : image];
-				}
-				const staying = image.set.ids.filter((id) => !byId.has(id));
-				const popped = removedHere.map((id) => byId.get(id)!);
-				if (staying.length === 0) return popped;
-				const nextSet = ended.has(image.set.id) ? null : { id: image.set.id, ids: staying };
-				if (byId.has(image.id)) {
-					needRep.push({ newRepId: staying[0], set: nextSet });
-					return [{ ...image, id: staying[0], set: nextSet }, ...popped];
-				}
-				return [{ ...image, set: nextSet }, ...popped];
-			}),
-		);
-		for (const tile of needRep) void this.fillTile(tile.newRepId, tile.set);
+		this.retile((tile) => {
+			if (!tile.set) return [tile];
+			const popped = tile.set.ids.flatMap((id) => byId.get(id) ?? []);
+			const staying = tile.set.ids.filter((id) => !byId.has(id));
+			if (staying.length === 0) return popped;
+			return [this.tileOf(tile, staying, ended.has(tile.set.id) ? null : tile.set.id), ...popped];
+		});
 	}
 
-	syncSetOrder(set: ImageSet, known?: LibraryImage): void {
-		const tile = this.images().find((image) => image.set?.id === set.id);
-		if (!tile?.set) return;
-		const current = new Set(tile.set.ids);
-		const nextIds = set.images.map((image) => image.id).filter((id) => current.has(id));
-		for (const id of tile.set.ids) {
-			if (!nextIds.includes(id)) nextIds.push(id);
-		}
-		if (nextIds.length === 0) return;
-		const nextRepId = nextIds[0];
-		const nextSet: FoldedSet = { id: set.id, ids: nextIds };
-		if (nextRepId === tile.id) {
-			this.images.update((images) => images.map((image) => (image.id === tile.id ? { ...image, set: nextSet } : image)));
-			return;
-		}
-		if (known && known.id === nextRepId) {
-			this.images.update((images) => images.map((image) => (image.id === tile.id ? { ...known, set: nextSet } : image)));
-			return;
-		}
-		this.images.update((images) =>
-			images.map((image) => (image.id === tile.id ? { ...image, id: nextRepId, set: nextSet } : image)),
-		);
-		void this.fillTile(nextRepId, nextSet);
+	syncSetOrder(set: ImageSet): void {
+		this.knowSet(set);
+		const order = set.images.map((image) => image.id);
+		this.retile((tile) => {
+			if (tile.set?.id !== set.id) return [tile];
+			const folded = new Set(tile.set.ids);
+			const ids = [...order.filter((id) => folded.has(id)), ...tile.set.ids.filter((id) => !order.includes(id))];
+			return [this.tileOf(tile, ids, set.id)];
+		});
 	}
 
 	tileFor(imageId: number): LibraryImage | undefined {
 		return this.images().find((image) => image.id === imageId || image.set?.ids.includes(imageId) === true);
 	}
 
-	clearEndedSet(imageId: number): void {
-		const tile = this.tileFor(imageId);
-		if (!tile?.set) return;
-		const endedId = tile.set.id;
-		this.images.update((images) => images.map((image) => (image.set?.id === endedId ? { ...image, set: null } : image)));
-	}
-
 	private isLoaded(id: number): boolean {
 		return this.tileFor(id) !== undefined;
 	}
 
-	private async fillTile(imageId: number, fallbackSet: FoldedSet | null): Promise<void> {
+	private retile(change: (tile: LibraryImage) => LibraryImage[]): void {
+		this.images.set(this.images().flatMap(change));
+		const unfilled = this.unfilled;
+		this.unfilled = [];
+		for (const id of unfilled) void this.fillTile(id);
+	}
+
+	private tileOf(tile: LibraryImage, ids: number[], setId: number | null): LibraryImage {
+		const set = setId === null ? null : { id: setId, ids };
+		if (ids[0] === tile.id) return { ...tile, set };
+		const known = this.known.get(ids[0]);
+		if (known) return { ...known, set };
+		this.unfilled.push(ids[0]);
+		return { ...tile, id: ids[0], set };
+	}
+
+	private async fillTile(imageId: number): Promise<void> {
 		const libraryId = this.libraryId();
 		if (libraryId === null) return;
 		const generation = this.generation;
 		const details = await this.service.details(libraryId, imageId, this.query()).catch(() => null);
 		if (details === null || generation !== this.generation) return;
-		this.images.update((images) =>
-			images.map((image) => (image.id === imageId ? { ...details.image, set: image.set ?? fallbackSet } : image)),
-		);
+		this.images.update((images) => images.map((image) => (image.id === imageId ? { ...details.image, set: image.set } : image)));
 	}
 
-	private async loadFirstPage(): Promise<void> {
+	private async loadFirstPage(keep = 0): Promise<void> {
 		const id = this.libraryId();
 		if (id === null) return;
 		const query = this.query();
@@ -383,9 +351,15 @@ export class ImageList {
 		this.nextPage = null;
 		this.loadingMore.set(false);
 		try {
-			const page = await this.service.page(id, query);
+			let page = await this.service.page(id, query, keep > 0 ? { limit: CATCH_UP_PAGE } : {});
+			const images = [...page.images];
+			while (page.next !== null && images.length < keep && generation === this.generation) {
+				page = await this.service.page(id, query, { cursor: page.next, limit: CATCH_UP_PAGE });
+				images.push(...page.images);
+			}
 			if (generation !== this.generation) return;
-			this.images.set(page.images);
+			this.known.clear();
+			this.images.set(images);
 			this.next.set(page.next);
 			this.newer.set([]);
 			this.newerMore.set(false);
@@ -402,8 +376,12 @@ export class ImageList {
 		try {
 			const page = await this.service.page(id, this.query(), { cursor, limit });
 			if (generation !== this.generation) return;
-			const known = new Set(this.images().map((image) => image.id));
-			this.images.update((images) => [...images, ...page.images.filter((image) => !known.has(image.id))]);
+			const loaded = new Set(this.images().flatMap(tileIds));
+			const loadedSets = new Set(this.images().flatMap((image) => (image.set ? [image.set.id] : [])));
+			this.images.update((images) => [
+				...images,
+				...page.images.filter((image) => !loaded.has(image.id) && (image.set === null || !loadedSets.has(image.set.id))),
+			]);
 			this.next.set(page.next);
 		} catch (error) {
 			if (generation === this.generation) this.error.set(error);

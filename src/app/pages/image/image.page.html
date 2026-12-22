@@ -37,7 +37,14 @@
 	</header>
 	<div class="flex min-h-0 flex-1">
 		<div class="flex min-h-0 min-w-0 flex-1 flex-col">
-			<kura-image-stage [libraryId]="id()" [image]="image()" [previous]="details()?.previous ?? null" [next]="details()?.next ?? null" (stepped)="step($event)">
+			<kura-image-stage
+				[libraryId]="id()"
+				[image]="image()"
+				[previous]="details()?.previous ?? null"
+				[next]="details()?.next ?? null"
+				[preload]="setNeighbours()"
+				(stepped)="step($event)"
+			>
 				@if (error()) {
 					<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
 				} @else {

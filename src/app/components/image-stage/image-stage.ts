@@ -32,6 +32,7 @@ export class ImageStage {
 	readonly image = input<LibraryImage | null>(null);
 	readonly previous = input<LibraryImage | null>(null);
 	readonly next = input<LibraryImage | null>(null);
+	readonly preload = input<readonly LibraryImage[]>([]);
 	readonly videoMenu = input(true);
 	readonly stepped = output<LibraryImage>();
 
@@ -54,7 +55,7 @@ export class ImageStage {
 			this.view.set(FIT);
 		});
 		effect(() => {
-			for (const neighbour of [this.next(), this.previous()]) {
+			for (const neighbour of [this.next(), this.previous(), ...this.preload()]) {
 				if (neighbour && neighbour.mediaType !== 'video') new Image().src = this.original(neighbour);
 			}
 		});

@@ -167,7 +167,7 @@ export class GridEdits {
 			}
 			const set = await this.sets.make(libraryId, makeChoice);
 			if (this.list.everything() !== null && this.list.more()) {
-				await this.list.refresh();
+				await this.list.refreshInPlace();
 			} else {
 				this.list.foldedIntoSet(set);
 			}
@@ -178,7 +178,7 @@ export class GridEdits {
 		return this.act(async ({ libraryId, choice }) => {
 			const removed = await this.sets.remove(libraryId, choice);
 			if (this.list.everything() !== null && this.list.more()) {
-				await this.list.refresh();
+				await this.list.refreshInPlace();
 			} else {
 				this.list.unfoldedFromSets(removed.images, removed.endedSets);
 			}
@@ -197,8 +197,8 @@ export class GridEdits {
 				await this.list.reload();
 				return;
 			}
-			const { ids, warning } = result.deleted;
-			this.list.removed(ids);
+			const { ids, warning, endedSets } = result.deleted;
+			this.list.removed(ids, endedSets);
 			this.list.clearSelection();
 			if (ids.length > 0) this.remember({ kind: 'deleted', libraryId, ids });
 			if (warning) this.error.set(warning);

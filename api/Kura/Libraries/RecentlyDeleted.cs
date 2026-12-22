@@ -6,12 +6,15 @@ public sealed record TrashedFile(string Path, long Size, DateTime DateModified, 
 
 public sealed record GivenTag(int TagId, TagSource Source);
 
+public sealed record TrashedSet(int Id, IReadOnlyList<int> ImageIds);
+
 public sealed record TrashedImage(
 	Image Image,
 	IReadOnlyList<TrashedFile> Files,
 	IReadOnlyList<GivenTag> Tags,
 	DateTime? DeletedBeforeAt,
-	byte[]? Thumbnail);
+	byte[]? Thumbnail,
+	TrashedSet? Set = null);
 
 public sealed class RecentlyDeleted
 {

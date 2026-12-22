@@ -82,8 +82,8 @@ export class ImagesService {
 		return firstValueFrom(this.http.delete<ImageTags>(`${libraryUrl(libraryId)}/images/${imageId}/tags/${tagId}`));
 	}
 
-	async delete(libraryId: string, ids: number[]): Promise<void> {
-		await this.deleteMany(libraryId, { ids });
+	delete(libraryId: string, ids: number[]): Promise<DeletedImages> {
+		return this.deleteMany(libraryId, { ids });
 	}
 
 	deleteMany(libraryId: string, choice: ImageChoice): Promise<DeletedImages> {

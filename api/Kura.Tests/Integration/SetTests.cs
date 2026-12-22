@@ -105,21 +105,15 @@ public sealed class SetTests : LibraryFolderTest
 		Assert.Null((await kura.Details(library.Id, byName["a1.png"])).Set);
 		Assert.Null((await kura.Details(library.Id, byName["a2.png"])).Set);
 
-		var deleteBase = await kura.Client.PostAsJsonAsync(
-			$"/api/libraries/{library.Id}/images/delete",
-			new DeleteImagesRequest([byName["b1.png"]]),
-			KuraApp.Json);
-		Assert.Equal(HttpStatusCode.OK, deleteBase.StatusCode);
+		var deleteBase = await kura.DeleteImages(library.Id, [byName["b1.png"]]);
+		Assert.Empty(deleteBase.EndedSets);
 		var afterBaseDeleted = await kura.Details(library.Id, byName["b2.png"]);
 		Assert.NotNull(afterBaseDeleted.Set);
 		Assert.Equal(setB.Id, afterBaseDeleted.Set.Id);
 		Assert.Equal([byName["b2.png"], byName["b3.png"]], afterBaseDeleted.Set.Images.Select(i => i.Id));
 
-		var deleteSecondToLast = await kura.Client.PostAsJsonAsync(
-			$"/api/libraries/{library.Id}/images/delete",
-			new DeleteImagesRequest([byName["b2.png"]]),
-			KuraApp.Json);
-		Assert.Equal(HttpStatusCode.OK, deleteSecondToLast.StatusCode);
+		var deleteSecondToLast = await kura.DeleteImages(library.Id, [byName["b2.png"]]);
+		Assert.Equal([setB.Id], deleteSecondToLast.EndedSets);
 		Assert.Null((await kura.Details(library.Id, byName["b3.png"])).Set);
 
 		await StopAsync(kura);
@@ -129,5 +123,67 @@ public sealed class SetTests : LibraryFolderTest
 		Assert.NotNull(persisted.Set);
 		Assert.Equal(setC.Id, persisted.Set.Id);
 		Assert.Equal([byName["c1.png"], byName["c2.png"]], persisted.Set.Images.Select(i => i.Id));
+	}
+
+	[Fact]
+	public async Task Making_a_set_from_a_search_takes_every_image_it_matches_and_refuses_ids_and_a_search_together()
+	{
+		TestMedia.Image(LibraryFolder, "four/2.png", 1);
+		TestMedia.Image(LibraryFolder, "four/10.png", 2);
+		TestMedia.Image(LibraryFolder, "four/1.png", 3);
+		TestMedia.Image(LibraryFolder, "other.png", 4);
+
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 4);
+		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var four = new ImageListRequest(null, null, null, null, null, "folder:four");
+
+		var both = await kura.PostSet(library.Id, new MakeSetRequest([byName["other.png"]], four));
+		Assert.Equal(
+			"Couldn't make a set: choose them by their ids or by a search, not both.",
+			await KuraApp.Refused(both, HttpStatusCode.BadRequest));
+
+		var set = await KuraApp.Succeeded<ImageSetResponse>(await kura.PostSet(library.Id, new MakeSetRequest(null, four)));
+		Assert.Equal(["1.png", "2.png", "10.png"], set.Images.Select(i => i.FileName));
+	}
+
+	[Fact]
+	public async Task Bringing_deleted_images_back_puts_them_in_their_place_in_their_set_and_makes_a_set_their_delete_ended_again()
+	{
+		TestMedia.Image(LibraryFolder, "a1.png", 1);
+		TestMedia.Image(LibraryFolder, "a2.png", 2);
+		TestMedia.Image(LibraryFolder, "a3.png", 3);
+		TestMedia.Image(LibraryFolder, "b1.png", 4);
+		TestMedia.Image(LibraryFolder, "b2.png", 5);
+
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 5);
+		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var setA = await kura.MakeSet(library.Id, [byName["a1.png"], byName["a2.png"], byName["a3.png"]]);
+		var setB = await kura.MakeSet(library.Id, [byName["b1.png"], byName["b2.png"]]);
+
+		await kura.DeleteImages(library.Id, [byName["a2.png"]]);
+		await kura.RestoreImages(library.Id, [byName["a2.png"]]);
+		Assert.Equal(
+			[byName["a1.png"], byName["a2.png"], byName["a3.png"]],
+			(await kura.Details(library.Id, byName["a2.png"])).Set?.Images.Select(i => i.Id));
+
+		await kura.DeleteImages(library.Id, [byName["b1.png"]]);
+		await kura.RestoreImages(library.Id, [byName["b1.png"]]);
+		var rebuilt = (await kura.Details(library.Id, byName["b1.png"])).Set;
+		Assert.Equal(setB.Id, rebuilt?.Id);
+		Assert.Equal([byName["b1.png"], byName["b2.png"]], rebuilt?.Images.Select(i => i.Id));
+
+		Assert.Equal([setB.Id], (await kura.DeleteImages(library.Id, [byName["b1.png"], byName["b2.png"]])).EndedSets);
+		await kura.RestoreImages(library.Id, [byName["b2.png"], byName["b1.png"]]);
+		Assert.Equal([byName["b1.png"], byName["b2.png"]], (await kura.Details(library.Id, byName["b2.png"])).Set?.Images.Select(i => i.Id));
+
+		await kura.DeleteImages(library.Id, [byName["b1.png"]]);
+		var elsewhere = await kura.MakeSet(library.Id, [byName["b2.png"], byName["a3.png"]]);
+		await kura.RestoreImages(library.Id, [byName["b1.png"]]);
+		Assert.Null((await kura.Details(library.Id, byName["b1.png"])).Set);
+		Assert.Equal(setA.Id, elsewhere.Id);
 	}
 }

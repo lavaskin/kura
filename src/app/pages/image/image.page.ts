@@ -20,7 +20,7 @@ import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-
 import { ImageStage } from '@app/components/image-stage/image-stage';
 import { LoadError } from '@app/components/load-error/load-error';
 import { TagEditor } from '@app/components/tag-editor/tag-editor';
-import { ImageDetails, ImageFile, LibraryImage } from '@app/models/library-image';
+import { ImageDetails, ImageFile, ImageSet, LibraryImage } from '@app/models/library-image';
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
@@ -42,7 +42,7 @@ import {
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { ImageInfo } from './image-info';
+import { ImageInfo, SetControl } from './image-info';
 import { SetMove, SetStrip } from './set-strip';
 import { viewerAction } from './viewer-keys';
 
@@ -87,6 +87,7 @@ export class ImagePage {
 	protected readonly query = this.list.query;
 	private readonly tagEditor = viewChild(TagEditor);
 	private readonly stage = viewChild.required(ImageStage);
+	private readonly info = viewChild(ImageInfo);
 
 	protected readonly details = signal<ImageDetails | null>(null);
 	protected readonly edits = injectImageEdits(this.id, this.details);
@@ -98,6 +99,11 @@ export class ImagePage {
 	protected readonly showInfo = signal(localStorage.getItem(INFO_KEY) !== 'hidden');
 	protected readonly image = computed(() => this.details()?.image ?? null);
 	protected readonly setImages = computed(() => this.details()?.set?.images ?? []);
+	protected readonly setNeighbours = computed(() => {
+		const images = this.setImages();
+		const index = images.findIndex((image) => image.id === this.image()?.id);
+		return index < 0 ? [] : [images[index + 1], images[index - 1]].filter((image) => image !== undefined);
+	});
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 
@@ -139,47 +145,48 @@ export class ImagePage {
 		if (imageId !== this.image()?.id) this.goTo(imageId);
 	}
 
-	protected async reorderSet(move: SetMove): Promise<void> {
-		const details = this.details();
-		if (!details?.set || this.setBusy()) return;
-		this.setBusy.set(true);
-		this.actionError.set(null);
-		try {
-			const updated = await this.sets.move(this.id(), details.set.id, move.imageId, move.before, this.query().safe);
+	protected reorderSet(move: SetMove, focus: SetControl | null = null): Promise<void> {
+		return this.changeSet(focus, async (details, set) => {
+			const updated = await this.sets.move(this.id(), set.id, move.imageId, move.before, this.query().safe);
 			this.details.update((current) => (current?.image.id === details.image.id ? { ...current, set: updated } : current));
-			this.list.syncSetOrder(updated, details.image);
-			void this.refreshNeighbours();
-		} catch (error) {
-			this.actionError.set(apiErrorMessage(error));
-		} finally {
-			this.setBusy.set(false);
-			if (this.document.activeElement === this.document.body) this.host.focus();
-		}
+			this.list.syncSetOrder(updated);
+		});
 	}
 
 	protected async makeBase(): Promise<void> {
 		const details = this.details();
 		const first = details?.set?.images[0];
-		if (!details?.set || !first || first.id === details.image.id) return;
-		await this.reorderSet({ imageId: details.image.id, before: first.id });
+		if (!details || !first || first.id === details.image.id) return;
+		await this.reorderSet({ imageId: details.image.id, before: first.id }, 'makeBase');
 	}
 
-	protected async removeFromSet(): Promise<void> {
+	protected removeFromSet(): Promise<void> {
+		return this.changeSet('removeFromSet', async (details) => {
+			const removed = await this.sets.remove(this.id(), { ids: [details.image.id] });
+			this.list.unfoldedFromSets(removed.images, removed.endedSets);
+			this.details.update((current) => (current?.image.id === details.image.id ? { ...current, set: null } : current));
+		});
+	}
+
+	private async changeSet(focus: SetControl | null, change: (details: ImageDetails, set: ImageSet) => Promise<void>): Promise<void> {
 		const details = this.details();
 		if (!details?.set || this.setBusy()) return;
 		this.setBusy.set(true);
 		this.actionError.set(null);
 		try {
-			const removed = await this.sets.remove(this.id(), { ids: [details.image.id] });
-			this.list.unfoldedFromSets(removed.images, removed.endedSets);
-			this.details.update((current) => (current?.image.id === details.image.id ? { ...current, set: null } : current));
+			await change(details, details.set);
 			void this.refreshNeighbours();
 		} catch (error) {
 			this.actionError.set(apiErrorMessage(error));
 		} finally {
 			this.setBusy.set(false);
-			if (this.document.activeElement === this.document.body) this.host.focus();
+			afterNextRender(() => this.refocus(focus), { injector: this.injector });
 		}
+	}
+
+	private refocus(focus: SetControl | null): void {
+		if (this.document.activeElement !== this.document.body) return;
+		if (focus === null || !this.info()?.focusSetControl(focus)) this.host.focus();
 	}
 
 	private goTo(imageId: number): void {
@@ -225,8 +232,7 @@ export class ImagePage {
 			this.reload();
 			return;
 		}
-		const endedSets = !this.query().safe && set !== null && set.images.length <= 2 ? [set.id] : [];
-		this.list.removed([details.image.id], endedSets);
+		this.list.removed([details.image.id], result.deleted.endedSets);
 		if (setTarget) {
 			this.goTo(setTarget.id);
 		} else {
@@ -273,7 +279,7 @@ export class ImagePage {
 			const details = await this.service.details(id, imageId, query);
 			if (generation !== this.generation) return;
 			this.details.set(details);
-			if (details.set === null) this.list.clearEndedSet(details.image.id);
+			if (details.set) this.list.knowSet(details.set);
 			this.list.lastViewed.set({ id: details.image.id, query: browseQueryKey(query) });
 		} catch (error) {
 			if (generation !== this.generation) return;
@@ -297,6 +303,7 @@ export class ImagePage {
 		const generation = this.generation;
 		const fresh = await this.service.details(this.id(), shown.image.id, this.query()).catch(() => null);
 		if (fresh === null || generation !== this.generation) return;
+		if (fresh.set) this.list.knowSet(fresh.set);
 		this.details.update((details) =>
 			details?.image.id === fresh.image.id
 				? { ...details, previous: fresh.previous, next: fresh.next, set: fresh.set }

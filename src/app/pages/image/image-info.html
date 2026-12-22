@@ -8,10 +8,10 @@
 			}
 		</div>
 		<div class="flex flex-wrap gap-2">
-			<button hlmBtn variant="outline" size="sm" type="button" [disabled]="setBusy() || setIndex() === 0" (click)="makeBase.emit()">
+			<button #makeBaseButton hlmBtn variant="outline" size="sm" type="button" [disabled]="setBusy() || setIndex() === 0" (click)="makeBase.emit()">
 				Make base
 			</button>
-			<button hlmBtn variant="outline" size="sm" type="button" [disabled]="setBusy()" (click)="removeFromSet.emit()">
+			<button #removeButton hlmBtn variant="outline" size="sm" type="button" [disabled]="setBusy()" (click)="removeFromSet.emit()">
 				Remove from set
 			</button>
 		</div>

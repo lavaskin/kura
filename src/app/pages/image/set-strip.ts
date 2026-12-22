@@ -1,6 +1,6 @@
 import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList } from '@angular/cdk/drag-drop';
-import { afterRenderEffect, ChangeDetectionStrategy, Component, effect, ElementRef, inject, input, output, viewChild } from '@angular/core';
-import { SetImage } from '@app/models/library-image';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, input, output, viewChild } from '@angular/core';
+import { LibraryImage } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 
 export interface SetMove {
@@ -17,7 +17,7 @@ export interface SetMove {
 })
 export class SetStrip {
 	readonly libraryId = input.required<string>();
-	readonly images = input.required<readonly SetImage[]>();
+	readonly images = input.required<readonly LibraryImage[]>();
 	readonly currentId = input.required<number>();
 	readonly busy = input(false);
 
@@ -28,16 +28,6 @@ export class SetStrip {
 	private readonly strip = viewChild.required<ElementRef<HTMLElement>>('strip');
 
 	constructor() {
-		effect(() => {
-			const images = this.images();
-			const index = images.findIndex((image) => image.id === this.currentId());
-			if (index < 0) return;
-			for (const neighbour of [images[index + 1], images[index - 1]]) {
-				if (neighbour && neighbour.mediaType !== 'video') {
-					new Image().src = this.service.original(this.libraryId(), neighbour.sha256);
-				}
-			}
-		});
 		afterRenderEffect(() => {
 			this.currentId();
 			this.images();
@@ -46,11 +36,11 @@ export class SetStrip {
 		});
 	}
 
-	protected thumbnail(image: SetImage): string {
+	protected thumbnail(image: LibraryImage): string {
 		return this.service.thumbnail(this.libraryId(), image.sha256);
 	}
 
-	protected dropped(event: CdkDragDrop<readonly SetImage[]>): void {
+	protected dropped(event: CdkDragDrop<readonly LibraryImage[]>): void {
 		if (event.previousIndex === event.currentIndex) return;
 		const next = [...this.images()];
 		const [moved] = next.splice(event.previousIndex, 1);

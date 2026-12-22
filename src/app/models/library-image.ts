@@ -8,15 +8,9 @@ export interface FoldedSet {
 	ids: number[];
 }
 
-export interface SetImage {
-	id: number;
-	sha256: string;
-	mediaType: MediaType;
-}
-
 export interface ImageSet {
 	id: number;
-	images: SetImage[];
+	images: LibraryImage[];
 }
 
 export interface RemovedFromSet {
@@ -72,6 +66,7 @@ export interface Restored {
 export interface DeletedImages {
 	ids: number[];
 	warning: string | null;
+	endedSets: number[];
 }
 
 export interface ImageFilter {

@@ -197,7 +197,7 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 
 		var images = await query
 			.InSetOrder()
-			.Select(i => new SetImageResponse(i.ImageId, i.Sha256, i.MediaType))
+			.Select(ImageQuery.Response)
 			.ToListAsync(cancellation);
 		return new ImageSetResponse(setId, images);
 	}

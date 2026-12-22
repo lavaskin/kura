@@ -124,6 +124,14 @@ public sealed class KuraApp : IAsyncDisposable
 	public Task<HttpResponseMessage> PostRemoveFromSet(string libraryId, RemoveFromSetRequest request) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/sets/remove", request, Json);
 
+	public async Task<DeletedImagesResponse> DeleteImages(string libraryId, IReadOnlyList<int> ids) =>
+		await Succeeded<DeletedImagesResponse>(
+			await Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/delete", new DeleteImagesRequest(ids), Json));
+
+	public async Task<RestoreImagesResponse> RestoreImages(string libraryId, IReadOnlyList<int> ids) =>
+		await Succeeded<RestoreImagesResponse>(
+			await Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/restore", new RestoreImagesRequest(ids), Json));
+
 	public async Task<RemovedFromSetResponse> RemoveFromSet(string libraryId, IReadOnlyList<int> ids) =>
 		await Succeeded<RemovedFromSetResponse>(await PostRemoveFromSet(libraryId, new RemoveFromSetRequest(ids)));
 
