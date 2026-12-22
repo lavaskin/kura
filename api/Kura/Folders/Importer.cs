@@ -68,9 +68,14 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 			{
 				return;
 			}
-			catch (Exception e)
+			catch (Exception e) when (!cancellation.IsCancellationRequested)
 			{
 				logger.LogError(e, "Importing the folders of the library at {Root} failed", library.Root);
+			}
+			catch (Exception e)
+			{
+				logger.LogWarning(e, "Importing the folders of the library at {Root} failed while it was stopping", library.Root);
+				return;
 			}
 		}
 	}
