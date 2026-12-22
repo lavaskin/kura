@@ -71,6 +71,8 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 				return Predicates.Between(ValueOf(number.Field), number.Min, number.Max);
 			case FolderCondition folder:
 				return await FolderAsync(folder.Folder, term, cancellation);
+			case SetCondition set:
+				return ImageFilters.InSet(set.InSet);
 			default:
 				throw new ArgumentOutOfRangeException(nameof(term), term.Condition, "A search term kura has no filter for.");
 		}

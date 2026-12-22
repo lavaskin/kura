@@ -1,5 +1,6 @@
 using Kura.Data;
 using Kura.Folders;
+using Kura.Http;
 using Kura.Indexing;
 using Kura.Models;
 using Kura.Search;
@@ -27,9 +28,15 @@ public sealed class Library : IAsyncDisposable
 	private readonly SemaphoreSlim _moving = new(1, 1);
 	private readonly CancellationTokenSource _closing = new();
 	private readonly Lock _statusLock = new();
+	private readonly Lock _dbLock = new();
 	private FolderWatcher? _watcher;
 	private LibraryStatus _status = LibraryStatus.Opening;
 	private int _disposed;
+	private bool _addingCleared;
+	private bool _forgetTidy;
+	private int _dbsOpen;
+	private bool _closedForRestore;
+	private TaskCompletionSource? _dbsClosed;
 
 	public Library(LibraryEntry entry, BackgroundWork work, MediaReader reader, LibraryChanges changes, TimeProvider time, ILoggerFactory loggers)
 	{
@@ -43,7 +50,7 @@ public sealed class Library : IAsyncDisposable
 		_indexer = new Indexer(this, work, reader, time, loggers.CreateLogger<Indexer>());
 		_importer = new Importer(this, _indexer, time, loggers.CreateLogger<Importer>());
 		_tidier = new Tidier(this, time, loggers.CreateLogger<Tidier>());
-		_checkThere = time.CreateTimer(_ => CheckStillThere(), null, CheckThereEvery, CheckThereEvery);
+		_checkThere = time.CreateTimer(_ => CheckThereEveryFewSeconds(), null, CheckThereEvery, CheckThereEvery);
 	}
 
 	public LibraryEntry Entry { get; }
@@ -54,6 +61,8 @@ public sealed class Library : IAsyncDisposable
 
 	public string DatabasePath => Path.Combine(KuraFolder, "library.db");
 
+	public string AddingFolder => Path.Combine(KuraFolder, "adding");
+
 	public Thumbnails Thumbnails { get; }
 
 	public Snapshots Snapshots { get; }
@@ -63,6 +72,8 @@ public sealed class Library : IAsyncDisposable
 	public Unmoved Unmoved => _tidier.Unmoved;
 
 	public bool Tidying => _tidier.Busy;
+
+	public bool Importing => _importer.Busy;
 
 	public LibraryStatus Status
 	{
@@ -75,7 +86,20 @@ public sealed class Library : IAsyncDisposable
 		}
 	}
 
-	public LibraryDb OpenDb() => LibraryDb.Open(DatabasePath);
+	public LibraryDb OpenDb()
+	{
+		lock (_dbLock)
+		{
+			if (_closedForRestore)
+			{
+				throw RefusedException.Conflict("Couldn't finish that: kura restored a snapshot of the library meanwhile. Try again.");
+			}
+
+			_dbsOpen++;
+		}
+
+		return LibraryDb.Open(DatabasePath, DbClosed);
+	}
 
 	public string PathOf(string relativePath) => Path.Combine(Root, relativePath);
 
@@ -118,6 +142,7 @@ public sealed class Library : IAsyncDisposable
 			}
 
 			await Snapshots.MakeDailyIfDueAsync().WaitAsync(closing);
+			ClearAdding();
 			if (StartWatching() is { } unwatched)
 			{
 				return Unavailable(unwatched);
@@ -138,24 +163,70 @@ public sealed class Library : IAsyncDisposable
 		}
 	}
 
+	public void Restored(DateTime at)
+	{
+		_forgetTidy = true;
+		Update(status => status with { RestoredAt = at });
+	}
+
+	public async Task CloseForRestoreAsync()
+	{
+		Update(status => status with { State = LibraryState.Opening, Reason = null, Indexing = null });
+		await DisposeAsync();
+		Task closed;
+		lock (_dbLock)
+		{
+			_closedForRestore = true;
+			closed = _dbsOpen == 0 ? Task.CompletedTask : (_dbsClosed = new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+		}
+
+		await closed;
+		SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(DatabasePath)));
+	}
+
 	public void MarkUnavailable(string reason)
 	{
 		_logger.LogWarning("The library at {Root} is unavailable: {Reason}", Root, reason);
 		Unavailable(reason);
 	}
 
+	public bool CheckStillThere()
+	{
+		if (Status.State != LibraryState.Ready)
+		{
+			return false;
+		}
+
+		if (WhyNotThere() is { } gone)
+		{
+			MarkUnavailable(gone);
+			return false;
+		}
+
+		return true;
+	}
+
 	public void SetProgress(IndexingProgress? progress) => Update(status => status with { Indexing = progress });
 
 	public void ReadAgain(IReadOnlyCollection<string> paths) => _indexer.RequestReadAgain(paths);
 
+	public void RetryIndexing() => _indexer.RetryFailed();
+
+	public void ClearIndexingError() => Update(status => status with { IndexingError = null });
+
+	public void EndIndexing(string? error) => Update(status => status with { Indexing = null, IndexingError = error ?? status.IndexingError });
+
 	public void Import(ImportPlan plan) => _importer.Start(plan);
+
+	public void ClearImportError() => Update(status => status with { ImportError = null });
 
 	public void SetImporting(ImportProgress progress) => Update(status => status with { Importing = progress });
 
-	public void EndImporting(DateTime? finishedAt) => Update(status => status with
+	public void EndImporting(DateTime? finishedAt, string? error) => Update(status => status with
 	{
 		Importing = null,
 		ImportedAt = finishedAt ?? status.ImportedAt,
+		ImportError = error ?? status.ImportError,
 	});
 
 	public async Task RefreshLevelsAsync(LibraryDb db, CancellationToken cancellation)
@@ -179,13 +250,15 @@ public sealed class Library : IAsyncDisposable
 
 	public void SetTidying(TidyProgress? progress) => Update(status => status with { Tidying = progress });
 
-	public void SetUnmoved(int count)
-	{
-		if (Status.UnmovedCount != count)
-		{
-			Update(status => status with { UnmovedCount = count });
-		}
-	}
+	public void StartTidying(TidyProgress progress) => Update(status => status with { Tidying = progress, TidyError = null });
+
+	public void EndTidying(string? error) => Update(status => status with { Tidying = null, TidyError = error ?? status.TidyError });
+
+	public void ClearTidyError() => Update(status => status with { TidyError = null });
+
+	public void KeepSortedFailed(string error) => Update(status => status with { TidyError = error });
+
+	public void SetUnmoved(int count) => Update(status => status with { UnmovedCount = count });
 
 	public void Tidied(DateTime? at) => Update(status => status with { TidiedAt = Utc(at) });
 
@@ -313,6 +386,12 @@ public sealed class Library : IAsyncDisposable
 
 			await db.Database.MigrateAsync(cancellation);
 			await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellation);
+			if (_forgetTidy)
+			{
+				await ForgetTidyAsync(db, cancellation);
+				_forgetTidy = false;
+			}
+
 			var settings = await db.Settings.AsNoTracking().SingleAsync(cancellation);
 			Update(status => status with
 			{
@@ -337,6 +416,26 @@ public sealed class Library : IAsyncDisposable
 		}
 	}
 
+	private static async Task ForgetTidyAsync(LibraryDb db, CancellationToken cancellation)
+	{
+		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+		await db.TidyMoves.ExecuteDeleteAsync(cancellation);
+		await db.TidyFolders.ExecuteDeleteAsync(cancellation);
+		await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.KeepSorted, false).SetProperty(s => s.LastTidyAt, (DateTime?)null), cancellation);
+		await transaction.CommitAsync(cancellation);
+	}
+
+	private void DbClosed()
+	{
+		lock (_dbLock)
+		{
+			if (--_dbsOpen == 0)
+			{
+				_dbsClosed?.TrySetResult();
+			}
+		}
+	}
+
 	private async Task<string?> SnapshotBeforeAsync(string migration, CancellationToken cancellation)
 	{
 		try
@@ -348,6 +447,27 @@ public sealed class Library : IAsyncDisposable
 		{
 			_logger.LogError(e, "Couldn't snapshot the database of the library at {Root} before the migration {Migration}", Root, migration);
 			return $"kura couldn't make a snapshot of its database in {Snapshots.Folder} before upgrading it, so it hasn't upgraded it.";
+		}
+	}
+
+	private void ClearAdding()
+	{
+		if (_addingCleared)
+		{
+			return;
+		}
+
+		_addingCleared = true;
+		try
+		{
+			if (Directory.Exists(AddingFolder))
+			{
+				Directory.Delete(AddingFolder, recursive: true);
+			}
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+		{
+			_logger.LogWarning(e, "Couldn't clear the files left half-added in {Folder}", AddingFolder);
 		}
 	}
 
@@ -370,18 +490,9 @@ public sealed class Library : IAsyncDisposable
 		}
 	}
 
-	private void CheckStillThere()
+	private void CheckThereEveryFewSeconds()
 	{
-		if (Status.State != LibraryState.Ready)
-		{
-			return;
-		}
-
-		if (WhyNotThere() is { } reason)
-		{
-			MarkUnavailable(reason);
-		}
-		else
+		if (CheckStillThere())
 		{
 			_ = Snapshots.MakeDailyIfDueAsync();
 		}
@@ -418,7 +529,13 @@ public sealed class Library : IAsyncDisposable
 		LibraryStatus updated;
 		lock (_statusLock)
 		{
-			updated = _status = change(_status);
+			updated = change(_status);
+			if (updated == _status)
+			{
+				return updated;
+			}
+
+			_status = updated;
 		}
 
 		_changes.Notify();

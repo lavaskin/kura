@@ -69,7 +69,19 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 			deleted.Add(new TrashedImage(row, trashed, [.. given[image.ImageId]], deletedBeforeAt, null));
 		}
 
+		await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken.None);
+		var deletedIds = deleted.Select(image => image.Image.ImageId).ToList();
+		var inSets = await db.Images
+			.Where(i => deletedIds.Contains(i.ImageId) && i.ImageSetId != null)
+			.ToDictionaryAsync(i => i.ImageId, i => i.ImageSetId!.Value, CancellationToken.None);
+		List<int> affectedSets = [.. inSets.Values.Distinct()];
+		var setImages = await db.Images.IdsBySetAsync(affectedSets, CancellationToken.None);
+		deleted = [.. deleted.Select(image => inSets.TryGetValue(image.Image.ImageId, out int setId)
+			? image with { Set = new TrashedSet(setId, [.. setImages[setId]]) }
+			: image)];
 		await db.SaveChangesAsync(CancellationToken.None);
+		var endedSets = await SetService.RepairSetsAsync(db, affectedSets, CancellationToken.None);
+		await transaction.CommitAsync(CancellationToken.None);
 		await library.RefreshAsync(db, CancellationToken.None);
 		int forgotten = Math.Max(0, deleted.Count - RecentlyDeleted.Kept);
 		foreach (var image in deleted.Skip(forgotten))
@@ -89,7 +101,8 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 
 		return new DeletedImagesResponse(
 			[.. deleted.Select(image => image.Image.ImageId).Order()],
-			kept > 0 ? LibraryTrash.WhyNotDeleted("image", kept, images.Count, problems) : null);
+			kept > 0 ? LibraryTrash.WhyNotDeleted("image", kept, images.Count, problems) : null,
+			endedSets);
 	}
 
 	private async Task<RestoreImagesResponse> RestoreAsync(Library library, List<int> ids, CancellationToken cancellation)
@@ -148,7 +161,10 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		var paths = trashed.Files.Select(f => f.Path).ToList();
 		var stale = await db.Files.Where(f => paths.Contains(f.Path)).ToDictionaryAsync(f => f.Path, StringComparer.Ordinal, cancellation);
 
-		var image = db.Images.Add((Image)db.Entry(trashed.Image).CurrentValues.ToObject()).Entity;
+		var copy = (Image)db.Entry(trashed.Image).CurrentValues.ToObject();
+		copy.ImageSetId = null;
+		copy.SetPosition = null;
+		var image = db.Images.Add(copy).Entity;
 		var back = new List<TrashedFile>();
 		var left = new List<TrashProblem>();
 		foreach (var file in trashed.Files)
@@ -189,6 +205,11 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 			}
 
 			await db.SaveChangesAsync(CancellationToken.None);
+			if (trashed.Set is { } set)
+			{
+				await RejoinSetAsync(db, image, set);
+			}
+
 			await new LibraryTags(db, time).RecomputeImpliedAsync(graph, [image.ImageId], CancellationToken.None);
 			await transaction.CommitAsync(CancellationToken.None);
 		}
@@ -205,6 +226,36 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 
 		library.RecentlyDeleted.Forget(trashed.Image.ImageId);
 		return new Restored(null, left);
+	}
+
+	private static async Task RejoinSetAsync(LibraryDb db, Image image, TrashedSet set)
+	{
+		List<Image> members;
+		if (await db.ImageSets.AnyAsync(s => s.ImageSetId == set.Id, CancellationToken.None))
+		{
+			members = await db.Images.Where(i => i.ImageSetId == set.Id).InSetOrder().ToListAsync(CancellationToken.None);
+		}
+		else
+		{
+			var wasIn = set.ImageIds.Where(id => id != image.ImageId).ToList();
+			members = [.. (await db.Images
+				.Where(i => wasIn.Contains(i.ImageId) && i.ImageSetId == null)
+				.ToListAsync(CancellationToken.None))
+				.OrderBy(i => wasIn.IndexOf(i.ImageId))];
+			if (members.Count == 0)
+			{
+				return;
+			}
+
+			db.ImageSets.Add(new ImageSet { ImageSetId = set.Id });
+		}
+
+		var after = set.ImageIds.SkipWhile(id => id != image.ImageId).Skip(1).ToHashSet();
+		int at = members.FindIndex(i => after.Contains(i.ImageId));
+		members.Insert(at < 0 ? members.Count : at, image);
+		SetMembers.Place(members, set.Id);
+
+		await db.SaveChangesAsync(CancellationToken.None);
 	}
 
 	private List<TrashedFile> TrashAgain(Library library, IReadOnlyList<TrashedFile> files, List<TrashedFile> back)

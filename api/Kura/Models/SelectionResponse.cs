@@ -6,4 +6,6 @@ public sealed record SelectionResponse(
 	int Archived,
 	int Files,
 	IReadOnlyList<RatingCountResponse> Ratings,
-	IReadOnlyList<SelectedTagResponse> Tags);
+	IReadOnlyList<SelectedTagResponse> Tags,
+	int InSet = 0,
+	int Sets = 0);

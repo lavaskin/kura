@@ -23,4 +23,8 @@ public sealed record LibraryResponse(
 	IReadOnlyList<int> Levels,
 	bool NestedLevels,
 	int? FallbackCategoryId,
-	DateTime? MovedAt);
+	DateTime? MovedAt,
+	DateTime? RestoredAt,
+	string? ImportError,
+	string? IndexingError,
+	string? TidyError);

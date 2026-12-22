@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Kura.Adding;
 using Kura.Data;
 using Kura.Folders;
 using Kura.Libraries;
@@ -17,7 +18,10 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	private readonly Lock _requests = new();
 	private readonly HashSet<string> _paths = new(StringComparer.Ordinal);
 	private readonly HashSet<string> _readAgain = new(StringComparer.Ordinal);
+	private readonly HashSet<string> _failedPaths = new(StringComparer.Ordinal);
+	private readonly HashSet<string> _failedReadAgain = new(StringComparer.Ordinal);
 	private bool _fullPass;
+	private bool _failedFull;
 	private int _expected;
 	private TaskCompletionSource _idle = Finished();
 	private Task? _loop;
@@ -79,6 +83,17 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		}
 	}
 
+	public void RetryFailed()
+	{
+		lock (_requests)
+		{
+			if (_failedFull || _failedPaths.Count > 0)
+			{
+				Wake();
+			}
+		}
+	}
+
 	public async ValueTask DisposeAsync()
 	{
 		await _stop.CancelAsync();
@@ -118,24 +133,28 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	{
 		while (!cancellation.IsCancellationRequested)
 		{
+			bool full = false;
+			string[] paths = [];
+			HashSet<string> readAgain = [];
 			try
 			{
 				await _wake.WaitAsync(cancellation);
-				bool full;
-				string[] paths;
-				HashSet<string> readAgain;
 				lock (_requests)
 				{
-					full = _fullPass;
-					paths = [.. _paths];
-					readAgain = new HashSet<string>(_readAgain, StringComparer.Ordinal);
+					full = _fullPass || _failedFull;
+					paths = [.. _paths.Union(_failedPaths)];
+					readAgain = new HashSet<string>(_readAgain.Union(_failedReadAgain), StringComparer.Ordinal);
 					_fullPass = false;
+					_failedFull = false;
 					_paths.Clear();
+					_failedPaths.Clear();
 					_readAgain.Clear();
+					_failedReadAgain.Clear();
 				}
 
 				if (full || paths.Length > 0)
 				{
+					library.ClearIndexingError();
 					await PassAsync(full, paths, readAgain, cancellation);
 				}
 			}
@@ -143,10 +162,15 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			{
 				return;
 			}
-			catch (Exception e)
+			catch (Exception e) when (!cancellation.IsCancellationRequested)
 			{
 				logger.LogError(e, "Indexing the library at {Root} failed", library.Root);
-				library.SetProgress(null);
+				Failed(e, full, paths, readAgain);
+			}
+			catch (Exception e)
+			{
+				logger.LogWarning(e, "Indexing the library at {Root} failed while it was stopping", library.Root);
+				return;
 			}
 
 			lock (_requests)
@@ -157,6 +181,18 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 				}
 			}
 		}
+	}
+
+	private void Failed(Exception failure, bool full, string[] paths, HashSet<string> readAgain)
+	{
+		lock (_requests)
+		{
+			_failedFull |= full;
+			_failedPaths.UnionWith(paths);
+			_failedReadAgain.UnionWith(readAgain);
+		}
+
+		library.EndIndexing(library.CheckStillThere() ? BackgroundFailures.Indexing(failure) : null);
 	}
 
 	private async Task PassAsync(bool full, IReadOnlyCollection<string> paths, IReadOnlySet<string> readAgain, CancellationToken cancellation)
@@ -348,15 +384,26 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		file.DateModified = reading.File.Modified;
 		file.Missing = false;
 		await db.SaveChangesAsync(cancellation);
-		if (landed is not null)
+		bool added = reading.Hashes is { } read && await AddedFiles.GiveAsync(db, time, file.Image!, read.Sha256, cancellation);
+		if (!added && landed is not null)
 		{
 			await Neighbours.GiveAsync(db, time, landed, file.Path, cancellation);
+		}
+
+		if (reading.Problem is { } problem && problem.IsInFile())
+		{
+			await AddedFiles.ForgetAsync(db, file.Path, cancellation);
 		}
 
 		await transaction.CommitAsync(cancellation);
 		if (reading.Hashes is { } saved)
 		{
 			knownHashes.TryAdd(saved.Sha256, true);
+		}
+
+		if (added)
+		{
+			library.ImagesChanged([file.Image!.ImageId]);
 		}
 	}
 

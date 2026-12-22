@@ -22,7 +22,8 @@ Settings are in `api/Kura/appsettings.json` (the published app's address in `app
 | `AllowedHosts` | The host names a request may be addressed to. Keep it to the machine's own: it's what stops a web page reaching kura by DNS rebinding (ADR 0002). | `localhost;127.0.0.1` |
 | `Kura:ConfigFolder` | The folder kura keeps its list of libraries in (`libraries.json`); it can start with `~/`. The tests point it at a temporary folder. | `$XDG_CONFIG_HOME/kura`, or `~/.config/kura`; `~/.config/kura-development` under `npm run api` (`appsettings.Development.json`) |
 | `Kura:TrashFolder` | The trash deleting sends files to when they're on the same mount (`files/` and `info/` inside, as file managers use them); it can start with `~/`. Files on other mounts go to that mount's own trash. The tests point it at a temporary folder. | `$XDG_DATA_HOME/Trash`, or `~/.local/share/Trash` |
-| `Kura:PauseCommand` | A command run (with `sh -c`) before indexing each file, at most every 2 seconds: while it exits 0, indexing waits. The installed service gets it from `KURA_PAUSE_COMMAND` ([Deploy settings](#deploy-settings)). | None: indexing never waits |
+| `Kura:PauseCommand` | A command run (with `sh -c`) before indexing each file, at most every `Kura:PauseCheckEvery`: while it exits 0, indexing waits. The installed service gets it from `KURA_PAUSE_COMMAND` ([Deploy settings](#deploy-settings)). | None: indexing never waits |
+| `Kura:PauseCheckEvery` | How long kura keeps the pause command's answer, and waits between asking while it says to wait (`hh:mm:ss`). The end-to-end tests make it short, so a pause is seen at once. | `00:00:02` |
 
 ## What kura needs on the machine
 
@@ -87,7 +88,11 @@ It switches `current` to the newest earlier release that has run, skipping any i
 
 ### Restoring a snapshot
 
-kura keeps snapshots of each library's database in the library's `.kura/backups/` folder: one for each day it had the library open (`library-YYYY-MM-DD.db`, the last 14) and one from just before each upgrade of the database (`library-before-<migration>.db`, the last 3). The library's settings page lists them. To put one back:
+kura keeps snapshots of each library's database in the library's `.kura/backups/` folder: one for each day it had the library open (`library-YYYY-MM-DD.db`, the last 14), one from just before each upgrade of the database (`library-before-<migration>.db`, the last 3), and one of the database each restore replaced (`library-replaced-<time>.db`, the last 3). The library's settings page lists them, each with Restore, which works on a library that's unavailable too, as long as its folder is there. Everything done in kura since the snapshot is lost; the files in the folder stay as they are, and kura finds them again as it opens the library. Restoring the snapshot listed as Before a restore undoes a restore. A snapshot from before an upgrade only stays as it was if kura is [rolled back](#rolling-back) to the release before that upgrade first: otherwise kura upgrades it again as it opens it.
+
+#### Restoring a snapshot by hand
+
+Only for when kura itself won't start:
 
 ```sh
 systemctl --user stop kura-deploy.timer kura
@@ -99,7 +104,7 @@ cp backups/library-2026-12-18.db library.db
 systemctl --user start kura kura-deploy.timer
 ```
 
-The deploy timer is stopped too, so a deploy can't start kura partway through. The `-wal` and `-shm` files belong to the database being replaced: left in place, SQLite would apply them to the snapshot. Moved with it, `library.db.replaced` keeps any writes still in its WAL, so it can be put back the same way. Images added to the folder since the snapshot are found again when kura opens the library; their tags since then are lost. A snapshot from before an upgrade only stays as it was if kura is [rolled back](#rolling-back) to the release before that upgrade first: otherwise kura upgrades it again when it opens it. Delete `library.db.replaced` and its `-wal` and `-shm` once the library looks right.
+The deploy timer is stopped too, so a deploy can't start kura partway through. The `-wal` and `-shm` files belong to the database being replaced: left in place, SQLite would apply them to the snapshot. Moved with it, `library.db.replaced` keeps any writes still in its WAL, so it can be put back the same way. Delete `library.db.replaced` and its `-wal` and `-shm` once the library looks right. Keep sorted stays as the snapshot had it: turn it off in the library's settings and Tidy again, since the restored tags may place images differently from where they are now.
 
 ### Uninstalling
 

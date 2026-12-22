@@ -11,7 +11,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 {
 	private const int MostListed = 5;
 
-	private static readonly TidyPlanResponse NoPlaces = new(0, 0, [], [], [], [], [], [], false);
+	private static readonly TidyPlanResponse NoPlaces = new(0, 0, [], [], [], [], [], [], false, false);
 
 	public async Task<TidyResponse> GetAsync(string libraryId, CancellationToken cancellation)
 	{
@@ -32,7 +32,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 	public async Task TidyAsync(string libraryId, CancellationToken cancellation)
 	{
 		const string Refusal = "Couldn't tidy the library";
-		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		var library = await libraries.FindOpenAsync(libraryId, cancellation, Refusal);
 		await using var db = library.OpenDb();
 		if (library.Status.Importing is not null)
 		{
@@ -60,7 +60,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 	public async Task UndoAsync(string libraryId, CancellationToken cancellation)
 	{
 		const string Refusal = "Couldn't undo the last Tidy";
-		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		var library = await libraries.FindOpenAsync(libraryId, cancellation, Refusal);
 		await using var db = library.OpenDb();
 		if (!await db.TidyMoves.AnyAsync(cancellation))
 		{
@@ -116,9 +116,10 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 			TidyPlan.LeftEmpty(moves, folder => EntriesOf(library, folder), places.Imported.GivesInbox),
 			Most(moves.GroupBy(move => move.To, StringComparer.Ordinal)),
 			Most(moves.GroupBy(move => LibraryFolders.FolderOf(move.From), StringComparer.Ordinal)),
-			library.Unmoved.OnlyRetries(moves));
+			library.Unmoved.OnlyRetries(moves),
+			TidyPlan.FlattensRatings(moves, places.Imported.RatesByName));
 
-		bool InTheWay(string folder) => Tidier.InTheWay(new DirectoryInfo(library.PathOf(folder)));
+		bool InTheWay(string folder) => FolderChain.InTheWay(new DirectoryInfo(library.PathOf(folder)));
 	}
 
 	private async Task<List<TidyRenameResponse>> RenamesAsync(

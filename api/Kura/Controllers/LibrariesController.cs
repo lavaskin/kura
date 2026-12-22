@@ -32,6 +32,17 @@ public sealed class LibrariesController(LibraryService libraries) : ControllerBa
 		return NoContent();
 	}
 
+	[HttpPost("{id}/indexing/retry")]
+	public async Task<IActionResult> RetryIndexing(string id, CancellationToken cancellation)
+	{
+		await libraries.RetryIndexingAsync(id, cancellation);
+		return Accepted();
+	}
+
 	[HttpGet("{id}/snapshots")]
 	public SnapshotListResponse Snapshots(string id) => libraries.Snapshots(id);
+
+	[HttpPost("{id}/snapshots/restore")]
+	public Task<RestoredSnapshotResponse> RestoreSnapshot(string id, RestoreSnapshotRequest request, CancellationToken cancellation) =>
+		libraries.RestoreAsync(id, request, cancellation);
 }

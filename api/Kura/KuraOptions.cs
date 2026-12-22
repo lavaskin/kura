@@ -8,6 +8,8 @@ public sealed class KuraOptions
 
 	public string? PauseCommand { get; set; }
 
+	public TimeSpan? PauseCheckEvery { get; set; }
+
 	public string? TrashFolder { get; set; }
 
 	public string ConfigFolderOrDefault() => string.IsNullOrWhiteSpace(ConfigFolder)

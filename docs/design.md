@@ -99,7 +99,7 @@ Colour only where it means something.
 - **Shared components** (`src/app/components/`), used rather than a hand-built copy:
   - `EmptyState`: an icon, a title and a description in the middle of the page, with any actions projected under them. Every empty page and "nothing here" state uses it. Its title is the page's `h1`, or an `h2` (`[level]="2"`) when it's part of a page that has its own title.
   - `LoadError`: an `EmptyState` saying what couldn't load, with the API's message and a Try again button. Every load that can fail shows it, with `(retry)` loading again, and takes the same `[level]`, except in a bar or a dialog's list too small to hold one (triage's presets, the buckets), which says the same in a line: what couldn't load, the API's message, and Try again.
-  - `TagLink`: a tag's name in its category's colour, linking to a search of its library for it (in the grid's sort and filters when it's given them, as the viewer does), and a pencil linking to its page. Every tag listed is one, except in the import's review, whose tags may not exist yet and which leaving would lose the choices made: there, `TypedTagName` shows a tag's name in its category's colour, marked new when importing will make it.
+  - `TagLink`: a tag's name in its category's colour, linking to a search of its library for it (in the grid's sort and filters when it's given them, as the viewer does), and a pencil linking to its page. Every tag listed is one, except where tags are chosen before they're given (the import's review, and the Add files dialog's tags), which may not exist yet and which leaving would lose the choices made: there, `TypedTagName` shows a tag's name in its category's colour, marked new when kura will make it.
   - `TagField`: a field that adds a tag as you type, with suggestions from the library's tags and their aliases. Every place a tag is typed uses it.
   - `CategoryPicker`: a button showing the category chosen, in its colour, that opens a menu of the library's categories, each in its colour. Every place a tag's category is chosen uses it, and one where it can be none too (a library's fallback category) gives it `none`, the label of a choice at the top of its menu. Categories are chosen from menus, the tags page's filter too (a menu of checkboxes), never a toggle group: a library can have any number of them, and a toggle group's joined buttons break apart when they wrap onto a second line.
   - `FolderLevels`: a library's folder levels, top level first, each a `CategoryPicker` with its ×, Add a level, whether they belong to each other, and its fallback category with `withFallback`, with what's projected under them. The import's review and the library's settings both use it, and both give it the fallback category, which Add a level skips.
@@ -110,10 +110,12 @@ Colour only where it means something.
   - `QueueEnd`: the end of a search gone through one image at a time: all done, or the last image with Start from the top. Every screen that goes through a search (triage, buckets) shows it.
   - `QueueScreen`: a screen that goes through a search one image at a time: its bar (the way back, its title, the count done and left, its own buttons and Delete), the `ImageStage` with its `QueueEnd`, and the side panel of the `TagEditor` and `KeyList`, with the screen's `TagKeysBar` along the bottom. Every screen that goes through a search (triage, buckets) is one.
   - `TagEditor`: an image's tags by category, the tag field and its rating, with anything projected into it under the field (triage's recent tags). Every screen that tags one image uses it.
-  - `CategoryTags`: a category's heading and its tags, each a `CategoryTag` (`li[kura-category-tag]`): its `TagLink`, what's projected beside it (its count, and the selection panel's +), and its × or, for a tag that's only implied, its `ImpliedMark`. Every list of an image's or images' tags by category (the `TagEditor`, the selection panel) uses it, inside `TagRemovalFocus`, given the list's tag field, which moves the focus to the next tag's × when one is used.
+  - `CategoryTags`: a category's heading and its tags, each a `CategoryTag` (`li[kura-category-tag]`): its `TagLink`, a `FolderMark` when it's from a folder (`[fromFolder]`), what's projected beside it (its count, and the selection panel's +), and its × or, for a tag that's only implied, its `ImpliedMark`. Every list of an image's or images' tags by category (the `TagEditor`, the selection panel) uses it, inside `RemovalFocus`, given the list's tag field, which moves the focus to the next tag's × when one is used.
   - `ImpliedMark`: the icon in a tag's ×'s place for a tag that's only implied, saying what implies it in a tooltip, reached with Tab. Every list of an image's or images' tags uses it, through `CategoryTag`.
+  - `FolderMark`: a folder icon beside a tag an image got from its folders (an import, or a new file's neighbours), with "From its folder" in a tooltip, reached with Tab, so an image that arrived tagged says why. The selection panel shows it when every one of the images that has the tag given got it from a folder. Every list of an image's or images' tags uses it, through `CategoryTag`.
   - `RatingPicker`: the Rating heading and its toggle group, one rating pressed or none, pressing the one pressed clearing it. Every place one image or many are rated uses it.
   - `TagKeysBar`: the tags on the number keys along the bottom of a screen, in equal slots, each with its key and a check while the image has its tag, and a bucket's count, with the button that edits them. Every screen with tags on its number keys (triage's presets, buckets) uses it.
+  - `SetBadge`: the layers badge in a corner of a set's tile, with how many images the tile stands for, or the icon alone for one. Every list of the grid's tiles (the grid, a tag's page) uses it.
   - `RemovableChip`: a bordered chip (`li[kura-removable-chip]`) with what's projected into it and an × that removes it, labelled with `[removeLabel]`. Every list of short things removed one at a time (a tag's aliases, a category's prefixes, a folder's tags in the import's review) uses it.
 - **Icons are Lucide,** through `@ng-icons/lucide`, provided by the component that shows them (`providers: [provideIcons({ … })]`). An icon next to text is `aria-hidden`.
 - **Tooltips are spartan's** (`hlmTooltip`), for an icon that has no words beside it, and say the same as the icon's label (`aria-label`), or for a name shortened to fit its button, which they show in full, only while it's shortened (triage's presets, the buckets). One on an icon that isn't a button makes it reachable with Tab (`tabindex="0"`, `role="img"`) with the [focus ring](#focus), so the keyboard opens it too. A tooltip holds a few words, never something to click.
@@ -123,7 +125,7 @@ Colour only where it means something.
 
 Everything you can click or type in shows a focus ring when it's reached by the keyboard: `outline-none focus-visible:ring-3 focus-visible:ring-ring/50`, as spartan's own components do. Never remove one without that.
 
-A control that goes, or is disabled, as it's used never leaves the focus on the page, which would send the next Tab back to its top: the focus moves to the control nearest it (a tag's next ×, the control before it in the selection panel) or back to it once it's enabled again.
+A control that goes, or is disabled, as it's used never leaves the focus on the page, which would send the next Tab back to its top: the focus moves to the control nearest it (a tag's next ×, the control before it in the selection panel) or back to it once it's enabled again. A control that goes is marked `kuraRemovable` inside a `RemovalFocus` around it and the others like it, given the control to fall back on, which moves the focus to the one now in its place, else the one before, else that control.
 
 ## Empty states and loading
 
@@ -131,6 +133,7 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
 - **Nothing to show** is an `EmptyState`, saying what would be here and how to get it.
 - **A load that failed** is a `LoadError`.
 - **Work in the background** shows its progress as a count and a progress bar (`BackgroundProgress`): "Indexing 1,234 of 5,000 files", "Importing from folders: 120 of 500 images", "Tidying: 40 of 300 files". The top bar shows it on every page, across every library that's busy, and the libraries page shows each library's own beside it.
+- **Work in the background that failed** says so where its progress was, until the next of its kind starts (`BackgroundFailure`): the API's words in destructive ("Couldn't finish indexing: the disk is full."), after the library's name in the top bar when kura has more than one, and a button to try again: Try again for indexing, Import from folders (the review) for an import, and Tidy (its dialog) for a Tidy, its undo or Keep sorted. A button that goes once it's used leaves the focus on the next failure's button, else the control after them (Safe mode in the top bar, Remove on the libraries page).
 
 ## Wording
 
@@ -143,6 +146,8 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | image | one picture, animation or video, told apart by its contents | post, item, media |
   | picture | an image that's a still, not an animation or a video | photo, still |
   | file | a copy of an image on disk | |
+  | set | images that belong together in an order, such as variants of one image or a comic's pages; an image is in one set at most, and a set has two images or more | pool, group |
+  | base | a set's first image, the one the rest are variants of, which stands for the set in the grid | parent, cover |
   | duplicate | an image with more than one file, saved in more than one folder or under more than one name; Duplicates is the page that keeps one of its files, or all of them | copy (when it means the image) |
   | unreadable file | a file in the library kura couldn't read, so it has no image; kura reads it again whenever it changes | broken file, error |
   | ignore | keep an unreadable file as it is, without kura counting it as a problem, until it changes | dismiss, hide |
@@ -151,7 +156,8 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | preset | a tag on one of the number keys 1 to 9 in triage, which puts it on the image or takes it off | hotkey, shortcut |
   | bucket | one of up to nine tags, in order on the number keys, to sort images into: putting an image in one gives it the tag; Buckets is the screen that does it | folder, category (when it means a bucket) |
   | import from folders | tagging a library's images, once, from the folders they're in, after reviewing what each folder gives | folder rules, sync |
-  | inbox folder | a folder whose images wait in the inbox when the folders are imported, like `_tosort` | |
+  | inbox folder | a folder whose images wait in the inbox when the folders are imported, like `_tosort`; files added from kura go in a batch folder inside it | |
+  | add files | copying files into a library from kura, by dropping them on its page or with Add files; the files chosen stay where they were | upload, import (that's importing from folders) |
   | folder level | one of the categories a library's folders name, top level first: series, then character | |
   | fallback category | the category whose tag gives an archived image with no other place its folder, rather than `unsorted`: artist, say | |
   | correct | change what a folder gives in the import's review from what was suggested | override, edit |
@@ -168,7 +174,7 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | rating | general, sensitive, questionable or explicit, or unrated, in a library with ratings on | |
   | search | what's typed in a library's search box, and finding the images it matches | query |
   | term | one word of a search: a tag, or one of kura's own like `rating:e` or `order:random` | metatag, keyword |
-  | safe mode | hiding questionable and explicit images everywhere, the switch in the top bar | NSFW filter |
+  | safe mode | hiding questionable and explicit images everywhere, the switch in the top bar: lists leave them out, and the viewer blurs one behind "Hidden by safe mode" with Show anyway | NSFW filter |
   | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
   | trash | the desktop's trash, where deleting sends files | bin, recycle bin |
 

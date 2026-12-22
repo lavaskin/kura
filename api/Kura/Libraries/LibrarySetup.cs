@@ -1,3 +1,4 @@
+using Kura.Adding;
 using Kura.Desktop;
 using Kura.Folders;
 using Kura.Indexing;
@@ -23,6 +24,7 @@ public static class LibrarySetup
 		services.AddSingleton<FileManager>();
 		services.AddSingleton<FolderPicker>();
 		services.AddSingleton<ImageService>();
+		services.AddSingleton<SetService>();
 		services.AddSingleton<DeletionService>();
 		services.AddSingleton<DuplicateService>();
 		services.AddSingleton<UnreadableFileService>();
@@ -33,6 +35,7 @@ public static class LibrarySetup
 		services.AddSingleton<BucketService>();
 		services.AddSingleton<ImportService>();
 		services.AddSingleton<TidyService>();
+		services.AddSingleton<AdditionService>();
 		return services;
 	}
 }

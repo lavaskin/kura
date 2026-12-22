@@ -4,6 +4,29 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-22
+
+### Added
+
+- Add files to a library from kura, by dropping them on its page or with Add files in its header: kura copies them into its inbox folder and says which it has already (#73).
+- A batch of files can be tagged and archived as it's added, so a library kept sorted files them straight into their place (#73).
+- A tag an image got from its folders is marked with a folder icon (#73).
+- Tidy's summary says when it flattens a folder that rates its images by its name (#73).
+- Restore a library's snapshot from its settings, even while the library is unavailable, and undo the restore from the snapshot kura makes before it (#31).
+- Group variants of an image or a comic's pages into a set, shown as one tile in the grid, stepped through with `↑` and `↓` (wrapping around at its ends) and reordered in a strip in the viewer, triaged together one at a time, and searchable with `set:any` and `set:none` (#18).
+- In safe mode, the viewer blurs a questionable or explicit image, in a set's strip or opened by its address, behind a warning with Show anyway, and a set's badge in the grid still counts them (#18).
+- Undoing a delete puts the image back in its set, making the set again if the delete ended it (#18).
+- Add files has Make a set, which puts the images added into one set as kura reads them, ordered by file name (`2.png` before `10.png`) (#87).
+
+### Changed
+
+- The empty inbox says how to add files, and the Folders card in a library's settings says new files wait in the inbox until they're archived (#73).
+- In safe mode, rating an image questionable or explicit takes it out of the grid straight away (#18).
+
+### Fixed
+
+- An import from folders, a pass of indexing, a Tidy, Undo the last Tidy or Keep sorted that fails partway says so in the top bar and on the libraries page, with a way to try again, rather than only in the log (#53).
+
 ## [0.6.1] - 2026-12-21
 
 ### Fixed
@@ -142,7 +165,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.6.1...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.7.0...dev
+[0.7.0]: https://github.com/lavaskin/kura/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/lavaskin/kura/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/lavaskin/kura/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/lavaskin/kura/compare/v0.4.0...v0.5.0

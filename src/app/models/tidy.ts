@@ -22,6 +22,7 @@ export interface TidyPlan {
 	gaining: TidyFolder[];
 	losing: TidyFolder[];
 	retrying: boolean;
+	flattensRatings: boolean;
 }
 
 export interface LastTidy {

@@ -5,8 +5,10 @@ import { ImageChoice, ImagesBefore, ImagesChange, Rating, SelectedImages } from 
 import { SelectedTag } from '@app/models/tag';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
+import { MakeSetChoice, SetsService } from '@app/services/sets.service';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage, isNotFound } from '@app/shared/api';
+import { orderOf } from '@app/shared/browse-query';
 import { count } from '@app/shared/count-pipe';
 import { RATING_LABELS } from '@app/shared/tags';
 import { ImageList } from './image-list';
@@ -58,6 +60,7 @@ export class GridEdits {
 	private readonly list = inject(ImageList);
 	private readonly summary = inject(SelectionSummary);
 	private readonly service = inject(ImagesService);
+	private readonly sets = inject(SetsService);
 	private readonly tags = inject(TagsService);
 	private readonly locale = inject(LOCALE_ID);
 	private readonly confirm = injectConfirmBigChange();
@@ -152,6 +155,36 @@ export class GridEdits {
 		});
 	}
 
+	makeSet(): Promise<void> {
+		return this.act(async ({ libraryId, choice }) => {
+			let makeChoice: MakeSetChoice = choice;
+			if ('matching' in choice) {
+				const query = this.list.query();
+				makeChoice = {
+					matching: { ...choice.matching, sort: query.sort, seed: orderOf(query) === 'random' ? query.seed : undefined },
+					through: choice.through,
+				};
+			}
+			const set = await this.sets.make(libraryId, makeChoice);
+			if (this.list.everything() !== null && this.list.more()) {
+				await this.list.refreshInPlace();
+			} else {
+				this.list.foldedIntoSet(set);
+			}
+		});
+	}
+
+	removeFromSet(): Promise<void> {
+		return this.act(async ({ libraryId, choice }) => {
+			const removed = await this.sets.remove(libraryId, choice);
+			if (this.list.everything() !== null && this.list.more()) {
+				await this.list.refreshInPlace();
+			} else {
+				this.list.unfoldedFromSets(removed.images, removed.endedSets);
+			}
+		});
+	}
+
 	delete(): Promise<void> {
 		return this.act(async ({ libraryId, choice, selected }) => {
 			const one = selected.count === 1 && 'ids' in choice ? this.list.images().find((image) => image.id === choice.ids[0]) : undefined;
@@ -164,8 +197,8 @@ export class GridEdits {
 				await this.list.reload();
 				return;
 			}
-			const { ids, warning } = result.deleted;
-			this.list.removed(ids);
+			const { ids, warning, endedSets } = result.deleted;
+			this.list.removed(ids, endedSets);
 			this.list.clearSelection();
 			if (ids.length > 0) this.remember({ kind: 'deleted', libraryId, ids });
 			if (warning) this.error.set(warning);

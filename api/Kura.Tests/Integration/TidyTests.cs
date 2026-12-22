@@ -68,7 +68,7 @@ public sealed class TidyTests : LibraryFolderTest
 
 		Assert.Equal((false, false, null), (before.KeepSorted, before.TidiedAt is not null, before.MovedAt));
 		Assert.Equal([categories["series"], categories["character"]], before.Levels);
-		Assert.Equal((6, 5, false), (summary.Plan.Files, summary.Plan.Folders, summary.Plan.Retrying));
+		Assert.Equal((6, 5, false, true), (summary.Plan.Files, summary.Plan.Folders, summary.Plan.Retrying, summary.Plan.FlattensRatings));
 		Assert.Equal(["genshin/yae miko", "unsorted"], summary.Plan.NewFolders);
 		Assert.Empty(summary.Plan.InTheWay);
 		Assert.Equal(["genshin/hutao/_lewd", "genshin/raiden/_lewd", "mai shiranui/_lewd", "minah"], summary.Plan.RemovedFolders);
@@ -362,6 +362,48 @@ public sealed class TidyTests : LibraryFolderTest
 	}
 
 	[Fact]
+	public async Task A_restore_is_refused_while_a_tidy_runs_and_one_after_a_tidy_stops_keeping_the_library_sorted_forgets_its_undo_and_finds_its_files_where_they_are()
+	{
+		var clock = new TestClock(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
+		var (kura, library) = await ImportedAsync(services => services.AddSingleton<Trash, WaitingTrash>(), clock);
+		clock.Skip(TimeSpan.FromDays(1));
+		await KuraApp.Eventually(
+			() => kura.Client.GetFromJsonAsync<SnapshotListResponse>($"/api/libraries/{library.Id}/snapshots", KuraApp.Json),
+			list => list!.Snapshots.Any(s => s.FileName == "library-2026-06-16.db"),
+			"the snapshot after the import");
+		var images = await kura.Images(library.Id);
+		var trash = (WaitingTrash)kura.Service<Trash>();
+		trash.HoldAfter(1);
+		Task<HttpResponseMessage> deleting;
+		try
+		{
+			deleting = kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/delete", new DeleteImagesRequest([images.Single(i => i.FileName == "new.png").Id]));
+			await trash.Holding;
+			Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
+
+			Assert.Contains("tidying", await KuraApp.Refused(await RestoreAsync(kura, library.Id, "library-2026-06-16.db"), HttpStatusCode.Conflict));
+		}
+		finally
+		{
+			trash.Release();
+		}
+
+		await KuraApp.Succeeded<DeletedImagesResponse>(await deleting);
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted, "the library tidied");
+		string[] moved = [.. Tidied.Where(path => path != "_tosort/new.png")];
+		Assert.Equal(moved, OnDisk());
+
+		var restored = await KuraApp.Succeeded<RestoredSnapshotResponse>(await RestoreAsync(kura, library.Id, "library-2026-06-16.db"));
+
+		Assert.Equal((false, null), (restored.Library.KeepSorted, restored.Library.TidiedAt));
+		Assert.Null((await TidyOf(kura, library.Id)).Last);
+		await KuraApp.Refused(await KeepSortedAsync(kura, library.Id, true), HttpStatusCode.Conflict);
+		await KuraApp.Eventually(() => IndexedAsync(kura, library.Id), paths => paths.SequenceEqual(moved), "the files found where the Tidy moved them");
+		Assert.Equal(moved, OnDisk());
+		Assert.Equal(0, (await TidyOf(kura, library.Id)).Plan.Files);
+	}
+
+	[Fact]
 	public async Task A_folder_not_named_after_its_tag_or_an_alias_is_listed_as_renamed_after_the_tag_unless_its_name_is_kept_as_an_alias()
 	{
 		var (kura, library) = await RenamingAsync();
@@ -385,7 +427,7 @@ public sealed class TidyTests : LibraryFolderTest
 		var kept = await TidyOf(kura, library.Id);
 
 		Assert.Equal(["hatsune miku"], kept.Plan.Renames.Select(rename => rename.From));
-		Assert.Equal(2, kept.Plan.Files);
+		Assert.Equal((2, false), (kept.Plan.Files, kept.Plan.FlattensRatings));
 
 		await TidyAsync(kura, library.Id);
 
@@ -472,7 +514,7 @@ public sealed class TidyTests : LibraryFolderTest
 			HttpStatusCode.NoContent,
 			(await kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}/aliases", new AddAliasRequest(alias), KuraApp.Json)).StatusCode);
 
-	private async Task<(KuraApp Kura, LibraryResponse Library)> ImportedAsync(Action<IServiceCollection>? services = null)
+	private async Task<(KuraApp Kura, LibraryResponse Library)> ImportedAsync(Action<IServiceCollection>? services = null, TimeProvider? time = null)
 	{
 		int seed = 0;
 		foreach (string file in Unsorted)
@@ -481,7 +523,7 @@ public sealed class TidyTests : LibraryFolderTest
 		}
 
 		await File.WriteAllTextAsync(Path.Combine(LibraryFolder, "genshin/raiden/bikini set/notes.txt"), "from the artist's page");
-		var kura = Start(services: services);
+		var kura = Start(time: time, services: services);
 		var library = await kura.AddLibrary(LibraryFolder);
 		await kura.Indexed(library.Id, Unsorted.Length);
 		await kura.Import(library.Id, Choices);
@@ -491,6 +533,9 @@ public sealed class TidyTests : LibraryFolderTest
 
 	private static Task<HttpResponseMessage> KeepSortedAsync(KuraApp kura, string libraryId, bool keepSorted) =>
 		kura.Client.PatchAsJsonAsync($"/api/libraries/{libraryId}", new ChangeLibraryRequest(null, keepSorted), KuraApp.Json);
+
+	private static Task<HttpResponseMessage> RestoreAsync(KuraApp kura, string libraryId, string fileName) =>
+		kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/snapshots/restore", new RestoreSnapshotRequest(fileName), KuraApp.Json);
 
 	private static async Task<TidyResponse> TidyOf(KuraApp kura, string libraryId) =>
 		(await kura.Client.GetFromJsonAsync<TidyResponse>($"/api/libraries/{libraryId}/tidy", KuraApp.Json))!;

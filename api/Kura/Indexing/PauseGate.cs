@@ -4,10 +4,11 @@ namespace Kura.Indexing;
 
 public sealed class PauseGate(IOptions<KuraOptions> options, TimeProvider time, ILogger<PauseGate> logger)
 {
-	public static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(2);
+	public static readonly TimeSpan DefaultCheckEvery = TimeSpan.FromSeconds(2);
 	private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(10);
 
 	private readonly string? _command = string.IsNullOrWhiteSpace(options.Value.PauseCommand) ? null : options.Value.PauseCommand;
+	private readonly TimeSpan _checkEvery = options.Value.PauseCheckEvery ?? DefaultCheckEvery;
 	private readonly Lock _checking = new();
 	private long _checkedAt;
 	private bool _checked;
@@ -20,7 +21,7 @@ public sealed class PauseGate(IOptions<KuraOptions> options, TimeProvider time, 
 	{
 		while (ShouldPause())
 		{
-			cancellation.WaitHandle.WaitOne(CheckEvery);
+			cancellation.WaitHandle.WaitOne(_checkEvery);
 			cancellation.ThrowIfCancellationRequested();
 		}
 	}
@@ -34,7 +35,7 @@ public sealed class PauseGate(IOptions<KuraOptions> options, TimeProvider time, 
 
 		lock (_checking)
 		{
-			if (_checked && time.GetElapsedTime(_checkedAt) < CheckEvery)
+			if (_checked && time.GetElapsedTime(_checkedAt) < _checkEvery)
 			{
 				return Paused;
 			}

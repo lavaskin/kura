@@ -18,4 +18,5 @@ public sealed record ImageResponse(
 	DateTime Modified,
 	string FileName,
 	int FileCount,
-	int TagCount);
+	int TagCount,
+	FoldedSetResponse? Set = null);

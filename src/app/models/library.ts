@@ -41,6 +41,10 @@ export interface Library {
 	nestedLevels: boolean;
 	fallbackCategoryId: number | null;
 	movedAt: string | null;
+	restoredAt: string | null;
+	importError: string | null;
+	indexingError: string | null;
+	tidyError: string | null;
 }
 
 export interface FolderLevelChoices {
@@ -68,13 +72,14 @@ export interface UnreadableFile {
 	retryable: boolean;
 }
 
-export type SnapshotKind = 'daily' | 'beforeMigration';
+export type SnapshotKind = 'daily' | 'beforeMigration' | 'beforeRestore';
 
 export interface Snapshot {
 	fileName: string;
 	kind: SnapshotKind;
 	madeAt: string;
 	size: number;
+	upgrades: boolean;
 }
 
 export interface SnapshotFailure {
@@ -86,6 +91,13 @@ export interface SnapshotList {
 	folder: string;
 	dailyKept: number;
 	beforeMigrationKept: number;
+	beforeRestoreKept: number;
 	dailyFailure: SnapshotFailure | null;
 	snapshots: Snapshot[];
+}
+
+export interface RestoredSnapshot {
+	library: Library;
+	replaced: string | null;
+	movedAside: string | null;
 }

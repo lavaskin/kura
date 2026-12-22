@@ -197,12 +197,15 @@
 							@for (image of preview.value().images; track image.id) {
 								<li>
 									<a
-										class="block aspect-square overflow-hidden rounded-md bg-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+										class="relative block aspect-square overflow-hidden rounded-md bg-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 										[routerLink]="['/libraries', library.id, 'images', image.id]"
 										[queryParams]="{ q: search() }"
 										[state]="closeGoesBack"
 									>
 										<img class="size-full object-contain" loading="lazy" decoding="async" [src]="thumbnail(image.sha256)" [alt]="image.fileName" />
+										@if (image.set; as set) {
+											<kura-set-badge [set]="set" />
+										}
 									</a>
 								</li>
 							}

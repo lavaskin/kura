@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { TagField } from '@app/components/tag-field/tag-field';
+import { TypedTagName } from '@app/components/typed-tag-name/typed-tag-name';
 import { FolderGives, ImportFolder, ImportName } from '@app/models/folder';
 import { Rating } from '@app/models/library-image';
 import { TypedTag } from '@app/models/tag';
@@ -14,7 +15,6 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { firstValueFrom } from 'rxjs';
-import { TypedTagName } from './typed-tag-name';
 
 export interface FolderDialogContext {
 	libraryId: string;

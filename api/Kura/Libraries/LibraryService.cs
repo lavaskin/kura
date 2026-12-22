@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using Kura.Folders;
 using Kura.Http;
 using Kura.Indexing;
 using Kura.Models;
@@ -14,9 +15,13 @@ public sealed class LibraryService(
 	TimeProvider time,
 	ILogger<LibraryService> logger) : IHostedService
 {
+	private const string KeepSortedRefusal = "Couldn't keep the library sorted";
+
 	private static readonly TimeSpan ChangesAtMostEvery = TimeSpan.FromMilliseconds(250);
 
 	private readonly SemaphoreSlim _editing = new(1, 1);
+	private readonly Lock _restoresLock = new();
+	private readonly Dictionary<string, Task> _restores = [];
 	private ImmutableArray<Library> _open = [];
 
 	public Task StartAsync(CancellationToken cancellationToken)
@@ -34,6 +39,13 @@ public sealed class LibraryService(
 	public async Task StopAsync(CancellationToken cancellationToken)
 	{
 		pause.Changed -= changes.Notify;
+		Task[] restoring;
+		lock (_restoresLock)
+		{
+			restoring = [.. _restores.Values];
+		}
+
+		await Task.WhenAll(restoring);
 		var open = _open;
 		_open = [];
 		foreach (var library in open)
@@ -49,8 +61,18 @@ public sealed class LibraryService(
 	public Library Find(string id) =>
 		_open.FirstOrDefault(library => library.Entry.Id == id) ?? throw RefusedException.NotFound("Couldn't find that library.");
 
-	public async Task<Library> FindOpenAsync(string id, CancellationToken cancellation)
+	public async Task<Library> FindOpenAsync(string id, CancellationToken cancellation, string? refusalWhileRestoring = null)
 	{
+		if (RestoreOf(id) is { } restore)
+		{
+			if (refusalWhileRestoring is not null)
+			{
+				throw RefusedException.Conflict($"{refusalWhileRestoring}: kura is restoring a snapshot of the library. Try again once that's done.");
+			}
+
+			await restore.WaitAsync(cancellation);
+		}
+
 		var library = Find(id);
 		if (library.Status.State != LibraryState.Ready && (await library.OpenAsync().WaitAsync(cancellation)).Error is { } error)
 		{
@@ -62,9 +84,12 @@ public sealed class LibraryService(
 
 	public SnapshotListResponse Snapshots(string id) => Find(id).Snapshots.List();
 
+	public async Task RetryIndexingAsync(string id, CancellationToken cancellation) =>
+		(await FindOpenAsync(id, cancellation)).RetryIndexing();
+
 	public async Task<LibraryResponse> ChangeAsync(string id, ChangeLibraryRequest request, CancellationToken cancellation)
 	{
-		var library = await FindOpenAsync(id, cancellation);
+		var library = await FindOpenAsync(id, cancellation, request.KeepSorted == true ? KeepSortedRefusal : null);
 		if (request.Ratings is { } ratings)
 		{
 			await library.SetRatingsAsync(ratings, cancellation);
@@ -74,12 +99,12 @@ public sealed class LibraryService(
 		{
 			if (keepSorted && library.Status.TidiedAt is null)
 			{
-				throw RefusedException.Conflict("Couldn't keep the library sorted: tidy it first, to see what kura would move.");
+				throw RefusedException.Conflict($"{KeepSortedRefusal}: tidy it first, to see what kura would move.");
 			}
 
 			if (keepSorted && library.Tidying)
 			{
-				throw RefusedException.Conflict("Couldn't keep the library sorted: kura is tidying it, or putting its files back. Try again once that's done.");
+				throw RefusedException.Conflict($"{KeepSortedRefusal}: kura is tidying it, or putting its files back. Try again once that's done.");
 			}
 
 			await library.SetKeepSortedAsync(keepSorted, cancellation);
@@ -141,6 +166,11 @@ public sealed class LibraryService(
 		try
 		{
 			var library = Find(id);
+			if (RestoreOf(id) is not null)
+			{
+				throw RefusedException.Conflict("Couldn't remove the library: kura is restoring a snapshot of it. Try again once that's done.");
+			}
+
 			var next = _open.Remove(library);
 			list.Save([.. next.Select(l => l.Entry)]);
 			_open = next;
@@ -150,6 +180,60 @@ public sealed class LibraryService(
 		finally
 		{
 			_editing.Release();
+		}
+	}
+
+	public async Task<RestoredSnapshotResponse> RestoreAsync(string id, RestoreSnapshotRequest request, CancellationToken cancellation)
+	{
+		const string Refusal = Libraries.Snapshots.RestoreRefusal;
+		var restored = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		Library old;
+		await _editing.WaitAsync(cancellation);
+		try
+		{
+			old = Find(id);
+			if (!Directory.Exists(old.Root))
+			{
+				throw RefusedException.Conflict($"{Refusal}: there's no folder at {old.Root} any more.");
+			}
+
+			if (old.Tidying)
+			{
+				throw TidyService.Tidying(Refusal);
+			}
+
+			if (old.Importing)
+			{
+				throw RefusedException.Conflict($"{Refusal}: kura is importing the library's folders. Try again once that's done.");
+			}
+
+			lock (_restoresLock)
+			{
+				if (!_restores.TryAdd(id, restored.Task))
+				{
+					throw RefusedException.Conflict($"{Refusal}: kura is restoring one already. Try again once that's done.");
+				}
+			}
+		}
+		finally
+		{
+			_editing.Release();
+		}
+
+		try
+		{
+			string prepared = await old.Snapshots.PrepareRestoreAsync(request.FileName, cancellation);
+			var swapped = await SwapAsync(old, prepared);
+			return new RestoredSnapshotResponse(Respond(Find(id)), swapped.Replaced, swapped.MovedAside);
+		}
+		finally
+		{
+			lock (_restoresLock)
+			{
+				_restores.Remove(id);
+			}
+
+			restored.SetResult();
 		}
 	}
 
@@ -182,6 +266,48 @@ public sealed class LibraryService(
 
 	private Library Create(LibraryEntry entry) => ActivatorUtilities.CreateInstance<Library>(services, entry);
 
+	private Task? RestoreOf(string id)
+	{
+		lock (_restoresLock)
+		{
+			return _restores.GetValueOrDefault(id);
+		}
+	}
+
+	private async Task<SwappedDatabase> SwapAsync(Library old, string prepared)
+	{
+		await old.CloseForRestoreAsync();
+		var fresh = Create(old.Entry);
+		fresh.Restored(time.GetUtcNow().UtcDateTime);
+		try
+		{
+			var swapped = await fresh.Snapshots.SwapInAsync(prepared);
+			logger.LogInformation("Restored a snapshot of the library at {Root}, snapshotting the database it replaced as {Replaced}", old.Root, swapped.Replaced ?? swapped.MovedAside);
+			return swapped;
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+		{
+			logger.LogError(e, "Couldn't put a snapshot in place of the database of the library at {Root}", old.Root);
+			fresh.Snapshots.Discard(prepared);
+			throw RefusedException.Conflict($"{Libraries.Snapshots.RestoreRefusal}: kura couldn't put it in place of the library's database in {fresh.KuraFolder}.");
+		}
+		finally
+		{
+			await _editing.WaitAsync(CancellationToken.None);
+			try
+			{
+				_open = _open.Replace(old, fresh);
+			}
+			finally
+			{
+				_editing.Release();
+			}
+
+			changes.Notify();
+			await fresh.OpenAsync();
+		}
+	}
+
 	private LibraryResponse Respond(Library library)
 	{
 		var status = library.Status;
@@ -208,7 +334,11 @@ public sealed class LibraryService(
 			status.Levels,
 			status.NestedLevels,
 			status.FallbackCategoryId,
-			status.MovedAt);
+			status.MovedAt,
+			status.RestoredAt,
+			status.ImportError,
+			status.IndexingError,
+			status.TidyError);
 	}
 
 	private static string FolderFrom(string? path)

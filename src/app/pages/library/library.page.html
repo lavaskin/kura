@@ -1,12 +1,12 @@
 @if (library(); as library) {
-	<div class="flex min-h-0 flex-1" [inert]="list.viewerOpen()">
+	<div #drop="kuraFileDrop" class="relative flex min-h-0 flex-1" [inert]="list.viewerOpen()" (kuraFileDrop)="dropped(library.id, $event)">
 		<div class="flex min-h-0 min-w-0 flex-1 flex-col gap-6 px-6 pt-6">
 			<div class="flex items-end justify-between gap-4">
 				<div class="flex min-w-0 flex-col gap-1">
 					<h1 class="truncate text-title font-semibold">{{ library.name }}</h1>
 					<p class="truncate text-sm text-muted-foreground">{{ library.path }}</p>
 				</div>
-				<div class="flex shrink-0 items-center gap-4">
+				<div class="flex shrink-0 items-center gap-4" [kuraRemovalFocus]="tagsLink">
 					<p class="text-sm text-muted-foreground">{{ library.imageCount | count: 'image' }}</p>
 					@if (library.unreadableCount > 0) {
 						<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'unreadable']">
@@ -19,17 +19,22 @@
 						<button
 							id="files-not-moved"
 							hlmBtn
+							kuraRemovable
 							variant="ghost"
 							size="sm"
 							type="button"
 							(click)="openTidy(library.id, '#files-not-moved, #library-tags')"
-							(focusout)="unmovedLeft($event)"
 						>
 							<ng-icon name="lucideFolderX" aria-hidden="true" />
 							Files not moved
 							<span hlmBadge variant="destructive">{{ library.unmovedCount | number }}</span>
 						</button>
 					}
+					<button hlmBtn variant="ghost" size="sm" type="button" (click)="picker.click()">
+						<ng-icon name="lucideFilePlus" aria-hidden="true" />
+						Add files
+					</button>
+					<input #picker class="hidden" type="file" multiple [accept]="accept" (change)="picked(library.id, picker)" />
 					<a #tagsLink id="library-tags" hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'tags']">
 						<ng-icon name="lucideTags" aria-hidden="true" />
 						Tags
@@ -47,6 +52,14 @@
 			</div>
 		</div>
 		<kura-selection-panel />
+		@if (drop.dragging()) {
+			<div
+				class="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary bg-background/90"
+			>
+				<ng-icon name="lucideFilePlus" class="text-title text-primary" aria-hidden="true" />
+				<p class="text-lg font-medium">Drop them to add them to the inbox</p>
+			</div>
+		}
 	</div>
 	<router-outlet (activate)="list.viewerOpen.set(true)" (deactivate)="list.viewerOpen.set(false)" />
 } @else {

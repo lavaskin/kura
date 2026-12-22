@@ -4,6 +4,13 @@ A local booru: point it at a folder of images and tag, search and sort them in b
 
 Work is tracked on the [Kura board](https://github.com/users/lavaskin/projects/5). How tickets, branches and releases work: [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Using kura
+
+1. **Add a library and import from folders.** kura tags each image from the folders it's in, after showing you what each folder would give.
+2. **Triage the inbox,** one image at a time from the keyboard: tag it, rate it and archive it.
+3. **Tidy once,** from the library's settings. It moves every archived image into its series' and character's folder and turns Keep sorted on.
+4. **From then on, add new files from kura:** drop them on the library's page, or use Add files. Tag a batch of one character with its series and character and archive it as it's added, and triage the rest. Keep sorted files them into their folders.
+
 ## Running it locally
 
 You need Node 24 or later, the .NET 10 SDK, and ffmpeg (kura reads videos with it, and the tests make them).

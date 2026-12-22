@@ -11,7 +11,9 @@
 		}
 	</ul>
 } @else if (list.images().length === 0) {
-	@if (filtered()) {
+	@if (inboxOnly()) {
+		<kura-empty-state icon="lucideInbox" title="The inbox is empty" [level]="2" [description]="emptyInbox()" />
+	} @else if (filtered()) {
 		<kura-empty-state icon="lucideImages" title="No images match" [level]="2" [description]="nothingMatches()">
 			@if (list.query().search) {
 				<a hlmBtn variant="outline" [routerLink]="[]" [queryParams]="{ q: null }" queryParamsHandling="merge">Clear the search</a>
@@ -22,7 +24,11 @@
 			icon="lucideImages"
 			title="No images yet"
 			[level]="2"
-			[description]="list.library()?.indexing ? 'kura is indexing this library. Images show here as it finds them.' : 'Images you put in ' + list.library()?.path + ' show here.'"
+			[description]="
+				list.library()?.indexing
+					? 'kura is indexing this library. Images show here as it finds them.'
+					: 'Add files, or drop them on this page. Files saved in ' + list.library()?.path + ' show here too.'
+			"
 		/>
 	}
 } @else {
@@ -94,6 +100,9 @@
 							<span hlmBadge variant="secondary" hlmTooltip="Archived" aria-label="Archived"><ng-icon name="lucideArchive" aria-hidden="true" /></span>
 						}
 					</span>
+					@if (image.set; as set) {
+						<kura-set-badge [set]="set" />
+					}
 				</a>
 			}
 			@for (tile of row.placeholders; track tile) {

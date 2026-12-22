@@ -77,7 +77,7 @@ export class ImageQueue {
 	start(): Promise<void> {
 		return this.go(async () => {
 			const first = await this.first();
-			return first ? this.service.details(this.libraryId(), first.id, this.query(), true) : { stillMatching: false };
+			return first ? this.service.details(this.libraryId(), first.id, this.query(), { remaining: true, fold: false }) : { stillMatching: false };
 		});
 	}
 
@@ -157,11 +157,11 @@ export class ImageQueue {
 	}
 
 	private async first(): Promise<LibraryImage | undefined> {
-		return (await this.service.page(this.libraryId(), this.query(), { limit: 1 })).images[0];
+		return (await this.service.page(this.libraryId(), this.query(), { limit: 1, fold: false })).images[0];
 	}
 
 	private show(imageId: number): Promise<void> {
-		return this.go(() => this.service.details(this.libraryId(), imageId, this.query(), true));
+		return this.go(() => this.service.details(this.libraryId(), imageId, this.query(), { remaining: true, fold: false }));
 	}
 
 	private async go(load: () => Promise<ImageDetails | Ended>): Promise<void> {

@@ -1,7 +1,7 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -20,6 +20,8 @@ export interface Kura {
 	video(folder: string, relativePath: string, seconds: number): Promise<string>;
 	stop(): Promise<void>;
 	start(): Promise<void>;
+	pause(): Promise<void>;
+	resume(): Promise<void>;
 }
 
 class KuraProcess implements Kura {
@@ -27,14 +29,25 @@ class KuraProcess implements Kura {
 	private app: ChildProcess | undefined;
 
 	readonly trash: string;
+	private readonly paused: string;
 
 	constructor(readonly work: string) {
 		this.trash = path.join(work, 'trash');
+		this.paused = path.join(work, 'paused');
 	}
 
 	async start(): Promise<void> {
 		const port = this.url ? new URL(this.url).port : '0';
-		const settings = ['--Kura:ConfigFolder', path.join(this.work, 'config'), '--Kura:TrashFolder', this.trash];
+		const settings = [
+			'--Kura:ConfigFolder',
+			path.join(this.work, 'config'),
+			'--Kura:TrashFolder',
+			this.trash,
+			'--Kura:PauseCommand',
+			`test -e '${this.paused}'`,
+			'--Kura:PauseCheckEvery',
+			'00:00:00.1',
+		];
 		const app = spawn('./Kura', ['--urls', `http://127.0.0.1:${port}`, ...settings], {
 			cwd: APP,
 			env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: '' },
@@ -63,6 +76,14 @@ class KuraProcess implements Kura {
 		const exited = new Promise((resolve) => app.once('exit', resolve));
 		app.kill('SIGTERM');
 		await exited;
+	}
+
+	async pause(): Promise<void> {
+		await writeFile(this.paused, '');
+	}
+
+	async resume(): Promise<void> {
+		await rm(this.paused, { force: true });
 	}
 
 	async folder(relativePath: string): Promise<string> {

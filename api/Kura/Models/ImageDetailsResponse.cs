@@ -6,4 +6,5 @@ public sealed record ImageDetailsResponse(
 	IReadOnlyList<ImageTagResponse> Tags,
 	ImageResponse? Previous,
 	ImageResponse? Next,
-	int? Remaining = null);
+	int? Remaining = null,
+	ImageSetResponse? Set = null);

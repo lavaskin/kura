@@ -69,6 +69,9 @@
       ],
       "@spartan-ng/helm/tooltip": [
         "./src/app/ui/tooltip/src/index.ts"
+      ],
+      "@spartan-ng/helm/collapsible": [
+        "./src/app/ui/collapsible/src/index.ts"
       ]
     }
   },

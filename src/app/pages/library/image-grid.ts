@@ -17,6 +17,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LoadError } from '@app/components/load-error/load-error';
+import { SetBadge } from '@app/components/set-badge/set-badge';
 import { LibraryImage } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
@@ -25,8 +26,19 @@ import { CountPipe } from '@app/shared/count-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
 import { repeatDropped } from '@app/shared/keys';
 import { onShortcut } from '@app/shared/shortcuts';
+import { tileIds } from '@app/shared/tiles';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucidePlay, lucideSearchX } from '@ng-icons/lucide';
+import {
+	lucideArchive,
+	lucideArrowUp,
+	lucideCheck,
+	lucideFilm,
+	lucideHistory,
+	lucideImages,
+	lucideInbox,
+	lucidePlay,
+	lucideSearchX,
+} from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
@@ -68,12 +80,15 @@ interface GridRow {
 		DurationPipe,
 		EmptyState,
 		LoadError,
+		SetBadge,
 		HlmBadgeImports,
 		HlmButtonImports,
 		HlmSkeletonImports,
 		HlmTooltipImports,
 	],
-	providers: [provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucidePlay, lucideSearchX })],
+	providers: [
+		provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucideInbox, lucidePlay, lucideSearchX }),
+	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'relative flex min-h-0 flex-1 flex-col' },
 	templateUrl: './image-grid.html',
@@ -126,6 +141,14 @@ export class ImageGrid {
 	protected readonly filtered = computed(() => {
 		const query = this.list.query();
 		return this.filtering(query) || query.search !== '' || (query.safe && (this.list.library()?.imageCount ?? 0) > 0);
+	});
+	protected readonly inboxOnly = computed(() => {
+		const query = this.list.query();
+		return query.show === 'inbox' && query.media.length === 0 && query.search === '' && (this.list.library()?.imageCount ?? 0) > 0;
+	});
+	protected readonly emptyInbox = computed(() => {
+		const added = "New files wait here until they're archived. Add them with Add files, or by dropping them on this page.";
+		return this.list.query().safe ? `${added} Safe mode hides any that are questionable or explicit.` : added;
 	});
 	protected readonly nothingMatches = computed(() => {
 		const query = this.list.query();
@@ -346,7 +369,7 @@ export class ImageGrid {
 		const box = boxBetween(drag.x, drag.y, x, y);
 		const images = this.list.images();
 		const boxed = tilesInBox(box, { width: this.width(), columns: this.columns(), rowHeight: this.rowHeight(), gap: GAP, tiles: images.length });
-		this.list.select([...drag.base, ...boxed.map((index) => images[index].id)]);
+		this.list.select([...drag.base, ...boxed.flatMap((index) => tileIds(images[index]))]);
 		this.box.set({
 			left: box.left,
 			right: box.right,
@@ -383,8 +406,9 @@ export class ImageGrid {
 		if (!(await this.list.loadThrough(id)) || this.list.viewerOpen()) return;
 		if (this.list.images().length !== loaded) await this.rendered();
 		const viewport = this.viewport();
-		const index = this.list.images().findIndex((image) => image.id === id);
-		if (!viewport || index < 0) return;
+		const tile = this.list.tileFor(id);
+		const index = tile ? this.list.images().indexOf(tile) : -1;
+		if (!viewport || !tile || index < 0) return;
 		const rowHeight = this.rowHeight();
 		const top = Math.floor(index / this.columns()) * rowHeight;
 		const offset = viewport.measureScrollOffset();
@@ -392,7 +416,7 @@ export class ImageGrid {
 		if (top < offset || top + rowHeight > offset + height) {
 			viewport.scrollToOffset(Math.max(0, top - (height - rowHeight) / 2));
 		}
-		this.focusing.set(id);
+		this.focusing.set(tile.id);
 	}
 
 	private rendered(): Promise<void> {

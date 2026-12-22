@@ -3,12 +3,14 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	effect,
 	inject,
 	input,
 	linkedSignal,
 	LOCALE_ID,
 	resource,
 	signal,
+	untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { injectConfirmBigChange } from '@app/components/big-change-dialog/big-change-dialog';
@@ -16,7 +18,8 @@ import { EmptyState } from '@app/components/empty-state/empty-state';
 import { FolderLevels } from '@app/components/folder-levels/folder-levels';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
-import { FolderLevelChoices } from '@app/models/library';
+import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
+import { FolderLevelChoices, Library, Snapshot, SnapshotKind } from '@app/models/library';
 import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
@@ -25,14 +28,20 @@ import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { folderLevelsOf } from '@app/shared/folder-levels';
 import { injectOpenLibrary } from '@app/shared/open-library';
+import { placeOf } from '@app/shared/place';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree } from '@ng-icons/lucide';
+import { lucideArchiveRestore, lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { CategorySettings } from './category-settings';
-import { placeOf } from './place';
-import { injectTidyDialog } from './tidy-dialog';
+import { injectRestoreSnapshot } from './restore-snapshot-dialog';
+
+const SNAPSHOT_KINDS: Record<SnapshotKind, string> = {
+	daily: 'Daily',
+	beforeMigration: 'Before an upgrade',
+	beforeRestore: 'Before a restore',
+};
 
 @Component({
 	selector: 'kura-library-settings-page',
@@ -51,7 +60,7 @@ import { injectTidyDialog } from './tidy-dialog';
 		HlmSkeletonImports,
 		HlmSwitchImports,
 	],
-	providers: [provideIcons({ lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree })],
+	providers: [provideIcons({ lucideArchiveRestore, lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './library-settings.page.html',
@@ -65,14 +74,17 @@ export class LibrarySettingsPage {
 
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
-	private readonly state = computed(() => this.library()?.state);
+	private readonly snapshotsChanged = computed(
+		() => {
+			const library = this.library();
+			return library ? { id: library.id, state: library.state, restoredAt: library.restoredAt } : null;
+		},
+		{ equal: (a, b) => a?.id === b?.id && a?.state === b?.state && a?.restoredAt === b?.restoredAt },
+	);
 
 	protected readonly snapshots = resource({
-		params: () => {
-			const id = this.libraryId();
-			return id === undefined ? undefined : { id, state: this.state() };
-		},
-		loader: ({ params }) => this.service.snapshots(params.id),
+		params: () => this.libraryId(),
+		loader: ({ params }) => this.service.snapshots(params),
 	});
 	protected readonly place = computed(() => {
 		const library = this.library();
@@ -101,6 +113,9 @@ export class LibrarySettingsPage {
 	protected readonly keepSortedError = signal<string | null>(null);
 	protected readonly openTidy = injectTidyDialog();
 	private readonly confirm = injectConfirmBigChange();
+	private readonly confirmRestore = injectRestoreSnapshot();
+	protected readonly snapshotKinds = SNAPSHOT_KINDS;
+	protected readonly restored = signal<{ madeAt: string; movedAside: string | null } | null>(null);
 	protected readonly levelCategories = computed(() => {
 		const library = this.library();
 		return library ? this.categories.of(library.id) : null;
@@ -122,6 +137,16 @@ export class LibrarySettingsPage {
 		const saved = this.savedLevels();
 		return saved.levels.length > 0 ? saved.fallback : null;
 	});
+
+	constructor() {
+		let seen: { id: string; state: Library['state']; restoredAt: string | null } | null = null;
+		effect(() => {
+			const changed = this.snapshotsChanged();
+			if (changed === null) return;
+			if (seen?.id === changed.id) untracked(() => this.snapshots.reload());
+			seen = changed;
+		});
+	}
 
 	protected async setRatings(id: string, ratings: boolean): Promise<void> {
 		this.ratings.set(ratings);
@@ -168,6 +193,12 @@ export class LibrarySettingsPage {
 			this.folderLevels.set(this.savedLevels());
 			this.folderLevelsError.set(apiErrorMessage(error));
 		}
+	}
+
+	protected async restore(library: Library, snapshot: Snapshot): Promise<void> {
+		this.restored.set(null);
+		const restored = await this.confirmRestore(library, snapshot);
+		if (restored) this.restored.set({ madeAt: snapshot.madeAt, movedAside: restored.movedAside });
 	}
 
 	protected async setKeepSorted(id: string, keepSorted: boolean): Promise<void> {

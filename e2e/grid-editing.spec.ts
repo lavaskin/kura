@@ -75,7 +75,7 @@ test('tagging many images from the grid: a box and a range selected, a tag added
 	await expect(asking).toContainText('Archive 130 images?');
 	await asking.getByRole('button', { name: 'Archive' }).click();
 
-	await expect(page.getByRole('heading', { name: 'No images match' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'The inbox is empty' })).toBeVisible();
 	await expect(nothingSelected).toBeVisible();
 	await expect.poll(async () => (await (await page.request.get('/api/libraries/many/images?archived=true&limit=500')).json()).images.length).toBe(130);
 

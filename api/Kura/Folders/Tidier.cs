@@ -19,6 +19,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 	private Job? _running;
 	private ITimer? _settle;
 	private bool _settling;
+	private bool _keepSortedFailed;
 	private Task? _loop;
 
 	private enum Job
@@ -46,8 +47,6 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 			}
 		}
 	}
-
-	public static bool InTheWay(DirectoryInfo folder) => folder.LinkTarget is not null || (!folder.Exists && File.Exists(folder.FullName));
 
 	public bool Tidy() => Request(Job.Tidy);
 
@@ -101,7 +100,8 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 			}
 
 			_jobs.Enqueue(job);
-			library.SetTidying(new TidyProgress(0, 0, job == Job.Undo));
+			_keepSortedFailed = false;
+			library.StartTidying(new TidyProgress(0, 0, job == Job.Undo));
 			Wake();
 			return true;
 		}
@@ -185,9 +185,15 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 			{
 				return;
 			}
-			catch (Exception e)
+			catch (Exception e) when (!cancellation.IsCancellationRequested)
 			{
 				logger.LogError(e, "Tidying the library at {Root} failed", library.Root);
+				await FailedAsync(e);
+			}
+			catch (Exception e)
+			{
+				logger.LogWarning(e, "Tidying the library at {Root} failed while it was stopping", library.Root);
+				return;
 			}
 			finally
 			{
@@ -196,15 +202,71 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		}
 	}
 
-	private void EndJob()
+	private void EndJob(string? error = null)
 	{
 		lock (_requests)
 		{
 			if (_running is not null)
 			{
 				_running = null;
-				library.SetTidying(null);
+				library.EndTidying(error);
 			}
+		}
+	}
+
+	private async Task FailedAsync(Exception failure)
+	{
+		Job? job;
+		lock (_requests)
+		{
+			job = _running;
+		}
+
+		if (!library.CheckStillThere())
+		{
+			EndJob();
+			return;
+		}
+
+		if (job is null)
+		{
+			KeepSortedFailed(failure);
+			return;
+		}
+
+		if (job is Job.Tidy)
+		{
+			await RefreshTidiedAsync();
+		}
+
+		EndJob(job is Job.Tidy ? BackgroundFailures.Tidying(failure) : BackgroundFailures.Undoing(failure));
+	}
+
+	private void KeepSortedFailed(Exception failure)
+	{
+		lock (_requests)
+		{
+			bool showingAJobsFailure = library.Status.TidyError is not null && !_keepSortedFailed;
+			if (_jobs.Count > 0 || showingAJobsFailure)
+			{
+				return;
+			}
+
+			_keepSortedFailed = true;
+			library.KeepSortedFailed(BackgroundFailures.KeepingSorted(failure));
+		}
+	}
+
+	private async Task RefreshTidiedAsync()
+	{
+		try
+		{
+			await using var db = library.OpenDb();
+			library.Tidied(await db.Settings.Select(s => s.LastTidyAt).SingleAsync(CancellationToken.None));
+		}
+		catch (Exception e)
+		{
+			logger.LogWarning(e, "Couldn't read when the library at {Root} was last tidied after its Tidy failed", library.Root);
 		}
 	}
 
@@ -272,6 +334,15 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 		var moves = places.Moves(imageIds.ToHashSet());
 		Unmoved.ForgetImages(imageIds.Except(moves.Select(move => move.ImageId)));
+		lock (_requests)
+		{
+			if (moves.Count > 0 && _keepSortedFailed)
+			{
+				_keepSortedFailed = false;
+				library.ClearTidyError();
+			}
+		}
+
 		await MoveAsync(moves, places.Imported.GivesInbox, null, null, cancellation);
 		library.SetUnmoved(Unmoved.Count);
 	}
@@ -380,12 +451,11 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 	private async Task<string?> MoveFileAsync(LibraryDb db, string from, string folder, HashSet<string> made)
 	{
-		MakeFolder(folder, made);
+		FolderChain.Make(library, folder, made);
 		string name = LibraryFolders.NameOf(from);
 		for (int copy = 0; ; copy++)
 		{
-			string named = copy == 0 ? name : $"{Path.GetFileNameWithoutExtension(name)} ({copy}){Path.GetExtension(name)}";
-			string to = folder == LibraryFolders.Root ? named : $"{folder}/{named}";
+			string to = LibraryFolders.PathOf(folder, name, copy);
 			if (await db.Files.AnyAsync(f => f.Path == to, CancellationToken.None))
 			{
 				continue;
@@ -402,24 +472,6 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 			catch (FileNotFoundException) when (!File.Exists(library.PathOf(from)))
 			{
 				return null;
-			}
-		}
-	}
-
-	private void MakeFolder(string folder, HashSet<string>? made)
-	{
-		foreach (string link in LibraryFolders.Chain(folder).Skip(1))
-		{
-			var info = new DirectoryInfo(library.PathOf(link));
-			if (InTheWay(info))
-			{
-				throw new InTheWayException(link);
-			}
-
-			if (!info.Exists)
-			{
-				info.Create();
-				made?.Add(link);
 			}
 		}
 	}
@@ -554,7 +606,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 				try
 				{
-					MakeFolder(LibraryFolders.FolderOf(move.From), null);
+					FolderChain.Make(library, LibraryFolders.FolderOf(move.From));
 					Renames.WithoutReplacing(library.PathOf(move.To), library.PathOf(move.From));
 				}
 				catch (FileNotFoundException) when (!File.Exists(library.PathOf(move.To)))

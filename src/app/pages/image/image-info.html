@@ -1,4 +1,22 @@
 @let image = details().image;
+@if (details().set; as set) {
+	<section class="flex flex-col gap-2" aria-labelledby="set-info-heading">
+		<div class="flex items-center justify-between gap-2">
+			<h3 id="set-info-heading" class="text-xs font-semibold text-muted-foreground">Set</h3>
+			@if (setIndex() >= 0) {
+				<span class="text-xs text-muted-foreground">{{ setIndex() + 1 | number }} of {{ set.images.length | number }}</span>
+			}
+		</div>
+		<div class="flex flex-wrap gap-2">
+			<button #makeBaseButton hlmBtn variant="outline" size="sm" type="button" [disabled]="setBusy() || setIndex() === 0" (click)="makeBase.emit()">
+				Make base
+			</button>
+			<button #removeButton hlmBtn variant="outline" size="sm" type="button" [disabled]="setBusy()" (click)="removeFromSet.emit()">
+				Remove from set
+			</button>
+		</div>
+	</section>
+}
 <section class="flex flex-col gap-2">
 	<h3 class="text-xs font-semibold text-muted-foreground">Image</h3>
 	<dl class="flex flex-col gap-2 text-sm">

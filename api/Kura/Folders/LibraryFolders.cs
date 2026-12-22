@@ -16,6 +16,12 @@ public static class LibraryFolders
 
 	public static int DepthOf(string folder) => folder == Root ? 0 : folder.Count(c => c == '/') + 1;
 
+	public static string PathOf(string folder, string fileName, int copy = 0)
+	{
+		string named = copy == 0 ? fileName : $"{Path.GetFileNameWithoutExtension(fileName)} ({copy}){Path.GetExtension(fileName)}";
+		return folder == Root ? named : $"{folder}/{named}";
+	}
+
 	public static IReadOnlyList<string> Chain(string folder)
 	{
 		var chain = new List<string> { Root };
