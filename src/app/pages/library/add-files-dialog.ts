@@ -121,11 +121,11 @@ export class AddFilesDialog {
 	protected readonly addedSummary = computed(() => {
 		const added = this.added().length;
 		const files = count(added, this.locale, 'file');
-		const asSet = this.madeSet() && added >= 2 ? ' as a set' : '';
-		if (this.stopped()) return `Stopped after adding ${files}${asSet} of ${this.files.length}.`;
+		const asSet = this.madeSet() && added >= 2;
+		if (this.stopped()) return `Stopped after adding ${files} of ${this.files.length}${asSet ? ', as a set' : ''}.`;
 		if (added === 0) return 'No files were added.';
-		if (this.archived()) return `Added ${files}${asSet}, archived.`;
-		return `Added ${files} to the inbox${asSet}.`;
+		if (this.archived()) return `Added ${files}${asSet ? ' as a set' : ''}, archived.`;
+		return `Added ${files} to the inbox${asSet ? ' as a set' : ''}.`;
 	});
 	protected readonly triageable = computed(() => this.added().length > 0 && !this.archived());
 	protected readonly reading = computed(() => this.added().length > 0 && this.unread() !== 0);
