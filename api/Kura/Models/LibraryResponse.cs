@@ -24,6 +24,7 @@ public sealed record LibraryResponse(
 	bool NestedLevels,
 	int? FallbackCategoryId,
 	DateTime? MovedAt,
+	DateTime? RestoredAt,
 	string? ImportError,
 	string? IndexingError,
 	string? TidyError);

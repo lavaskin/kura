@@ -32,7 +32,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 	public async Task TidyAsync(string libraryId, CancellationToken cancellation)
 	{
 		const string Refusal = "Couldn't tidy the library";
-		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		var library = await libraries.FindOpenAsync(libraryId, cancellation, Refusal);
 		await using var db = library.OpenDb();
 		if (library.Status.Importing is not null)
 		{
@@ -60,7 +60,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 	public async Task UndoAsync(string libraryId, CancellationToken cancellation)
 	{
 		const string Refusal = "Couldn't undo the last Tidy";
-		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		var library = await libraries.FindOpenAsync(libraryId, cancellation, Refusal);
 		await using var db = library.OpenDb();
 		if (!await db.TidyMoves.AnyAsync(cancellation))
 		{

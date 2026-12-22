@@ -20,6 +20,7 @@ export class ImageList {
 	readonly query = injectBrowseQuery(this.library);
 	private readonly unavailable = computed(() => this.library()?.state === 'unavailable');
 	private readonly newestImageId = computed(() => this.library()?.newestImageId ?? 0);
+	private readonly restoredAt = computed(() => this.library()?.restoredAt ?? null);
 	private readonly imported = computed(() => ({ id: this.library()?.id ?? null, at: this.library()?.importedAt ?? null }), {
 		equal: (a, b) => a.id === b.id && a.at === b.at,
 	});
@@ -58,7 +59,7 @@ export class ImageList {
 	readonly lastViewed = signal<{ id: number; query: string } | null>(null);
 
 	private generation = 0;
-	private shown: { id: string; query: string; filter: string } | null = null;
+	private shown: { id: string; query: string; filter: string; restoredAt: string | null } | null = null;
 	private seenNewest = 0;
 	private seenImportedAt: string | null = null;
 	private nextPage: Promise<void> | null = null;
@@ -70,11 +71,14 @@ export class ImageList {
 			const id = this.libraryId();
 			const query = this.query();
 			const unavailable = this.unavailable();
+			const restoredAt = this.restoredAt();
 			if (id === null) return;
 			untracked(() => {
 				const shown = this.shown;
-				if (id !== shown?.id || browseQueryKey(query) !== shown.query || unavailable !== (this.error() !== null)) {
-					const reordered = id === shown?.id && browseFilterKey(query) === shown.filter && !unavailable && this.error() === null;
+				const restored = id === shown?.id && restoredAt !== shown.restoredAt;
+				if (id !== shown?.id || browseQueryKey(query) !== shown.query || unavailable !== (this.error() !== null) || restored) {
+					const reordered =
+						id === shown?.id && browseFilterKey(query) === shown.filter && !unavailable && this.error() === null && !restored;
 					void this.reload(reordered);
 				}
 			});
@@ -232,7 +236,7 @@ export class ImageList {
 		if (id === null) return;
 		const query = this.query();
 		const generation = ++this.generation;
-		this.shown = { id, query: browseQueryKey(query), filter: browseFilterKey(query) };
+		this.shown = { id, query: browseQueryKey(query), filter: browseFilterKey(query), restoredAt: this.restoredAt() };
 		this.seenNewest = this.newestImageId();
 		this.seenImportedAt = this.imported().at;
 		this.importedWaiting.set(false);

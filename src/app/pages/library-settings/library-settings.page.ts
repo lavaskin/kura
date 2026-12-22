@@ -17,7 +17,7 @@ import { FolderLevels } from '@app/components/folder-levels/folder-levels';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
-import { FolderLevelChoices } from '@app/models/library';
+import { FolderLevelChoices, Library, Snapshot, SnapshotKind } from '@app/models/library';
 import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
@@ -28,11 +28,18 @@ import { folderLevelsOf } from '@app/shared/folder-levels';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { placeOf } from '@app/shared/place';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree } from '@ng-icons/lucide';
+import { lucideArchiveRestore, lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { CategorySettings } from './category-settings';
+import { injectRestoreSnapshot } from './restore-snapshot-dialog';
+
+const SNAPSHOT_KINDS: Record<SnapshotKind, string> = {
+	daily: 'Daily',
+	beforeMigration: 'Before an upgrade',
+	beforeRestore: 'Before a restore',
+};
 
 @Component({
 	selector: 'kura-library-settings-page',
@@ -51,7 +58,7 @@ import { CategorySettings } from './category-settings';
 		HlmSkeletonImports,
 		HlmSwitchImports,
 	],
-	providers: [provideIcons({ lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree })],
+	providers: [provideIcons({ lucideArchiveRestore, lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './library-settings.page.html',
@@ -66,11 +73,12 @@ export class LibrarySettingsPage {
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
 	private readonly state = computed(() => this.library()?.state);
+	private readonly restoredAt = computed(() => this.library()?.restoredAt);
 
 	protected readonly snapshots = resource({
 		params: () => {
 			const id = this.libraryId();
-			return id === undefined ? undefined : { id, state: this.state() };
+			return id === undefined ? undefined : { id, state: this.state(), restoredAt: this.restoredAt() };
 		},
 		loader: ({ params }) => this.service.snapshots(params.id),
 	});
@@ -101,6 +109,11 @@ export class LibrarySettingsPage {
 	protected readonly keepSortedError = signal<string | null>(null);
 	protected readonly openTidy = injectTidyDialog();
 	private readonly confirm = injectConfirmBigChange();
+	private readonly confirmRestore = injectRestoreSnapshot();
+	protected readonly snapshotKinds = SNAPSHOT_KINDS;
+	protected readonly restoring = signal(false);
+	protected readonly restored = signal<{ madeAt: string; movedAside: string | null } | null>(null);
+	protected readonly restoreError = signal<string | null>(null);
 	protected readonly levelCategories = computed(() => {
 		const library = this.library();
 		return library ? this.categories.of(library.id) : null;
@@ -167,6 +180,23 @@ export class LibrarySettingsPage {
 		} catch (error) {
 			this.folderLevels.set(this.savedLevels());
 			this.folderLevelsError.set(apiErrorMessage(error));
+		}
+	}
+
+	protected async restore(library: Library, snapshot: Snapshot): Promise<void> {
+		this.restored.set(null);
+		this.restoreError.set(null);
+		this.restoring.set(true);
+		try {
+			const result = await this.confirmRestore(library, snapshot);
+			if (result === undefined) return;
+			if ('error' in result) {
+				this.restoreError.set(result.error);
+				return;
+			}
+			this.restored.set({ madeAt: snapshot.madeAt, movedAside: result.restored.movedAside });
+		} finally {
+			this.restoring.set(false);
 		}
 	}
 
