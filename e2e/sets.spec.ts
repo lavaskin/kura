@@ -84,3 +84,35 @@ test('making a set from a folder, stepping through it in the viewer, changing it
 	await expect(tiles).toHaveCount(3);
 	await expect(tiles.filter({ has: page.getByLabel('Set of 3 images') })).toHaveCount(1);
 });
+
+test('safe mode blurs questionable and explicit images in a set behind a warning until revealed', async ({ page, kura }) => {
+	const folder = await kura.folder('safe-sets');
+	await kura.image(folder, '1.png', 'red');
+	await kura.image(folder, '2.png', 'blue');
+	await addLibrary(page, folder, 2);
+
+	const listed = await (await page.request.get('/api/libraries/safe-sets/images')).json();
+	const byName = new Map<string, number>(listed.images.map((image: { fileName: string; id: number }) => [image.fileName, image.id]));
+	await page.request.post('/api/libraries/safe-sets/sets', { data: { ids: [byName.get('1.png'), byName.get('2.png')] } });
+	await page.request.patch('/api/libraries/safe-sets/images', { data: { ids: [byName.get('2.png')], rating: 'explicit' } });
+
+	await page.goto('/libraries/safe-sets');
+	const tiles = imageTiles(page);
+	await expect(tiles).toHaveCount(1);
+	await expect(tiles.first().getByLabel('In a set')).toBeVisible();
+
+	await tiles.first().click();
+	const viewer = page.getByRole('dialog');
+	const strip = viewer.getByRole('region', { name: 'Set images' });
+	await expect(strip.getByRole('button')).toHaveCount(2);
+	await expect(strip.getByRole('button', { name: 'Image 2 of 2, hidden by safe mode' })).toBeVisible();
+
+	await page.keyboard.press('ArrowDown');
+	await expect(viewer.getByRole('heading', { name: 'Hidden by safe mode' })).toBeVisible();
+	await expect(viewer.getByText('This image is rated explicit.')).toBeVisible();
+
+	await viewer.getByRole('button', { name: 'Show anyway' }).click();
+	await expect(viewer.getByRole('heading', { name: 'Hidden by safe mode' })).toBeHidden();
+	await expect(viewer.getByRole('img', { name: '2.png' })).toBeVisible();
+	await expect(strip.getByRole('button', { name: 'Image 2 of 2', exact: true })).toBeVisible();
+});

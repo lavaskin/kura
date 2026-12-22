@@ -39,7 +39,7 @@
 		<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 			<kura-image-stage
 				[libraryId]="id()"
-				[image]="image()"
+				[image]="hidden() ? null : image()"
 				[previous]="details()?.previous ?? null"
 				[next]="details()?.next ?? null"
 				[preload]="setNeighbours()"
@@ -47,6 +47,30 @@
 			>
 				@if (error()) {
 					<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
+				} @else if (hidden() && image(); as hiddenImage) {
+					<div class="relative flex size-full items-center justify-center overflow-hidden">
+						<img
+							class="size-full scale-105 object-contain blur-xl select-none"
+							draggable="false"
+							[src]="thumbnail(hiddenImage)"
+							alt=""
+							aria-hidden="true"
+						/>
+						<div class="absolute inset-0 flex items-center justify-center bg-background/60 p-6">
+							<div class="flex max-w-sm flex-col items-center gap-4 rounded-lg border bg-card p-6 text-center">
+								<span class="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+									<ng-icon name="lucideEyeOff" class="text-lg" aria-hidden="true" />
+								</span>
+								<div class="flex flex-col gap-1">
+									<h3 class="text-lg font-medium">Hidden by safe mode</h3>
+									<p class="text-sm text-muted-foreground">
+										This image is rated {{ ratingLabels[hiddenImage.rating].toLowerCase() }}.
+									</p>
+								</div>
+								<button hlmBtn variant="outline" type="button" (click)="reveal()">Show anyway</button>
+							</div>
+						</div>
+					</div>
 				} @else {
 					<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
 				}
@@ -56,6 +80,8 @@
 					[libraryId]="id()"
 					[images]="setImages()"
 					[currentId]="current.id"
+					[safe]="query().safe"
+					[revealed]="revealed()"
 					[busy]="setBusy()"
 					(selected)="selectFromSet($event)"
 					(reordered)="reorderSet($event)"

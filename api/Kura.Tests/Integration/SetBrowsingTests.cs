@@ -90,7 +90,12 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		Assert.Equal((byName["top.png"], byName["bottom.png"]), (fromVariant.Previous?.Id, fromVariant.Next?.Id));
 
 		var safe = await kura.Details(library.Id, byName["set_1.png"], "sort=resolution&safe=true");
-		Assert.Equal([byName["set_1.png"], byName["set_3.png"]], safe.Set?.Images.Select(i => i.Id));
+		Assert.Equal([byName["set_1.png"], byName["set_2.png"], byName["set_3.png"]], safe.Set?.Images.Select(i => i.Id));
+		Assert.Equal(Rating.Explicit, safe.Set?.Images[1].Rating);
+
+		var safeGrid = await kura.Images(library.Id, "&sort=resolution&safe=true");
+		var safeTile = safeGrid.Single(i => i.Id == byName["set_1.png"]);
+		Assert.Equal([byName["set_1.png"], byName["set_3.png"]], safeTile.Set?.Ids);
 	}
 
 	[Fact]

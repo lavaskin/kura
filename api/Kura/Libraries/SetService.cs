@@ -1,7 +1,6 @@
 using Kura.Data;
 using Kura.Http;
 using Kura.Models;
-using Kura.Search;
 using Kura.Tags;
 using Microsoft.EntityFrameworkCore;
 
@@ -104,14 +103,13 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 		}
 
 		await transaction.CommitAsync(cancellation);
-		return await ReadAsync(db, targetSetId, safe: false, cancellation);
+		return await ReadAsync(db, targetSetId, cancellation);
 	}
 
 	public async Task<ImageSetResponse> MoveAsync(
 		string libraryId,
 		int setId,
 		MoveSetImageRequest request,
-		bool safe,
 		CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
@@ -155,7 +153,7 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
-		return await ReadAsync(db, setId, safe, cancellation);
+		return await ReadAsync(db, setId, cancellation);
 	}
 
 	public async Task<RemovedFromSetResponse> RemoveAsync(string libraryId, RemoveFromSetRequest request, CancellationToken cancellation)
@@ -187,15 +185,10 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 		return new RemovedFromSetResponse(images, endedSets);
 	}
 
-	public static async Task<ImageSetResponse> ReadAsync(LibraryDb db, int setId, bool safe, CancellationToken cancellation)
+	public static async Task<ImageSetResponse> ReadAsync(LibraryDb db, int setId, CancellationToken cancellation)
 	{
-		var query = db.Images.Where(i => i.ImageSetId == setId && i.Files.Any(f => !f.Missing));
-		if (safe && await db.RatingsOnAsync(cancellation))
-		{
-			query = query.Where(ImageFilters.Safe);
-		}
-
-		var images = await query
+		var images = await db.Images
+			.Where(i => i.ImageSetId == setId && i.Files.Any(f => !f.Missing))
 			.InSetOrder()
 			.Select(ImageQuery.Response)
 			.ToListAsync(cancellation);

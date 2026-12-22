@@ -30,11 +30,14 @@ import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { injectImageEdits } from '@app/shared/image-edits';
 import { repeatDropped } from '@app/shared/keys';
+import { hiddenBySafeMode } from '@app/shared/safe-mode';
 import { onShortcut } from '@app/shared/shortcuts';
+import { RATING_LABELS } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
 	lucideArchive,
 	lucideArrowLeft,
+	lucideEyeOff,
 	lucideFolderOpen,
 	lucideInbox,
 	lucideInfo,
@@ -55,6 +58,7 @@ const INFO_KEY = 'kura.viewerInfo';
 		provideIcons({
 			lucideArchive,
 			lucideArrowLeft,
+			lucideEyeOff,
 			lucideFolderOpen,
 			lucideInbox,
 			lucideInfo,
@@ -97,15 +101,27 @@ export class ImagePage {
 	protected readonly acting = signal(false);
 	protected readonly setBusy = signal(false);
 	protected readonly showInfo = signal(localStorage.getItem(INFO_KEY) !== 'hidden');
+	protected readonly revealed = signal<ReadonlySet<number>>(new Set());
+	protected readonly ratingLabels = RATING_LABELS;
 	protected readonly image = computed(() => this.details()?.image ?? null);
-	protected readonly setImages = computed(() => this.details()?.set?.images ?? []);
+	protected readonly setImages = computed(() => {
+		const details = this.details();
+		if (!details?.set) return [];
+		const current = details.image;
+		return details.set.images.map((item) => (item.id === current.id ? { ...item, rating: current.rating } : item));
+	});
+	protected readonly hidden = computed(() => {
+		const details = this.details();
+		return details?.set != null && this.isHidden(details.image);
+	});
 	protected readonly setNeighbours = computed(() => {
 		const images = this.setImages();
 		const index = images.findIndex((image) => image.id === this.image()?.id);
 		if (index < 0 || images.length < 2) return [];
 		const next = images[(index + 1) % images.length];
 		const previous = images[(index - 1 + images.length) % images.length];
-		return next.id === previous.id ? [next] : [next, previous];
+		const neighbours = next.id === previous.id ? [next] : [next, previous];
+		return neighbours.filter((neighbour) => !this.isHidden(neighbour));
 	});
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
@@ -126,6 +142,9 @@ export class ImagePage {
 			untracked(() => void this.load(id, imageId, query));
 		});
 		effect(() => localStorage.setItem(INFO_KEY, this.showInfo() ? 'shown' : 'hidden'));
+		effect(() => {
+			if (!this.query().safe) this.revealed.set(new Set());
+		});
 		effect(() => {
 			const movedAt = this.movedAt();
 			untracked(() => {
@@ -148,9 +167,24 @@ export class ImagePage {
 		if (imageId !== this.image()?.id) this.goTo(imageId);
 	}
 
+	protected thumbnail(image: LibraryImage): string {
+		return this.service.thumbnail(this.id(), image.sha256);
+	}
+
+	protected reveal(): void {
+		const id = this.image()?.id;
+		if (id === undefined) return;
+		this.revealed.update((shown) => new Set([...shown, id]));
+		afterNextRender(() => this.host.focus(), { injector: this.injector });
+	}
+
+	private isHidden(image: LibraryImage): boolean {
+		return this.query().safe && hiddenBySafeMode(image.rating) && !this.revealed().has(image.id);
+	}
+
 	protected reorderSet(move: SetMove, focus: SetControl | null = null): Promise<void> {
 		return this.changeSet(focus, async (details, set) => {
-			const updated = await this.sets.move(this.id(), set.id, move.imageId, move.before, this.query().safe);
+			const updated = await this.sets.move(this.id(), set.id, move.imageId, move.before);
 			this.details.update((current) => (current?.image.id === details.image.id ? { ...current, set: updated } : current));
 			this.list.syncSetOrder(updated);
 		});

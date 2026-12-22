@@ -83,7 +83,7 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 			.Where(i => i.ImageId == imageId && i.Files.Any(f => !f.Missing))
 			.Select(ImageQuery.Placed)
 			.SingleOrDefaultAsync(cancellation) ?? throw RefusedException.NotFound("Couldn't find that image.");
-		var set = placed.SetId is { } setId ? await SetService.ReadAsync(db, setId, list.Safe, cancellation) : null;
+		var set = placed.SetId is { } setId ? await SetService.ReadAsync(db, setId, cancellation) : null;
 		var files = await db.Files
 			.Where(f => f.ImageId == imageId)
 			.OrderBy(f => f.Missing)

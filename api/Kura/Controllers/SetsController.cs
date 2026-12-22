@@ -17,9 +17,8 @@ public sealed class SetsController(SetService sets) : ControllerBase
 		string libraryId,
 		int setId,
 		MoveSetImageRequest request,
-		[FromQuery] bool safe = false,
 		CancellationToken cancellation = default) =>
-		sets.MoveAsync(libraryId, setId, request, safe, cancellation);
+		sets.MoveAsync(libraryId, setId, request, cancellation);
 
 	[HttpPost("remove")]
 	public Task<RemovedFromSetResponse> Remove(string libraryId, RemoveFromSetRequest request, CancellationToken cancellation) =>

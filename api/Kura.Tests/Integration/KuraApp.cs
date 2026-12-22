@@ -112,14 +112,14 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<ImageSetResponse> MakeSet(string libraryId, IReadOnlyList<int> ids) =>
 		await Succeeded<ImageSetResponse>(await PostSet(libraryId, new MakeSetRequest(ids)));
 
-	public Task<HttpResponseMessage> PatchSet(string libraryId, int setId, int imageId, int? before, bool safe = false) =>
+	public Task<HttpResponseMessage> PatchSet(string libraryId, int setId, int imageId, int? before) =>
 		Client.PatchAsJsonAsync(
-			$"/api/libraries/{libraryId}/sets/{setId}{(safe ? "?safe=true" : "")}",
+			$"/api/libraries/{libraryId}/sets/{setId}",
 			new MoveSetImageRequest(imageId, before),
 			Json);
 
-	public async Task<ImageSetResponse> MoveInSet(string libraryId, int setId, int imageId, int? before, bool safe = false) =>
-		await Succeeded<ImageSetResponse>(await PatchSet(libraryId, setId, imageId, before, safe));
+	public async Task<ImageSetResponse> MoveInSet(string libraryId, int setId, int imageId, int? before) =>
+		await Succeeded<ImageSetResponse>(await PatchSet(libraryId, setId, imageId, before));
 
 	public Task<HttpResponseMessage> PostRemoveFromSet(string libraryId, RemoveFromSetRequest request) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/sets/remove", request, Json);

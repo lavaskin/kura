@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ImageChoice, ImageFilter, ImageSet, RemovedFromSet } from '@app/models/library-image';
 import { libraryUrl } from '@app/shared/api';
@@ -15,10 +15,8 @@ export class SetsService {
 		return firstValueFrom(this.http.post<ImageSet>(`${libraryUrl(libraryId)}/sets`, choice));
 	}
 
-	move(libraryId: string, setId: number, imageId: number, before: number | null, safe = false): Promise<ImageSet> {
-		let params = new HttpParams();
-		if (safe) params = params.set('safe', true);
-		return firstValueFrom(this.http.patch<ImageSet>(`${libraryUrl(libraryId)}/sets/${setId}`, { imageId, before }, { params }));
+	move(libraryId: string, setId: number, imageId: number, before: number | null): Promise<ImageSet> {
+		return firstValueFrom(this.http.patch<ImageSet>(`${libraryUrl(libraryId)}/sets/${setId}`, { imageId, before }));
 	}
 
 	remove(libraryId: string, choice: ImageChoice): Promise<RemovedFromSet> {
