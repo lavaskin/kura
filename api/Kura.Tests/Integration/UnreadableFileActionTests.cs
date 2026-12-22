@@ -59,7 +59,7 @@ public sealed class UnreadableFileActionTests : LibraryFolderTest
 		Assert.Equal([("cut-off.png", false), ("locked.png", true)], files.Select(f => (f.Path, f.Retryable)));
 		File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 		File.WriteAllText(waiting, "");
-		clock.Skip(PauseGate.CheckEvery);
+		clock.Skip(PauseGate.DefaultCheckEvery);
 
 		var response = await kura.RetryUnreadable(library.Id, [.. files.Select(f => f.Id)]);
 

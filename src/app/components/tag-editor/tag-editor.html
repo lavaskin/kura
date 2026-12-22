@@ -25,6 +25,7 @@
 					[tag]="tag"
 					[browsing]="browsing()"
 					[removable]="tag.source !== null"
+					[fromFolder]="tag.source === 'folder'"
 					(removed)="removed.emit(tag)"
 				>
 					<span class="text-xs text-muted-foreground">{{ tag.count | number }}</span>

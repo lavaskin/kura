@@ -95,14 +95,7 @@ public sealed class SiteTests(KuraFactory factory) : IClassFixture<KuraFactory>
 
 	private static string PackageJsonVersion()
 	{
-		var folder = new DirectoryInfo(AppContext.BaseDirectory);
-		while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "package.json")))
-		{
-			folder = folder.Parent;
-		}
-
-		Assert.NotNull(folder);
-		using var package = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder.FullName, "package.json")));
+		using var package = JsonDocument.Parse(File.ReadAllText(Repo.PathOf("package.json")));
 		return package.RootElement.GetProperty("version").GetString()!;
 	}
 }

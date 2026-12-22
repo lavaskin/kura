@@ -68,7 +68,7 @@ public sealed class TidyTests : LibraryFolderTest
 
 		Assert.Equal((false, false, null), (before.KeepSorted, before.TidiedAt is not null, before.MovedAt));
 		Assert.Equal([categories["series"], categories["character"]], before.Levels);
-		Assert.Equal((6, 5, false), (summary.Plan.Files, summary.Plan.Folders, summary.Plan.Retrying));
+		Assert.Equal((6, 5, false, true), (summary.Plan.Files, summary.Plan.Folders, summary.Plan.Retrying, summary.Plan.FlattensRatings));
 		Assert.Equal(["genshin/yae miko", "unsorted"], summary.Plan.NewFolders);
 		Assert.Empty(summary.Plan.InTheWay);
 		Assert.Equal(["genshin/hutao/_lewd", "genshin/raiden/_lewd", "mai shiranui/_lewd", "minah"], summary.Plan.RemovedFolders);
@@ -385,7 +385,7 @@ public sealed class TidyTests : LibraryFolderTest
 		var kept = await TidyOf(kura, library.Id);
 
 		Assert.Equal(["hatsune miku"], kept.Plan.Renames.Select(rename => rename.From));
-		Assert.Equal(2, kept.Plan.Files);
+		Assert.Equal((2, false), (kept.Plan.Files, kept.Plan.FlattensRatings));
 
 		await TidyAsync(kura, library.Id);
 

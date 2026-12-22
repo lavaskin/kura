@@ -336,7 +336,8 @@ public sealed class PlacesTests
 			Aliases,
 			new ImportedFolders(
 				new Dictionary<string, bool>(),
-				(inboxes ?? []).Select(name => (name, true)).Concat((kinds ?? []).Select(name => (name, false))).ToDictionary()),
+				(inboxes ?? []).Select(name => (name, true)).Concat((kinds ?? []).Select(name => (name, false))).ToDictionary(),
+				new HashSet<string>()),
 			second ? ["series", "character"] : ["series"],
 			fallback);
 

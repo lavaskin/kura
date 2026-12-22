@@ -80,7 +80,10 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		return tag;
 	}
 
-	public async Task GiveFromFoldersAsync(IReadOnlyDictionary<int, IReadOnlySet<int>> given, CancellationToken cancellation)
+	public Task GiveFromFoldersAsync(IReadOnlyDictionary<int, IReadOnlySet<int>> given, CancellationToken cancellation) =>
+		GiveAsync(given, TagSource.Folder, cancellation);
+
+	public async Task GiveAsync(IReadOnlyDictionary<int, IReadOnlySet<int>> given, TagSource source, CancellationToken cancellation)
 	{
 		var images = given.Keys.ToList();
 		var rows = (await db.ImageTags.Where(t => images.Contains(t.ImageId)).ToListAsync(cancellation)).ToLookup(t => t.ImageId);
@@ -93,12 +96,12 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 			{
 				if (!had.TryGetValue(tag, out var row))
 				{
-					db.ImageTags.Add(new ImageTag { ImageId = imageId, TagId = tag, Source = TagSource.Folder });
+					db.ImageTags.Add(new ImageTag { ImageId = imageId, TagId = tag, Source = source });
 					changed = true;
 				}
 				else if (row.Source is null)
 				{
-					row.Source = TagSource.Folder;
+					row.Source = source;
 					changed = true;
 				}
 			}

@@ -26,7 +26,17 @@ import { DurationPipe } from '@app/shared/duration-pipe';
 import { repeatDropped } from '@app/shared/keys';
 import { onShortcut } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucidePlay, lucideSearchX } from '@ng-icons/lucide';
+import {
+	lucideArchive,
+	lucideArrowUp,
+	lucideCheck,
+	lucideFilm,
+	lucideHistory,
+	lucideImages,
+	lucideInbox,
+	lucidePlay,
+	lucideSearchX,
+} from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
@@ -73,7 +83,9 @@ interface GridRow {
 		HlmSkeletonImports,
 		HlmTooltipImports,
 	],
-	providers: [provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucidePlay, lucideSearchX })],
+	providers: [
+		provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucideInbox, lucidePlay, lucideSearchX }),
+	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'relative flex min-h-0 flex-1 flex-col' },
 	templateUrl: './image-grid.html',
@@ -126,6 +138,14 @@ export class ImageGrid {
 	protected readonly filtered = computed(() => {
 		const query = this.list.query();
 		return this.filtering(query) || query.search !== '' || (query.safe && (this.list.library()?.imageCount ?? 0) > 0);
+	});
+	protected readonly inboxOnly = computed(() => {
+		const query = this.list.query();
+		return query.show === 'inbox' && query.media.length === 0 && query.search === '' && (this.list.library()?.imageCount ?? 0) > 0;
+	});
+	protected readonly emptyInbox = computed(() => {
+		const added = "New files wait here until they're archived. Add them with Add files, or by dropping them on this page.";
+		return this.list.query().safe ? `${added} Safe mode hides any that are questionable or explicit.` : added;
 	});
 	protected readonly nothingMatches = computed(() => {
 		const query = this.list.query();

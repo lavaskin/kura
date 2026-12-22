@@ -1,3 +1,4 @@
+using Kura.Adding;
 using Kura.Desktop;
 using Kura.Folders;
 using Kura.Indexing;
@@ -33,6 +34,7 @@ public static class LibrarySetup
 		services.AddSingleton<BucketService>();
 		services.AddSingleton<ImportService>();
 		services.AddSingleton<TidyService>();
+		services.AddSingleton<AdditionService>();
 		return services;
 	}
 }

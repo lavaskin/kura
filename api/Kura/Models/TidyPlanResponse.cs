@@ -9,4 +9,5 @@ public sealed record TidyPlanResponse(
 	IReadOnlyList<string> RemovedFolders,
 	IReadOnlyList<TidyFolderResponse> Gaining,
 	IReadOnlyList<TidyFolderResponse> Losing,
-	bool Retrying);
+	bool Retrying,
+	bool FlattensRatings);

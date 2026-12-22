@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Kura.Adding;
 using Kura.Data;
 using Kura.Folders;
 using Kura.Libraries;
@@ -348,15 +349,26 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		file.DateModified = reading.File.Modified;
 		file.Missing = false;
 		await db.SaveChangesAsync(cancellation);
-		if (landed is not null)
+		bool added = reading.Hashes is { } read && await AddedFiles.GiveAsync(db, time, file.Image!, read.Sha256, cancellation);
+		if (!added && landed is not null)
 		{
 			await Neighbours.GiveAsync(db, time, landed, file.Path, cancellation);
+		}
+
+		if (reading.Problem is { } problem && problem.IsInFile())
+		{
+			await AddedFiles.ForgetAsync(db, file.Path, cancellation);
 		}
 
 		await transaction.CommitAsync(cancellation);
 		if (reading.Hashes is { } saved)
 		{
 			knownHashes.TryAdd(saved.Sha256, true);
+		}
+
+		if (added)
+		{
+			library.ImagesChanged([file.Image!.ImageId]);
 		}
 	}
 

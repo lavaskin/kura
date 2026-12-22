@@ -103,6 +103,7 @@
 									[tag]="tag"
 									[browsing]="list.query()"
 									[removable]="tag.given > 0"
+									[fromFolder]="tag.fromFolders > 0 && tag.fromFolders === tag.given"
 									(removed)="edits.removeTag(tag)"
 								>
 									@if (summary.stale()) {

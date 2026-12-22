@@ -42,6 +42,12 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public DbSet<TidyFolder> TidyFolders => Set<TidyFolder>();
 
+	public DbSet<Addition> Additions => Set<Addition>();
+
+	public DbSet<AdditionTag> AdditionTags => Set<AdditionTag>();
+
+	public DbSet<AddedFile> AddedFiles => Set<AddedFile>();
+
 	public Task<int> DefaultCategoryIdAsync(CancellationToken cancellation) =>
 		Settings.Select(s => s.DefaultCategoryId).SingleAsync(cancellation);
 

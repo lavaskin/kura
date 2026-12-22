@@ -41,6 +41,12 @@
 					<p class="text-sm">Every archived image is in its place.</p>
 				} @else {
 					<p class="text-sm">{{ movingSummary() }}</p>
+					@if (plan.flattensRatings) {
+						<p class="text-sm text-muted-foreground">
+							It flattens folders whose names rate their images, so new images saved there from then on aren't rated by
+							them: rate those in triage.
+						</p>
+					}
 					@if (plan.renames.length > 0) {
 						<div class="flex flex-col gap-1">
 							<h3 class="text-sm font-semibold">Renamed folders</h3>

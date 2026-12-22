@@ -36,7 +36,7 @@ interface TidyContext {
 	selector: 'kura-tidy-dialog',
 	imports: [CountPipe, DatePipe, BackgroundProgress, LoadError, HlmButtonImports, HlmDialogImports, HlmSkeletonImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { class: 'flex flex-col gap-6' },
+	host: { class: 'flex min-w-0 flex-col gap-6' },
 	templateUrl: './tidy-dialog.html',
 })
 export class TidyDialog {

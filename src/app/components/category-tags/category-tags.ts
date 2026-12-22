@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Directive, effect, ElementRef, inject, input, output, viewChild } from '@angular/core';
+import { FolderMark } from '@app/components/folder-mark/folder-mark';
 import { ImpliedMark } from '@app/components/implied-mark/implied-mark';
 import { TagLink } from '@app/components/tag-link/tag-link';
 import { Tag } from '@app/models/tag';
@@ -64,12 +65,15 @@ export class CategoryTags {
 
 @Component({
 	selector: 'li[kura-category-tag]',
-	imports: [NgIcon, ImpliedMark, TagLink, HlmButtonImports],
+	imports: [NgIcon, FolderMark, ImpliedMark, TagLink, HlmButtonImports],
 	providers: [provideIcons({ lucideX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-6 items-center gap-2 text-sm' },
 	template: `
 		<kura-tag-link class="flex-1" [libraryId]="libraryId()" [tag]="tag()" [browsing]="browsing()" />
+		@if (fromFolder()) {
+			<kura-folder-mark />
+		}
 		<ng-content />
 		@if (removable()) {
 			<button
@@ -94,6 +98,7 @@ export class CategoryTag {
 	readonly tag = input.required<Pick<Tag, 'id' | 'name' | 'categoryId'> & { impliedBy: readonly string[] }>();
 	readonly browsing = input.required<BrowseQuery>();
 	readonly removable = input.required<boolean>();
+	readonly fromFolder = input(false);
 	readonly removed = output();
 
 	protected readonly removals = inject(TagRemovalFocus, { optional: true });

@@ -42,6 +42,11 @@ public static class TidyPlan
 		return [.. removed.Order(StringComparer.Ordinal)];
 	}
 
+	public static bool FlattensRatings(IEnumerable<PlannedMove> moves, Func<string, bool> rates) =>
+		moves.Any(move => LibraryFolders.Chain(LibraryFolders.FolderOf(move.From))
+			.Skip(1)
+			.Any(folder => rates(folder) && !FolderPaths.IsWithin(move.To, folder)));
+
 	public static IEnumerable<string> Above(IEnumerable<string> folders) =>
 		folders
 			.SelectMany(folder => LibraryFolders.Chain(folder).Skip(1))

@@ -4,12 +4,15 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { injectTidyDialog } from '@app/pages/library-settings/tidy-dialog';
 import { CategoriesService } from '@app/services/categories.service';
+import { ADDABLE_ACCEPT } from '@app/shared/addable-files';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideFileWarning, lucideFolderX, lucideSettings, lucideTags } from '@ng-icons/lucide';
+import { lucideFilePlus, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { injectAddFilesDialog } from './add-files-dialog';
+import { DroppedFiles, FileDrop } from './file-drop';
 import { GridEdits } from './grid-edits';
 import { GridToolbar } from './grid-toolbar';
 import { ImageGrid } from './image-grid';
@@ -27,6 +30,7 @@ import { SelectionSummary } from './selection-summary';
 		RouterOutlet,
 		NgIcon,
 		LibraryFallback,
+		FileDrop,
 		GridToolbar,
 		ImageGrid,
 		SearchBox,
@@ -34,7 +38,7 @@ import { SelectionSummary } from './selection-summary';
 		HlmBadgeImports,
 		HlmButtonImports,
 	],
-	providers: [ImageList, SelectionSummary, GridEdits, provideIcons({ lucideFileWarning, lucideFolderX, lucideSettings, lucideTags })],
+	providers: [ImageList, SelectionSummary, GridEdits, provideIcons({ lucideFilePlus, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-0 flex-1 flex-col' },
 	templateUrl: './library.page.html',
@@ -45,12 +49,24 @@ export class LibraryPage {
 	protected readonly list = inject(ImageList);
 	protected readonly library = injectOpenLibrary(this.id);
 	protected readonly openTidy = injectTidyDialog();
+	protected readonly accept = ADDABLE_ACCEPT;
+	private readonly addFiles = injectAddFilesDialog();
 	private readonly document = inject(DOCUMENT);
 	private readonly tagsLink = viewChild<ElementRef<HTMLElement>>('tagsLink');
 
 	constructor() {
 		const categories = inject(CategoriesService);
 		effect(() => categories.of(this.id()));
+	}
+
+	protected picked(libraryId: string, picker: HTMLInputElement): void {
+		const files = [...(picker.files ?? [])];
+		picker.value = '';
+		if (files.length > 0) this.addFiles({ libraryId, files, folders: 0 });
+	}
+
+	protected dropped(libraryId: string, dropped: DroppedFiles): void {
+		this.addFiles({ libraryId, ...dropped });
 	}
 
 	protected unmovedLeft(event: FocusEvent): void {

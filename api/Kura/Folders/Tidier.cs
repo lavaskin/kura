@@ -47,8 +47,6 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		}
 	}
 
-	public static bool InTheWay(DirectoryInfo folder) => folder.LinkTarget is not null || (!folder.Exists && File.Exists(folder.FullName));
-
 	public bool Tidy() => Request(Job.Tidy);
 
 	public bool Undo() => Request(Job.Undo);
@@ -380,12 +378,11 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 	private async Task<string?> MoveFileAsync(LibraryDb db, string from, string folder, HashSet<string> made)
 	{
-		MakeFolder(folder, made);
+		FolderChain.Make(library, folder, made);
 		string name = LibraryFolders.NameOf(from);
 		for (int copy = 0; ; copy++)
 		{
-			string named = copy == 0 ? name : $"{Path.GetFileNameWithoutExtension(name)} ({copy}){Path.GetExtension(name)}";
-			string to = folder == LibraryFolders.Root ? named : $"{folder}/{named}";
+			string to = LibraryFolders.PathOf(folder, name, copy);
 			if (await db.Files.AnyAsync(f => f.Path == to, CancellationToken.None))
 			{
 				continue;
@@ -402,24 +399,6 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 			catch (FileNotFoundException) when (!File.Exists(library.PathOf(from)))
 			{
 				return null;
-			}
-		}
-	}
-
-	private void MakeFolder(string folder, HashSet<string>? made)
-	{
-		foreach (string link in LibraryFolders.Chain(folder).Skip(1))
-		{
-			var info = new DirectoryInfo(library.PathOf(link));
-			if (InTheWay(info))
-			{
-				throw new InTheWayException(link);
-			}
-
-			if (!info.Exists)
-			{
-				info.Create();
-				made?.Add(link);
 			}
 		}
 	}
@@ -554,7 +533,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 				try
 				{
-					MakeFolder(LibraryFolders.FolderOf(move.From), null);
+					FolderChain.Make(library, LibraryFolders.FolderOf(move.From));
 					Renames.WithoutReplacing(library.PathOf(move.To), library.PathOf(move.From));
 				}
 				catch (FileNotFoundException) when (!File.Exists(library.PathOf(move.To)))
