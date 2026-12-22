@@ -11,10 +11,14 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - A tag an image got from its folders is marked with a folder icon (#73).
 - Tidy's summary says when it flattens a folder that rates its images by its name (#73).
 - Restore a library's snapshot from its settings, even while the library is unavailable, and undo the restore from the snapshot kura makes before it (#31).
+- Group variants of an image or a comic's pages into a set, shown as one tile in the grid, stepped through with `↑` and `↓` (wrapping around at its ends) and reordered in a strip in the viewer, triaged together one at a time, and searchable with `set:any` and `set:none` (#18).
+- In safe mode, the viewer blurs a questionable or explicit image, in a set's strip or opened by its address, behind a warning with Show anyway, and a set's badge in the grid still counts them (#18).
+- Undoing a delete puts the image back in its set, making the set again if the delete ended it (#18).
 
 ### Changed
 
 - The empty inbox says how to add files, and the Folders card in a library's settings says new files wait in the inbox until they're archived (#73).
+- In safe mode, rating an image questionable or explicit takes it out of the grid straight away (#18).
 
 ### Fixed
 

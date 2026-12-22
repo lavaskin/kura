@@ -15,5 +15,11 @@ public sealed class ImageConfiguration : IEntityTypeConfiguration<Image>
 
 		image.HasIndex(i => i.Sha256).IsUnique();
 		image.HasIndex(i => i.Md5);
+		image.HasIndex(i => new { i.ImageSetId, i.SetPosition });
+
+		image.HasOne(i => i.Set)
+			.WithMany(s => s.Images)
+			.HasForeignKey(i => i.ImageSetId)
+			.OnDelete(DeleteBehavior.SetNull);
 	}
 }

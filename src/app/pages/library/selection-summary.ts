@@ -76,7 +76,7 @@ export class SelectionSummary {
 		if (this.list.error() !== null) return { kind: 'none' };
 		if (!this.list.loaded()) return { kind: 'counting' };
 		const selected = this.list.selectedCount();
-		let total = this.list.images().length;
+		let total = this.list.loadedImageCount();
 		if (this.list.more()) {
 			const matching = this.matching();
 			if (matching === null) return { kind: 'counting' };

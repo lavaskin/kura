@@ -57,6 +57,14 @@
 					<ng-icon name="lucideInbox" aria-hidden="true" />
 					Move to inbox
 				</button>
+				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="edits.acting() || !canMakeSet()" (click)="edits.makeSet()">
+					<ng-icon name="lucideLayers" aria-hidden="true" />
+					Make a set
+				</button>
+				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="edits.acting() || !canRemoveFromSet()" (click)="edits.removeFromSet()">
+					<ng-icon name="lucideUngroup" aria-hidden="true" />
+					Remove from set
+				</button>
 				<button hlmBtn variant="destructive" size="sm" type="button" [disabled]="edits.acting()" (click)="edits.delete()">
 					<ng-icon name="lucideTrash2" aria-hidden="true" />
 					Delete

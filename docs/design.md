@@ -115,6 +115,7 @@ Colour only where it means something.
   - `FolderMark`: a folder icon beside a tag an image got from its folders (an import, or a new file's neighbours), with "From its folder" in a tooltip, reached with Tab, so an image that arrived tagged says why. The selection panel shows it when every one of the images that has the tag given got it from a folder. Every list of an image's or images' tags uses it, through `CategoryTag`.
   - `RatingPicker`: the Rating heading and its toggle group, one rating pressed or none, pressing the one pressed clearing it. Every place one image or many are rated uses it.
   - `TagKeysBar`: the tags on the number keys along the bottom of a screen, in equal slots, each with its key and a check while the image has its tag, and a bucket's count, with the button that edits them. Every screen with tags on its number keys (triage's presets, buckets) uses it.
+  - `SetBadge`: the layers badge in a corner of a set's tile, with how many images the tile stands for, or the icon alone for one. Every list of the grid's tiles (the grid, a tag's page) uses it.
   - `RemovableChip`: a bordered chip (`li[kura-removable-chip]`) with what's projected into it and an × that removes it, labelled with `[removeLabel]`. Every list of short things removed one at a time (a tag's aliases, a category's prefixes, a folder's tags in the import's review) uses it.
 - **Icons are Lucide,** through `@ng-icons/lucide`, provided by the component that shows them (`providers: [provideIcons({ … })]`). An icon next to text is `aria-hidden`.
 - **Tooltips are spartan's** (`hlmTooltip`), for an icon that has no words beside it, and say the same as the icon's label (`aria-label`), or for a name shortened to fit its button, which they show in full, only while it's shortened (triage's presets, the buckets). One on an icon that isn't a button makes it reachable with Tab (`tabindex="0"`, `role="img"`) with the [focus ring](#focus), so the keyboard opens it too. A tooltip holds a few words, never something to click.
@@ -145,6 +146,8 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | image | one picture, animation or video, told apart by its contents | post, item, media |
   | picture | an image that's a still, not an animation or a video | photo, still |
   | file | a copy of an image on disk | |
+  | set | images that belong together in an order, such as variants of one image or a comic's pages; an image is in one set at most, and a set has two images or more | pool, group |
+  | base | a set's first image, the one the rest are variants of, which stands for the set in the grid | parent, cover |
   | duplicate | an image with more than one file, saved in more than one folder or under more than one name; Duplicates is the page that keeps one of its files, or all of them | copy (when it means the image) |
   | unreadable file | a file in the library kura couldn't read, so it has no image; kura reads it again whenever it changes | broken file, error |
   | ignore | keep an unreadable file as it is, without kura counting it as a problem, until it changes | dismiss, hide |
@@ -171,7 +174,7 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | rating | general, sensitive, questionable or explicit, or unrated, in a library with ratings on | |
   | search | what's typed in a library's search box, and finding the images it matches | query |
   | term | one word of a search: a tag, or one of kura's own like `rating:e` or `order:random` | metatag, keyword |
-  | safe mode | hiding questionable and explicit images everywhere, the switch in the top bar | NSFW filter |
+  | safe mode | hiding questionable and explicit images everywhere, the switch in the top bar: lists leave them out, and the viewer blurs one behind "Hidden by safe mode" with Show anyway | NSFW filter |
   | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
   | trash | the desktop's trash, where deleting sends files | bin, recycle bin |
 

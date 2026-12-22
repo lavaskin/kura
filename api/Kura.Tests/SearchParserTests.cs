@@ -52,6 +52,8 @@ public sealed class SearchParserTests
 		{ "folder:\"Blue Archive/asuna/\"", new FolderCondition("Blue Archive/asuna") },
 		{ "folder:\"./minah/Nov26 Tsun\"", new FolderCondition("minah/Nov26 Tsun") },
 		{ "folder:\"say \\\"hi\\\" \\\\ bye\"", new FolderCondition("say \"hi\" \\ bye") },
+		{ "set:any", new SetCondition(true) },
+		{ "Set:None", new SetCondition(false) },
 	};
 
 	[Theory]
@@ -119,6 +121,9 @@ public sealed class SearchParserTests
 	[InlineData("folder:", "folder:")]
 	[InlineData("folder:\"/\"", "folder:\"/\"")]
 	[InlineData("folder:\"blue archive", "folder:\"blue archive")]
+	[InlineData("set:", "set:")]
+	[InlineData("set:other", "set:other")]
+	[InlineData("set:any,none", "set:any,none")]
 	[InlineData("hu_tao -", "-")]
 	[InlineData("~", "~")]
 	[InlineData("\"\"", "\"\"")]

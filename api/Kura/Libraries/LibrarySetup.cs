@@ -24,6 +24,7 @@ public static class LibrarySetup
 		services.AddSingleton<FileManager>();
 		services.AddSingleton<FolderPicker>();
 		services.AddSingleton<ImageService>();
+		services.AddSingleton<SetService>();
 		services.AddSingleton<DeletionService>();
 		services.AddSingleton<DuplicateService>();
 		services.AddSingleton<UnreadableFileService>();

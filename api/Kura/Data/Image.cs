@@ -28,6 +28,12 @@ public sealed class Image
 
 	public int FilesKept { get; set; }
 
+	public int? ImageSetId { get; set; }
+
+	public int? SetPosition { get; set; }
+
+	public ImageSet? Set { get; set; }
+
 	public List<LibraryFile> Files { get; } = [];
 
 	public List<ImageTag> Tags { get; } = [];

@@ -18,6 +18,7 @@ import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
+import { SetBadge } from '@app/components/set-badge/set-badge';
 import { TagField } from '@app/components/tag-field/tag-field';
 import { TagLink } from '@app/components/tag-link/tag-link';
 import { Tag, TagDetails } from '@app/models/tag';
@@ -54,6 +55,7 @@ const PREVIEW = 24;
 		LibraryFallback,
 		LoadError,
 		RemovableChip,
+		SetBadge,
 		TagField,
 		TagLink,
 		HlmButtonImports,
@@ -105,9 +107,10 @@ export class TagPage {
 	});
 	protected readonly previewShown = computed(() => {
 		const count = this.current()?.tag.count ?? 0;
-		const shown = this.preview.hasValue() ? this.preview.value().images.length : 0;
+		const tiles = this.preview.hasValue() ? this.preview.value().images : [];
+		const shown = tiles.reduce((sum, image) => sum + (image.set?.ids.length ?? 1), 0);
 		if (shown === 0 || shown >= count) return null;
-		return { shown, hidden: this.safe() && shown < PREVIEW ? count - shown : null };
+		return { shown, hidden: this.safe() && tiles.length < PREVIEW ? count - shown : null };
 	});
 	protected readonly search = computed(() => searchTermFor(this.current()?.tag.name ?? ''));
 

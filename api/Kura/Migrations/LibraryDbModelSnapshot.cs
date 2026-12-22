@@ -173,6 +173,9 @@ namespace Kura.Migrations
                     b.Property<int>("Height")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("ImageSetId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Md5")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -182,6 +185,9 @@ namespace Kura.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Rating")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SetPosition")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Sha256")
@@ -202,7 +208,20 @@ namespace Kura.Migrations
                     b.HasIndex("Sha256")
                         .IsUnique();
 
+                    b.HasIndex("ImageSetId", "SetPosition");
+
                     b.ToTable("image", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.ImageSet", b =>
+                {
+                    b.Property<int>("ImageSetId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ImageSetId");
+
+                    b.ToTable("image_set", (string)null);
                 });
 
             modelBuilder.Entity("Kura.Data.ImageTag", b =>
@@ -509,6 +528,16 @@ namespace Kura.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("Kura.Data.Image", b =>
+                {
+                    b.HasOne("Kura.Data.ImageSet", "Set")
+                        .WithMany("Images")
+                        .HasForeignKey("ImageSetId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Set");
+                });
+
             modelBuilder.Entity("Kura.Data.ImageTag", b =>
                 {
                     b.HasOne("Kura.Data.Image", "Image")
@@ -653,6 +682,11 @@ namespace Kura.Migrations
                     b.Navigation("Files");
 
                     b.Navigation("Tags");
+                });
+
+            modelBuilder.Entity("Kura.Data.ImageSet", b =>
+                {
+                    b.Navigation("Images");
                 });
 
             modelBuilder.Entity("Kura.Data.ImportChoice", b =>

@@ -22,6 +22,8 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public DbSet<Image> Images => Set<Image>();
 
+	public DbSet<ImageSet> ImageSets => Set<ImageSet>();
+
 	public DbSet<LibraryFile> Files => Set<LibraryFile>();
 
 	public DbSet<DeletedImage> DeletedImages => Set<DeletedImage>();
