@@ -44,55 +44,40 @@ public static class AddedFiles
 			return;
 		}
 
-		if (addition.ImageSetId is { } setId)
+		List<Image> members = [];
+		int setId = 0;
+		if (addition.ImageSetId is { } made)
 		{
-			var members = await db.Images
-				.Where(i => i.ImageSetId == setId)
-				.InSetOrder()
-				.ToListAsync(cancellation);
-			if (members.Count > 0)
+			members = await db.Images.Where(i => i.ImageSetId == made).InSetOrder().ToListAsync(cancellation);
+			setId = made;
+			if (members.Count == 0)
 			{
-				var fileNames = await SetService.FileNamesAsync(db, [.. members.Select(m => m.ImageId), image.ImageId], cancellation);
-				int index = members.FindIndex(m => SetService.CompareByFileName(fileNames, image, m) < 0);
-				members.Insert(index < 0 ? members.Count : index, image);
-				image.ImageSetId = setId;
-				for (int i = 0; i < members.Count; i++)
-				{
-					members[i].SetPosition = i;
-				}
+				addition.ImageSetId = null;
+			}
+		}
 
+		if (members.Count == 0)
+		{
+			var first = addition.FirstImageId is { } firstId && firstId != image.ImageId
+				? await db.Images.SingleOrDefaultAsync(i => i.ImageId == firstId && i.ImageSetId == null && i.Files.Any(f => !f.Missing), cancellation)
+				: null;
+			if (first is null)
+			{
+				addition.FirstImageId = image.ImageId;
 				await db.SaveChangesAsync(cancellation);
 				return;
 			}
 
-			addition.ImageSetId = null;
+			setId = await SetMembers.NewSetAsync(db, cancellation);
+			members = [first];
+			addition.ImageSetId = setId;
+			addition.FirstImageId = null;
 		}
 
-		if (addition.FirstImageId is { } firstId && firstId != image.ImageId)
-		{
-			var first = await db.Images
-				.Where(i => i.ImageId == firstId && i.ImageSetId == null && i.Files.Any(f => !f.Missing))
-				.SingleOrDefaultAsync(cancellation);
-			if (first is not null)
-			{
-				var created = db.ImageSets.Add(new ImageSet()).Entity;
-				await db.SaveChangesAsync(cancellation);
-				var fileNames = await SetService.FileNamesAsync(db, [first.ImageId, image.ImageId], cancellation);
-				Image[] ordered = SetService.CompareByFileName(fileNames, first, image) <= 0 ? [first, image] : [image, first];
-				for (int i = 0; i < ordered.Length; i++)
-				{
-					ordered[i].ImageSetId = created.ImageSetId;
-					ordered[i].SetPosition = i;
-				}
-
-				addition.ImageSetId = created.ImageSetId;
-				addition.FirstImageId = null;
-				await db.SaveChangesAsync(cancellation);
-				return;
-			}
-		}
-
-		addition.FirstImageId = image.ImageId;
+		var byName = await SetMembers.ByFileNameAsync(db, [.. members.Select(m => m.ImageId), image.ImageId], cancellation);
+		int index = members.FindIndex(m => byName.Compare(image, m) < 0);
+		members.Insert(index < 0 ? members.Count : index, image);
+		SetMembers.Place(members, setId);
 		await db.SaveChangesAsync(cancellation);
 	}
 

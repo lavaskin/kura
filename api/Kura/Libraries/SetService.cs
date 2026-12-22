@@ -42,21 +42,13 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 			.Where(i => i.ImageSetId is null)
 			.ToList();
 		var looseIds = loose.Select(i => i.ImageId).ToList();
-		var fileNames = await FileNamesAsync(db, looseIds, cancellation);
-		loose.Sort((a, b) => CompareByFileName(fileNames, a, b));
+		loose.Sort(await SetMembers.ByFileNameAsync(db, looseIds, cancellation));
 
 		int targetSetId;
 		if (existingSetIds.Count == 0)
 		{
-			var created = db.ImageSets.Add(new ImageSet()).Entity;
-			await db.SaveChangesAsync(cancellation);
-			targetSetId = created.ImageSetId;
-			for (int i = 0; i < loose.Count; i++)
-			{
-				loose[i].ImageSetId = targetSetId;
-				loose[i].SetPosition = i;
-			}
-
+			targetSetId = await SetMembers.NewSetAsync(db, cancellation);
+			SetMembers.Place(loose, targetSetId);
 			await db.SaveChangesAsync(cancellation);
 		}
 		else
@@ -74,11 +66,7 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 			}
 
 			members.AddRange(loose);
-			for (int i = 0; i < members.Count; i++)
-			{
-				members[i].ImageSetId = targetSetId;
-				members[i].SetPosition = i;
-			}
+			SetMembers.Place(members, targetSetId);
 
 			await db.SaveChangesAsync(cancellation);
 			var merged = existingSetIds.Skip(1).ToList();
@@ -132,10 +120,7 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 			members.Add(moving);
 		}
 
-		for (int i = 0; i < members.Count; i++)
-		{
-			members[i].SetPosition = i;
-		}
+		SetMembers.Place(members, setId);
 
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
@@ -169,25 +154,6 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 				.Select(ImageQuery.Response)
 				.ToListAsync(cancellation);
 		return new RemovedFromSetResponse(images, endedSets);
-	}
-
-	public static Task<Dictionary<int, string>> FileNamesAsync(LibraryDb db, IReadOnlyCollection<int> imageIds, CancellationToken cancellation) =>
-		imageIds.Count == 0
-			? Task.FromResult(new Dictionary<int, string>())
-			: db.Images
-				.Where(i => imageIds.Contains(i.ImageId))
-				.Select(i => new
-				{
-					i.ImageId,
-					Path = i.Files.Where(f => !f.Missing).OrderBy(f => f.FileId).Select(f => f.Path).FirstOrDefault()
-						?? i.Files.OrderBy(f => f.FileId).Select(f => f.Path).FirstOrDefault(),
-				})
-				.ToDictionaryAsync(i => i.ImageId, i => i.Path is null ? "" : Path.GetFileName(i.Path), cancellation);
-
-	public static int CompareByFileName(IReadOnlyDictionary<int, string> fileNames, Image a, Image b)
-	{
-		int nameOrder = NaturalOrder.Compare(fileNames[a.ImageId], fileNames[b.ImageId]);
-		return nameOrder != 0 ? nameOrder : a.ImageId.CompareTo(b.ImageId);
 	}
 
 	public static async Task<ImageSetResponse> ReadAsync(LibraryDb db, int setId, CancellationToken cancellation)
@@ -228,10 +194,7 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 			}
 			else
 			{
-				for (int i = 0; i < members.Count; i++)
-				{
-					members[i].SetPosition = i;
-				}
+				SetMembers.Place(members, setId);
 			}
 		}
 
