@@ -28,6 +28,8 @@
 				placeholder="Add a tag to them all…"
 				[inputId]="tagFieldId"
 				[libraryId]="context.libraryId"
+				[except]="existingTags()"
+				[thereAlready]="oneOfTheirTags"
 				(added)="addTag($event)"
 				(removeLast)="removeLastTag()"
 			/>

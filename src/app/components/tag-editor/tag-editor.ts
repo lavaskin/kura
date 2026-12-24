@@ -2,7 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { CategoryTagsImports } from '@app/components/category-tags/category-tags';
 import { RatingPicker } from '@app/components/rating-picker/rating-picker';
-import { TagField } from '@app/components/tag-field/tag-field';
+import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { Rating } from '@app/models/library-image';
 import { ImageTag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
@@ -38,6 +38,8 @@ export class TagEditor {
 		const categories = this.categories.of(this.libraryId());
 		return tagGroups(this.tags(), (categoryId) => categories.label(categoryId));
 	});
+
+	protected readonly onThisImage = (tag: LeftOutTag): string => `${tag.name} is on this image already.`;
 
 	focus(): void {
 		this.field().focus();

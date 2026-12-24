@@ -51,8 +51,18 @@ test('tagging many images from the grid: a box and a range selected, a tag added
 	await tiles.nth(3).click({ modifiers: ['Shift'] });
 	await expect(panel.getByRole('heading', { name: '4 images selected' })).toBeVisible();
 	await expect(tag('long_hair')).toContainText('2/4');
+	const field = panel.getByLabel('Add a tag to them all');
+	await field.fill('long');
+	await expect(page.getByRole('option', { name: /long_hair/ })).toBeVisible();
+	await field.fill('');
 	await tag('long_hair').getByRole('button', { name: 'Add long_hair to the rest' }).click();
 	await expect(tag('long_hair')).toContainText('4/4');
+	await field.fill('long');
+	await expect(page.getByText('No tags match')).toBeVisible();
+	await expect(page.getByRole('option', { name: /long_hair/ })).toHaveCount(0);
+	await field.fill('long_hair');
+	await expect(page.getByText('long_hair is on them all already.')).toBeVisible();
+	await field.fill('');
 	await expect.poll(async () => (await (await page.request.get('/api/libraries/many/images?q=long_hair')).json()).images.length).toBe(4);
 
 	await tag('long_hair').getByRole('button', { name: 'Remove long_hair' }).click();

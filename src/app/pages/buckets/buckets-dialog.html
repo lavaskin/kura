@@ -29,7 +29,15 @@
 			<li class="flex h-9 items-center gap-4">
 				<span class="w-4 shrink-0 text-sm text-muted-foreground">{{ next }}</span>
 				<label hlmLabel class="sr-only" [for]="fieldId">Tag on {{ next }}</label>
-				<kura-tag-field class="min-w-0 flex-1" placeholder="Add a tag…" [inputId]="fieldId" [libraryId]="libraryId" (added)="add($event)" />
+				<kura-tag-field
+					class="min-w-0 flex-1"
+					placeholder="Add a tag…"
+					[inputId]="fieldId"
+					[libraryId]="libraryId"
+					[except]="bucketTags()"
+					[thereAlready]="inABucket"
+					(added)="add($event)"
+				/>
 			</li>
 		}
 	</ol>

@@ -97,6 +97,8 @@
 						inputId="selection-tag-field"
 						placeholder="Add a tag to them all…"
 						[libraryId]="libraryId()"
+						[except]="onThemAll()"
+						[thereAlready]="onThemAllAlready"
 						(added)="edits.addTag($event)"
 						(undo)="edits.undo()"
 					/>

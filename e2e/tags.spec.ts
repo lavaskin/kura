@@ -60,6 +60,15 @@ test("tagging an image in the viewer: a new tag in a category, one completed as 
 
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
+	await page.keyboard.press('t');
+	await page.keyboard.type('hu');
+	await expect(page.getByText('No tags match')).toBeVisible();
+	await expect(page.getByRole('option', { name: /hu_tao/ })).toHaveCount(0);
+	await page.keyboard.type('_tao');
+	await expect(page.getByText('hu_tao is on this image already.')).toBeVisible();
+	await field.fill('');
+	await page.keyboard.press('Escape');
+	await expect(field).not.toBeFocused();
 	await page.keyboard.press('ArrowRight');
 	await expect(viewer.getByRole('heading', { name: 'raiden.png' })).toBeVisible();
 	await page.keyboard.press('t');
@@ -79,7 +88,9 @@ test('Enter adds the tag typed, not a suggestion the mouse is over, even with th
 	await kura.image(folder, 'raiden.png', 'purple', '200x200');
 	const libraryId = await addLibrary(page, folder, 2);
 	const images = await imageIds(page, libraryId);
-	expect((await page.request.post(`/api/libraries/${libraryId}/images/${images['raiden.png']}/tags`, { data: { name: 'hu_tao' } })).status()).toBe(200);
+	for (const name of ['hu_tao', 'hu_hat']) {
+		expect((await page.request.post(`/api/libraries/${libraryId}/images/${images['raiden.png']}/tags`, { data: { name } })).status()).toBe(200);
+	}
 	await page.goto(`/libraries/genshin/images/${images['hu-tao.png']}`);
 	const viewer = page.getByRole('dialog');
 	const field = viewer.getByRole('combobox', { name: 'Add a tag' });
@@ -95,6 +106,7 @@ test('Enter adds the tag typed, not a suggestion the mouse is over, even with th
 	await expect(viewer.getByRole('link', { name: 'hu', exact: true })).toBeVisible();
 	await page.keyboard.type('hu');
 	await expect(suggestion).toBeVisible();
+	await expect(page.getByRole('option').first()).toContainText('hu_hat');
 	await page.getByRole('option').first().hover();
 	await page.keyboard.press('ArrowDown');
 	await expect(field).toHaveAttribute('aria-activedescendant', (await suggestion.getAttribute('id')) ?? '');
@@ -104,6 +116,7 @@ test('Enter adds the tag typed, not a suggestion the mouse is over, even with th
 
 	await expect(viewer.getByRole('link', { name: 'hux', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toHaveCount(0);
+	await expect(viewer.getByRole('link', { name: 'hu_hat', exact: true })).toHaveCount(0);
 });
 
 test("taking tags off with the keyboard in the viewer moves the focus to the next tag's ×, then the one before, then the tag field (regression: the focus fell to the page with the tag)", async ({ page, kura }) => {
