@@ -4,6 +4,14 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+
+- kura's mark is ク in a Japanese storehouse, simpler than the kanji 蔵 it was (#105).
+
+### Fixed
+
+- A favorite in Safari on an iPhone, and kura on its home screen, show kura's mark rather than a "K" (#105).
+
 ## [0.9.0] - 2026-12-24
 
 ### Added
