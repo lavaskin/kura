@@ -7,4 +7,5 @@ public sealed record ChangeLibraryRequest(
 	bool? KeepSorted = null,
 	int? SimilarAlike = null,
 	LookUpFrom? LookUpFrom = null,
-	bool? LookUpAutomatically = null);
+	bool? LookUpAutomatically = null,
+	bool? SuggestExistingOnly = null);

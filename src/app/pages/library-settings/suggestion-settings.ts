@@ -28,6 +28,7 @@ export class SuggestionSettings {
 
 	protected readonly from = linkedSignal(() => this.library().lookUpFrom);
 	protected readonly automatically = linkedSignal(() => this.library().lookUpAutomatically);
+	protected readonly existingOnly = linkedSignal(() => this.library().suggestExistingOnly);
 	protected readonly error = signal<string | null>(null);
 	protected readonly summary = computed(() => {
 		const { lookingUp, lastLookUp } = this.library();
@@ -47,6 +48,11 @@ export class SuggestionSettings {
 	protected async setAutomatically(automatically: boolean): Promise<void> {
 		this.automatically.set(automatically);
 		if (!(await this.change({ lookUpAutomatically: automatically }))) this.automatically.set(this.library().lookUpAutomatically);
+	}
+
+	protected async setExistingOnly(existingOnly: boolean): Promise<void> {
+		this.existingOnly.set(existingOnly);
+		if (!(await this.change({ suggestExistingOnly: existingOnly }))) this.existingOnly.set(this.library().suggestExistingOnly);
 	}
 
 	protected lookUp(): Promise<boolean> {

@@ -34,6 +34,7 @@ public sealed record LibraryResponse(
 	string? TidyError,
 	LookUpFrom LookUpFrom,
 	bool LookUpAutomatically,
+	bool SuggestExistingOnly,
 	LookUpProgressResponse? LookingUp,
 	LastLookUpResponse? LastLookUp,
 	string? LookUpError);

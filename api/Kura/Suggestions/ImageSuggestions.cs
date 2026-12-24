@@ -19,8 +19,11 @@ public static class ImageSuggestions
 	private static readonly Expression<Func<Image, bool>> RatingWaiting = i =>
 		i.Rating == Rating.Unrated && i.Lookup != null && i.Lookup.Rating != Rating.Unrated && !i.Lookup.RatingDismissed;
 
-	public static IReadOnlyList<Expression<Func<Image, bool>>> Waiting(LibraryDb db, bool ratings) =>
-		ratings ? [TagsWaiting(db), RatingWaiting] : [TagsWaiting(db)];
+	public static IReadOnlyList<Expression<Func<Image, bool>>> Waiting(LibraryDb db, bool ratings, bool existingOnly)
+	{
+		var tags = existingOnly ? ExistingTagsWaiting(db) : TagsWaiting(db);
+		return ratings ? [tags, RatingWaiting] : [tags];
+	}
 
 	public static int? CategoryIn(TagNames names, SuggestedCategory category) =>
 		Prefixes[category].Select(names.CategoryOf).FirstOrDefault(id => id is not null);
@@ -29,6 +32,11 @@ public static class ImageSuggestions
 		!s.Dismissed
 		&& !db.Tags.Any(t => t.Name == s.SuggestedTag!.Name && db.ImageTags.Any(has => has.TagId == t.TagId && has.ImageId == i.ImageId))
 		&& !db.TagAliases.Any(a => a.Name == s.SuggestedTag!.Name && db.ImageTags.Any(has => has.TagId == a.TagId && has.ImageId == i.ImageId)));
+
+	private static Expression<Func<Image, bool>> ExistingTagsWaiting(LibraryDb db) => i => i.Suggestions.Any(s =>
+		!s.Dismissed
+		&& (db.Tags.Any(t => t.Name == s.SuggestedTag!.Name && !db.ImageTags.Any(has => has.TagId == t.TagId && has.ImageId == i.ImageId))
+			|| db.TagAliases.Any(a => a.Name == s.SuggestedTag!.Name && !db.ImageTags.Any(has => has.TagId == a.TagId && has.ImageId == i.ImageId))));
 
 	public static async Task<ImageSuggestionsResponse> OfImageAsync(LibraryDb db, LibraryTags tags, int imageId, CancellationToken cancellation)
 	{
@@ -49,6 +57,11 @@ public static class ImageSuggestions
 			.Select(a => new { CalledAs = a.Name, a.Tag!.TagId, a.Tag.Name, a.Tag.CategoryId })
 			.Concat(db.Tags.Where(t => called.Contains(t.Name)).Select(t => new { CalledAs = t.Name, t.TagId, t.Name, t.CategoryId }))
 			.ToDictionaryAsync(t => t.CalledAs, cancellation);
+		if (await db.SuggestExistingOnlyAsync(cancellation))
+		{
+			suggested.RemoveAll(s => !known.ContainsKey(s.Name));
+		}
+
 		var names = await tags.NamesAsync(cancellation);
 		int byDefault = await db.DefaultCategoryIdAsync(cancellation);
 		var positions = await db.Categories.ToDictionaryAsync(c => c.CategoryId, c => c.Position, cancellation);

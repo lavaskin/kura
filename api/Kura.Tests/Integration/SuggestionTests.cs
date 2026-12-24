@@ -91,6 +91,38 @@ public sealed class SuggestionTests : LibraryFolderTest
 	}
 
 	[Fact]
+	public async Task Suggesting_only_existing_tags_leaves_new_ones_out_of_the_image_and_the_search_until_the_library_has_them()
+	{
+		await using var danbooru = await StandInDanbooru.StartAsync();
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		TestMedia.Image(LibraryFolder, "b.png", 2);
+		var kura = Start(services: danbooru.Use);
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 2);
+		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
+		var (a, b) = (images["a.png"], images["b.png"]);
+		danbooru.Post(1, a.Md5, "", general: "smile hat");
+		danbooru.Post(2, b.Md5, "", general: "hat headwear");
+		await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags", new CreateTagRequest("smile", null), KuraApp.Json);
+		await LookUp(kura, library.Id);
+		Assert.Equal(["a.png", "b.png"], await Found(kura, library.Id, "suggestions"));
+
+		await Change(kura, library.Id, new ChangeLibraryRequest(null, SuggestExistingOnly: true));
+		Assert.True((await kura.Library(library.Id)).SuggestExistingOnly);
+		Assert.Equal(["a.png"], await Found(kura, library.Id, "suggestions"));
+		Assert.Equal(["smile"], (await kura.Details(library.Id, a.Id)).Suggestions.Tags.Select(t => t.Name));
+		Assert.Empty((await kura.Details(library.Id, b.Id)).Suggestions.Tags);
+
+		int smile = (await kura.Tag(library.Id, a.Id, "smile")).TagId;
+		Assert.Empty(await Found(kura, library.Id, "suggestions"));
+		await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags/{smile}/aliases", new AddAliasRequest("headwear"), KuraApp.Json);
+		Assert.Equal(["b.png"], await Found(kura, library.Id, "suggestions"));
+
+		await Change(kura, library.Id, new ChangeLibraryRequest(null, SuggestExistingOnly: false));
+		Assert.Equal(["a.png", "b.png"], await Found(kura, library.Id, "suggestions"));
+	}
+
+	[Fact]
 	public async Task Looking_up_automatically_asks_about_new_images_as_theyre_indexed_and_a_wider_choice_asks_about_archived_ones()
 	{
 		await using var danbooru = await StandInDanbooru.StartAsync();

@@ -411,6 +411,9 @@ namespace Kura.Migrations
                     b.Property<int>("SimilarAlike")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("SuggestExistingOnly")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("LibrarySettingsId");
 
                     b.HasIndex("DefaultCategoryId");

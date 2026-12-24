@@ -52,6 +52,21 @@
 		(checkedChange)="setAutomatically($event)"
 	/>
 </div>
+<div class="flex items-start justify-between gap-6 border-t pt-4">
+	<div class="flex flex-col gap-1">
+		<h3 id="existing-only-heading" class="text-sm font-medium">Suggest only existing tags</h3>
+		<p id="existing-only-description" class="text-sm text-muted-foreground">
+			Leaves out tags this library doesn't have, by name or alias. They're kept, and come back when this is turned off or the tag is made.
+		</p>
+	</div>
+	<hlm-switch
+		aria-labelledby="existing-only-heading"
+		aria-describedby="existing-only-description"
+		[checked]="existingOnly()"
+		[disabled]="current.state !== 'ready'"
+		(checkedChange)="setExistingOnly($event)"
+	/>
+</div>
 @if (error() ?? current.lookUpError; as error) {
 	<p class="text-sm text-destructive">{{ error }}</p>
 }

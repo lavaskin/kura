@@ -33,6 +33,10 @@ A name like `__hu_tao_genshin_impact_drawn_by_someone__<md5>.jpg` drops every ta
 
 A `suggested_tag` keeps Danbooru's name and category, not a tag's id. Each time it's shown it's matched to a tag by name or alias, so an alias made for one image's suggestion maps it on every other image at once, and renaming, merging or deleting a tag needs nothing done to the suggestions. One that matches nothing makes a new tag when it's added, in the library's category with the prefix for Danbooru's (`artist`, `copyright` or `series`, `character`, `general`), or the default category. `api/Kura/Suggestions/ImageSuggestions.cs`
 
+## Suggesting only existing tags hides the rest rather than dropping them
+
+Danbooru tags far more than most libraries do, so a library can be set to suggest only tags it has, by name or alias. New ones are still saved when an image is looked up, and left out as suggestions are read: each image is asked about once, so ones dropped then could never come back, and this way turning the setting off, making a tag or adding an alias brings them back at once. `api/Kura/Suggestions/ImageSuggestions.cs` (`ExistingTagsWaiting`, `OfImageAsync`), `api/Kura/Data/LibrarySettings.cs` (`SuggestExistingOnly`)
+
 ## What's waiting is worked out, not stored
 
 A suggestion waits while it isn't dismissed and the image doesn't have its tag, given or implied, so tagging the image by hand settles it, and taking the tag off brings it back. Accepting one stores nothing on it. A suggested rating waits only while the image is unrated and the library has ratings on, so it never replaces one chosen. The `suggestions` search and the image's details share these rules; the site applies the same ones to an image it has open, so a tag typed takes its suggestion away without asking the API again. `api/Kura/Suggestions/ImageSuggestions.cs` (`Waiting`), `src/app/shared/suggestions.ts` (`waitingSuggestions`)

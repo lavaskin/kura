@@ -22,6 +22,8 @@ public sealed class LibrarySettings
 
 	public bool LookUpAutomatically { get; set; }
 
+	public bool SuggestExistingOnly { get; set; }
+
 	public DateTime? LastTidyAt { get; set; }
 
 	public DateTime? LastImportAt { get; set; }

@@ -125,6 +125,11 @@ public sealed class LibraryService(
 			await library.SetLookUpAsync(request.LookUpFrom, request.LookUpAutomatically, cancellation);
 		}
 
+		if (request.SuggestExistingOnly is { } existingOnly)
+		{
+			await library.SetSuggestExistingOnlyAsync(existingOnly, cancellation);
+		}
+
 		return Respond(library);
 	}
 
@@ -358,6 +363,7 @@ public sealed class LibraryService(
 			status.TidyError,
 			status.LookUpFrom,
 			status.LookUpAutomatically,
+			status.SuggestExistingOnly,
 			status.LookingUp is { } lookingUp ? new LookUpProgressResponse(lookingUp.Done, lookingUp.Images) : null,
 			status.LastLookUp is { } last ? new LastLookUpResponse(last.Images, last.Found) : null,
 			status.LookUpError);

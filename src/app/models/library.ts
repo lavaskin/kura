@@ -61,6 +61,7 @@ export interface Library {
 	tidyError: string | null;
 	lookUpFrom: LookUpFrom;
 	lookUpAutomatically: boolean;
+	suggestExistingOnly: boolean;
 	lookingUp: LookingUp | null;
 	lastLookUp: LastLookUp | null;
 	lookUpError: string | null;
@@ -78,6 +79,7 @@ export interface LibraryChange {
 	similarAlike?: number;
 	lookUpFrom?: LookUpFrom;
 	lookUpAutomatically?: boolean;
+	suggestExistingOnly?: boolean;
 }
 
 export interface ChosenFolder {

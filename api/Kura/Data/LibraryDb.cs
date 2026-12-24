@@ -75,6 +75,9 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 	public Task<bool> RatingsOnAsync(CancellationToken cancellation) =>
 		Settings.Select(s => s.Ratings).SingleAsync(cancellation);
 
+	public Task<bool> SuggestExistingOnlyAsync(CancellationToken cancellation) =>
+		Settings.Select(s => s.SuggestExistingOnly).SingleAsync(cancellation);
+
 	public static LibraryDb Open(string databasePath, Action? closed = null) => new(new DbContextOptionsBuilder<LibraryDb>()
 		.UseSqlite(ConnectionString(databasePath), sqlite => sqlite.UseParameterizedCollectionMode(ParameterTranslationMode.Parameter))
 		.AddInterceptors(Functions)

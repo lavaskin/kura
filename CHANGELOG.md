@@ -18,6 +18,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Tag and rating suggestions from Danbooru, looked up by each image's MD5 hash from the library's settings, by hand or automatically, for the inbox or every image (#15).
 - Suggestions from the file names Danbooru gives its downloads, for images it doesn't know (#15).
 - Add or dismiss an image's suggestions in the viewer, triage and buckets, or press Y to add them all, and make a new name an alias of a tag you have (#15).
+- Add only the suggested tags the library already has with Add existing tags, or have it suggest no others with Suggest only existing tags in its settings (#15).
 - Search for `suggestions` to find the images with some waiting (#15).
 
 ### Changed

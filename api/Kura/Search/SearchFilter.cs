@@ -68,7 +68,7 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 			case DuplicatesCondition:
 				return ImageFilters.Duplicated;
 			case SuggestionsCondition:
-				return Predicates.Any(ImageSuggestions.Waiting(db, await RatingsOnAsync(cancellation)));
+				return Predicates.Any(ImageSuggestions.Waiting(db, await RatingsOnAsync(cancellation), await db.SuggestExistingOnlyAsync(cancellation)));
 			case MediaCondition media:
 				return ImageFilters.OfTypes(media.Types);
 			case NumberCondition number:

@@ -43,11 +43,12 @@ public sealed record LibraryStatus(
 	string? TidyError,
 	LookUpFrom LookUpFrom,
 	bool LookUpAutomatically,
+	bool SuggestExistingOnly,
 	LookUpProgress? LookingUp,
 	LookUpResult? LastLookUp,
 	string? LookUpError)
 {
-	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, 0, 0, PerceptualHashes.DefaultAlike, null, null, 0, true, null, null, false, null, null, 0, [], true, null, null, null, null, null, null, LookUpFrom.Inbox, false, null, null, null);
+	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, 0, 0, PerceptualHashes.DefaultAlike, null, null, 0, true, null, null, false, null, null, 0, [], true, null, null, null, null, null, null, LookUpFrom.Inbox, false, false, null, null, null);
 
 	public string? Error => Reason is null ? null : $"Couldn't open the library: {Reason}";
 }

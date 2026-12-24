@@ -286,6 +286,12 @@ public sealed class Library : IAsyncDisposable
 		LookUpIfAutomatic();
 	}
 
+	public Task SetSuggestExistingOnlyAsync(bool existingOnly, CancellationToken cancellation) => ChangeSettingAsync(
+		set => set.SetProperty(s => s.SuggestExistingOnly, existingOnly),
+		status => status with { SuggestExistingOnly = existingOnly },
+		false,
+		cancellation);
+
 	public void ImagesChanged(IEnumerable<int> imageIds)
 	{
 		if (Status.KeepSorted)
@@ -426,6 +432,7 @@ public sealed class Library : IAsyncDisposable
 				SimilarAlike = settings.SimilarAlike,
 				LookUpFrom = settings.LookUpFrom,
 				LookUpAutomatically = settings.LookUpAutomatically,
+				SuggestExistingOnly = settings.SuggestExistingOnly,
 				TidiedAt = Utc(settings.LastTidyAt),
 				ImportedAt = Utc(settings.LastImportAt),
 			});
