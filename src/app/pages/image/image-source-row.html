@@ -1,0 +1,54 @@
+<div class="flex min-h-7 items-center justify-between gap-4">
+	<dt class="text-muted-foreground">Source</dt>
+	@if (!editing()) {
+		<dd class="flex min-w-0 items-center gap-1">
+			@if (link(); as link) {
+				<a
+					class="truncate rounded-sm underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+					target="_blank"
+					rel="noreferrer"
+					[href]="link"
+					[title]="link"
+					>{{ shortLink() }}</a
+				>
+			} @else if (!thisPc()) {
+				None
+			}
+			@if (thisPc()) {
+				@if (source() === null) {
+					<button #edit hlmBtn variant="outline" [size]="buttonSize('xs')" type="button" (click)="start()">Add source</button>
+				} @else {
+					<button #edit hlmBtn variant="ghost" [size]="buttonSize('icon-sm')" type="button" aria-label="Edit source" (click)="start()">
+						<ng-icon name="lucidePencil" aria-hidden="true" />
+					</button>
+				}
+			}
+		</dd>
+	}
+</div>
+@if (editing()) {
+	<dd>
+		<form class="flex flex-col gap-2" (submit)="save($event)" (keydown.escape)="cancel($event)">
+			<input
+				#field
+				hlmInput
+				type="text"
+				inputmode="url"
+				aria-label="Source"
+				autocomplete="off"
+				spellcheck="false"
+				placeholder="https://…"
+				[value]="typed()"
+				[forceInvalid]="error() !== null"
+				(input)="typed.set(field.value)"
+			/>
+			@if (error()) {
+				<p class="text-sm text-destructive">{{ error() }}</p>
+			}
+			<div class="flex gap-2">
+				<button hlmBtn [size]="buttonSize('sm')" type="submit">Save</button>
+				<button hlmBtn variant="ghost" [size]="buttonSize('sm')" type="button" (click)="cancel()">Cancel</button>
+			</div>
+		</form>
+	</dd>
+}

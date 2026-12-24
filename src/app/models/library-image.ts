@@ -61,6 +61,7 @@ export interface ImageDetails {
 	remaining: number | null;
 	set: ImageSet | null;
 	similarCount: number;
+	source: string | null;
 }
 
 export interface Restored {

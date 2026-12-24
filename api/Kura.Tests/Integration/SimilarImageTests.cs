@@ -77,6 +77,7 @@ public sealed class SimilarImageTests : LibraryFolderTest
 		await kura.Tag(library.Id, delete, "twin_tails");
 		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([keep], null, Rating.General)));
 		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([delete], null, Rating.Explicit)));
+		await kura.SetSource(library.Id, delete, "https://example.com/other");
 
 		var kept = await KuraApp.Succeeded<KeptSimilarResponse>(await kura.KeepSimilar(library.Id, keep, delete));
 
@@ -86,6 +87,7 @@ public sealed class SimilarImageTests : LibraryFolderTest
 			[("genshin", TagSource.Folder), ("hutao", TagSource.Folder), ("raiden_shogun", TagSource.Hand), ("twin_tails", TagSource.Hand)],
 			details.Tags.Select(t => (t.Name, t.Source!.Value)).OrderBy(t => t.Name, StringComparer.Ordinal));
 		Assert.Equal(Rating.Explicit, details.Image.Rating);
+		Assert.Equal("https://example.com/other", details.Source);
 		Assert.Equal([keep], (await kura.Images(library.Id)).Select(i => i.Id));
 		Assert.False(File.Exists(copy));
 		Assert.Equal(["a.jpg"], Directory.GetFiles(Path.Combine(kura.TrashFolder, "files")).Select(Path.GetFileName));

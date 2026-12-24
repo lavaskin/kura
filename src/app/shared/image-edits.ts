@@ -15,6 +15,7 @@ type Edit =
 	| { kind: 'rated'; imageId: number; rating: Rating }
 	| { kind: 'archived'; imageId: number; archived: boolean }
 	| { kind: 'deleted'; imageId: number }
+	| { kind: 'sourced'; imageId: number; source: string | null }
 	| { kind: 'copied' | 'accepted'; imageId: number; edits: Edit[] }
 	| { kind: 'aliased'; imageId: number; tagId: number; alias: string; edits: Edit[] }
 	| { kind: 'dismissed'; imageId: number; choice: SuggestionChoice }
@@ -32,6 +33,7 @@ export interface ImageChange {
 	suggestions?: ImageSuggestions;
 	rating?: Rating;
 	archived?: boolean;
+	source?: string | null;
 }
 
 export function changed(details: ImageDetails, change: ImageChange): ImageDetails {
@@ -42,7 +44,8 @@ export function changed(details: ImageDetails, change: ImageChange): ImageDetail
 		images: details.set.images.map((image) => (image.id === details.image.id ? { ...image, rating, archived } : image)),
 	};
 	const suggestions = change.suggestions ?? details.suggestions;
-	return { ...details, tags: change.tags ?? details.tags, suggestions, image: { ...details.image, rating, archived }, set };
+	const source = change.source === undefined ? details.source : change.source;
+	return { ...details, tags: change.tags ?? details.tags, suggestions, source, image: { ...details.image, rating, archived }, set };
 }
 
 export class ImageEdits {
@@ -102,6 +105,24 @@ export class ImageEdits {
 			this.history.push({ kind: 'rated', imageId: at.image.id, rating: previous });
 			this.apply(at.image.id, { rating: next });
 		});
+	}
+
+	async setSource(source: string | null): Promise<string | null> {
+		const at = this.details();
+		if (!at) return null;
+		const imageId = at.image.id;
+		const refusal = await this.run(async () => {
+			const previous = this.shown(at).source;
+			try {
+				const saved = await this.service.setSource(this.libraryId(), imageId, source);
+				if (saved !== previous) this.history.push({ kind: 'sourced', imageId, source: previous });
+				this.apply(imageId, { source: saved });
+				return null;
+			} catch (error) {
+				return apiErrorMessage(error);
+			}
+		});
+		return refusal ?? null;
 	}
 
 	async archive(): Promise<boolean> {
@@ -253,6 +274,9 @@ export class ImageEdits {
 			case 'archived':
 				if (!edit.archived) await this.archived(edit.imageId, false);
 				this.apply(edit.imageId, { archived: edit.archived });
+				return undefined;
+			case 'sourced':
+				this.apply(edit.imageId, { source: await this.service.setSource(this.libraryId(), edit.imageId, edit.source) });
 				return undefined;
 			case 'deleted':
 				return (await this.service.restore(this.libraryId(), [edit.imageId])).warning ?? undefined;

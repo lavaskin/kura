@@ -20,6 +20,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Add or dismiss an image's suggestions in the viewer, triage and buckets, or press Y to add them all, and make a new name an alias of a tag you have (#15).
 - Add only the suggested tags the library already has with Add existing tags, or have it suggest no others with Suggest only existing tags in its settings (#15).
 - Search for `suggestions` to find the images with some waiting (#15).
+- Each image has a source, the web address it came from: looking it up on Danbooru saves it, and the viewer's info panel shows it and can add, change or clear it (#102).
 
 ### Changed
 

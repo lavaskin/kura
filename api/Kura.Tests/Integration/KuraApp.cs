@@ -121,6 +121,12 @@ public sealed class KuraApp : IAsyncDisposable
 	public Task<HttpResponseMessage> ChangeImages(string libraryId, ChangeImagesRequest change) =>
 		Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/images", change, Json);
 
+	public Task<HttpResponseMessage> PutSource(string libraryId, int imageId, string? source) =>
+		Client.PutAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/source", new SetImageSourceRequest(source), Json);
+
+	public async Task<string?> SetSource(string libraryId, int imageId, string? source) =>
+		(await Succeeded<ImageSourceResponse>(await PutSource(libraryId, imageId, source))).Source;
+
 	public Task<HttpResponseMessage> PostSet(string libraryId, MakeSetRequest request) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/sets", request, Json);
 

@@ -46,6 +46,7 @@
 			<dt class="text-muted-foreground">Modified</dt>
 			<dd>{{ image.modified | date: 'medium' }}</dd>
 		</div>
+		<div kura-image-source [imageId]="image.id" [source]="details().source" [edits]="edits()"></div>
 		<div class="flex justify-between gap-4">
 			<dt class="text-muted-foreground">In</dt>
 			<dd class="flex items-center gap-2">

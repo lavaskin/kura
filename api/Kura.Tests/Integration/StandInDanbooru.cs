@@ -37,13 +37,13 @@ public sealed class StandInDanbooru : IAsyncDisposable
 		return danbooru;
 	}
 
-	public void Post(int id, string md5, string rating, string artist = "", string series = "", string character = "", string general = "") =>
+	public void Post(int id, string md5, string rating, string artist = "", string series = "", string character = "", string general = "", string? source = null) =>
 		_posts[md5] = new JsonObject
 		{
 			["id"] = id,
 			["md5"] = md5,
 			["rating"] = rating,
-			["source"] = $"https://example.com/{id}",
+			["source"] = source ?? $"https://example.com/{id}",
 			["tag_string_artist"] = artist,
 			["tag_string_copyright"] = series,
 			["tag_string_character"] = character,

@@ -43,6 +43,14 @@ A suggestion waits while it isn't dismissed and the image doesn't have its tag, 
 
 The search finds a suggestion's tag by its name, then its alias, and asks whether the image has it, rather than going through the image's tags for one with that name. Both read the same, but once a large library's suggestions are nearly all added every one of them is checked, and only a tag's and an alias's name have an index: with 16,500 images and 40 suggestions on each, going through the image's tags made each step of triage take over 5 seconds. `api/Kura/Suggestions/ImageSuggestions.cs` (`TagsWaiting`)
 
+## A post's source is saved without being accepted, and never replaces one
+
+A tag changes what a search finds and where a file is tidied to, so it waits for someone to accept it. A source changes nothing else, and is worth having for every image looked up, so a lookup saves it on the image at once. It's saved only where there's none, so one added by hand is never lost, and since each image is looked up once, one cleared stays cleared. Danbooru's sources that aren't `http` or `https` links ("File provided by artist") are left out, as the viewer shows a source as a link. It's kept on the image rather than the lookup, since an image Danbooru doesn't have can have one too. The migration that moved the sources there drops the old column with SQL of its own, since EF's way of dropping one in SQLite builds the table again over several transactions, and one interrupted between them couldn't be run again. `api/Kura/Suggestions/Suggester.cs` (`SaveAsync`), `api/Kura/Libraries/ImageSource.cs`, `api/Kura/Migrations/20261224081011_ImageSources.cs`
+
+## A pixiv file's source opens its artwork's page
+
+Danbooru often gives the address of the file on pixiv's image server, which refuses a browser that follows a link to it. The link goes to the artwork's page instead, from the id in the file's name. That's worked out as it's shown, so the source stays as Danbooru or a person gave it. `src/app/shared/image-source.ts` (`sourceLink`)
+
 ## Danbooru's meta tags are left out
 
 `highres`, `commentary_request` and the like describe Danbooru's copy and its post rather than the picture. Names kura's search couldn't find (with a `:` that reads as a term, say) are left out too, as they couldn't be made tags. `api/Kura/Suggestions/Danbooru.cs` (`Fields`), `api/Kura/Suggestions/Suggester.cs` (`SearchableAsync`)

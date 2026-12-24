@@ -119,7 +119,7 @@ public sealed class Danbooru : IDisposable
 
 	private static DanbooruPost Read(Post post) => new(
 		post.Id,
-		string.IsNullOrWhiteSpace(post.Source) ? null : post.Source.Trim(),
+		post.Source,
 		post.Rating switch
 		{
 			"g" => Rating.General,

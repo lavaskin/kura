@@ -82,6 +82,11 @@ export class ImagesService {
 		return firstValueFrom(this.http.delete<ImageTags>(`${libraryUrl(libraryId)}/images/${imageId}/tags/${tagId}`));
 	}
 
+	async setSource(libraryId: string, imageId: number, source: string | null): Promise<string | null> {
+		const url = `${libraryUrl(libraryId)}/images/${imageId}/source`;
+		return (await firstValueFrom(this.http.put<{ source: string | null }>(url, { source }))).source;
+	}
+
 	delete(libraryId: string, ids: number[]): Promise<DeletedImages> {
 		return this.deleteMany(libraryId, { ids });
 	}

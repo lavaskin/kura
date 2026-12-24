@@ -9,4 +9,5 @@ public sealed record ImageDetailsResponse(
 	ImageResponse? Next,
 	int? Remaining = null,
 	ImageSetResponse? Set = null,
-	int SimilarCount = 0);
+	int SimilarCount = 0,
+	string? Source = null);

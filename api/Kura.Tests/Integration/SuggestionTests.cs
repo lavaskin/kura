@@ -36,7 +36,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		Assert.DoesNotContain(archived.Md5, danbooru.Asked);
 		var categories = await kura.CategoryIds(library.Id);
 		var suggestions = (await kura.Details(library.Id, a.Id)).Suggestions;
-		Assert.Equal((1, "https://example.com/1", Rating.Questionable), (suggestions.PostId, suggestions.Source, suggestions.Rating));
+		Assert.Equal((1, Rating.Questionable), (suggestions.PostId, suggestions.Rating));
 		Assert.Equal(
 			[("some_artist", categories["artist"], null), ("genshin_impact", categories["series"], null), ("hu_tao", categories["character"], huTao), ("long_hair", categories["general"], (int?)null)],
 			suggestions.Tags.Select(t => (t.Name, t.CategoryId, t.TagId)));
