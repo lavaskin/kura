@@ -73,11 +73,6 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 			throw RefusedException.NotFound($"{Refusal}: there's nothing to put back.");
 		}
 
-		if (library.Importing)
-		{
-			throw Importing(Refusal);
-		}
-
 		var started = await libraries.StartTidyAsync(library, undo: true, Refusal, cancellation);
 		if (started == TidyStart.Importing)
 		{

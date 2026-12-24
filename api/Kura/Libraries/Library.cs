@@ -37,6 +37,7 @@ public sealed class Library : IAsyncDisposable
 	private readonly SemaphoreSlim _changingSettings = new(1, 1);
 	private readonly SemaphoreSlim _moving = new(1, 1);
 	private readonly SemaphoreSlim _counting = new(1, 1);
+	private readonly SemaphoreSlim _operations = new(1, 1);
 	private readonly CancellationTokenSource _closing = new();
 	private readonly Lock _statusLock = new();
 	private readonly Lock _dbLock = new();
@@ -98,17 +99,57 @@ public sealed class Library : IAsyncDisposable
 		}
 	}
 
-	public bool TryBeginImport()
+	public bool IsSortingCategory(int categoryId)
 	{
-		lock (_operationsLock)
-		{
-			if (_tidier.Busy)
-			{
-				return false;
-			}
+		var tidy = Status.Tidy;
+		return tidy.Levels.Contains(categoryId) || tidy.FallbackCategoryId == categoryId;
+	}
 
-			_startingImports++;
-			return true;
+	public async Task<bool> TryBeginImportAsync(CancellationToken cancellation)
+	{
+		await _operations.WaitAsync(cancellation);
+		try
+		{
+			lock (_operationsLock)
+			{
+				if (_tidier.Busy)
+				{
+					return false;
+				}
+
+				_startingImports++;
+				return true;
+			}
+		}
+		finally
+		{
+			_operations.Release();
+		}
+	}
+
+	public async Task<T> CoordinateAsync<T>(Func<Task<T>> work, CancellationToken cancellation)
+	{
+		await _operations.WaitAsync(cancellation);
+		try
+		{
+			return await work();
+		}
+		finally
+		{
+			_operations.Release();
+		}
+	}
+
+	public async Task CoordinateAsync(Func<Task> work, CancellationToken cancellation)
+	{
+		await _operations.WaitAsync(cancellation);
+		try
+		{
+			await work();
+		}
+		finally
+		{
+			_operations.Release();
 		}
 	}
 
@@ -303,29 +344,24 @@ public sealed class Library : IAsyncDisposable
 		});
 	}
 
-	public TidyStart StartTidy()
+	public async Task<TidyStart> StartTidyAsync(bool undo, CancellationToken cancellation)
 	{
-		lock (_operationsLock)
+		await _operations.WaitAsync(cancellation);
+		try
 		{
-			if (_startingImports > 0 || _importer.Busy)
+			lock (_operationsLock)
 			{
-				return TidyStart.Importing;
-			}
+				if (_startingImports > 0 || _importer.Busy)
+				{
+					return TidyStart.Importing;
+				}
 
-			return _tidier.Tidy() ? TidyStart.Started : TidyStart.Busy;
+				return (undo ? _tidier.Undo() : _tidier.Tidy()) ? TidyStart.Started : TidyStart.Busy;
+			}
 		}
-	}
-
-	public TidyStart StartUndoTidy()
-	{
-		lock (_operationsLock)
+		finally
 		{
-			if (_startingImports > 0 || _importer.Busy)
-			{
-				return TidyStart.Importing;
-			}
-
-			return _tidier.Undo() ? TidyStart.Started : TidyStart.Busy;
+			_operations.Release();
 		}
 	}
 

@@ -321,17 +321,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 
 				if (!await ApplyUnderMoveLockAsync(db, reading, knownHashes, cancellation))
 				{
-					reading = await work.Run(() => reader.Read(root, reading.File, library.Thumbnails, _ => false), pass.Token);
-					if (reading.Problem is { } rereadProblem && !rereadProblem.IsInFile() && library.WhyNotThere() is { } goneAgain)
-					{
-						library.MarkUnavailable(goneAgain);
-						return;
-					}
-
-					if (!await ApplyUnderMoveLockAsync(db, reading, knownHashes, cancellation))
-					{
-						RequeuePath(reading.File.Path);
-					}
+					RequeuePath(reading.File.Path);
 				}
 
 				library.SetProgress(new IndexingProgress(++done, files.Count));

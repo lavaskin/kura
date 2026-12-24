@@ -78,13 +78,49 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 		await using (open.OpenDb())
 		{
 			restoreTask = kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/snapshots/restore", new RestoreSnapshotRequest(snapshot), KuraApp.Json);
-			await KuraApp.Eventually(
-				async () => (await kura.PostImport(library.Id, new ImportRequest(null, null, null, null, false))).StatusCode,
-				status => status == HttpStatusCode.Conflict,
-				"import refused while restoring");
+			await KuraApp.Eventually(() => Task.FromResult(open.Status.State), state => state == LibraryState.Opening, "restore to start");
+			Assert.Contains(
+				"restoring",
+				await KuraApp.Refused(
+					await kura.PostImport(library.Id, new ImportRequest(null, null, null, null, false)),
+					HttpStatusCode.Conflict));
 		}
 
 		await KuraApp.Succeeded<RestoredSnapshotResponse>(await restoreTask);
+	}
+
+	[Fact]
+	public async Task Enabling_keep_sorted_and_starting_an_import_concurrently_never_leaves_keep_sorted_on_during_the_import()
+	{
+		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/a.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
+		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted, "tidy to finish");
+		await KuraApp.Succeeded<LibraryResponse>(
+			await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(true, false), KuraApp.Json));
+
+		var open = kura.Service<LibraryService>().Find(library.Id);
+		Task<HttpResponseMessage> patchTask;
+		Task<HttpResponseMessage> importTask;
+		using (BeginImmediateLock(open.DatabasePath))
+		{
+			patchTask = kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false, true), KuraApp.Json);
+			await Task.Delay(TimeSpan.FromMilliseconds(100));
+			importTask = kura.PostImport(library.Id, new ImportRequest(null, null, null, null, false));
+			await Task.Delay(TimeSpan.FromMilliseconds(100));
+		}
+
+		var patchResponse = await patchTask;
+		Assert.Equal(HttpStatusCode.Accepted, (await importTask).StatusCode);
+		Assert.True(patchResponse.StatusCode is HttpStatusCode.OK or HttpStatusCode.Conflict);
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Importing is null, "the import to finish");
+
+		var after = await kura.Library(library.Id);
+		Assert.False(after.KeepSorted);
+		Assert.Equal(patchResponse.StatusCode == HttpStatusCode.Conflict, after.Ratings);
 	}
 
 	[Fact]

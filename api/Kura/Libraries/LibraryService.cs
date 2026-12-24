@@ -129,7 +129,7 @@ public sealed class LibraryService(
 				throw RefusedException.Conflict(library.Status.Error ?? $"{refusal}: the library isn't ready.");
 			}
 
-			if (!library.TryBeginImport())
+			if (!await library.TryBeginImportAsync(cancellation))
 			{
 				throw TidyService.Tidying(refusal);
 			}
@@ -157,7 +157,7 @@ public sealed class LibraryService(
 				throw RefusedException.Conflict($"{refusal}: the library changed meanwhile. Try again.");
 			}
 
-			return undo ? library.StartUndoTidy() : library.StartTidy();
+			return await library.StartTidyAsync(undo, cancellation);
 		}
 		finally
 		{
@@ -180,20 +180,35 @@ public sealed class LibraryService(
 
 		if (request.KeepSorted == true)
 		{
-			if (library.Status.Tidy.TidiedAt is null)
+			await library.CoordinateAsync(async () =>
 			{
-				throw RefusedException.Conflict($"{KeepSortedRefusal}: tidy it first, to see what kura would move.");
-			}
+				if (RestoreOf(id) is not null)
+				{
+					throw Restoring(KeepSortedRefusal);
+				}
 
-			if (library.Tidying)
-			{
-				throw RefusedException.Conflict($"{KeepSortedRefusal}: kura is tidying it, or putting its files back. Try again once that's done.");
-			}
+				if (!ReferenceEquals(_open.FirstOrDefault(open => open.Entry.Id == id), library))
+				{
+					throw RefusedException.Conflict($"{KeepSortedRefusal}: the library changed meanwhile. Try again.");
+				}
 
-			if (library.Importing)
-			{
-				throw RefusedException.Conflict($"{KeepSortedRefusal}: kura is importing its folders. Try again once that's done.");
-			}
+				if (library.Status.Tidy.TidiedAt is null)
+				{
+					throw RefusedException.Conflict($"{KeepSortedRefusal}: tidy it first, to see what kura would move.");
+				}
+
+				if (library.Tidying)
+				{
+					throw RefusedException.Conflict($"{KeepSortedRefusal}: kura is tidying it, or putting its files back. Try again once that's done.");
+				}
+
+				if (library.Importing)
+				{
+					throw RefusedException.Conflict($"{KeepSortedRefusal}: kura is importing its folders. Try again once that's done.");
+				}
+
+				await library.SetKeepSortedAsync(true, cancellation);
+			}, cancellation);
 		}
 
 		if (request.Ratings is { } ratings)
@@ -201,9 +216,9 @@ public sealed class LibraryService(
 			await library.SetRatingsAsync(ratings, cancellation);
 		}
 
-		if (request.KeepSorted is { } keepSorted)
+		if (request.KeepSorted == false)
 		{
-			await library.SetKeepSortedAsync(keepSorted, cancellation);
+			await library.SetKeepSortedAsync(false, cancellation);
 		}
 
 		if (request.SimilarAlike is { } validAlike)
@@ -308,23 +323,28 @@ public sealed class LibraryService(
 				throw RefusedException.Conflict($"{Refusal}: there's no folder at {old.Root} any more.");
 			}
 
-			if (old.Tidying)
+			await old.CoordinateAsync(() =>
 			{
-				throw TidyService.Tidying(Refusal);
-			}
-
-			if (old.Importing)
-			{
-				throw RefusedException.Conflict($"{Refusal}: kura is importing the library's folders. Try again once that's done.");
-			}
-
-			lock (_restoresLock)
-			{
-				if (!_restores.TryAdd(id, restored.Task))
+				if (old.Tidying)
 				{
-					throw RefusedException.Conflict($"{Refusal}: kura is restoring one already. Try again once that's done.");
+					throw TidyService.Tidying(Refusal);
 				}
-			}
+
+				if (old.Importing)
+				{
+					throw RefusedException.Conflict($"{Refusal}: kura is importing the library's folders. Try again once that's done.");
+				}
+
+				lock (_restoresLock)
+				{
+					if (!_restores.TryAdd(id, restored.Task))
+					{
+						throw RefusedException.Conflict($"{Refusal}: kura is restoring one already. Try again once that's done.");
+					}
+				}
+
+				return Task.CompletedTask;
+			}, cancellation);
 		}
 		finally
 		{
