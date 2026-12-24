@@ -61,7 +61,7 @@ npx tsc -p e2e                                                   # type-check th
 bash deploy/test-deploy.sh                                       # the deploy script, against a throwaway repo
 ```
 
-Each end-to-end test starts `artifacts/kura/Kura` for itself, on a free port with its own config folder (the `kura` fixture in `e2e/fixtures.ts`), so tests never see each other's libraries: publish again after changing the app. Every test runs at desktop width (1,440×900): kura is a desktop tool. The API's tests and the end-to-end tests need ffmpeg, to make their videos and images, and the API's need `dbus-daemon` (from `dbus`), for the folder picker's bus.
+Each end-to-end test starts `artifacts/kura/Kura` for itself, on a free port with its own config folder (the `kura` fixture in `e2e/fixtures.ts`), so tests never see each other's libraries: publish again after changing the app. Every test runs at desktop width (1,440×900), but `e2e/phone.spec.ts`, which runs as a phone (a Pixel 7, touch) for the pages with a phone layout ([ADR 0005](adr/0005-testing.md)): a test of how something works by touch or at phone width goes there. The API's tests and the end-to-end tests need ffmpeg, to make their videos and images, and the API's need `dbus-daemon` (from `dbus`), for the folder picker's bus.
 
 ## Writing an end-to-end test
 

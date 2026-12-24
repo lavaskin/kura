@@ -12,6 +12,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Choose how alike two images must be to count as similar, with a slider on the Duplicates page (#17).
 - Open kura from a phone or another computer on the home network with `KURA_NETWORK=on`: other devices sign in with a password set in Other devices on the libraries page, and can view libraries but not change them (#19).
 - The library's settings count the pairs of similar images in the Duplicates row, and open Duplicates while there are any (#17).
+- A phone layout for the libraries page, a library's grid and the viewer, below 768px wide: the header's buttons in a More menu, the filters in a Filter menu, three or four columns of tiles, and a viewer that fills the screen (#97).
+- Swipe between images in the viewer on a phone, pinch or double-tap to zoom, tap to hide its bar, and open an image's tags and info from the bottom with Info (#97).
 
 ### Changed
 
@@ -22,6 +24,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 - In safe mode, the Duplicates page blurs questionable and explicit images rather than showing them (#17).
 - Another website open in the same browser can no longer start a Tidy, or undo one, in a library (#83).
+- A finger dragged across the grid on a touchscreen scrolls it rather than selecting the images it passes (#97).
 
 ## [0.8.0] - 2026-12-23
 

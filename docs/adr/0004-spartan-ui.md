@@ -19,7 +19,10 @@ then delete the comments it came with ([0001](0001-no-code-comments.md)), and th
 
 ## Helm components are spartan's code, not kura's templates
 
-They're full of bracket values and selectors (`rounded-[min(var(--radius-md),10px)]`, `[&_ng-icon]:shrink-0`), which kura's templates may not use. They're kept as spartan writes them, so updating one is copying it again, and the design system checks skip `src/app/ui/`. A change to how a component looks everywhere is made in its file there, not with classes on each use, and made again whenever that component is copied again: kura's only one is the destructive variant's fainter tints in the button and the badge (`dark:bg-destructive/10`, and `/15` hovered), which keep its text readable ([0003](0003-design-system-and-theme.md)).
+They're full of bracket values and selectors (`rounded-[min(var(--radius-md),10px)]`, `[&_ng-icon]:shrink-0`), which kura's templates may not use. They're kept as spartan writes them, so updating one is copying it again, and the design system checks skip `src/app/ui/`. A change to how a component looks everywhere is made in its file there, not with classes on each use, and made again whenever that component is copied again. kura has two:
+
+- **The destructive variant's fainter tints** in the button and the badge (`dark:bg-destructive/10`, and `/15` hovered), which keep its text readable ([0003](0003-design-system-and-theme.md)).
+- **Taller rows and fields at phone width** (`max-md:py-2.5` on the dropdown menu's items, checkboxes and radios and the autocomplete's items, `max-md:h-10` on the input and the input group), so each is 40px tall where it's tapped ([design.md](../design.md#phones)). The button and the toggle have sizes of their own for that (`lg`, `icon-lg`), chosen where they're used, but these have none, and a size chosen at each use of a menu item would be the one-by-one restyling this rule is against. `src/app/ui/dropdown-menu/`, `src/app/ui/autocomplete/src/lib/hlm-autocomplete-item.ts`, `src/app/ui/input/`, `src/app/ui/input-group/`
 
 ## `cn`, not clsx and tailwind-merge
 

@@ -6,6 +6,7 @@ kura is a tool for looking at a lot of images fast, so the UI stays out of their
 - [The theme](#the-theme)
 - [Type](#type)
 - [Spacing and layout](#spacing-and-layout)
+- [Phones](#phones)
 - [Colour](#colour)
 - [Components](#components)
 - [Focus](#focus)
@@ -66,7 +67,20 @@ No other sizes, and no bracket ones. Weights: 400 for text, 500 for spartan's ti
 - **The viewer, triage and buckets cover the whole window,** top bar included, each with a bar of its own the same height: the way back to the grid at its left, then its title in `text-sm` (the image's file name, or Triage or Buckets beside it), the image's actions at its right, and a panel down the right side. The title is the bar's size rather than `text-title`, since the bar is all the page has above its image: triage's and buckets' is still their page's `h1`, and the viewer's an `h2` over the grid's page.
 - **A library's selection panel** is always down the right side of its page, beside the grid and as wide as the viewer's, with the page's title, search and toolbar beside it rather than over it. While no image is selected it says how to select them, so selecting one never moves the grid. Its heading says how many are selected, none included, with Select all under it in the same place either way, which says All N selected there once they are, and holds its room with a placeholder while it counts, so nothing moves under the pointer.
 - **Spacing is Tailwind's scale** (`gap-2`, `p-4`): no bracket sizes. Between blocks on a page, `gap-6`; inside a panel, `gap-4`; between a label and its field, `gap-2`.
-- **kura is a desktop tool:** it's built for a window 1,280px wide and up, and nothing scrolls sideways at that width. A phone layout comes with using kura from other devices.
+- **kura is built for a desktop window 1,280px wide and up,** and nothing scrolls sideways at that width. Below Tailwind's `md` (768px) is phone width, where the libraries page, a library's grid and the viewer have a layout of their own ([Phones](#phones)). Widths between the two aren't designed for.
+
+## Phones
+
+Phone width is below `md` (768px) on any device, the PC's own window included, so it can be built and tried at that width on the PC. Only the libraries page, a library's grid and the viewer have a phone layout; every other page is as it is on the desktop. Tailwind's `max-md:` variant says what changes in a template, and `PhoneWidth` (`src/app/shared/phone-width.ts`) says it in code, for a control's size and for what the page does.
+
+- **No editing at phone width,** even on the PC: the selection panel is left out, with box selection, dropping files and the grid's editing keys. Editing needs the room. The viewer's info still shows the PC's editor.
+- **The top bar is one row:** kura's mark, the library switcher (its name shortened to fit), background progress as a bar alone (its words still its label), any failure in one shortened line, safe mode's switch, and Sign out as an icon on another device. The version is left out.
+- **The libraries page is one column of libraries,** each row's name and path shortened rather than pushing Remove off the screen, and its progress on a line of its own.
+- **A library's page** is its name and image count, with the header's buttons (Add files, Tags, Settings, Unreadable files, Files not moved) in one More menu. The search box is the page's width, and the toolbar is one row: the sort menu (and Reshuffle) and a Filter menu holding the media types and inbox or archived. Triage, Buckets and the thumbnail size are left out.
+- **The grid has 3 columns, 4 from 600px,** filling the width with the same gap. A tap opens the viewer.
+- **The viewer fills the screen** with the image, under a bar holding the way back, the image's position ("12 of 340", when the grid has every tile loaded) and Info. A tap on the image hides the bar (and a set's strip along the bottom), and another brings it back. Info opens a sheet from the bottom (spartan's sheet) with the image's file name over its tags and info, the editor's on the PC and the view-only one on another device. Keyboard hints are left out.
+- **An icon button there has no tooltip,** since nothing hovers on a phone: its label (`aria-label`) is its name.
+- **Anything tapped is at least 40px tall:** spartan's `lg` sizes (`size="lg"`, `icon-lg`) where the desktop uses `sm`, `icon` or smaller, never one-off values. Spartan's menu items, the autocomplete's items and its fields have no size of their own, so their files in `src/app/ui/` make them 40px tall at phone width ([ADR 0004](adr/0004-spartan-ui.md)).
 
 ## Colour
 
