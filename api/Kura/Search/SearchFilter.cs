@@ -71,6 +71,8 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 				return Predicates.Between(ValueOf(number.Field), number.Min, number.Max);
 			case FolderCondition folder:
 				return await FolderAsync(folder.Folder, term, cancellation);
+			case FileCondition file:
+				return Named(file.Pattern);
 			case SetCondition set:
 				return ImageFilters.InSet(set.InSet);
 			default:
@@ -123,6 +125,13 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 		}
 
 		return i => i.Files.Any(f => !f.Missing && EF.Functions.Like(LibraryDb.Lower(f.Path), like, Escape));
+	}
+
+	private static Expression<Func<Image, bool>> Named(string pattern)
+	{
+		string escaped = Escaped(LibraryDb.Lower(pattern));
+		string like = pattern.Contains('*') ? escaped.Replace('*', '%') : $"%{escaped}%";
+		return i => i.Files.Any(f => !f.Missing && EF.Functions.Like(LibraryDb.Lower(LibraryDb.FileName(f.Path)), like, Escape));
 	}
 
 	private static Expression<Func<Image, long>> ValueOf(NumberField field) => field switch

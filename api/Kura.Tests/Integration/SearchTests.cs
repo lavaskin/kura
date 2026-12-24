@@ -152,8 +152,50 @@ public sealed class SearchTests : LibraryFolderTest
 		Assert.Contains("character:", await Refused(kura, library.Id, "character:"));
 	}
 
+	[Fact]
+	public async Task A_file_name_matches_part_of_any_of_its_images_files_on_disk_or_the_whole_name_with_a_wildcard_in_any_case_and_never_a_folder()
+	{
+		TestMedia.Image(LibraryFolder, "genshin/Hu Tao 01.png", 1);
+		TestMedia.Image(LibraryFolder, "Été 100%.jpg", 2);
+		TestMedia.Image(LibraryFolder, "img_0002.webp", 3);
+		TestMedia.Image(LibraryFolder, "imgx0003.png", 4);
+		TestMedia.Image(LibraryFolder, "1000.png.webp", 5);
+		string original = TestMedia.Image(LibraryFolder, "original.png", 6);
+		File.Copy(original, Path.Combine(LibraryFolder, "copy.png"));
+		string gone = Path.Combine(LibraryFolder, "gone.png");
+		File.Copy(original, gone);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 6);
+		int copied = (await kura.ImagesWhen(library.Id, images => images.Any(i => i.FileCount == 3), "the image's three files")).Single(i => i.FileCount == 3).Id;
+
+		Assert.Equal(["Hu Tao 01.png"], await Found(kura, library.Id, "file:\"hu tao\""));
+		Assert.Equal(["Hu Tao 01.png"], await Found(kura, library.Id, "file:TAO"));
+		Assert.Equal(["Été 100%.jpg"], await Found(kura, library.Id, "file:été"));
+		Assert.Equal(["Été 100%.jpg"], await Found(kura, library.Id, "file:100%"));
+		Assert.Equal(["img_0002.webp"], await Found(kura, library.Id, "file:img_"));
+		Assert.Equal(["1000.png.webp", "img_0002.webp"], await Found(kura, library.Id, "file:*.webp"));
+		Assert.Equal(["Hu Tao 01.png", "imgx0003.png"], await Found(kura, library.Id, "file:*.png -file:original"));
+		Assert.Equal(["img_0002.webp", "imgx0003.png"], await Found(kura, library.Id, "file:img*"));
+		Assert.Equal(["Hu Tao 01.png", "img_0002.webp", "imgx0003.png"], await Found(kura, library.Id, "~file:img* ~file:*01*"));
+		Assert.Empty(await Found(kura, library.Id, "file:genshin"));
+		Assert.Empty(await Found(kura, library.Id, "file:nothing_like_it"));
+		Assert.Equal([copied], await FoundIds(kura, library.Id, "file:copy"));
+		Assert.Equal([copied], await FoundIds(kura, library.Id, "file:gone"));
+
+		File.Delete(gone);
+		await kura.ImagesWhen(library.Id, images => images.Single(i => i.Id == copied).FileCount == 2, "the deleted file to be missing");
+
+		Assert.Empty(await Found(kura, library.Id, "file:gone"));
+		Assert.Equal([copied], await FoundIds(kura, library.Id, "file:original"));
+		Assert.DoesNotContain(copied, await FoundIds(kura, library.Id, "-file:copy"));
+	}
+
 	private static async Task<List<string>> Found(KuraApp kura, string libraryId, string search) =>
 		Names(await kura.Images(libraryId, $"&q={Uri.EscapeDataString(search)}"));
+
+	private static async Task<List<int>> FoundIds(KuraApp kura, string libraryId, string search) =>
+		[.. (await kura.Images(libraryId, $"&q={Uri.EscapeDataString(search)}")).Select(i => i.Id)];
 
 	private static async Task<string> Refused(KuraApp kura, string libraryId, string search) =>
 		await KuraApp.Refused(
