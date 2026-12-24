@@ -45,6 +45,22 @@
 			<button hlmToggleGroupItem type="button" [value]="place.value">{{ place.label }}</button>
 		}
 	</hlm-toggle-group>
+	<hlm-toggle-group
+		class="ml-auto md:hidden"
+		type="single"
+		variant="outline"
+		size="lg"
+		aria-label="Thumbnail size"
+		[nullable]="false"
+		[value]="sizes.phoneSize()"
+		(valueChange)="resizeOnPhone($event)"
+	>
+		@for (size of phoneThumbnailSizes; track size.value) {
+			<button hlmToggleGroupItem type="button" [value]="size.value" [aria-label]="size.label">
+				<ng-icon [name]="size.icon" aria-hidden="true" />
+			</button>
+		}
+	</hlm-toggle-group>
 	<div class="ml-auto flex items-center gap-4 max-md:hidden">
 		@if (thisPc() && list.libraryId(); as libraryId) {
 			<div class="flex items-center gap-2">

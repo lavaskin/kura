@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, viewChild } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
@@ -11,7 +11,7 @@ import { injectOpenLibrary } from '@app/shared/open-library';
 import { PhoneWidth } from '@app/shared/phone-width';
 import { RemovalFocusImports } from '@app/shared/removal-focus';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucideFilePlus, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags } from '@ng-icons/lucide';
+import { lucideArrowUp, lucideEllipsis, lucideFilePlus, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
@@ -48,7 +48,7 @@ import { SelectionSummary } from './selection-summary';
 		ImageList,
 		SelectionSummary,
 		GridEdits,
-		provideIcons({ lucideEllipsis, lucideFilePlus, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags }),
+		provideIcons({ lucideArrowUp, lucideEllipsis, lucideFilePlus, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags }),
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-0 flex-1 flex-col' },
@@ -63,6 +63,8 @@ export class LibraryPage {
 	protected readonly accept = ADDABLE_ACCEPT;
 	protected readonly thisPc = inject(SessionService).thisPc;
 	protected readonly phone = inject(PhoneWidth).phone;
+	protected readonly grid = viewChild(ImageGrid);
+	protected readonly collapsed = computed(() => this.phone() && !!this.grid()?.scrolledDown());
 	private readonly addFiles = injectAddFilesDialog();
 
 	constructor() {

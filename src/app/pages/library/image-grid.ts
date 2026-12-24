@@ -49,14 +49,13 @@ import { Box, boxBetween, tilesInBox } from './box-selection';
 import { GridEdits } from './grid-edits';
 import { GridAction, gridAction } from './grid-keys';
 import { ImageList } from './image-list';
-import { THUMBNAIL_PIXELS, ThumbnailSizes } from './thumbnail-size';
+import { PHONE_COLUMNS, THUMBNAIL_PIXELS, ThumbnailSizes } from './thumbnail-size';
 
 const GAP = 8;
 const PLACEHOLDER_ROWS = 2;
 const DRAG_START = 6;
 const SCROLL_EDGE = 40;
-const PHONE_COLUMNS = 3;
-const WIDE_PHONE_COLUMNS = 4;
+const ROOM_FOR_THE_HEADER = 240;
 
 interface Drag {
 	pointerId: number;
@@ -72,6 +71,13 @@ interface GridRow {
 	index: number;
 	images: LibraryImage[];
 	placeholders: number[];
+}
+
+function scrolledDown(was: boolean, element: HTMLElement, rowHeight: number): boolean {
+	const top = element.scrollTop;
+	if (top < rowHeight / 2) return false;
+	if (was) return true;
+	return top > rowHeight && element.scrollHeight - element.clientHeight > rowHeight + ROOM_FOR_THE_HEADER;
 }
 
 @Component({
@@ -112,6 +118,8 @@ export class ImageGrid {
 	private readonly width = signal(0);
 	private readonly height = signal(0);
 	private readonly offset = signal(0);
+	private readonly scrolled = signal(false);
+	readonly scrolledDown = this.scrolled.asReadonly();
 	private readonly renderedRange = signal<ListRange | null>(null);
 	private readonly focusing = signal<number | null>(null);
 	protected readonly box = signal<Box | null>(null);
@@ -123,7 +131,7 @@ export class ImageGrid {
 
 	protected readonly placeholders = Array.from({ length: 30 }, (_, i) => i);
 	protected readonly columns = computed(() => {
-		if (this.phone()) return this.phoneWidth.wide() ? WIDE_PHONE_COLUMNS : PHONE_COLUMNS;
+		if (this.phone()) return PHONE_COLUMNS[this.sizes.phoneSize()][this.phoneWidth.wide() ? 'wide' : 'narrow'];
 		return Math.max(1, Math.floor((this.width() + GAP) / (THUMBNAIL_PIXELS[this.sizes.size()] + GAP)));
 	});
 	protected readonly rowHeight = computed(() =>
@@ -190,11 +198,13 @@ export class ImageGrid {
 				this.width.set(element.clientWidth);
 				this.height.set(element.clientHeight);
 				this.offset.set(element.scrollTop);
+				untracked(() => this.scrolled.set(scrolledDown(this.scrolled(), element, this.rowHeight())));
 			};
 			const observer = new ResizeObserver(measure);
 			observer.observe(element);
 			const scrolled = viewport.elementScrolled().subscribe(() => {
 				this.offset.set(element.scrollTop);
+				this.scrolled.set(scrolledDown(this.scrolled(), element, this.rowHeight()));
 				if (this.drag?.base) this.boxSelect();
 			});
 			const rendered = viewport.renderedRangeStream.subscribe((range) => this.renderedRange.set(range));
@@ -212,6 +222,7 @@ export class ImageGrid {
 				rendered.unsubscribe();
 				element.removeEventListener('click', swallow, true);
 				this.endDrag();
+				this.scrolled.set(false);
 			});
 		});
 		effect(() => {
@@ -414,6 +425,12 @@ export class ImageGrid {
 			this.boxSelect();
 			this.scrollNearEdge();
 		});
+	}
+
+	toTop(): void {
+		this.viewport()?.scrollToOffset(0);
+		const first = this.list.images()[0];
+		if (first) this.focusing.set(first.id);
 	}
 
 	protected async showNewer(): Promise<void> {

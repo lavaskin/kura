@@ -51,6 +51,10 @@ At phone width the viewer gives `ImageStage` its gestures (`gestures`), so triag
 
 `src/app/components/image-stage/image-stage.ts`, `src/app/components/image-stage/gestures.ts`
 
+## The phone's header folds away once the grid is a row down, and back at half a row
+
+At phone width a library's header and toolbar fold away once the grid is scrolled more than a row down, and come back once it's less than half a row from the top. Folding them makes the grid taller, which can bring its largest scroll below where it is, so the browser scrolls it back up: with one line for both, a grid only a little taller than the screen would fold and unfold over and over. The gap between the two lines, and folding only a grid with room to scroll a row and the header's height past it (`ROOM_FOR_THE_HEADER`), keep it still. `src/app/pages/library/image-grid.ts` (`scrolledDown`)
+
 ## The viewer's position is the grid's tiles, once they're all loaded
 
 At phone width the viewer's bar says where the image is ("12 of 340"), counting the grid's tiles, since stepping goes from tile to tile and a set is one. It's shown only when the grid has every page loaded: the API's count of matching images counts a set's images one by one, so it would disagree with the steps, and there's no count of tiles to ask for. `src/app/pages/image/image.page.ts` (`position`)

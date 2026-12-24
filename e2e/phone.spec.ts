@@ -45,7 +45,7 @@ async function namesIn(page: Page, url: string): Promise<{ names: string[]; next
 	return { names: listed.images.map((image) => image.fileName), next: listed.next };
 }
 
-test('someone on a phone opens a library, scrolls its grid to the next page, searches it, swipes, pinches and taps through its images, searches a tag from the info and plays a video', async ({ page, kura }) => {
+test('someone on a phone opens a library, sizes its thumbnails, scrolls its grid to the next page and back to the top, searches it, swipes, pinches and taps through its images, searches a tag from the info and plays a video', async ({ page, kura }) => {
 	const folder = await kura.folder('teyvat');
 	await kura.images(folder, 'frame-%03d.png', 130);
 	await kura.video(folder, 'clip.webm', 2);
@@ -68,6 +68,13 @@ test('someone on a phone opens a library, scrolls its grid to the next page, sea
 	const main = page.getByRole('main');
 	const tiles = main.getByRole('link').filter({ has: page.getByRole('img') });
 	await expect(tiles.first()).toBeVisible();
+	const rowOf = async (tile: Locator): Promise<number> => (await tile.boundingBox())?.y ?? -1;
+	expect(await rowOf(tiles.nth(2))).toBe(await rowOf(tiles.nth(0)));
+	await page.getByRole('button', { name: 'Large thumbnails' }).tap();
+	await expect.poll(() => rowOf(tiles.nth(2))).toBeGreaterThan(await rowOf(tiles.nth(0)));
+	expect(await rowOf(tiles.nth(1))).toBe(await rowOf(tiles.nth(0)));
+	await page.getByRole('button', { name: 'Small thumbnails' }).tap();
+	await expect.poll(() => rowOf(tiles.nth(2))).toBe(await rowOf(tiles.nth(0)));
 
 	const grid = await main.locator('cdk-virtual-scroll-viewport').boundingBox();
 	if (!grid) throw new Error('The grid has no box.');
@@ -76,6 +83,11 @@ test('someone on a phone opens a library, scrolls its grid to the next page, sea
 		await gesture(cdp, [{ x: grid.x + grid.width / 2, y: grid.y + grid.height - 20 }], [{ x: grid.x + grid.width / 2, y: grid.y + 20 }]);
 	}
 	await expect(lastOfAll).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Filter' })).toBeHidden();
+	await page.getByRole('button', { name: 'Back to the top' }).tap();
+	await expect(main.getByRole('img', { name: firstPage.names[0] })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Filter' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Back to the top' })).toBeHidden();
 
 	await page.getByRole('combobox', { name: 'Search' }).fill('hu_tao');
 	await page.keyboard.press('Enter');

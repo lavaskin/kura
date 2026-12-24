@@ -23,7 +23,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { ImageList } from './image-list';
-import { THUMBNAIL_SIZES, ThumbnailSize, ThumbnailSizes } from './thumbnail-size';
+import { PHONE_THUMBNAIL_SIZES, PhoneThumbnailSize, THUMBNAIL_SIZES, ThumbnailSize, ThumbnailSizes } from './thumbnail-size';
 
 type Toggled<T> = T | T[] | null | undefined;
 
@@ -32,6 +32,10 @@ const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 	small: { icon: 'lucideGrid3x3', label: 'Small thumbnails' },
 	medium: { icon: 'lucideGrid2x2', label: 'Medium thumbnails' },
 	large: { icon: 'lucideSquare', label: 'Large thumbnails' },
+};
+const PHONE_SIZE_OPTIONS: Record<PhoneThumbnailSize, { icon: string; label: string }> = {
+	small: SIZE_OPTIONS.small,
+	large: { icon: 'lucideGrid2x2', label: 'Large thumbnails' },
 };
 
 @Component({
@@ -68,6 +72,7 @@ export class GridToolbar {
 	protected readonly mediaTypes = MEDIA_TYPES.map((value) => ({ value, label: MEDIA_LABELS[value] }));
 	protected readonly shown = SHOWN.map((value) => ({ value, label: SHOWN_LABELS[value] }));
 	protected readonly thumbnailSizes = THUMBNAIL_SIZES.map((value) => ({ value, ...SIZE_OPTIONS[value] }));
+	protected readonly phoneThumbnailSizes = PHONE_THUMBNAIL_SIZES.map((value) => ({ value, ...PHONE_SIZE_OPTIONS[value] }));
 	protected readonly order = computed(() => orderOf(this.query()));
 	protected readonly sortLabel = computed(() => SORT_LABELS[this.order()]);
 	protected readonly filters = computed(() => this.query().media.length + (this.query().show === 'all' ? 0 : 1));
@@ -99,6 +104,10 @@ export class GridToolbar {
 
 	protected resize(size: Toggled<ThumbnailSize>): void {
 		if (typeof size === 'string') this.sizes.size.set(size);
+	}
+
+	protected resizeOnPhone(size: Toggled<PhoneThumbnailSize>): void {
+		if (typeof size === 'string') this.sizes.phoneSize.set(size);
 	}
 
 	private change(change: Partial<BrowseQuery>): void {
