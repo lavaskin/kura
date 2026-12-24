@@ -11,10 +11,12 @@
 			<div class="flex flex-col gap-2">
 				<div class="flex flex-wrap gap-2">
 					<button hlmBtn kuraRemovable variant="outline" [size]="buttonSize('xs')" type="button" (click)="accept(everything())">Add all</button>
-					@if (known(); as known) {
-						<button hlmBtn kuraRemovable variant="outline" [size]="buttonSize('xs')" type="button" (click)="accept(known)">Add existing tags</button>
-					} @else {
-						<button hlmBtn variant="outline" [size]="buttonSize('xs')" type="button" disabled>Add existing tags</button>
+					@if (!existingOnly()) {
+						@if (known(); as known) {
+							<button hlmBtn kuraRemovable variant="outline" [size]="buttonSize('xs')" type="button" (click)="accept(known)">Add existing tags</button>
+						} @else {
+							<button hlmBtn variant="outline" [size]="buttonSize('xs')" type="button" disabled>Add existing tags</button>
+						}
 					}
 					<button hlmBtn kuraRemovable variant="ghost" [size]="buttonSize('xs')" type="button" (click)="dismiss(everything())">Dismiss all</button>
 				</div>

@@ -71,4 +71,11 @@ test("looking up suggestions from the settings, then adding, aliasing, dismissin
 	await page.goto('/libraries/inbox?q=suggestions');
 	await expect(page.getByRole('link', { name: /^b\.png/ })).toBeVisible();
 	await expect(page.getByRole('link', { name: /^a\.png/ })).toHaveCount(0);
+
+	await page.goto('/libraries/inbox/settings');
+	await page.getByRole('switch', { name: 'Suggest only existing tags' }).click();
+	await expect.poll(async () => ((await (await page.request.get(`/api/libraries/${id}`)).json()) as { suggestExistingOnly: boolean }).suggestExistingOnly).toBe(true);
+	await page.goto('/libraries/inbox/triage?q=suggestions');
+	await expect(suggestions.getByRole('button', { name: 'Add all', exact: true })).toBeVisible();
+	await expect(existing).toHaveCount(0);
 });

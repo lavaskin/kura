@@ -7,6 +7,7 @@ import { TypedTagName } from '@app/components/typed-tag-name/typed-tag-name';
 import { ImageDetails } from '@app/models/library-image';
 import { SuggestedTag, SuggestionChoice } from '@app/models/suggestion';
 import { CategoriesService } from '@app/services/categories.service';
+import { LibrariesService } from '@app/services/libraries.service';
 import { SessionService } from '@app/services/session.service';
 import { ImageEdits } from '@app/shared/image-edits';
 import { PhoneWidth } from '@app/shared/phone-width';
@@ -40,6 +41,7 @@ export class ImageSuggestionsPanel {
 
 	protected readonly editor = inject(TagEditor);
 	private readonly categories = inject(CategoriesService);
+	private readonly libraries = inject(LibrariesService);
 	private readonly injector = inject(Injector);
 	private readonly thisPc = inject(SessionService).thisPc;
 	private readonly field = viewChild(TagField);
@@ -53,6 +55,7 @@ export class ImageSuggestionsPanel {
 	protected readonly waitingCount = computed(() => this.waiting().tags.length + (this.waiting().rating === null ? 0 : 1));
 	protected readonly open = signal(localStorage.getItem(OPEN_KEY) === 'yes');
 	protected readonly everything = computed(() => everySuggestion(this.waiting()));
+	protected readonly existingOnly = computed(() => this.libraries.open()?.suggestExistingOnly ?? false);
 	protected readonly known = computed<SuggestionChoice | null>(() => {
 		const known = this.waiting().tags.filter((tag) => tag.tagId !== null);
 		return known.length === 0 ? null : { suggestions: known.map((tag) => tag.id), rating: false };
