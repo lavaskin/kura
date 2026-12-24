@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using Kura.Data;
 using Microsoft.Extensions.Options;
@@ -95,13 +96,13 @@ public sealed class Danbooru : IDisposable
 				bool passing = response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500;
 				return (
 					null,
-					passing ? response.Headers.RetryAfter?.Delta ?? TimeSpan.Zero : null,
+					passing ? RetryAfter(response.Headers) : null,
 					new DanbooruException(passing ? "Danbooru is too busy to answer." : $"Danbooru refused to answer ({(int)response.StatusCode})."));
 			}
 
 			return (await response.Content.ReadFromJsonAsync<List<Post>>(Json, cancellation) ?? [], null, null);
 		}
-		catch (JsonException e)
+		catch (Exception e) when (e is JsonException or NotSupportedException)
 		{
 			return (null, null, new DanbooruException("Danbooru answered with something kura can't read.", e));
 		}
@@ -110,6 +111,11 @@ public sealed class Danbooru : IDisposable
 			return (null, TimeSpan.Zero, new DanbooruException("kura couldn't reach Danbooru.", e));
 		}
 	}
+
+	private TimeSpan RetryAfter(HttpResponseHeaders headers) =>
+		headers.RetryAfter?.Delta is { } delta ? delta
+		: headers.RetryAfter?.Date is { } at && at - _time.GetUtcNow() is { Ticks: > 0 } until ? until
+		: TimeSpan.Zero;
 
 	private static DanbooruPost Read(Post post) => new(
 		post.Id,

@@ -9,6 +9,14 @@ namespace Kura.Suggestions;
 
 public sealed class SuggestionService(LibraryService libraries, TimeProvider time)
 {
+	public async Task<ImageSuggestionsResponse> OfImageAsync(string libraryId, int imageId, CancellationToken cancellation)
+	{
+		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		await using var db = library.OpenDb();
+		await FindAsync(db, imageId, cancellation);
+		return await ImageSuggestions.OfImageAsync(db, new LibraryTags(db, time), imageId, cancellation);
+	}
+
 	public async Task LookUpAsync(string libraryId, CancellationToken cancellation) =>
 		(await libraries.FindOpenAsync(libraryId, cancellation)).LookUp();
 
@@ -64,7 +72,7 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		await FindAsync(db, imageId, cancellation);
-		foreach (var row in await ChosenAsync(db, imageId, request.Suggestions, cancellation))
+		foreach (var row in await SameTagAsync(db, imageId, await ChosenAsync(db, imageId, request.Suggestions, cancellation), cancellation))
 		{
 			row.Dismissed = request.Dismissed;
 		}
@@ -77,6 +85,32 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
 		return await ImageSuggestions.OfImageAsync(db, new LibraryTags(db, time), imageId, cancellation);
+	}
+
+	private static async Task<List<Suggestion>> SameTagAsync(LibraryDb db, int imageId, List<Suggestion> chosen, CancellationToken cancellation)
+	{
+		if (chosen.Count == 0)
+		{
+			return chosen;
+		}
+
+		var chosenNames = chosen.Select(row => row.SuggestedTag!.Name).ToList();
+		var tagIds = await db.Tags.Where(t => chosenNames.Contains(t.Name)).Select(t => t.TagId)
+			.Concat(db.TagAliases.Where(a => chosenNames.Contains(a.Name)).Select(a => a.TagId))
+			.Distinct()
+			.ToListAsync(cancellation);
+		if (tagIds.Count == 0)
+		{
+			return chosen;
+		}
+
+		var names = await db.Tags.Where(t => tagIds.Contains(t.TagId)).Select(t => t.Name)
+			.Concat(db.TagAliases.Where(a => tagIds.Contains(a.TagId)).Select(a => a.Name))
+			.ToListAsync(cancellation);
+		var chosenIds = chosen.Select(row => row.SuggestedTagId).ToList();
+		return await db.Suggestions
+			.Where(s => s.ImageId == imageId && (chosenIds.Contains(s.SuggestedTagId) || names.Contains(s.SuggestedTag!.Name)))
+			.ToListAsync(cancellation);
 	}
 
 	private static async Task<Image> FindAsync(LibraryDb db, int imageId, CancellationToken cancellation) =>

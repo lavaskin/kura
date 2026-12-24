@@ -19,6 +19,8 @@ public sealed class StandInDanbooru : IAsyncDisposable
 
 	public int Status { get; set; } = StatusCodes.Status200OK;
 
+	public string? Html { get; set; }
+
 	public static async Task<StandInDanbooru> StartAsync()
 	{
 		var builder = WebApplication.CreateEmptyBuilder(new());
@@ -57,6 +59,13 @@ public sealed class StandInDanbooru : IAsyncDisposable
 		context.Response.StatusCode = Status;
 		if (Status != StatusCodes.Status200OK)
 		{
+			return;
+		}
+
+		if (Html is { } html)
+		{
+			context.Response.ContentType = "text/html";
+			await context.Response.WriteAsync(html);
 			return;
 		}
 

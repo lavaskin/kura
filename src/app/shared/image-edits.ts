@@ -194,7 +194,11 @@ export class ImageEdits {
 		if (!at) return false;
 		const imageId = at.image.id;
 		const accepted = await this.run(async () => {
-			const tag = await this.tags.find(this.libraryId(), typed);
+			const tag = await this.tags.resolve(this.libraryId(), typed);
+			if (tag.id === null) {
+				this.error.set(`Couldn't find a tag called ${tag.name}.`);
+				return false;
+			}
 			await this.tags.addAlias(this.libraryId(), tag.id, alias);
 			const aliased: Edit = { kind: 'aliased', imageId, tagId: tag.id, alias, edits: [] };
 			this.history.push(aliased);
@@ -258,7 +262,7 @@ export class ImageEdits {
 				for (const part of [...edit.edits].reverse()) await this.revert(part);
 				await this.tags.removeAlias(this.libraryId(), edit.tagId, edit.alias);
 				this.apply(edit.imageId, {
-					suggestions: await this.suggestions.dismiss(this.libraryId(), edit.imageId, { suggestions: [], rating: false }, false),
+					suggestions: await this.suggestions.ofImage(this.libraryId(), edit.imageId),
 				});
 				return undefined;
 			case 'copied':

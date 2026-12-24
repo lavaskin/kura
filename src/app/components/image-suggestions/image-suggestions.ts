@@ -43,7 +43,9 @@ export class ImageSuggestionsPanel {
 	private readonly injector = inject(Injector);
 	private readonly thisPc = inject(SessionService).thisPc;
 	private readonly field = viewChild(TagField);
-	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
+	private readonly phoneWidth = inject(PhoneWidth);
+	protected readonly phone = this.phoneWidth.phone;
+	protected readonly buttonSize = this.phoneWidth.buttonSize;
 	protected readonly ratingLabels = RATING_LABELS;
 
 	protected readonly waiting = computed(() => waitingSuggestions(this.details()));

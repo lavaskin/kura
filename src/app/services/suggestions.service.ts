@@ -8,6 +8,10 @@ import { firstValueFrom } from 'rxjs';
 export class SuggestionsService {
 	private readonly http = inject(HttpClient);
 
+	ofImage(libraryId: string, imageId: number): Promise<ImageSuggestions> {
+		return firstValueFrom(this.http.get<ImageSuggestions>(`${libraryUrl(libraryId)}/images/${imageId}/suggestions`));
+	}
+
 	async lookUp(libraryId: string): Promise<void> {
 		await firstValueFrom(this.http.post(`${libraryUrl(libraryId)}/suggestions/look-up`, null));
 	}

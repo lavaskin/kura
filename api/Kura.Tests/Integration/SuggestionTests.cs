@@ -168,6 +168,59 @@ public sealed class SuggestionTests : LibraryFolderTest
 		Assert.Equal(["some_artist", "genshin_impact", "hu_tao"], suggestions.Tags.Select(t => t.Name));
 	}
 
+	[Fact]
+	public async Task Two_suggestions_aliased_to_one_tag_show_once_and_dismiss_together_and_a_new_prefix_drops_unsearchable_ones()
+	{
+		await using var danbooru = await StandInDanbooru.StartAsync();
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		TestMedia.Image(LibraryFolder, "b.png", 2);
+		var kura = Start(services: danbooru.Use);
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 2);
+		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
+		var (a, b) = (images["a.png"], images["b.png"]);
+		danbooru.Post(1, a.Md5, "", general: "long_hair very_long_hair");
+		danbooru.Post(2, b.Md5, "", series: "re:zero", general: "smile");
+		var tag = await KuraApp.Succeeded<TagResponse>(await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags", new CreateTagRequest("long_hair", null), KuraApp.Json));
+		await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags/{tag.Id}/aliases", new AddAliasRequest("very_long_hair"), KuraApp.Json);
+		await LookUp(kura, library.Id);
+
+		var shown = await KuraApp.Succeeded<ImageSuggestionsResponse>(await kura.Client.GetAsync($"/api/libraries/{library.Id}/images/{a.Id}/suggestions"));
+		var only = Assert.Single(shown.Tags);
+		Assert.Equal(("long_hair", tag.Id), (only.Name, only.TagId));
+
+		await Dismiss(kura, library.Id, a.Id, new DismissSuggestionsRequest([only.Id]));
+		Assert.DoesNotContain("a.png", await Found(kura, library.Id, "suggestions"));
+		await Dismiss(kura, library.Id, a.Id, new DismissSuggestionsRequest([only.Id], Dismissed: false));
+		Assert.Single((await kura.Details(library.Id, a.Id)).Suggestions.Tags);
+		Assert.Contains("a.png", await Found(kura, library.Id, "suggestions"));
+
+		var categories = await kura.CategoryIds(library.Id);
+		await KuraApp.Succeeded<List<CategoryResponse>>(await kura.Client.PostAsJsonAsync(
+			$"/api/libraries/{library.Id}/categories/{categories["series"]}/prefixes",
+			new AddPrefixRequest("re"),
+			KuraApp.Json));
+		var remaining = (await kura.Details(library.Id, b.Id)).Suggestions.Tags;
+		Assert.Equal(["smile"], remaining.Select(t => t.Name));
+		await Accept(kura, library.Id, b.Id, new AcceptSuggestionsRequest([remaining[0].Id]));
+		Assert.DoesNotContain("b.png", await Found(kura, library.Id, "suggestions"));
+	}
+
+	[Fact]
+	public async Task A_non_json_answer_from_danbooru_says_kura_cant_read_it()
+	{
+		await using var danbooru = await StandInDanbooru.StartAsync();
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start(services: danbooru.Use);
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+
+		danbooru.Html = "<html><body>busy</body></html>";
+		await PostLookUp(kura, library.Id);
+		var failed = await KuraApp.Eventually(() => kura.Library(library.Id), l => l.LookUpError is not null, "the lookup to fail");
+		Assert.Contains("can't read", failed.LookUpError);
+	}
+
 	private static async Task PostLookUp(KuraApp kura, string libraryId) =>
 		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{libraryId}/suggestions/look-up", null)).StatusCode);
 

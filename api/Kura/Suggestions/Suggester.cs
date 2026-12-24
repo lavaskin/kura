@@ -87,12 +87,12 @@ public sealed class Suggester(Library library, Danbooru danbooru, TimeProvider t
 
 			int found = 0;
 			int done = 0;
-			foreach (var batch in waiting.Chunk(Danbooru.HashesAtOnce / HashesPerImage))
+			foreach (var batch in Batches(waiting))
 			{
 				library.SetLookingUp(new LookUpProgress(done, waiting.Count));
 				var posts = await danbooru.FindAsync([.. batch.SelectMany(image => image.Hashes).Distinct()], cancellation);
 				found += await SaveAsync(batch, posts, cancellation);
-				done += batch.Length;
+				done += batch.Count;
 			}
 
 			result = new LookUpResult(waiting.Count, found);
@@ -121,13 +121,42 @@ public sealed class Suggester(Library library, Danbooru danbooru, TimeProvider t
 			.OrderByDescending(i => i.ImageId)
 			.Select(i => new { i.ImageId, i.Md5 })
 			.ToListAsync(cancellation);
+		if (images.Count == 0)
+		{
+			return [];
+		}
+
 		var files = (await db.Files
-				.Where(f => !f.Missing && f.ImageId != null && f.Image!.Lookup == null)
+				.Where(f => !f.Missing && f.ImageId != null && f.Image!.Lookup == null && (from == LookUpFrom.All || !f.Image.Archived))
 				.OrderBy(f => f.FileId)
 				.Select(f => new { ImageId = f.ImageId!.Value, f.Path })
 				.ToListAsync(cancellation))
 			.ToLookup(f => f.ImageId, f => LibraryDb.FileName(f.Path));
 		return [.. images.Select(i => new Waiting(i.ImageId, HashesOf(i.Md5, files[i.ImageId]), [.. files[i.ImageId]]))];
+	}
+
+	private static IEnumerable<List<Waiting>> Batches(List<Waiting> waiting)
+	{
+		var batch = new List<Waiting>();
+		var hashes = new HashSet<string>(StringComparer.Ordinal);
+		foreach (var image in waiting)
+		{
+			int added = image.Hashes.Count(hash => !hashes.Contains(hash));
+			if (batch.Count > 0 && hashes.Count + added > Danbooru.HashesAtOnce)
+			{
+				yield return batch;
+				batch = [];
+				hashes.Clear();
+			}
+
+			batch.Add(image);
+			hashes.UnionWith(image.Hashes);
+		}
+
+		if (batch.Count > 0)
+		{
+			yield return batch;
+		}
 	}
 
 	private static List<string> HashesOf(string md5, IEnumerable<string> fileNames) =>

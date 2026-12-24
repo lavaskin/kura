@@ -8,6 +8,10 @@ namespace Kura.Controllers;
 [Route("api/libraries/{libraryId}")]
 public sealed class SuggestionsController(SuggestionService suggestions) : ControllerBase
 {
+	[HttpGet("images/{imageId:int}/suggestions")]
+	public Task<ImageSuggestionsResponse> OfImage(string libraryId, int imageId, CancellationToken cancellation) =>
+		suggestions.OfImageAsync(libraryId, imageId, cancellation);
+
 	[HttpPost("suggestions/look-up")]
 	public async Task<IActionResult> LookUp(string libraryId, CancellationToken cancellation)
 	{

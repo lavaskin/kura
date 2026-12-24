@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import {
+	booleanAttribute,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
@@ -38,6 +39,7 @@ export class TagField {
 	readonly placeholder = input('Add a tag…');
 	readonly parentOf = input<number>();
 	readonly childOf = input<number>();
+	readonly existingOnly = input(false, { transform: booleanAttribute });
 	readonly except = input<readonly LeftOutTag[]>([]);
 	readonly thereAlready = input<(tag: LeftOutTag) => string>();
 	readonly added = output<string>();
@@ -83,6 +85,7 @@ export class TagField {
 		const leftOut = this.typedLeftOut();
 		const thereAlready = this.thereAlready();
 		if (leftOut && thereAlready) return thereAlready(leftOut);
+		if (this.existingOnly()) return 'No tags match.';
 		const categories = this.categories();
 		const chosen = categories.default();
 		if (!chosen) return 'No tags match. Enter makes a new tag.';

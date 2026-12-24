@@ -46,12 +46,12 @@
 					<ul class="flex flex-wrap gap-1">
 						@for (tag of group.tags; track tag.id) {
 							<li kura-removable-chip [removeLabel]="'Dismiss ' + tag.name" (removed)="dismiss({ suggestions: [tag.id], rating: false })">
-								<button hlmBtn kuraRemovable class="h-auto min-w-0 shrink whitespace-normal" variant="ghost" [size]="buttonSize('xs')" type="button" [attr.aria-label]="'Add ' + tag.name" (click)="accept({ suggestions: [tag.id], rating: false })">
+								<button hlmBtn kuraRemovable class="h-auto min-h-6 min-w-0 shrink whitespace-normal max-md:min-h-10" variant="ghost" [size]="buttonSize('xs')" type="button" [attr.aria-label]="'Add ' + tag.name" (click)="accept({ suggestions: [tag.id], rating: false })">
 									<ng-icon name="lucidePlus" aria-hidden="true" />
 									<kura-typed-tag-name [libraryId]="libraryId()" [tag]="{ id: tag.tagId, name: tag.name, categoryId: tag.categoryId }" />
 								</button>
 								@if (tag.tagId === null) {
-									<button hlmBtn kuraRemovable variant="ghost" [size]="buttonSize('icon-xs')" type="button" [attr.aria-label]="'Use another tag for ' + tag.name" hlmTooltip="Use another tag" (click)="startAliasing(tag)">
+									<button hlmBtn kuraRemovable variant="ghost" [size]="buttonSize('icon-xs')" type="button" [attr.aria-label]="'Use another tag for ' + tag.name" hlmTooltip="Use another tag" [tooltipDisabled]="phone()" (click)="startAliasing(tag)">
 										<ng-icon name="lucideTags" aria-hidden="true" />
 									</button>
 								}
@@ -62,7 +62,7 @@
 						@if (aliased.categoryId === group.categoryId) {
 							<div class="flex flex-col gap-2 rounded-md border p-2">
 								<label hlmLabel class="break-all" for="suggestion-alias">Which tag is {{ aliased.name }}?</label>
-								<kura-tag-field inputId="suggestion-alias" placeholder="A tag in this library…" [libraryId]="libraryId()" (added)="acceptAs(aliased, $event)" (left)="stopAliasing()" />
+								<kura-tag-field inputId="suggestion-alias" placeholder="A tag in this library…" existingOnly [libraryId]="libraryId()" (added)="acceptAs(aliased, $event)" (left)="stopAliasing()" />
 								<p class="text-xs text-muted-foreground">kura adds that tag, and remembers {{ aliased.name }} as an alias of it.</p>
 								<button hlmBtn class="self-start" variant="ghost" [size]="buttonSize('xs')" type="button" (click)="stopAliasing()">Cancel</button>
 							</div>

@@ -43,6 +43,7 @@ public static class ImageSuggestions
 		var lookup = await db.DanbooruLookups.AsNoTracking().SingleOrDefaultAsync(l => l.ImageId == imageId, cancellation);
 		var suggested = await db.Suggestions
 			.Where(s => s.ImageId == imageId && !s.Dismissed)
+			.OrderBy(s => s.SuggestedTagId)
 			.Select(s => new { s.SuggestedTagId, s.SuggestedTag!.Name, s.SuggestedTag.Category })
 			.ToListAsync(cancellation);
 		Rating? rating = lookup is { RatingDismissed: false } && lookup.Rating != Rating.Unrated && await db.RatingsOnAsync(cancellation) ? lookup.Rating : null;
@@ -74,6 +75,7 @@ public static class ImageSuggestions
 					.Select(s => known.TryGetValue(s.Name, out var tag)
 						? new SuggestedTagResponse(s.SuggestedTagId, tag.Name, tag.CategoryId, tag.TagId)
 						: new SuggestedTagResponse(s.SuggestedTagId, s.Name, CategoryIn(names, s.Category) ?? byDefault, null))
+					.DistinctBy(s => (s.TagId, s.TagId is null ? s.Id : 0))
 					.OrderBy(s => positions[s.CategoryId])
 					.ThenBy(s => s.TagId is null)
 					.ThenBy(s => s.Name, StringComparer.Ordinal),
