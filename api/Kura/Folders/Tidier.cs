@@ -421,6 +421,11 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 					Unmoved.Add(new UnmovedFile(move.FileId, move.ImageId, move.From, move.To, TidyProblems.Of(e)));
 					continue;
 				}
+				catch
+				{
+					RemoveEmpty(TidyPlan.Above(moveMade).Where(moveMade.Contains));
+					throw;
+				}
 
 				Unmoved.Forget(move.FileId);
 				if (to is null)
