@@ -100,9 +100,7 @@ public sealed partial class Places
 
 	public static async Task<Places?> LoadAsync(LibraryDb db, CancellationToken cancellation)
 	{
-		await using var transaction = db.Database.CurrentTransaction is null
-			? await db.BeginReadTransactionAsync(cancellation)
-			: null;
+		await using var transaction = await db.BeginReadTransactionAsync(cancellation);
 		var levels = await PlaceLevels.ReadAsync(db, cancellation);
 		if (levels.Count == 0)
 		{

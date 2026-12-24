@@ -13,12 +13,12 @@ public sealed class SearchParserTests
 	public static TheoryData<string, Condition> Terms => new()
 	{
 		{ "hu_tao", new TagCondition("hu_tao") },
-		{ "Hu_Tao", new TagCondition("hu_tao") },
+		{ "Hu_Tao", new TagCondition("Hu_Tao") },
 		{ "character:hu_tao", new TagCondition("character:hu_tao") },
 		{ "\"character: hu tao\"", new TagCondition("character: hu tao") },
 		{ "re:zero", new TagCondition("re:zero") },
 		{ @"\m/", new TagCondition(@"\m/") },
-		{ "\"long hair\"", new TagCondition("long_hair") },
+		{ "\"long hair\"", new TagCondition("long hair") },
 		{ "long_*", new WildcardCondition("long_*") },
 		{ "*", new WildcardCondition("*") },
 		{ "character:*", new WildcardCondition("character:*") },

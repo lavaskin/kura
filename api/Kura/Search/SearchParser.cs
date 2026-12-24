@@ -174,8 +174,8 @@ public static partial class SearchParser
 			return new SuggestionsCondition();
 		}
 
-		string typed = content.Contains(':') ? content.Trim() : name;
-		return name.Contains('*') ? new WildcardCondition(typed) : new TagCondition(typed);
+		string typed = content.Trim();
+		return typed.Contains('*') ? new WildcardCondition(typed) : new TagCondition(typed);
 	}
 
 	private static List<T> Listed<T>(string raw, string value, Dictionary<string, T> known, string what, string kinds, bool single = false)

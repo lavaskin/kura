@@ -14,7 +14,7 @@ public class Trash(IOptions<KuraOptions> options, TimeProvider time)
 	private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 	private const string InfoExtension = ".trashinfo";
 	private const int MaxFileNameBytes = 255;
-	private const int MaxEntryBytes = MaxFileNameBytes - 10;
+	private static readonly int MaxEntryBytes = MaxFileNameBytes - Encoding.UTF8.GetByteCount(InfoExtension);
 
 	public virtual string Send(string path)
 	{
@@ -84,7 +84,7 @@ public class Trash(IOptions<KuraOptions> options, TimeProvider time)
 
 		Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 		Renames.WithoutReplacing(trashed, path);
-		string infoFile = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(trashed)!)!, "info", $"{Path.GetFileName(trashed)}.trashinfo");
+		string infoFile = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(trashed)!)!, "info", $"{Path.GetFileName(trashed)}{InfoExtension}");
 		try
 		{
 			File.Delete(infoFile);

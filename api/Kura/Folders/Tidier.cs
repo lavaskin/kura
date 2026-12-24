@@ -416,21 +416,21 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 				}
 				catch (Exception e) when (e is IOException or UnauthorizedAccessException)
 				{
-					RemoveEmpty(TidyPlan.Above(moveMade).Where(moveMade.Contains));
+					RemoveEmptyMade(moveMade);
 					logger.LogWarning(e, "Couldn't move {Path} into {Folder} in the library at {Root}", move.From, move.To, library.Root);
 					Unmoved.Add(new UnmovedFile(move.FileId, move.ImageId, move.From, move.To, TidyProblems.Of(e)));
 					continue;
 				}
 				catch
 				{
-					RemoveEmpty(TidyPlan.Above(moveMade).Where(moveMade.Contains));
+					RemoveEmptyMade(moveMade);
 					throw;
 				}
 
 				Unmoved.Forget(move.FileId);
 				if (to is null)
 				{
-					RemoveEmpty(TidyPlan.Above(moveMade).Where(moveMade.Contains));
+					RemoveEmptyMade(moveMade);
 					continue;
 				}
 
@@ -454,7 +454,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 			if (record is not null && moved.Count > 0 && batchMade.Count > 0)
 			{
-				await RecordMadeAsync(db, batchMade);
+				await RecordFoldersAsync(db, batchMade, TidyFolderKind.Made);
 			}
 
 			await transaction.CommitAsync(CancellationToken.None);
@@ -466,7 +466,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		catch
 		{
 			PutBack(moved);
-			RemoveEmpty(TidyPlan.Above(batchMade).Where(batchMade.Contains));
+			RemoveEmptyMade(batchMade);
 			throw;
 		}
 
@@ -475,52 +475,38 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		var removed = RemoveEmpty(TidyPlan.Above(batchLeft).Where(folder => !filling.Contains(folder) && !kept(folder)));
 		if (removed.Count > 0 && record is not null && !record.Replacing)
 		{
-			await RecordRemovedAsync(db, removed);
+			await RecordFoldersAsync(db, removed, TidyFolderKind.Removed);
 		}
 
 		return moved.Count;
 	}
 
-	private static async Task RecordMadeAsync(LibraryDb db, HashSet<string> batchMade)
+	private static async Task RecordFoldersAsync(LibraryDb db, HashSet<string> paths, TidyFolderKind kind)
 	{
+		await using var transaction = db.Database.CurrentTransaction is null
+			? await db.Database.BeginTransactionAsync(CancellationToken.None)
+			: null;
+		var opposite = kind == TidyFolderKind.Made ? TidyFolderKind.Removed : TidyFolderKind.Made;
 		var existing = await db.TidyFolders
-			.Where(f => batchMade.Contains(f.Path))
+			.Where(f => paths.Contains(f.Path))
 			.ToDictionaryAsync(f => f.Path, StringComparer.Ordinal, CancellationToken.None);
-		foreach (string path in batchMade)
+		foreach (string path in paths)
 		{
 			if (!existing.TryGetValue(path, out var row))
 			{
-				db.TidyFolders.Add(new TidyFolder { Path = path, Kind = TidyFolderKind.Made });
+				db.TidyFolders.Add(new TidyFolder { Path = path, Kind = kind });
 			}
-			else if (row.Kind == TidyFolderKind.Removed)
+			else if (row.Kind == opposite)
 			{
 				db.TidyFolders.Remove(row);
 			}
 		}
 
 		await db.SaveChangesAsync(CancellationToken.None);
-	}
-
-	private static async Task RecordRemovedAsync(LibraryDb db, HashSet<string> removed)
-	{
-		await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken.None);
-		var existing = await db.TidyFolders
-			.Where(f => removed.Contains(f.Path))
-			.ToDictionaryAsync(f => f.Path, StringComparer.Ordinal, CancellationToken.None);
-		foreach (string path in removed)
+		if (transaction is not null)
 		{
-			if (!existing.TryGetValue(path, out var row))
-			{
-				db.TidyFolders.Add(new TidyFolder { Path = path, Kind = TidyFolderKind.Removed });
-			}
-			else if (row.Kind == TidyFolderKind.Made)
-			{
-				db.TidyFolders.Remove(row);
-			}
+			await transaction.CommitAsync(CancellationToken.None);
 		}
-
-		await db.SaveChangesAsync(CancellationToken.None);
-		await transaction.CommitAsync(CancellationToken.None);
 	}
 
 	private async Task<string?> MoveFileAsync(LibraryDb db, string from, string folder, HashSet<string> made)
@@ -574,8 +560,10 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 		}
 
 		await using var db = library.OpenDb();
-		await RecordRemovedAsync(db, removed);
+		await RecordFoldersAsync(db, removed, TidyFolderKind.Removed);
 	}
+
+	private void RemoveEmptyMade(HashSet<string> folders) => RemoveEmpty(folders.OrderByDescending(LibraryFolders.DepthOf));
 
 	private HashSet<string> RemoveEmpty(IEnumerable<string> folders)
 	{
@@ -700,7 +688,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 	private async Task PutFoldersBackAsync(List<TidyFolder> folders)
 	{
 		var made = folders.Where(f => f.Kind == TidyFolderKind.Made).Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
-		RemoveEmpty(TidyPlan.Above(made).Where(made.Contains));
+		RemoveEmptyMade(made);
 		foreach (var folder in folders.Where(f => f.Kind == TidyFolderKind.Removed).OrderBy(f => LibraryFolders.DepthOf(f.Path)))
 		{
 			try

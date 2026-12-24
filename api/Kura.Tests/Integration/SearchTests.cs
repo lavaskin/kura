@@ -43,6 +43,7 @@ public sealed class SearchTests : LibraryFolderTest
 
 		Assert.Equal(["a.png", "d.png"], await Found(kura, library.Id, "hu_tao"));
 		Assert.Equal(["a.png", "d.png"], await Found(kura, library.Id, "HuTao"));
+		Assert.Equal(["a.png", "b.png"], await Found(kura, library.Id, "\"long hair\""));
 		Assert.Equal(["a.png", "d.png"], await Found(kura, library.Id, "character:hu_tao"));
 		Assert.Equal(["a.png", "d.png"], await Found(kura, library.Id, "\"character: hu tao\""));
 		Assert.Equal(["a.png", "d.png"], await Found(kura, library.Id, "\"character : hu tao\""));

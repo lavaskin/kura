@@ -79,8 +79,13 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 	public Task<bool> SuggestExistingOnlyAsync(CancellationToken cancellation) =>
 		Settings.Select(s => s.SuggestExistingOnly).SingleAsync(cancellation);
 
-	public async Task<IAsyncDisposable> BeginReadTransactionAsync(CancellationToken cancellation)
+	public async Task<IAsyncDisposable?> BeginReadTransactionAsync(CancellationToken cancellation)
 	{
+		if (Database.CurrentTransaction is not null)
+		{
+			return null;
+		}
+
 		await Database.OpenConnectionAsync(cancellation);
 		var sqlite = ((SqliteConnection)Database.GetDbConnection()).BeginTransaction(deferred: true);
 		try
