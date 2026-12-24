@@ -15,6 +15,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - A phone layout for the libraries page, a library's grid and the viewer, below 768px wide: the header's buttons in a More menu, the filters in a Filter menu, three or four columns of tiles, a choice of small or large thumbnails, and a viewer that fills the screen. Scrolled down, the search box stays at the top with Back to the top beside it (#97).
 - Swipe between images in the viewer on a phone, or tap the left or right of the screen (zoomed in too), pinch or double-tap to zoom, tap the middle to hide its bar, and open an image's tags and info from the bottom with Info (#97).
 - Auto-hide controls in the viewer: with it on, the bar, the info panel and the pointer fade away after 3 seconds without touching anything, leaving just the image, and come back when the mouse moves (#29).
+- Tag and rating suggestions from Danbooru, looked up by each image's MD5 hash from the library's settings, by hand or automatically, for the inbox or every image (#15).
+- Suggestions from the file names Danbooru gives its downloads, for images it doesn't know (#15).
+- Add or dismiss an image's suggestions in the viewer, triage and buckets, or press Y to add them all, and make a new name an alias of a tag you have (#15).
+- Search for `suggestions` to find the images with some waiting (#15).
 
 ### Changed
 

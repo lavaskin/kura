@@ -63,6 +63,12 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public DbSet<AddedFile> AddedFiles => Set<AddedFile>();
 
+	public DbSet<SuggestedTag> SuggestedTags => Set<SuggestedTag>();
+
+	public DbSet<Suggestion> Suggestions => Set<Suggestion>();
+
+	public DbSet<DanbooruLookup> DanbooruLookups => Set<DanbooruLookup>();
+
 	public Task<int> DefaultCategoryIdAsync(CancellationToken cancellation) =>
 		Settings.Select(s => s.DefaultCategoryId).SingleAsync(cancellation);
 

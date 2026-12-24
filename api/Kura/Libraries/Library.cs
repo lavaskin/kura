@@ -4,6 +4,7 @@ using Kura.Http;
 using Kura.Indexing;
 using Kura.Models;
 using Kura.Search;
+using Kura.Suggestions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
@@ -23,6 +24,7 @@ public sealed class Library : IAsyncDisposable
 	private readonly Indexer _indexer;
 	private readonly Importer _importer;
 	private readonly Tidier _tidier;
+	private readonly Suggester _suggester;
 	private readonly ITimer _checkThere;
 	private readonly SemaphoreSlim _opening = new(1, 1);
 	private readonly SemaphoreSlim _changingSettings = new(1, 1);
@@ -39,7 +41,7 @@ public sealed class Library : IAsyncDisposable
 	private bool _closedForRestore;
 	private TaskCompletionSource? _dbsClosed;
 
-	public Library(LibraryEntry entry, BackgroundWork work, MediaReader reader, LibraryChanges changes, TimeProvider time, ILoggerFactory loggers)
+	public Library(LibraryEntry entry, BackgroundWork work, MediaReader reader, Danbooru danbooru, LibraryChanges changes, TimeProvider time, ILoggerFactory loggers)
 	{
 		Entry = entry;
 		Thumbnails = new Thumbnails(Path.Combine(KuraFolder, "thumbnails"));
@@ -51,6 +53,7 @@ public sealed class Library : IAsyncDisposable
 		_indexer = new Indexer(this, work, reader, time, loggers.CreateLogger<Indexer>());
 		_importer = new Importer(this, _indexer, time, loggers.CreateLogger<Importer>());
 		_tidier = new Tidier(this, time, loggers.CreateLogger<Tidier>());
+		_suggester = new Suggester(this, danbooru, time, loggers.CreateLogger<Suggester>());
 		_checkThere = time.CreateTimer(_ => CheckThereEveryFewSeconds(), null, CheckThereEvery, CheckThereEvery);
 	}
 
@@ -241,6 +244,48 @@ public sealed class Library : IAsyncDisposable
 
 	public bool UndoTidy() => _tidier.Undo();
 
+	public void LookUp() => _suggester.Start(asked: true);
+
+	public void LookUpIfAutomatic()
+	{
+		if (Status is { State: LibraryState.Ready, LookUpAutomatically: true })
+		{
+			_suggester.Start(asked: false);
+		}
+	}
+
+	public void SetLookingUp(LookUpProgress progress) => Update(status => status with { LookingUp = progress });
+
+	public void ClearLookUpError() => Update(status => status with { LookUpError = null });
+
+	public void EndLookingUp(LookUpResult? result, string? error) => Update(status => status with
+	{
+		LookingUp = null,
+		LastLookUp = result ?? status.LastLookUp,
+		LookUpError = error ?? status.LookUpError,
+	});
+
+	public async Task SetLookUpAsync(LookUpFrom? from, bool? automatically, CancellationToken cancellation)
+	{
+		await ChangeSettingAsync(
+			set =>
+			{
+				if (from is { } images)
+				{
+					set.SetProperty(s => s.LookUpFrom, images);
+				}
+
+				if (automatically is { } on)
+				{
+					set.SetProperty(s => s.LookUpAutomatically, on);
+				}
+			},
+			status => status with { LookUpFrom = from ?? status.LookUpFrom, LookUpAutomatically = automatically ?? status.LookUpAutomatically },
+			false,
+			cancellation);
+		LookUpIfAutomatic();
+	}
+
 	public void ImagesChanged(IEnumerable<int> imageIds)
 	{
 		if (Status.KeepSorted)
@@ -337,6 +382,7 @@ public sealed class Library : IAsyncDisposable
 			_watcher?.Dispose();
 			await _importer.DisposeAsync();
 			await _tidier.DisposeAsync();
+			await _suggester.DisposeAsync();
 			await _indexer.DisposeAsync();
 			SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(DatabasePath)));
 		}
@@ -378,6 +424,8 @@ public sealed class Library : IAsyncDisposable
 				Ratings = settings.Ratings,
 				KeepSorted = settings.KeepSorted,
 				SimilarAlike = settings.SimilarAlike,
+				LookUpFrom = settings.LookUpFrom,
+				LookUpAutomatically = settings.LookUpAutomatically,
 				TidiedAt = Utc(settings.LastTidyAt),
 				ImportedAt = Utc(settings.LastImportAt),
 			});

@@ -18,6 +18,10 @@ public sealed class LibrarySettings
 
 	public int SimilarAlike { get; set; } = PerceptualHashes.DefaultAlike;
 
+	public LookUpFrom LookUpFrom { get; set; }
+
+	public bool LookUpAutomatically { get; set; }
+
 	public DateTime? LastTidyAt { get; set; }
 
 	public DateTime? LastImportAt { get; set; }

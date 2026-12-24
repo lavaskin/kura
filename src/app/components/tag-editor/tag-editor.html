@@ -38,6 +38,7 @@
 		</kura-category-tags>
 	}
 </section>
+<ng-content select="kura-image-suggestions" />
 @if (ratings()) {
 	@if (!thisPc()) {
 		<section class="flex flex-col gap-2" aria-labelledby="tag-editor-rating-heading">

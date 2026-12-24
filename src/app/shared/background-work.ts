@@ -45,7 +45,19 @@ export function tidyingWork(libraries: readonly Library[]): BackgroundWork | nul
 	};
 }
 
-export type FailedWork = 'indexing' | 'import' | 'tidy';
+export function lookUpWork(libraries: readonly Library[]): BackgroundWork | null {
+	const busy = libraries.flatMap((library) => library.lookingUp ?? []);
+	if (busy.length === 0) return null;
+	return {
+		name: 'Looking up suggestions',
+		status: 'Looking up suggestions:',
+		done: busy.reduce((total, lookingUp) => total + lookingUp.done, 0),
+		total: busy.reduce((total, lookingUp) => total + lookingUp.images, 0),
+		unit: 'images',
+	};
+}
+
+export type FailedWork = 'indexing' | 'import' | 'tidy' | 'lookUp';
 
 export interface BackgroundFailure {
 	library: Library;
@@ -60,6 +72,7 @@ export function backgroundFailures(libraries: readonly Library[]): BackgroundFai
 		if (library.indexingError) failures.push({ library, work: 'indexing', error: library.indexingError });
 		if (library.importError) failures.push({ library, work: 'import', error: library.importError });
 		if (library.tidyError) failures.push({ library, work: 'tidy', error: library.tidyError });
+		if (library.lookUpError) failures.push({ library, work: 'lookUp', error: library.lookUpError });
 		return failures;
 	});
 }

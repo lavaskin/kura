@@ -2,6 +2,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, computed, Element
 import { Router } from '@angular/router';
 import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
 import { LibrariesService } from '@app/services/libraries.service';
+import { SuggestionsService } from '@app/services/suggestions.service';
 import { SessionService } from '@app/services/session.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BackgroundFailure as Failure } from '@app/shared/background-work';
@@ -9,7 +10,7 @@ import { PhoneWidth } from '@app/shared/phone-width';
 import { Removable, RemovalFocus } from '@app/shared/removal-focus';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 
-const ACTIONS = { indexing: 'Try again', import: 'Import from folders', tidy: 'Tidy' } as const;
+const ACTIONS = { indexing: 'Try again', import: 'Import from folders', tidy: 'Tidy', lookUp: 'Try again' } as const;
 
 @Component({
 	selector: 'kura-background-failure',
@@ -24,6 +25,7 @@ export class BackgroundFailure {
 	readonly short = input(false, { transform: booleanAttribute });
 
 	private readonly libraries = inject(LibrariesService);
+	private readonly suggestions = inject(SuggestionsService);
 	private readonly router = inject(Router);
 	private readonly openTidy = injectTidyDialog();
 	private readonly removals = inject(RemovalFocus, { optional: true });
@@ -45,7 +47,7 @@ export class BackgroundFailure {
 			this.pending.set(true);
 			this.retryError.set(null);
 			try {
-				await this.libraries.retryIndexing(library.id);
+				await (work === 'lookUp' ? this.suggestions.lookUp(library.id) : this.libraries.retryIndexing(library.id));
 			} catch (error) {
 				this.retryError.set(apiErrorMessage(error));
 			} finally {

@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Kura.Data;
 using Kura.Indexing;
+using Kura.Suggestions;
 using Kura.Tags;
 using Microsoft.EntityFrameworkCore;
 
@@ -66,6 +67,8 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 				return ImageFilters.Archived(status.Archived);
 			case DuplicatesCondition:
 				return ImageFilters.Duplicated;
+			case SuggestionsCondition:
+				return Predicates.Any(ImageSuggestions.Waiting(await RatingsOnAsync(cancellation)));
 			case MediaCondition media:
 				return ImageFilters.OfTypes(media.Types);
 			case NumberCondition number:

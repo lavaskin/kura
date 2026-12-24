@@ -41,4 +41,8 @@ public sealed class Image
 	public List<LibraryFile> Files { get; } = [];
 
 	public List<ImageTag> Tags { get; } = [];
+
+	public List<Suggestion> Suggestions { get; } = [];
+
+	public DanbooruLookup? Lookup { get; set; }
 }

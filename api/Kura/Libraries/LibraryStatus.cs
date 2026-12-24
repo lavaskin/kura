@@ -1,3 +1,4 @@
+using Kura.Data;
 using Kura.Indexing;
 using Kura.Models;
 
@@ -8,6 +9,10 @@ public sealed record IndexingProgress(int Done, int Found);
 public sealed record ImportProgress(int Done, int Images);
 
 public sealed record TidyProgress(int Done, int Files, bool Undoing);
+
+public sealed record LookUpProgress(int Done, int Images);
+
+public sealed record LookUpResult(int Images, int Found);
 
 public sealed record LibraryStatus(
 	LibraryState State,
@@ -35,9 +40,14 @@ public sealed record LibraryStatus(
 	DateTime? RestoredAt,
 	string? ImportError,
 	string? IndexingError,
-	string? TidyError)
+	string? TidyError,
+	LookUpFrom LookUpFrom,
+	bool LookUpAutomatically,
+	LookUpProgress? LookingUp,
+	LookUpResult? LastLookUp,
+	string? LookUpError)
 {
-	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, 0, 0, PerceptualHashes.DefaultAlike, null, null, 0, true, null, null, false, null, null, 0, [], true, null, null, null, null, null, null);
+	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, 0, 0, PerceptualHashes.DefaultAlike, null, null, 0, true, null, null, false, null, null, 0, [], true, null, null, null, null, null, null, LookUpFrom.Inbox, false, null, null, null);
 
 	public string? Error => Reason is null ? null : $"Couldn't open the library: {Reason}";
 }

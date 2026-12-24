@@ -1,0 +1,70 @@
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Kura.Tests.Integration;
+
+public sealed class StandInDanbooru : IAsyncDisposable
+{
+	private readonly WebApplication _app;
+	private readonly ConcurrentDictionary<string, JsonObject> _posts = new();
+
+	private StandInDanbooru(WebApplication app) => _app = app;
+
+	public ConcurrentQueue<string> Asked { get; } = new();
+
+	public int Status { get; set; } = StatusCodes.Status200OK;
+
+	public static async Task<StandInDanbooru> StartAsync()
+	{
+		var builder = WebApplication.CreateEmptyBuilder(new());
+		builder.WebHost.UseKestrelCore().UseUrls("http://127.0.0.1:0");
+		builder.Logging.ClearProviders();
+		var danbooru = new StandInDanbooru(builder.Build());
+		danbooru._app.Run(danbooru.AnswerAsync);
+		await danbooru._app.StartAsync();
+		return danbooru;
+	}
+
+	public void Post(int id, string md5, string rating, string artist = "", string series = "", string character = "", string general = "") =>
+		_posts[md5] = new JsonObject
+		{
+			["id"] = id,
+			["md5"] = md5,
+			["rating"] = rating,
+			["source"] = $"https://example.com/{id}",
+			["tag_string_artist"] = artist,
+			["tag_string_copyright"] = series,
+			["tag_string_character"] = character,
+			["tag_string_general"] = general,
+		};
+
+	public void Use(IServiceCollection services) => services.Configure<KuraOptions>(options =>
+	{
+		options.DanbooruUrl = _app.Urls.Single();
+		options.DanbooruEvery = TimeSpan.FromMilliseconds(1);
+	});
+
+	public ValueTask DisposeAsync() => _app.DisposeAsync();
+
+	private async Task AnswerAsync(HttpContext context)
+	{
+		string[] md5s = context.Request.Query["tags"].ToString().Split(' ')[0]["md5:".Length..].Split(',');
+		context.Response.StatusCode = Status;
+		if (Status != StatusCodes.Status200OK)
+		{
+			return;
+		}
+
+		foreach (string md5 in md5s)
+		{
+			Asked.Enqueue(md5);
+		}
+
+		await context.Response.WriteAsJsonAsync(md5s.Where(_posts.ContainsKey).Select(md5 => _posts[md5].DeepClone()));
+	}
+}

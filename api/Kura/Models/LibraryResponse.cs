@@ -1,3 +1,5 @@
+using Kura.Data;
+
 namespace Kura.Models;
 
 public sealed record LibraryResponse(
@@ -29,4 +31,9 @@ public sealed record LibraryResponse(
 	DateTime? RestoredAt,
 	string? ImportError,
 	string? IndexingError,
-	string? TidyError);
+	string? TidyError,
+	LookUpFrom LookUpFrom,
+	bool LookUpAutomatically,
+	LookUpProgressResponse? LookingUp,
+	LastLookUpResponse? LastLookUp,
+	string? LookUpError);

@@ -120,6 +120,11 @@ public sealed class LibraryService(
 			await library.SetSimilarAlikeAsync(alike, cancellation);
 		}
 
+		if (request.LookUpFrom is not null || request.LookUpAutomatically is not null)
+		{
+			await library.SetLookUpAsync(request.LookUpFrom, request.LookUpAutomatically, cancellation);
+		}
+
 		return Respond(library);
 	}
 
@@ -350,7 +355,12 @@ public sealed class LibraryService(
 			status.RestoredAt,
 			status.ImportError,
 			status.IndexingError,
-			status.TidyError);
+			status.TidyError,
+			status.LookUpFrom,
+			status.LookUpAutomatically,
+			status.LookingUp is { } lookingUp ? new LookUpProgressResponse(lookingUp.Done, lookingUp.Images) : null,
+			status.LastLookUp is { } last ? new LastLookUpResponse(last.Images, last.Found) : null,
+			status.LookUpError);
 	}
 
 	private static string FolderFrom(string? path)

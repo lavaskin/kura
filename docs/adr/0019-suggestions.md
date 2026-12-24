@@ -1,0 +1,50 @@
+# 0019: Suggestions from Danbooru
+
+kura suggests tags and a rating for images Danbooru has, found by their MD5 hashes, and reads the tags in the file names Danbooru gives its downloads. How it's laid out is in [architecture.md](../architecture.md#suggestions).
+
+## Nothing is sent until someone asks
+
+A library's MD5 hashes tell a third party which images someone has, so looking up is off until Look up is pressed or Look up automatically is turned on, and it starts with only the inbox. Only hashes are sent, never an image or a file's name, and the User-Agent is a generic one that names neither kura nor who's using it. `api/Kura/Suggestions/Danbooru.cs`, `api/Kura/Data/LibrarySettings.cs` (`LookUpFrom`, `LookUpAutomatically`)
+
+## Danbooru is asked about many images at once, by one client every library shares
+
+`md5:` takes a list, and one request answers for 100 hashes, so a library of thousands takes dozens of requests rather than thousands. The client is a singleton that sends one request at a time, at most one a second, so two libraries looking up together don't double the rate. The search says `status:any`, so a deleted post's tags are found however Danbooru treats a search that doesn't. A busy answer (429, 5xx) or none at all is tried twice more, waiting as long as `Retry-After` says (up to 2 minutes), then the lookup stops and says so. What it had found by then is saved, so Try again carries on from there. `api/Kura/Suggestions/Danbooru.cs` (`FindAsync`), `api/Kura/Suggestions/Suggester.cs`
+
+## Each image is asked about once, whether or not Danbooru knew it
+
+A `danbooru_lookup` row is written for every image looked up, found or not, and an image with one is never asked about again: most images of a library that Danbooru doesn't have would otherwise be asked about on every pass. It's saved with the image's suggestions in one transaction. A deleted image that's restored gets its row and suggestions back with it. `api/Kura/Suggestions/Suggester.cs` (`SaveAsync`), `api/Kura/Libraries/DeletionService.cs`
+
+## An MD5 in the file's name is looked up too
+
+Danbooru's smaller versions (`sample-<md5>.jpg`) have contents of their own, which Danbooru doesn't look up, but their name has the original's MD5. An image whose own hash finds nothing uses the post its name's hash finds. `api/Kura/Suggestions/Suggester.cs` (`HashesOf`), `api/Kura/Suggestions/DanbooruFileName.cs` (`Md5In`)
+
+## File names are read only when there's no post, and only as far as they can be told apart
+
+A name like `__hu_tao_genshin_impact_drawn_by_someone__<md5>.jpg` drops every tag's qualifier, turns punctuation into `_`, and runs characters into series with nothing between them. So:
+
+- **A post wins:** its tags are complete, and the name's could only add worse copies of them.
+- **The artists** come after `_drawn_by_`, so they're always read.
+- **Characters and series are matched against the library's own tags and aliases,** the longest first. Two tags with the same name but for their qualifier (`lucy_(cyberpunk)`, `lucy_(fairy_tail)`) are told apart only when the qualifier is in the name too, and otherwise neither is suggested.
+- **An unknown part is suggested as a character** only when it's everything before one known series and has no `and` in it. With no known series, nothing says where the character ends, so nothing but the artists is suggested.
+
+`api/Kura/Suggestions/DanbooruFileName.cs`
+
+## Suggestions keep Danbooru's names, and are matched to the library's tags as they're read
+
+A `suggested_tag` keeps Danbooru's name and category, not a tag's id. Each time it's shown it's matched to a tag by name or alias, so an alias made for one image's suggestion maps it on every other image at once, and renaming, merging or deleting a tag needs nothing done to the suggestions. One that matches nothing makes a new tag when it's added, in the library's category with the prefix for Danbooru's (`artist`, `copyright` or `series`, `character`, `general`), or the default category. `api/Kura/Suggestions/ImageSuggestions.cs`
+
+## What's waiting is worked out, not stored
+
+A suggestion waits while it isn't dismissed and the image doesn't have its tag, given or implied, so tagging the image by hand settles it, and taking the tag off brings it back. Accepting one stores nothing on it. A suggested rating waits only while the image is unrated and the library has ratings on, so it never replaces one chosen. The `suggestions` search and the image's details share these rules; the site applies the same ones to an image it has open, so a tag typed takes its suggestion away without asking the API again. `api/Kura/Suggestions/ImageSuggestions.cs` (`Waiting`), `src/app/shared/suggestions.ts` (`waitingSuggestions`)
+
+## Danbooru's meta tags are left out
+
+`highres`, `commentary_request` and the like describe Danbooru's copy and its post rather than the picture. Names kura's search couldn't find (with a `:` that reads as a term, say) are left out too, as they couldn't be made tags. `api/Kura/Suggestions/Danbooru.cs` (`Fields`), `api/Kura/Suggestions/Suggester.cs` (`SearchableAsync`)
+
+## Adding every suggestion is one change to undo
+
+`Y` and Add all give the tags and the rating in one request, and `Ctrl+Z` takes them all off again, but only those the image didn't have given before. Use another tag for a suggestion makes the alias and gives the tag as one change too, so undoing it removes both. `src/app/shared/image-edits.ts` (`accept`, `acceptAs`), `api/Kura/Suggestions/SuggestionService.cs`
+
+## Tests never reach Danbooru
+
+Every test's app is pointed at an address with nothing on it or at a stand-in server (`Kura:DanbooruUrl`), so a test run sends nothing outside the machine and can't fail because Danbooru did. `api/Kura.Tests/Integration/KuraFactory.cs`, `api/Kura.Tests/Integration/StandInDanbooru.cs`, `e2e/fixtures.ts`

@@ -14,6 +14,10 @@ public sealed class KuraOptions
 
 	public string? TrashFolder { get; set; }
 
+	public string? DanbooruUrl { get; set; }
+
+	public TimeSpan? DanbooruEvery { get; set; }
+
 	public string ConfigFolderOrDefault() => string.IsNullOrWhiteSpace(ConfigFolder)
 		? Path.Combine(XdgFolder("XDG_CONFIG_HOME", ".config"), "kura")
 		: FolderPaths.ExpandHome(ConfigFolder, FolderPaths.Home);

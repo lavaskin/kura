@@ -1,0 +1,57 @@
+@let current = library();
+<div class="flex flex-col gap-1">
+	<h2 id="suggestions-settings-heading" class="text-sm font-semibold">Suggestions</h2>
+	<p class="text-sm text-muted-foreground">
+		Finds tags and ratings for images on Danbooru, to add or dismiss in the viewer, triage and buckets. kura sends Danbooru the
+		images' MD5 hashes, never the images or their names, and asks about each image once. An image Danbooru doesn't know can
+		still get suggestions from a file name Danbooru gave it.
+	</p>
+</div>
+<div class="flex items-start justify-between gap-6 border-t pt-4">
+	<div class="flex flex-col gap-1">
+		<h3 id="look-up-from-heading" class="text-sm font-medium">Images to look up</h3>
+		<p class="text-sm text-muted-foreground">Only the inbox, or archived images too.</p>
+	</div>
+	<hlm-toggle-group
+		type="single"
+		variant="outline"
+		size="sm"
+		aria-labelledby="look-up-from-heading"
+		[nullable]="false"
+		[disabled]="current.state !== 'ready'"
+		[value]="from()"
+		(valueChange)="setFrom($event)"
+	>
+		<button hlmToggleGroupItem type="button" value="inbox">Inbox</button>
+		<button hlmToggleGroupItem type="button" value="all">All images</button>
+	</hlm-toggle-group>
+</div>
+<div class="flex items-start justify-between gap-6 border-t pt-4">
+	<div class="flex flex-col gap-1">
+		<h3 id="look-up-heading" class="text-sm font-medium">Look up suggestions</h3>
+		<p class="text-sm text-muted-foreground" aria-live="polite">{{ summary() }}</p>
+	</div>
+	<div class="flex shrink-0 gap-2">
+		<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', current.id]" [queryParams]="{ q: 'suggestions' }">Show images with suggestions</a>
+		<button hlmBtn variant="outline" size="sm" type="button" [disabled]="current.state !== 'ready' || current.lookingUp !== null" (click)="lookUp()">
+			<ng-icon name="lucideSearch" aria-hidden="true" />
+			Look up
+		</button>
+	</div>
+</div>
+<div class="flex items-start justify-between gap-6 border-t pt-4">
+	<div class="flex flex-col gap-1">
+		<h3 id="look-up-automatically-heading" class="text-sm font-medium">Look up automatically</h3>
+		<p id="look-up-automatically-description" class="text-sm text-muted-foreground">Looks up new images as kura finds them, rather than only when you press Look up.</p>
+	</div>
+	<hlm-switch
+		aria-labelledby="look-up-automatically-heading"
+		aria-describedby="look-up-automatically-description"
+		[checked]="automatically()"
+		[disabled]="current.state !== 'ready'"
+		(checkedChange)="setAutomatically($event)"
+	/>
+</div>
+@if (error() ?? current.lookUpError; as error) {
+	<p class="text-sm text-destructive">{{ error }}</p>
+}

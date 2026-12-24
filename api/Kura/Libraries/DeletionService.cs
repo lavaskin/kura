@@ -39,6 +39,9 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 			.ToListAsync(cancellation))
 			.ToLookup(t => t.ImageId, t => new GivenTag(t.TagId, t.Source));
 
+		var lookups = await db.DanbooruLookups.AsNoTracking().Where(l => ids.Contains(l.ImageId)).ToDictionaryAsync(l => l.ImageId, cancellation);
+		var suggestions = (await db.Suggestions.AsNoTracking().Where(s => ids.Contains(s.ImageId)).ToListAsync(cancellation)).ToLookup(s => s.ImageId);
+
 		var now = time.GetUtcNow().UtcDateTime;
 		var deleted = new List<TrashedImage>();
 		var problems = new List<TrashProblem>();
@@ -66,7 +69,11 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 				db.DeletedImages.Add(new DeletedImage { Sha256 = image.Sha256, DateDeleted = now });
 			}
 
-			deleted.Add(new TrashedImage(row, trashed, [.. given[image.ImageId]], deletedBeforeAt, null));
+			deleted.Add(new TrashedImage(row, trashed, [.. given[image.ImageId]], deletedBeforeAt, null)
+			{
+				Lookup = lookups.GetValueOrDefault(image.ImageId),
+				Suggestions = [.. suggestions[image.ImageId]],
+			});
 		}
 
 		await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken.None);
@@ -196,6 +203,12 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 			db.ImageTags.AddRange(trashed.Tags
 				.Where(t => stillTags.Contains(t.TagId))
 				.Select(t => new ImageTag { Image = image, TagId = t.TagId, Source = t.Source }));
+			if (trashed.Lookup is { } lookup)
+			{
+				db.DanbooruLookups.Add((DanbooruLookup)db.Entry(lookup).CurrentValues.ToObject());
+				db.Suggestions.AddRange((trashed.Suggestions ?? []).Select(s => new Suggestion { ImageId = s.ImageId, SuggestedTagId = s.SuggestedTagId, Dismissed = s.Dismissed }));
+			}
+
 			if (deletedBefore is not null && trashed.DeletedBeforeAt is { } before)
 			{
 				deletedBefore.DateDeleted = before;

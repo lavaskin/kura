@@ -151,6 +151,31 @@ namespace Kura.Migrations
                     b.ToTable("category_prefix", (string)null);
                 });
 
+            modelBuilder.Entity("Kura.Data.DanbooruLookup", b =>
+                {
+                    b.Property<int>("ImageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("DateLookedUp")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PostId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("RatingDismissed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Source")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ImageId");
+
+                    b.ToTable("danbooru_lookup", (string)null);
+                });
+
             modelBuilder.Entity("Kura.Data.DeletedImage", b =>
                 {
                     b.Property<string>("Sha256")
@@ -371,6 +396,12 @@ namespace Kura.Migrations
                     b.Property<DateTime?>("LastTidyAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("LookUpAutomatically")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("LookUpFrom")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("NestedLevels")
                         .HasColumnType("INTEGER");
 
@@ -420,6 +451,45 @@ namespace Kura.Migrations
                     b.HasIndex("OtherImageId");
 
                     b.ToTable("similar_pair", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.SuggestedTag", b =>
+                {
+                    b.Property<int>("SuggestedTagId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("SuggestedTagId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("suggested_tag", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.Suggestion", b =>
+                {
+                    b.Property<int>("ImageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SuggestedTagId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Dismissed")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ImageId", "SuggestedTagId");
+
+                    b.HasIndex("SuggestedTagId");
+
+                    b.ToTable("suggestion", (string)null);
                 });
 
             modelBuilder.Entity("Kura.Data.Tag", b =>
@@ -600,6 +670,17 @@ namespace Kura.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("Kura.Data.DanbooruLookup", b =>
+                {
+                    b.HasOne("Kura.Data.Image", "Image")
+                        .WithOne("Lookup")
+                        .HasForeignKey("Kura.Data.DanbooruLookup", "ImageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Image");
+                });
+
             modelBuilder.Entity("Kura.Data.Image", b =>
                 {
                     b.HasOne("Kura.Data.ImageSet", "Set")
@@ -695,6 +776,25 @@ namespace Kura.Migrations
                     b.Navigation("Other");
                 });
 
+            modelBuilder.Entity("Kura.Data.Suggestion", b =>
+                {
+                    b.HasOne("Kura.Data.Image", "Image")
+                        .WithMany("Suggestions")
+                        .HasForeignKey("ImageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Kura.Data.SuggestedTag", "SuggestedTag")
+                        .WithMany()
+                        .HasForeignKey("SuggestedTagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Image");
+
+                    b.Navigation("SuggestedTag");
+                });
+
             modelBuilder.Entity("Kura.Data.Tag", b =>
                 {
                     b.HasOne("Kura.Data.Category", "Category")
@@ -771,6 +871,10 @@ namespace Kura.Migrations
             modelBuilder.Entity("Kura.Data.Image", b =>
                 {
                     b.Navigation("Files");
+
+                    b.Navigation("Lookup");
+
+                    b.Navigation("Suggestions");
 
                     b.Navigation("Tags");
                 });

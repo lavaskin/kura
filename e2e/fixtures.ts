@@ -1,6 +1,7 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { networkInterfaces, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -10,7 +11,18 @@ export { expect };
 const APP = path.resolve('artifacts/kura');
 const LISTENING = /Now listening on: http:\/\/(?:127\.0\.0\.1|0\.0\.0\.0):(\d+)/;
 
+export interface DanbooruPost {
+	id: number;
+	rating: string;
+	source?: string;
+	tag_string_artist?: string;
+	tag_string_copyright?: string;
+	tag_string_character?: string;
+	tag_string_general?: string;
+}
+
 export interface Kura {
+	readonly danbooru: Map<string, DanbooruPost>;
 	readonly url: string;
 	readonly onTheNetwork: string;
 	readonly trash: string;
@@ -49,6 +61,9 @@ class KuraProcess implements Kura {
 	onTheNetwork = '';
 	private app: ChildProcess | undefined;
 
+	readonly danbooru = new Map<string, DanbooruPost>();
+	private standIn: Server | undefined;
+
 	readonly trash: string;
 	private readonly paused: string;
 
@@ -63,6 +78,10 @@ class KuraProcess implements Kura {
 	async start(): Promise<void> {
 		const port = this.url ? new URL(this.url).port : '0';
 		const settings = [
+			'--Kura:DanbooruUrl',
+			await this.danbooruUrl(),
+			'--Kura:DanbooruEvery',
+			'00:00:00.01',
 			'--Kura:ConfigFolder',
 			path.join(this.work, 'config'),
 			'--Kura:TrashFolder',
@@ -95,6 +114,27 @@ class KuraProcess implements Kura {
 			app.on('exit', exited);
 		});
 		if (this.network) this.onTheNetwork = `http://${lanAddress()}:${new URL(this.url).port}`;
+	}
+
+	async close(): Promise<void> {
+		await this.stop();
+		await new Promise((resolve) => (this.standIn ? this.standIn.close(resolve) : resolve(undefined)));
+	}
+
+	private async danbooruUrl(): Promise<string> {
+		if (!this.standIn) {
+			const server = createServer((request, response) => {
+				const tags = new URL(request.url ?? '/', 'http://danbooru').searchParams.get('tags') ?? '';
+				const md5s = (/^md5:(\S*)/.exec(tags)?.[1] ?? '').split(',');
+				response.setHeader('Content-Type', 'application/json');
+				response.end(JSON.stringify(md5s.flatMap((md5) => (this.danbooru.has(md5) ? [{ md5, ...this.danbooru.get(md5) }] : []))));
+			});
+			await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+			this.standIn = server;
+		}
+		const address = this.standIn.address();
+		if (address === null || typeof address === 'string') throw new Error('The stand-in for Danbooru has no port.');
+		return `http://127.0.0.1:${address.port}`;
 	}
 
 	async stop(): Promise<void> {
@@ -166,7 +206,7 @@ export const test = base.extend<{ kura: Kura; pageErrors: void; network: boolean
 
 		await use(kura);
 
-		await kura.stop();
+		await kura.close();
 		await rm(kura.work, { recursive: true, force: true });
 	},
 	baseURL: async ({ kura }, use) => {

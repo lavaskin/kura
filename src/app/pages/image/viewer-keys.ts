@@ -1,4 +1,4 @@
-import { BACK_HINT, IMAGE_KEYS, ImageAction, keyAction, KeyHint, PressedKey, RATING_HINT, UNDO_HINT, ZOOM_HINT } from '@app/shared/keys';
+import { ACCEPT_HINT, BACK_HINT, IMAGE_KEYS, ImageAction, keyAction, KeyHint, PressedKey, RATING_HINT, UNDO_HINT, ZOOM_HINT } from '@app/shared/keys';
 
 export type ViewerAction = ImageAction | { kind: 'archive' | 'info' | 'setPrevious' | 'setNext' };
 
@@ -18,6 +18,7 @@ export const VIEWER_KEYS: readonly KeyHint[] = [
 	BACK_HINT,
 	ZOOM_HINT,
 	{ keys: 'T', does: 'Add a tag' },
+	ACCEPT_HINT,
 	RATING_HINT,
 	UNDO_HINT,
 	{ keys: 'A', does: 'Archive or move to inbox' },
@@ -33,7 +34,7 @@ export const VIEW_ONLY_KEYS: readonly KeyHint[] = [
 	{ keys: 'I', does: 'Show or hide this panel' },
 ];
 
-const CHANGES = new Set<ViewerAction['kind']>(['tag', 'rate', 'undo', 'archive', 'delete']);
+const CHANGES = new Set<ViewerAction['kind']>(['tag', 'accept', 'rate', 'undo', 'archive', 'delete']);
 
 export function changesImage(action: ViewerAction): boolean {
 	return CHANGES.has(action.kind);

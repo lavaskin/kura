@@ -236,6 +236,8 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		{
 			await library.RefreshAsync(db, cancellation);
 		}
+
+		library.LookUpIfAutomatic();
 	}
 
 	private async Task<(bool Gone, List<DiskFile> ToRead, List<string> Settling)> FindChangesAsync(

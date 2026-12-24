@@ -1,4 +1,5 @@
 using Kura.Desktop;
+using Kura.Suggestions;
 using Microsoft.Data.Sqlite;
 using static SQLitePCL.raw;
 
@@ -16,8 +17,11 @@ public static class BackgroundFailures
 
 	public static string KeepingSorted(Exception failure) => $"Couldn't move some images into their places: {Why(failure)}";
 
+	public static string LookingUp(Exception failure) => $"Couldn't finish looking up suggestions: {Why(failure)}";
+
 	private static string Why(Exception failure) => Cause(failure) switch
 	{
+		DanbooruException { Message: var why } => why,
 		SqliteException { SqliteErrorCode: SQLITE_FULL } => "the disk is full.",
 		SqliteException { SqliteErrorCode: SQLITE_BUSY or SQLITE_LOCKED } => "its database was busy for too long.",
 		SqliteException { SqliteErrorCode: SQLITE_READONLY } => "its database is read-only.",
@@ -33,7 +37,7 @@ public static class BackgroundFailures
 	{
 		for (var cause = failure; cause is not null; cause = cause.InnerException)
 		{
-			if (cause is SqliteException or UnauthorizedAccessException or IOException)
+			if (cause is DanbooruException or SqliteException or UnauthorizedAccessException or IOException)
 			{
 				return cause;
 			}
