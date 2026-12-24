@@ -54,7 +54,7 @@ export class ImageSuggestionsPanel {
 	protected readonly known = computed<SuggestionChoice | null>(() => {
 		const { tags } = this.waiting();
 		const known = tags.filter((tag) => tag.tagId !== null);
-		if (known.length === 0 || known.length === tags.length) return null;
+		if (known.length === 0) return null;
 		return { ...this.everything(), suggestions: known.map((tag) => tag.id) };
 	});
 	protected readonly source = computed(() => {

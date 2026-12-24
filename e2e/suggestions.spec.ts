@@ -45,6 +45,14 @@ test("looking up suggestions from the settings, then adding, aliasing, dismissin
 	await suggestions.getByRole('button', { name: 'Dismiss long_hair' }).click();
 	await expect(suggestions.getByRole('button', { name: 'Add long_hair' })).toBeHidden();
 
+	const existing = suggestions.getByRole('button', { name: 'Add existing tags' });
+	await existing.click();
+	await expect(triage.getByRole('link', { name: 'smile', exact: true })).toBeVisible();
+	await expect(suggestions.getByRole('button', { name: 'Add genshin_impact' })).toBeVisible();
+	await expect(existing).toBeDisabled();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(existing).toBeEnabled();
+
 	await page.keyboard.press('y');
 	await expect(suggestions).toBeHidden();
 	await expect(triage.getByRole('link', { name: 'genshin_impact', exact: true })).toBeVisible();
