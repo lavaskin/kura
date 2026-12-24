@@ -49,6 +49,7 @@ export class ImageStage {
 	readonly panelOver = input(false);
 	readonly stepped = output<LibraryImage>();
 	readonly tapped = output<void>();
+	readonly failed = output<LibraryImage>();
 
 	private readonly service = inject(ImagesService);
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

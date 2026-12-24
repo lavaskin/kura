@@ -20,6 +20,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 - Safe mode shows only general and sensitive images, hiding unrated ones too, so turn it off to triage new images (#79).
 - Tag fields no longer suggest a tag that's there already (on the image, on every image selected, on a preset's key or a bucket), and say so when it's typed in full (#81).
+- The viewer's Info button shows a background while the info panel is open (#29).
 
 ### Fixed
 

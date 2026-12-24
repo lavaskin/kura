@@ -24,6 +24,8 @@
 			class="flex h-14 shrink-0 items-center gap-4 border-b px-4 transition-opacity duration-200 motion-reduce:transition-none"
 			[class]="overlaid() ? 'relative z-10 bg-background/80' : ''"
 			[class.opacity-0]="controlsHidden()"
+			[class.pointer-events-none]="controlsHidden()"
+			data-control
 		>
 			<button hlmBtn variant="ghost" size="icon" type="button" aria-label="Back to the grid" (click)="close()">
 				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
@@ -65,7 +67,13 @@
 					>
 						<ng-icon name="lucideTimer" aria-hidden="true" />
 					</button>
-					<button hlmToggle aria-label="Info" [state]="showInfo() ? 'on' : 'off'" (stateChange)="showInfo.set($event === 'on')">
+					<button
+						hlmToggle
+						aria-label="Info"
+						hlmTooltip="Info"
+						[state]="showInfo() ? 'on' : 'off'"
+						(stateChange)="showInfo.set($event === 'on')"
+					>
 						<ng-icon name="lucideInfo" aria-hidden="true" />
 					</button>
 				</div>
@@ -87,6 +95,7 @@
 					[panelOver]="overlaid() && panelShown()"
 					(stepped)="step($event)"
 					(tapped)="barsShown.set(!barsShown())"
+					(failed)="failedFile.set($event.id)"
 				>
 					@if (error()) {
 						<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
@@ -123,6 +132,8 @@
 					[class.relative]="overlaid()"
 					[class.z-10]="phone() || overlaid()"
 					[class.opacity-0]="controlsHidden()"
+					[class.pointer-events-none]="controlsHidden()"
+					data-control
 					[libraryId]="id()"
 					[images]="setImages()"
 					[currentId]="current.id"
@@ -139,6 +150,8 @@
 				class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l p-4 transition-opacity duration-200 motion-reduce:transition-none"
 				[class]="overlaid() ? 'relative z-10 bg-background/90' : 'bg-card'"
 				[class.opacity-0]="controlsHidden()"
+				[class.pointer-events-none]="controlsHidden()"
+				data-control
 				aria-label="Tags and info"
 			>
 				<ng-container *ngTemplateOutlet="info; context: { $implicit: details, inSheet: false }" />

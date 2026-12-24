@@ -63,7 +63,7 @@ import { changesImage, showsControls, viewerAction } from './viewer-keys';
 
 const INFO_KEY = 'kura.viewerInfo';
 const AUTO_HIDE_KEY = 'kura.viewerAutoHide';
-const CONTROLS = 'header, aside, kura-set-strip, kura-image-stage button';
+const CONTROLS = '[data-control]';
 
 @Component({
 	selector: 'kura-image-page',
@@ -177,6 +177,7 @@ export class ImagePage {
 	protected readonly overlaid = computed(() => this.autoHide() && !this.phone());
 	protected readonly overControls = signal(false);
 	protected readonly focusInControls = signal(false);
+	protected readonly failedFile = signal<number | null>(null);
 	private readonly dialogOpen = injectDialogOpen();
 	private readonly controlsHeld = computed(
 		() =>
@@ -186,7 +187,8 @@ export class ImagePage {
 			this.actionError() !== null ||
 			this.edits.error() !== null ||
 			this.error() !== null ||
-			this.image() === null,
+			this.image() === null ||
+			this.failedFile() === this.image()?.id,
 	);
 	protected readonly idle = injectIdle(computed(() => this.overlaid() && !this.controlsHeld()));
 	protected readonly controlsHidden = this.idle.idle;
@@ -242,7 +244,7 @@ export class ImagePage {
 
 	protected focused(event: FocusEvent): void {
 		const target = event.target;
-		this.focusInControls.set(target instanceof Element && target !== this.host && target.matches(':focus-visible'));
+		this.focusInControls.set(target instanceof Element && target.closest(CONTROLS) !== null && target.matches(':focus-visible'));
 	}
 
 	protected openInfo(): void {
@@ -461,7 +463,7 @@ export class ImagePage {
 		if (!action || (!this.thisPc() && changesImage(action))) return false;
 		if (repeatDropped(event, action)) return true;
 		const wasHidden = this.controlsHidden();
-		if (showsControls(action)) this.idle.wake();
+		if (showsControls(action) && (action.kind !== 'rate' || this.ratings())) this.idle.wake();
 		const details = this.details();
 		switch (action.kind) {
 			case 'previous':
