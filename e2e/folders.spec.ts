@@ -79,7 +79,7 @@ test("adding a library imports its folders as tags after a review with a name de
 	await expect(viewer.getByRole('link', { name: 'zhongli', exact: true })).toBeVisible();
 	const genshinImpact = viewer.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'genshin_impact', exact: true }) });
 	await genshinImpact.getByRole('button', { name: 'Remove genshin_impact' }).click();
-	await genshinImpact.getByRole('img').hover();
+	await genshinImpact.getByRole('img', { name: /^Implied by/ }).hover();
 	await expect(page.getByRole('tooltip')).toHaveText('Implied by zhongli');
 });
 
