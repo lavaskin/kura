@@ -19,16 +19,16 @@
 			<kura-empty-state icon="lucideImages" title="No libraries yet" description="Libraries are added on the PC kura runs on." />
 		}
 	} @else {
-		<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
-			<div class="flex items-center justify-between gap-4">
+		<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6 max-md:gap-4 max-md:p-4">
+			<div class="flex flex-wrap items-center justify-between gap-4">
 				<h1 class="text-title font-semibold">Libraries</h1>
 				@if (thisPc()) {
-					<div class="flex items-center gap-2">
-						<button hlmBtn variant="outline" type="button" (click)="openOtherDevices()">
+					<div class="flex flex-wrap items-center gap-2">
+						<button hlmBtn variant="outline" [size]="phone() ? 'lg' : 'default'" type="button" (click)="openOtherDevices()">
 							<ng-icon name="lucideSmartphone" aria-hidden="true" />
 							Other devices
 						</button>
-						<button hlmBtn type="button" (click)="add()">
+						<button hlmBtn [size]="phone() ? 'lg' : 'default'" type="button" (click)="add()">
 							<ng-icon name="lucideFolderPlus" aria-hidden="true" />
 							Add a library
 						</button>
@@ -41,7 +41,7 @@
 			<ul class="flex flex-col gap-2">
 				@for (library of libraries.value(); track library.id) {
 					@if (thisPc()) {
-						<li class="flex items-center gap-4 rounded-lg border bg-card p-4" [kuraRemovalFocus]="removeButton">
+						<li class="flex items-center gap-4 rounded-lg border bg-card p-4 max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-3" [kuraRemovalFocus]="removeButton">
 							<a
 								class="flex min-w-0 flex-1 flex-col gap-1 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 								[routerLink]="['/libraries', library.id]"
@@ -49,12 +49,12 @@
 								<span class="truncate text-sm font-semibold">{{ library.name }}</span>
 								<span class="truncate text-xs text-muted-foreground">{{ library.path }}</span>
 							</a>
-							<kura-library-summary [library]="library" />
+							<kura-library-summary class="max-md:order-last max-md:w-full" [library]="library" />
 							<button
 								#removeButton
 								hlmBtn
 								variant="ghost"
-								size="sm"
+								[size]="phone() ? 'lg' : 'sm'"
 								type="button"
 								[attr.aria-label]="'Remove ' + library.name + ' from kura'"
 								(click)="remove(library)"
@@ -63,7 +63,7 @@
 							</button>
 						</li>
 					} @else {
-						<li class="flex items-center gap-4 rounded-lg border bg-card p-4">
+						<li class="flex items-center gap-4 rounded-lg border bg-card p-4 max-md:flex-wrap max-md:gap-y-3">
 							<a
 								class="flex min-w-0 flex-1 flex-col gap-1 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 								[routerLink]="['/libraries', library.id]"
@@ -71,7 +71,7 @@
 								<span class="truncate text-sm font-semibold">{{ library.name }}</span>
 								<span class="truncate text-xs text-muted-foreground">{{ library.path }}</span>
 							</a>
-							<kura-library-summary [library]="library" />
+							<kura-library-summary class="max-md:order-last max-md:w-full" [library]="library" />
 						</li>
 					}
 				}
@@ -81,7 +81,7 @@
 } @else if (libraries.error()) {
 	<kura-load-error title="Couldn't load the libraries" [error]="libraries.error()" (retry)="libraries.reload()" />
 } @else {
-	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6 max-md:gap-4 max-md:p-4">
 		<hlm-skeleton class="h-8 w-40" />
 		<hlm-skeleton class="h-18 w-full" />
 		<hlm-skeleton class="h-18 w-full" />

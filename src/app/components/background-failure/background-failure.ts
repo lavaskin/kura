@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
 import { LibrariesService } from '@app/services/libraries.service';
 import { SessionService } from '@app/services/session.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BackgroundFailure as Failure } from '@app/shared/background-work';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { Removable, RemovalFocus } from '@app/shared/removal-focus';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 
@@ -17,14 +18,24 @@ const ACTIONS = { indexing: 'Try again', import: 'Import from folders', tidy: 'T
 	host: { class: 'flex min-w-0 items-center gap-3' },
 	template: `
 		@let current = failure();
-		<span class="max-w-sm min-w-0 text-xs text-destructive">
+		<span class="max-w-sm min-w-0 text-xs text-destructive" [class.max-md:truncate]="short()">
 			@if (named()) {
 				<span class="font-semibold">{{ current.library.name }}:</span>
 			}
 			{{ retryError() ?? current.error }}
 		</span>
 		@if (thisPc()) {
-			<button #button hlmBtn kuraRemovable class="shrink-0" variant="outline" size="sm" type="button" (click)="retry()">
+			<button
+				#button
+				hlmBtn
+				kuraRemovable
+				class="shrink-0"
+				[class.max-md:hidden]="short()"
+				variant="outline"
+				[size]="phone() ? 'lg' : 'sm'"
+				type="button"
+				(click)="retry()"
+			>
 				{{ action() }}
 			</button>
 		}
@@ -33,6 +44,7 @@ const ACTIONS = { indexing: 'Try again', import: 'Import from folders', tidy: 'T
 export class BackgroundFailure {
 	readonly failure = input.required<Failure>();
 	readonly named = input(false);
+	readonly short = input(false, { transform: booleanAttribute });
 
 	private readonly libraries = inject(LibrariesService);
 	private readonly router = inject(Router);
@@ -40,6 +52,7 @@ export class BackgroundFailure {
 	private readonly removals = inject(RemovalFocus, { optional: true });
 	private readonly button = viewChild<ElementRef<HTMLElement>>('button');
 	protected readonly thisPc = inject(SessionService).thisPc;
+	protected readonly phone = inject(PhoneWidth).phone;
 
 	protected readonly action = computed(() => ACTIONS[this.failure().work]);
 	protected readonly pending = signal(false);
