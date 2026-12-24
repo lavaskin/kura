@@ -52,7 +52,7 @@ The code has no comments. A decision behind it (why it's this way when the obvio
 | Add a migration | `dotnet tool restore`, then `dotnet ef migrations add <Name> --project api/Kura` (`docs/architecture.md`, Changing a library's database) |
 | Design system check | `npm run check:css` |
 | Comment check | `npm run check:comments` |
-| Render the installed app's icons | `npm run icons`, after changing `public/favicon.svg` (commit the PNGs it writes to `public/icons/`) |
+| Render the installed app's and the iPhone's icons | `npm run icons`, after changing `public/favicon.svg` (commit the PNGs it writes: `public/icons/` and `public/apple-touch-icon.png`) |
 | Deploy script test | `bash deploy/test-deploy.sh` (needs `python3`, and what `install` checks for: `git`, Node 24 or later, `npm`, the .NET 10 SDK or later, `curl`, `flock`, `chrt` and `ionice`) |
 | Install it as a service | `deploy/deploy.sh install` (`docs/setup.md`, Installing it) |
 
