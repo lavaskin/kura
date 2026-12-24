@@ -1,10 +1,11 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { DOCUMENT, Location } from '@angular/common';
+import { DecimalPipe, DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	DestroyRef,
 	effect,
 	ElementRef,
 	inject,
@@ -32,6 +33,7 @@ import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { changed, injectImageEdits } from '@app/shared/image-edits';
 import { repeatDropped } from '@app/shared/keys';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { safeModeHides } from '@app/shared/safe-mode';
 import { onShortcut } from '@app/shared/shortcuts';
 import { RATING_LABELS } from '@app/shared/tags';
@@ -45,8 +47,10 @@ import {
 	lucideInbox,
 	lucideInfo,
 	lucideTrash2,
+	lucideX,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmSheet, HlmSheetImports } from '@spartan-ng/helm/sheet';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { ImageInfo, SetControl } from './image-info';
 import { SetMove, SetStrip } from './set-strip';
@@ -56,7 +60,21 @@ const INFO_KEY = 'kura.viewerInfo';
 
 @Component({
 	selector: 'kura-image-page',
-	imports: [NgIcon, RouterLink, EmptyState, LoadError, ImageInfo, ImageStage, SetStrip, TagEditor, HlmButtonImports, HlmSkeletonImports],
+	imports: [
+		DecimalPipe,
+		NgIcon,
+		NgTemplateOutlet,
+		RouterLink,
+		EmptyState,
+		LoadError,
+		ImageInfo,
+		ImageStage,
+		SetStrip,
+		TagEditor,
+		HlmButtonImports,
+		HlmSheetImports,
+		HlmSkeletonImports,
+	],
 	providers: [
 		provideIcons({
 			lucideArchive,
@@ -67,6 +85,7 @@ const INFO_KEY = 'kura.viewerInfo';
 			lucideInbox,
 			lucideInfo,
 			lucideTrash2,
+			lucideX,
 		}),
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,6 +98,12 @@ const INFO_KEY = 'kura.viewerInfo';
 		tabindex: '-1',
 	},
 	templateUrl: './image.page.html',
+	styles: `
+		/* Not Tailwind: a share of the window's height needs a bracket value */
+		.info-sheet {
+			max-height: 75dvh;
+		}
+	`,
 })
 export class ImagePage {
 	readonly id = input.required<string>();
@@ -96,6 +121,7 @@ export class ImagePage {
 	private readonly tagEditor = viewChild(TagEditor);
 	private readonly stage = viewChild.required(ImageStage);
 	private readonly info = viewChild(ImageInfo);
+	private readonly infoSheet = viewChild(HlmSheet);
 
 	protected readonly details = signal<ImageDetails | null>(null);
 	protected readonly edits = injectImageEdits(this.id, this.details);
@@ -106,6 +132,8 @@ export class ImagePage {
 	protected readonly setBusy = signal(false);
 	protected readonly showInfo = signal(localStorage.getItem(INFO_KEY) !== 'hidden');
 	protected readonly revealed = signal<ReadonlySet<number>>(new Set());
+	protected readonly isHidden = (image: LibraryImage): boolean =>
+		this.query().safe && safeModeHides(image.rating) && !this.revealed().has(image.id);
 	protected readonly image = computed(() => this.details()?.image ?? null);
 	protected readonly setImages = computed(() => this.details()?.set?.images ?? []);
 	protected readonly hidden = computed(() => {
@@ -124,6 +152,19 @@ export class ImagePage {
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 	protected readonly thisPc = inject(SessionService).thisPc;
+	private readonly phoneWidth = inject(PhoneWidth);
+	protected readonly phone = this.phoneWidth.phone;
+	protected readonly buttonSize = this.phoneWidth.buttonSize;
+	protected readonly barsShown = signal(true);
+	protected readonly stripImage = computed(() => (this.setImages().length > 0 && (this.barsShown() || !this.phone()) ? this.image() : null));
+	protected readonly position = computed(() => {
+		const image = this.image();
+		if (!image || this.list.more()) return null;
+		const tiles = this.list.images();
+		const tile = this.list.tileFor(image.id);
+		const index = tile ? tiles.indexOf(tile) : -1;
+		return index < 0 ? null : { index: index + 1, total: tiles.length };
+	});
 
 	private readonly injector = inject(Injector);
 	private readonly movedAt = computed(() => this.library()?.movedAt ?? null);
@@ -151,7 +192,16 @@ export class ImagePage {
 				this.seenMovedAt = movedAt;
 			});
 		});
+		effect(() => {
+			const sheet = this.infoSheet();
+			if (!this.phone()) untracked(() => sheet?.close());
+		});
+		inject(DestroyRef).onDestroy(() => this.infoSheet()?.close());
 		onShortcut((event) => this.shortcut(event));
+	}
+
+	protected openInfo(): void {
+		if (this.details()) this.infoSheet()?.open();
 	}
 
 	protected reload(): void {
@@ -179,10 +229,6 @@ export class ImagePage {
 
 	protected hiddenReason(rating: Rating): string {
 		return rating === 'unrated' ? "This image isn't rated yet." : `This image is rated ${RATING_LABELS[rating].toLowerCase()}.`;
-	}
-
-	private isHidden(image: LibraryImage): boolean {
-		return this.query().safe && safeModeHides(image.rating) && !this.revealed().has(image.id);
 	}
 
 	private setNeighbour(delta: -1 | 1): LibraryImage | undefined {
@@ -306,6 +352,10 @@ export class ImagePage {
 	}
 
 	private focusTagField(): void {
+		if (this.phone()) {
+			this.openInfo();
+			return;
+		}
 		const editor = this.tagEditor();
 		if (editor) {
 			editor.focus();
@@ -398,7 +448,11 @@ export class ImagePage {
 				void this.toggleArchived();
 				return true;
 			case 'info':
-				this.showInfo.update((shown) => !shown);
+				if (this.phone()) {
+					this.openInfo();
+				} else {
+					this.showInfo.update((shown) => !shown);
+				}
 				return true;
 			case 'delete':
 				void this.delete();

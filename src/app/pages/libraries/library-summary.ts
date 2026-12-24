@@ -15,7 +15,7 @@ import { CountPipe } from '@app/shared/count-pipe';
 		@if (current.state === 'unavailable') {
 			<span class="text-xs text-destructive">{{ current.error }}</span>
 		} @else if (indexing() || importing() || tidying() || failures().length > 0) {
-			<div class="flex flex-col items-end gap-1">
+			<div class="flex flex-col items-end gap-1 max-md:w-full max-md:items-stretch">
 				@if (indexing(); as work) {
 					<kura-background-progress [work]="work" />
 				}

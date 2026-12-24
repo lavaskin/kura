@@ -7,6 +7,7 @@ import { injectOtherDevices } from '@app/components/other-devices-dialog/other-d
 import { Library } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
 import { SessionService } from '@app/services/session.service';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { RemovalFocus } from '@app/shared/removal-focus';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFolderPlus, lucideImages, lucideSmartphone } from '@ng-icons/lucide';
@@ -28,6 +29,7 @@ export class LibrariesPage {
 	protected readonly add = injectAddLibrary();
 	protected readonly openOtherDevices = injectOtherDevices();
 	protected readonly thisPc = inject(SessionService).thisPc;
+	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 	private readonly confirmRemove = injectRemoveLibrary();
 	protected readonly removeError = signal<string | null>(null);
 

@@ -1,27 +1,67 @@
-<div class="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2">
+<div class="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2 max-md:gap-x-2">
 	<div class="flex items-center gap-2">
-		<button hlmBtn variant="outline" size="sm" type="button" [hlmDropdownMenuTrigger]="sortMenu" align="start">
+		<button hlmBtn variant="outline" [size]="buttonSize('sm')" type="button" [hlmDropdownMenuTrigger]="sortMenu" align="start">
 			<ng-icon name="lucideArrowDownUp" aria-hidden="true" />
 			{{ sortLabel() }}
 		</button>
 		@if (order() === 'random') {
-			<button hlmBtn variant="ghost" size="sm" type="button" (click)="reshuffle()">
+			<button hlmBtn variant="ghost" [size]="buttonSize('sm')" type="button" (click)="reshuffle()">
 				<ng-icon name="lucideShuffle" aria-hidden="true" />
 				Reshuffle
 			</button>
 		}
 	</div>
-	<hlm-toggle-group type="multiple" variant="outline" size="sm" aria-label="Media types" [value]="query().media" (valueChange)="showMedia($event)">
+	<button hlmBtn class="md:hidden" variant="outline" size="lg" type="button" [hlmDropdownMenuTrigger]="filterMenu" align="start">
+		<ng-icon name="lucideListFilter" aria-hidden="true" />
+		Filter
+		@if (filters() > 0) {
+			<span hlmBadge variant="secondary">{{ filters() }}</span>
+		}
+	</button>
+	<hlm-toggle-group
+		class="max-md:hidden"
+		type="multiple"
+		variant="outline"
+		size="sm"
+		aria-label="Media types"
+		[value]="query().media"
+		(valueChange)="showMedia($event)"
+	>
 		@for (type of mediaTypes; track type.value) {
 			<button hlmToggleGroupItem type="button" [value]="type.value">{{ type.label }}</button>
 		}
 	</hlm-toggle-group>
-	<hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Inbox or archived" [nullable]="false" [value]="query().show" (valueChange)="show($event)">
+	<hlm-toggle-group
+		class="max-md:hidden"
+		type="single"
+		variant="outline"
+		size="sm"
+		aria-label="Inbox or archived"
+		[nullable]="false"
+		[value]="query().show"
+		(valueChange)="show($event)"
+	>
 		@for (place of shown; track place.value) {
 			<button hlmToggleGroupItem type="button" [value]="place.value">{{ place.label }}</button>
 		}
 	</hlm-toggle-group>
-	<div class="ml-auto flex items-center gap-4">
+	<hlm-toggle-group
+		class="ml-auto md:hidden"
+		type="single"
+		variant="outline"
+		size="lg"
+		aria-label="Thumbnail size"
+		[nullable]="false"
+		[value]="sizes.phoneSize()"
+		(valueChange)="resizeOnPhone($event)"
+	>
+		@for (size of phoneThumbnailSizes; track size.value) {
+			<button hlmToggleGroupItem type="button" [value]="size.value" [aria-label]="size.label">
+				<ng-icon [name]="size.icon" aria-hidden="true" />
+			</button>
+		}
+	</hlm-toggle-group>
+	<div class="ml-auto flex items-center gap-4 max-md:hidden">
 		@if (thisPc() && list.libraryId(); as libraryId) {
 			<div class="flex items-center gap-2">
 				<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', libraryId, 'triage']" queryParamsHandling="preserve" [state]="closeGoesBack">
@@ -58,6 +98,29 @@
 				<button hlmDropdownMenuRadio type="button" keepOpen="false" [checked]="order() === sort.value" (triggered)="sortBy(sort.value)">
 					<hlm-dropdown-menu-radio-indicator />
 					{{ sort.label }}
+				</button>
+			}
+		</hlm-dropdown-menu-group>
+	</hlm-dropdown-menu>
+</ng-template>
+<ng-template #filterMenu>
+	<hlm-dropdown-menu class="w-52">
+		<hlm-dropdown-menu-label>Media types</hlm-dropdown-menu-label>
+		<hlm-dropdown-menu-group>
+			@for (type of mediaTypes; track type.value) {
+				<button hlmDropdownMenuCheckbox type="button" [checked]="query().media.includes(type.value)" (triggered)="toggleMedia(type.value)">
+					<hlm-dropdown-menu-checkbox-indicator />
+					{{ type.label }}
+				</button>
+			}
+		</hlm-dropdown-menu-group>
+		<hlm-dropdown-menu-separator />
+		<hlm-dropdown-menu-label>Inbox or archived</hlm-dropdown-menu-label>
+		<hlm-dropdown-menu-group>
+			@for (place of shown; track place.value) {
+				<button hlmDropdownMenuRadio type="button" [checked]="query().show === place.value" (triggered)="show(place.value)">
+					<hlm-dropdown-menu-radio-indicator />
+					{{ place.label }}
 				</button>
 			}
 		</hlm-dropdown-menu-group>

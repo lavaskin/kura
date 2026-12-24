@@ -26,6 +26,7 @@ import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { CountPipe } from '@app/shared/count-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
 import { repeatDropped } from '@app/shared/keys';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { onShortcut } from '@app/shared/shortcuts';
 import { tileIds } from '@app/shared/tiles';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -48,7 +49,7 @@ import { Box, boxBetween, tilesInBox } from './box-selection';
 import { GridEdits } from './grid-edits';
 import { GridAction, gridAction } from './grid-keys';
 import { ImageList } from './image-list';
-import { THUMBNAIL_PIXELS, ThumbnailSizes } from './thumbnail-size';
+import { PHONE_COLUMNS, THUMBNAIL_PIXELS, ThumbnailSizes } from './thumbnail-size';
 
 const GAP = 8;
 const PLACEHOLDER_ROWS = 2;
@@ -91,7 +92,7 @@ interface GridRow {
 		provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucideInbox, lucidePlay, lucideSearchX }),
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { class: 'relative flex min-h-0 flex-1 flex-col' },
+	host: { class: 'relative flex min-h-0 flex-1 flex-col max-md:flex-none' },
 	templateUrl: './image-grid.html',
 })
 export class ImageGrid {
@@ -100,6 +101,9 @@ export class ImageGrid {
 	private readonly service = inject(ImagesService);
 	protected readonly thisPc = inject(SessionService).thisPc;
 	private readonly sizes = inject(ThumbnailSizes);
+	private readonly phoneWidth = inject(PhoneWidth);
+	protected readonly phone = this.phoneWidth.phone;
+	protected readonly buttonSize = this.phoneWidth.buttonSize;
 	private readonly document = inject(DOCUMENT);
 	private readonly injector = inject(Injector);
 	private readonly viewport = viewChild(CdkVirtualScrollViewport);
@@ -117,9 +121,10 @@ export class ImageGrid {
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 
 	protected readonly placeholders = Array.from({ length: 30 }, (_, i) => i);
-	protected readonly columns = computed(() =>
-		Math.max(1, Math.floor((this.width() + GAP) / (THUMBNAIL_PIXELS[this.sizes.size()] + GAP))),
-	);
+	protected readonly columns = computed(() => {
+		if (this.phone()) return PHONE_COLUMNS[this.sizes.phoneSize()][this.phoneWidth.widePhone() ? 'wide' : 'narrow'];
+		return Math.max(1, Math.floor((this.width() + GAP) / (THUMBNAIL_PIXELS[this.sizes.size()] + GAP)));
+	});
 	protected readonly rowHeight = computed(() =>
 		this.width() > 0 ? (this.width() - GAP * (this.columns() - 1)) / this.columns() + GAP : THUMBNAIL_PIXELS[this.sizes.size()] + GAP,
 	);
@@ -138,6 +143,7 @@ export class ImageGrid {
 		return rows;
 	});
 	protected readonly atTop = computed(() => this.offset() < this.rowHeight() / 2);
+	readonly scrolledDown = computed(() => !this.atTop());
 	protected readonly newerCount = computed(() => this.list.newer().length);
 	protected readonly newerWaiting = computed(() => this.newerCount() > 0 || this.list.newerMore());
 	protected readonly filtered = computed(() => {
@@ -180,15 +186,17 @@ export class ImageGrid {
 			const viewport = this.viewport();
 			if (!viewport) return;
 			const element = viewport.elementRef.nativeElement;
+			const scroller = viewport.scrollable.getElementRef().nativeElement;
 			const measure = (): void => {
 				this.width.set(element.clientWidth);
-				this.height.set(element.clientHeight);
-				this.offset.set(element.scrollTop);
+				this.height.set(scroller.clientHeight);
+				this.offset.set(viewport.measureScrollOffset());
 			};
 			const observer = new ResizeObserver(measure);
 			observer.observe(element);
-			const scrolled = viewport.elementScrolled().subscribe(() => {
-				this.offset.set(element.scrollTop);
+			if (scroller !== element) observer.observe(scroller);
+			const scrolled = viewport.scrollable.elementScrolled().subscribe(() => {
+				this.offset.set(viewport.measureScrollOffset());
 				if (this.drag?.base) this.boxSelect();
 			});
 			const rendered = viewport.renderedRangeStream.subscribe((range) => this.renderedRange.set(range));
@@ -229,8 +237,10 @@ export class ImageGrid {
 			const previous = shape;
 			shape = next;
 			if (!viewport || !previous || (previous.columns === next.columns && previous.rowHeight === next.rowHeight)) return;
-			const first = Math.floor(viewport.measureScrollOffset() / previous.rowHeight) * previous.columns;
-			afterNextRender(() => viewport.scrollToOffset(Math.floor(first / next.columns) * next.rowHeight), {
+			const offset = viewport.measureScrollOffset();
+			if (offset === 0) return;
+			const first = Math.floor(offset / previous.rowHeight) * previous.columns;
+			afterNextRender(() => this.scrollWithin(viewport, Math.floor(first / next.columns) * next.rowHeight), {
 				injector: this.injector,
 			});
 		});
@@ -255,7 +265,7 @@ export class ImageGrid {
 	}
 
 	private shortcut(event: KeyboardEvent): boolean {
-		const action = this.list.viewerOpen() || !this.thisPc() ? null : gridAction(event);
+		const action = this.list.viewerOpen() || !this.thisPc() || this.phone() ? null : gridAction(event);
 		if (!action || !this.applies(action)) return false;
 		if (repeatDropped(event, action)) return true;
 		switch (action.kind) {
@@ -291,7 +301,7 @@ export class ImageGrid {
 	}
 
 	protected clicked(event: MouseEvent, image: LibraryImage): void {
-		if (!this.thisPc()) return;
+		if (!this.thisPc() || this.phone()) return;
 		if (event.ctrlKey || event.metaKey) {
 			event.preventDefault();
 			this.list.toggleSelected(image.id);
@@ -319,7 +329,9 @@ export class ImageGrid {
 	protected pointerdown(event: PointerEvent): void {
 		const element = this.viewport()?.elementRef.nativeElement;
 		this.swallowClick = false;
-		if (!element || !this.thisPc() || event.button !== 0 || this.drag || this.onSelectedTile(event)) return;
+		if (!element || !this.thisPc() || this.phone() || event.pointerType === 'touch' || event.button !== 0 || this.drag || this.onSelectedTile(event)) {
+			return;
+		}
 		const rect = element.getBoundingClientRect();
 		if (event.clientX - rect.left >= element.clientWidth) return;
 		this.drag = {
@@ -408,6 +420,12 @@ export class ImageGrid {
 		});
 	}
 
+	toTop(): void {
+		this.viewport()?.scrollToOffset(0, 'smooth');
+		const first = this.list.images()[0];
+		if (first) this.focusing.set(first.id);
+	}
+
 	protected async showNewer(): Promise<void> {
 		await this.list.showNewer();
 		this.viewport()?.scrollToOffset(0);
@@ -425,10 +443,13 @@ export class ImageGrid {
 		const top = Math.floor(index / this.columns()) * rowHeight;
 		const offset = viewport.measureScrollOffset();
 		const height = this.height();
-		if (top < offset || top + rowHeight > offset + height) {
-			viewport.scrollToOffset(Math.max(0, top - (height - rowHeight) / 2));
-		}
+		if (top < offset || top + rowHeight > offset + height) this.scrollWithin(viewport, Math.max(0, top - (height - rowHeight) / 2));
 		this.focusing.set(tile.id);
+	}
+
+	private scrollWithin(viewport: CdkVirtualScrollViewport, top: number): void {
+		const start = viewport.scrollable === viewport ? 0 : viewport.measureViewportOffset();
+		viewport.scrollToOffset(start + top);
 	}
 
 	private rendered(): Promise<void> {

@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LoadError } from '@app/components/load-error/load-error';
 import { LibrariesService } from '@app/services/libraries.service';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { provideIcons } from '@ng-icons/core';
 import { lucideFolderX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -21,7 +22,7 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 				title="Library not found"
 				description="There's no library at this address. It may have been removed from kura."
 			>
-				<a hlmBtn variant="outline" routerLink="/">Go to libraries</a>
+				<a hlmBtn variant="outline" [size]="buttonSize('default')" routerLink="/">Go to libraries</a>
 			</kura-empty-state>
 		} @else if (libraries.error()) {
 			<kura-load-error title="Couldn't load the library" [error]="libraries.error()" (retry)="libraries.reload()" />
@@ -44,4 +45,5 @@ export class LibraryFallback {
 	readonly grid = input(false, { transform: booleanAttribute });
 
 	protected readonly libraries = inject(LibrariesService).libraries;
+	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 }

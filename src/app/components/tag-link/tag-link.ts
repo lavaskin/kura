@@ -4,6 +4,7 @@ import { Tag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { SessionService } from '@app/services/session.service';
 import { BrowseQuery, browseQueryParams, DEFAULT_QUERY, withSearch } from '@app/shared/browse-query';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { searchTermFor } from '@app/shared/search';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePencil } from '@ng-icons/lucide';
@@ -17,7 +18,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 	host: { class: 'flex min-w-0 items-center gap-2' },
 	template: `
 		<a
-			class="min-w-0 rounded-sm break-all outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+			class="min-w-0 rounded-sm break-all outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 max-md:py-2.5"
 			[class]="colour()"
 			[routerLink]="['/libraries', libraryId()]"
 			[queryParams]="search()"
@@ -27,7 +28,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 				hlmBtn
 				class="ml-auto"
 				variant="ghost"
-				size="icon-xs"
+				[size]="buttonSize('icon-xs')"
 				[routerLink]="['/libraries', libraryId(), 'tags', tag().id]"
 				[attr.aria-label]="'Edit ' + tag().name"
 			>
@@ -43,6 +44,7 @@ export class TagLink {
 
 	private readonly categories = inject(CategoriesService);
 	protected readonly thisPc = inject(SessionService).thisPc;
+	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 
 	protected readonly colour = computed(() => this.categories.of(this.libraryId()).colour(this.tag().categoryId));
 	protected readonly search = computed(() => browseQueryParams(withSearch(this.browsing(), searchTermFor(this.tag().name))));

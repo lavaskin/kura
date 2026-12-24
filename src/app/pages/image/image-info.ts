@@ -7,6 +7,7 @@ import { AspectRatioPipe } from '@app/shared/aspect-ratio-pipe';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
 import { keysWith } from '@app/shared/keys';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFolderOpen } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -35,6 +36,9 @@ export class ImageInfo {
 
 	protected readonly mediaTypes = MEDIA_TYPE_LABELS;
 	protected readonly thisPc = inject(SessionService).thisPc;
+	private readonly phoneWidth = inject(PhoneWidth);
+	protected readonly phone = this.phoneWidth.phone;
+	protected readonly buttonSize = this.phoneWidth.buttonSize;
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	private readonly makeBaseButton = viewChild<ElementRef<HTMLButtonElement>>('makeBaseButton');
 	private readonly removeButton = viewChild<ElementRef<HTMLButtonElement>>('removeButton');
