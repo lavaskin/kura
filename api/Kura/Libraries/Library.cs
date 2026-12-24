@@ -698,9 +698,7 @@ public sealed class Library : IAsyncDisposable
 		await _counting.WaitAsync(cancellation);
 		try
 		{
-			await using var transaction = db.Database.CurrentTransaction is null
-				? await db.BeginReadTransactionAsync(cancellation)
-				: null;
+			await using var transaction = await db.BeginReadTransactionAsync(cancellation);
 			var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
 			int images = await shown.CountAsync(cancellation);
 			int newest = await shown.MaxAsync(i => (int?)i.ImageId, cancellation) ?? 0;

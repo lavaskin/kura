@@ -140,16 +140,20 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 				continue;
 			}
 
+			var parents = above.Where(t => t.CategoryId == levels[depth - 2]).DistinctBy(t => t.TagId).ToList();
+			if (parents.Count != 1)
+			{
+				continue;
+			}
+
+			var parent = parents[0];
 			foreach (var child in given.Where(t => t.CategoryId == levels[depth - 1]))
 			{
-				foreach (var parent in above.Where(t => t.CategoryId == levels[depth - 2]))
+				var implication = new Implication(child.TagId, parent.TagId);
+				if (!graph.Has(implication) && graph.LoopIfAdded(implication) is null)
 				{
-					var implication = new Implication(child.TagId, parent.TagId);
-					if (!graph.Has(implication) && graph.LoopIfAdded(implication) is null)
-					{
-						graph.Add(implication);
-						added.Add(implication);
-					}
+					graph.Add(implication);
+					added.Add(implication);
 				}
 			}
 		}

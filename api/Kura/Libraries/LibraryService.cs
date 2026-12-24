@@ -482,13 +482,12 @@ public sealed class LibraryService(
 
 	private static string FolderFrom(string? path)
 	{
-		string folder = path?.Trim() ?? "";
-		if (folder.Length == 0)
+		if (string.IsNullOrWhiteSpace(path))
 		{
 			throw Refused("choose a folder.");
 		}
 
-		return FolderPaths.FromTyped(folder) ?? throw Refused("give the folder's full path, starting with / or ~.");
+		return FolderPaths.FromTyped(path) ?? throw Refused("give the folder's full path, starting with / or ~.");
 	}
 
 	private void RefuseUnlessAddable(string folder)

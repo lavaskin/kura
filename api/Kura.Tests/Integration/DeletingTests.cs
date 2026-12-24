@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Runtime.Versioning;
+using System.Text;
 using Kura.Desktop;
 using Kura.Models;
 using Microsoft.Extensions.DependencyInjection;
@@ -143,6 +144,45 @@ public sealed class DeletingTests : LibraryFolderTest
 		}
 
 		Assert.Empty(Directory.GetFiles(Path.Combine(kura.TrashFolder, "files")));
+	}
+
+	[Fact]
+	public async Task Deleting_and_restoring_files_with_250_byte_names_succeeds_and_keeps_their_full_paths_in_trashinfo_regression_trashinfo_exceeded_255_bytes()
+	{
+		string longName = $"{new string('a', 246)}.png";
+		string original = TestMedia.Image(LibraryFolder, longName, 1);
+		Directory.CreateDirectory(Path.Combine(LibraryFolder, "copies"));
+		string copy = Path.Combine(LibraryFolder, "copies", longName);
+		File.Copy(original, copy);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		var image = (await kura.ImagesWhen(library.Id, list => list.Count == 1 && list[0].FileCount == 2, "both copies indexed")).Single();
+
+		var deleted = await KuraApp.Succeeded<DeletedImagesResponse>(await Delete(kura, library.Id, [image.Id]));
+
+		Assert.Equal([image.Id], deleted.Ids);
+		Assert.Null(deleted.Warning);
+		Assert.False(File.Exists(original));
+		Assert.False(File.Exists(copy));
+		string[] trashedFiles = Directory.GetFiles(Path.Combine(kura.TrashFolder, "files"));
+		string[] trashInfos = Directory.GetFiles(Path.Combine(kura.TrashFolder, "info"));
+		Assert.Equal(2, trashedFiles.Length);
+		Assert.Equal(2, trashInfos.Length);
+		Assert.All(trashedFiles, path => Assert.True(Encoding.UTF8.GetByteCount(Path.GetFileName(path)) <= 245));
+		Assert.All(trashInfos, path => Assert.True(Encoding.UTF8.GetByteCount(Path.GetFileName(path)) <= 255));
+		Assert.Equal(
+			[$"Path={LibraryFolder}/{longName}", $"Path={LibraryFolder}/copies/{longName}"],
+			trashInfos.Select(path => File.ReadAllLines(path)[1]).Order(StringComparer.Ordinal));
+
+		var restored = await KuraApp.Succeeded<RestoreImagesResponse>(await kura.Client.PostAsJsonAsync(
+			$"/api/libraries/{library.Id}/images/restore",
+			new RestoreImagesRequest([image.Id])));
+
+		Assert.Null(restored.Warning);
+		Assert.True(File.Exists(original));
+		Assert.True(File.Exists(copy));
+		Assert.Empty(Directory.GetFiles(Path.Combine(kura.TrashFolder, "files")));
+		Assert.Empty(Directory.GetFiles(Path.Combine(kura.TrashFolder, "info")));
 	}
 
 	private static Task<HttpResponseMessage> Delete(KuraApp kura, string libraryId, IReadOnlyList<int> ids) =>

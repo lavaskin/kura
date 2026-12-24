@@ -68,15 +68,31 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		var matches = tagsMatching
 			.Select(t => new { Match = t.Name, t.TagId, Alias = (string?)null })
 			.Concat(aliasesMatching.Select(a => new { Match = a.Name, a.TagId, Alias = (string?)a.Name }));
-		var ranked = await matches
+		var ordered = matches
 			.OrderByDescending(m => m.Match == start)
 			.ThenByDescending(m => m.Match.StartsWith(start))
 			.ThenBy(m => m.Alias != null)
 			.ThenByDescending(m => db.ImageTags.Count(t => t.TagId == m.TagId))
-			.ThenBy(m => m.Match)
-			.Take(Completions * 2)
-			.ToListAsync(cancellation);
-		var chosen = ranked.DistinctBy(m => m.TagId).Take(Completions).ToList();
+			.ThenBy(m => m.Match);
+		var chosen = new List<(int TagId, string? Alias)>(Completions);
+		var seen = new HashSet<int>();
+		await foreach (var match in ordered.AsAsyncEnumerable().WithCancellation(cancellation))
+		{
+			if (seen.Add(match.TagId))
+			{
+				chosen.Add((match.TagId, match.Alias));
+				if (chosen.Count == Completions)
+				{
+					break;
+				}
+			}
+		}
+
+		if (chosen.Count == 0)
+		{
+			return [];
+		}
+
 		var ids = chosen.Select(m => m.TagId).ToList();
 		var tags = await new LibraryTags(db, time).Responses(db.Tags.Where(t => ids.Contains(t.TagId))).ToDictionaryAsync(t => t.Id, cancellation);
 		return [.. chosen.Select(m => new TagCompletionResponse(m.TagId, tags[m.TagId].Name, tags[m.TagId].CategoryId, tags[m.TagId].Count, m.Alias))];

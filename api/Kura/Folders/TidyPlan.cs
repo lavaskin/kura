@@ -7,7 +7,7 @@ public static class TidyPlan
 	public static List<string> NewFolders(IEnumerable<PlannedMove> moves, Func<string, bool> exists, Func<string, bool> inTheWay) =>
 	[
 		.. moves
-			.Where(move => !LibraryFolders.Chain(move.To).Skip(1).Any(inTheWay))
+			.Where(move => !Blocked(move, inTheWay))
 			.SelectMany(move => LibraryFolders.Chain(move.To).Skip(1))
 			.Distinct(StringComparer.Ordinal)
 			.Where(folder => !exists(folder))
@@ -23,12 +23,17 @@ public static class TidyPlan
 			.Order(StringComparer.Ordinal),
 	];
 
-	public static List<string> LeftEmpty(IReadOnlyCollection<PlannedMove> moves, Func<string, IReadOnlyCollection<string>?> entriesOf, Func<string, bool> kept)
+	public static List<string> LeftEmpty(
+		IReadOnlyCollection<PlannedMove> moves,
+		Func<string, IReadOnlyCollection<string>?> entriesOf,
+		Func<string, bool> kept,
+		Func<string, bool> inTheWay)
 	{
-		var leaving = moves
+		var unblocked = moves.Where(move => !Blocked(move, inTheWay)).ToList();
+		var leaving = unblocked
 			.GroupBy(move => LibraryFolders.FolderOf(move.From), StringComparer.Ordinal)
 			.ToDictionary(group => group.Key, group => group.Select(move => LibraryFolders.NameOf(move.From)).ToHashSet(StringComparer.Ordinal), StringComparer.Ordinal);
-		var filling = moves.SelectMany(move => LibraryFolders.Chain(move.To)).ToHashSet(StringComparer.Ordinal);
+		var filling = unblocked.SelectMany(move => LibraryFolders.Chain(move.To)).ToHashSet(StringComparer.Ordinal);
 		var removed = new HashSet<string>(StringComparer.Ordinal);
 		foreach (string folder in Above(leaving.Keys).Where(folder => !filling.Contains(folder) && !kept(folder)))
 		{
@@ -41,6 +46,9 @@ public static class TidyPlan
 
 		return [.. removed.Order(StringComparer.Ordinal)];
 	}
+
+	private static bool Blocked(PlannedMove move, Func<string, bool> inTheWay) =>
+		LibraryFolders.Chain(move.To).Skip(1).Any(inTheWay);
 
 	public static bool FlattensRatings(IEnumerable<PlannedMove> moves, Func<string, bool> rates) =>
 		moves.Any(move => LibraryFolders.Chain(LibraryFolders.FolderOf(move.From))

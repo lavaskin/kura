@@ -192,9 +192,9 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 		await using var db = library.OpenDb();
 		var known = await db.Images
 			.Where(i => i.Sha256 == sha256)
-			.Select(i => new { i.ImageId, Path = i.Files.Where(f => !f.Missing).OrderBy(f => f.FileId).Select(f => f.Path).FirstOrDefault() })
+			.Select(i => new { i.ImageId, Paths = i.Files.Where(f => !f.Missing).OrderBy(f => f.FileId).Select(f => f.Path).ToList() })
 			.SingleOrDefaultAsync(cancellation);
-		if (known?.Path is { } kept)
+		if (known?.Paths.FirstOrDefault(path => library.FileOnDisk(path) is not null) is { } kept)
 		{
 			return new AddedFileResponse(AddedOutcome.Already, kept, known.ImageId);
 		}

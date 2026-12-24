@@ -18,7 +18,7 @@ public static class Neighbours
 
 		string from = $"{folder}/";
 		string to = $"{folder}0";
-		int inside = from.Length;
+		int inside = from.EnumerateRunes().Count();
 		var ids = await db.Files
 			.Where(f => f.ImageId != null
 				&& f.ImageId != image.ImageId
