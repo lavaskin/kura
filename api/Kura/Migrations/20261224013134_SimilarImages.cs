@@ -10,6 +10,13 @@ namespace Kura.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AddColumn<int>(
+                name: "SimilarAlike",
+                table: "library_settings",
+                type: "INTEGER",
+                nullable: false,
+                defaultValue: 75);
+
             migrationBuilder.AddColumn<byte[]>(
                 name: "PerceptualHash",
                 table: "image",
@@ -75,6 +82,10 @@ namespace Kura.Migrations
 
             migrationBuilder.DropTable(
                 name: "similar_pair");
+
+            migrationBuilder.DropColumn(
+                name: "SimilarAlike",
+                table: "library_settings");
 
             migrationBuilder.DropColumn(
                 name: "PerceptualHash",

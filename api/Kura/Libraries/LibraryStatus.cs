@@ -1,3 +1,4 @@
+using Kura.Indexing;
 using Kura.Models;
 
 namespace Kura.Libraries;
@@ -16,6 +17,7 @@ public sealed record LibraryStatus(
 	int IgnoredCount,
 	int DuplicateCount,
 	int SimilarCount,
+	int SimilarAlike,
 	IndexingProgress? Indexing,
 	DateTime? IndexedAt,
 	int NewestImageId,
@@ -35,7 +37,7 @@ public sealed record LibraryStatus(
 	string? IndexingError,
 	string? TidyError)
 {
-	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, 0, 0, null, null, 0, true, null, null, false, null, null, 0, [], true, null, null, null, null, null, null);
+	public static readonly LibraryStatus Opening = new(LibraryState.Opening, null, 0, 0, 0, 0, 0, PerceptualHashes.DefaultAlike, null, null, 0, true, null, null, false, null, null, 0, [], true, null, null, null, null, null, null);
 
 	public string? Error => Reason is null ? null : $"Couldn't open the library: {Reason}";
 }

@@ -17,7 +17,7 @@ public sealed class SimilarService(LibraryService libraries, DeletionService del
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		var pairs = await db.SimilarPairs
-			.Where(SimilarImages.Shown)
+			.Where(SimilarImages.Shown(PerceptualHashes.LeastAlike))
 			.OrderBy(p => p.Distance)
 			.ThenByDescending(p => p.OtherImageId)
 			.ThenByDescending(p => p.ImageId)

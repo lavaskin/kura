@@ -106,7 +106,7 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 			? await FoldedNeighboursAsync(query, shown, placed, details.Remaining, cancellation)
 			: await new UnfoldedOrder(db, query, shown).AroundAsync(placed, details.Remaining, cancellation);
 		int similar = await db.SimilarPairs
-			.Where(SimilarImages.Shown)
+			.Where(SimilarImages.Shown(library.Status.SimilarAlike))
 			.CountAsync(p => p.ImageId == imageId || p.OtherImageId == imageId, cancellation);
 		return new ImageDetailsResponse(placed.Image, files, tags, around.Previous, around.Next, around.Remaining, set, similar);
 	}

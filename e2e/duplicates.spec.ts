@@ -41,7 +41,7 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 	const card = (name: string) => cards.filter({ hasText: name });
 	const file = (name: string, folderName: string) => card(name).getByRole('listitem').filter({ hasText: folderName });
 
-	await expect(settings).toContainText('4 images in this library are saved more than once');
+	await expect(settings).toContainText('4 images are saved more than once.');
 	await duplicates.click();
 
 	await expect(page).toHaveURL('/libraries/pictures/duplicates');
@@ -65,7 +65,7 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 	expect(existsSync(miku) && existsSync(mikuCopy)).toBe(true);
 	await main.getByRole('link', { name: 'Settings', exact: true }).click();
 	await expect(page).toHaveURL('/libraries/pictures/settings');
-	await expect(settings).toContainText('2 images in this library are saved more than once');
+	await expect(settings).toContainText('2 images are saved more than once.');
 	await duplicates.click();
 
 	await main.getByRole('button', { name: 'Keep the suggested files' }).click();
@@ -100,7 +100,7 @@ test("similar images are found from the viewer and listed in pairs, compared, ke
 	const settings = main.getByRole('region', { name: 'Files' });
 
 	await page.goto('/libraries/pictures/settings');
-	await expect(settings).toContainText('2 pairs of images look alike in this library.');
+	await expect(settings).toContainText('2 pairs of images look alike.');
 
 	await page.goto(`/libraries/pictures/images/${ids['raiden.png']}`);
 	await page.getByRole('link', { name: 'Similar images' }).click();
@@ -123,6 +123,21 @@ test("similar images are found from the viewer and listed in pairs, compared, ke
 	await expect(image('hu tao small.jpg').getByRole('img', { name: 'hu tao small.jpg, hidden by safe mode' })).toBeVisible();
 	await expect(image('hu tao.png').getByRole('img', { name: 'hu tao.png', exact: true })).toBeVisible();
 
+	const identical = ((await (await page.request.get('/api/libraries/pictures/similar')).json()) as { alike: number }[]).filter(
+		(listed) => listed.alike === 100,
+	).length;
+	const cutoff = main.getByRole('slider', { name: 'Alike at least 75%' });
+	await cutoff.focus();
+	await page.keyboard.press('End');
+
+	await expect(main.getByRole('slider', { name: 'Alike at least 100%' })).toBeFocused();
+	await expect(pairs).toHaveCount(identical);
+	await expect.poll(async () => ((await (await page.request.get('/api/libraries/pictures')).json()) as { similarCount: number }).similarCount).toBe(identical);
+
+	await page.keyboard.press('Home');
+
+	await expect(pairs).toHaveCount(2);
+	await expect.poll(async () => ((await (await page.request.get('/api/libraries/pictures')).json()) as { similarAlike: number }).similarAlike).toBe(70);
 	await pair('hu tao.png').getByRole('button', { name: 'Overlaid' }).click();
 
 	await expect(pair('hu tao.png').getByRole('slider', { name: 'Blend between them' })).toBeVisible();

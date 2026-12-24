@@ -9,8 +9,8 @@
 		</div>
 		@if (loaded()) {
 			@let found = duplicates.value() ?? [];
-			@let alike = similar.value() ?? [];
-			@if (found.length === 0 && alike.length === 0) {
+			@let alike = pairs();
+			@if (found.length === 0 && allPairs().length === 0) {
 				<kura-empty-state
 					icon="lucideCopyCheck"
 					title="No duplicates"
@@ -113,7 +113,7 @@
 						</ul>
 					</section>
 				}
-				@if (alike.length > 0) {
+				@if (allPairs().length > 0) {
 					<section class="flex flex-col gap-4" aria-labelledby="similar-heading">
 						<div class="flex flex-col gap-1">
 							<h2 id="similar-heading" class="text-sm font-semibold">Similar images</h2>
@@ -122,6 +122,32 @@
 								cropped. Keeping one gives it the other's tags and rating, and sends the other's files to the trash.
 							</p>
 						</div>
+						<div class="flex flex-col gap-2">
+							<div class="flex items-center gap-4">
+								<span id="cutoff-label" class="shrink-0 text-sm">Alike at least {{ cutoff() }}%</span>
+								<hlm-slider
+									class="max-w-64"
+									aria-labelledby="cutoff-label"
+									[min]="leastAlike"
+									[max]="100"
+									[step]="1"
+									[value]="[cutoff()]"
+									(valueChange)="setCutoff($event)"
+								/>
+							</div>
+							<p class="text-xs text-muted-foreground">Pairs less alike than this aren't listed here, counted in the settings or found by the viewer's Similar images.</p>
+							@if (cutoffError()) {
+								<p class="text-sm text-destructive">{{ cutoffError() }}</p>
+							}
+						</div>
+						@if (alike.length === 0) {
+							<kura-empty-state
+								icon="lucideCopyCheck"
+								title="No pairs this alike"
+								[description]="'No two images are ' + cutoff() + '% alike or more. Lower the cut-off to list pairs less alike.'"
+								[level]="2"
+							/>
+						}
 						<ul class="flex flex-col gap-4">
 							@for (pair of alike; track pair.images[0].id + '-' + pair.images[1].id) {
 								<li

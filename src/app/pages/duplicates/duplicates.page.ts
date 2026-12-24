@@ -8,6 +8,7 @@ import {
 	inject,
 	Injector,
 	input,
+	linkedSignal,
 	LOCALE_ID,
 	resource,
 	signal,
@@ -22,6 +23,7 @@ import { SafeModeCover } from '@app/components/safe-mode-cover/safe-mode-cover';
 import { Duplicate, DuplicateFile, SimilarPair } from '@app/models/duplicate';
 import { LibraryImage } from '@app/models/library-image';
 import { DuplicatesService } from '@app/services/duplicates.service';
+import { LibrariesService } from '@app/services/libraries.service';
 import { ImagesService } from '@app/services/images.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
@@ -34,11 +36,15 @@ import { lucideArrowLeft, lucideCopyCheck, lucideFiles, lucideFolderOpen, lucide
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmSliderImports } from '@spartan-ng/helm/slider';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { keepSimilarId, notDuplicatesId, SimilarPairCard } from './similar-pair';
 
 const BACK_ID = 'duplicates-back';
 const KEEP_SUGGESTED_ID = 'keep-suggested';
+const LEAST_ALIKE = 70;
+const DEFAULT_ALIKE = 75;
+const SAVE_CUTOFF_AFTER_MS = 400;
 
 type Acted =
 	| { kind: 'keep' | 'keepAll' | 'keepSimilar' | 'notDuplicates'; index: number; control: string }
@@ -80,6 +86,7 @@ function resolvedBy(duplicates: Duplicate[], keeping: (duplicate: Duplicate) => 
 		HlmBadgeImports,
 		HlmButtonImports,
 		HlmSkeletonImports,
+		HlmSliderImports,
 		HlmTooltipImports,
 		SimilarPairCard,
 	],
@@ -92,6 +99,7 @@ export class DuplicatesPage {
 	readonly id = input.required<string>();
 
 	private readonly service = inject(DuplicatesService);
+	private readonly libraries = inject(LibrariesService);
 	private readonly images = inject(ImagesService);
 	private readonly confirm = injectConfirmBigChange();
 	private readonly document = inject(DOCUMENT);
@@ -131,7 +139,12 @@ export class DuplicatesPage {
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 	protected readonly viewerQuery = { q: 'duplicates' };
 	private readonly list = computed(() => (this.duplicates.hasValue() ? this.duplicates.value() : []));
-	private readonly pairs = computed(() => (this.similar.hasValue() ? this.similar.value() : []));
+	private readonly savedCutoff = computed(() => this.library()?.similarAlike ?? DEFAULT_ALIKE);
+	protected readonly cutoff = linkedSignal(() => this.savedCutoff());
+	protected readonly cutoffError = signal<string | null>(null);
+	protected readonly leastAlike = LEAST_ALIKE;
+	protected readonly allPairs = computed(() => (this.similar.hasValue() ? this.similar.value() : []));
+	protected readonly pairs = computed(() => this.allPairs().filter((pair) => pair.alike >= this.cutoff()));
 	protected readonly loaded = computed(() => this.duplicates.hasValue() && this.similar.hasValue());
 	protected readonly loadError = computed(() => this.duplicates.error() ?? this.similar.error());
 	protected readonly files = computed(() => this.list().reduce((files, duplicate) => files + duplicate.files.length, 0));
@@ -147,6 +160,27 @@ export class DuplicatesPage {
 			if (seen?.id === changes.id && seen.version !== changes.version) untracked(() => this.reload());
 			seen = changes;
 		});
+		effect((onCleanup) => {
+			const cutoff = this.cutoff();
+			const id = untracked(() => this.libraryId());
+			if (id === undefined || cutoff === untracked(() => this.savedCutoff())) return;
+			const timer = setTimeout(() => void this.saveCutoff(id, cutoff), SAVE_CUTOFF_AFTER_MS);
+			onCleanup(() => clearTimeout(timer));
+		});
+	}
+
+	protected setCutoff(value: number[]): void {
+		if (value.length > 0) this.cutoff.set(value[0]);
+	}
+
+	private async saveCutoff(id: string, similarAlike: number): Promise<void> {
+		this.cutoffError.set(null);
+		try {
+			await this.libraries.change(id, { similarAlike });
+		} catch (error) {
+			this.cutoff.set(this.savedCutoff());
+			this.cutoffError.set(apiErrorMessage(error));
+		}
 	}
 
 	protected reload(): void {

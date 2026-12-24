@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Kura.Data;
 using Kura.Models;
 using Microsoft.EntityFrameworkCore;
@@ -42,7 +43,21 @@ public sealed class SimilarImageTests : LibraryFolderTest
 		Assert.Equal(["a.png"], (await kura.Similar(library.Id)).Select(s => s.Images[0].FileName));
 		Assert.Equal(1, (await kura.Library(library.Id)).SimilarCount);
 		Assert.Equal(0, (await kura.Details(library.Id, ids["c.png"])).SimilarCount);
+
+		int alike = (await kura.Similar(library.Id)).Single().Alike;
+		Assert.True(alike < 100, "the smaller copy is less than 100% alike, to be left out by a stricter cut-off");
+		var stricter = await KuraApp.Succeeded<LibraryResponse>(await ChangeAlike(kura, library.Id, alike + 1));
+
+		Assert.Equal((alike + 1, 0), (stricter.SimilarAlike, stricter.SimilarCount));
+		Assert.Equal(["a.png"], (await kura.Images(library.Id, $"&q=similar:{ids["a.png"]}")).Select(i => i.FileName));
+		Assert.Equal(0, (await kura.Details(library.Id, ids["a.png"])).SimilarCount);
+		Assert.Single(await kura.Similar(library.Id));
+		Assert.Equal(1, (await KuraApp.Succeeded<LibraryResponse>(await ChangeAlike(kura, library.Id, alike))).SimilarCount);
+		Assert.Contains("from 70 to 100", await KuraApp.Refused(await ChangeAlike(kura, library.Id, 69), HttpStatusCode.BadRequest));
 	}
+
+	private static Task<HttpResponseMessage> ChangeAlike(KuraApp kura, string libraryId, int alike) =>
+		kura.Client.PatchAsJsonAsync($"/api/libraries/{libraryId}", new ChangeLibraryRequest(null, null, alike), KuraApp.Json);
 
 	[Fact]
 	public async Task Keeping_one_merges_the_others_tags_and_rating_into_it_and_sends_the_others_files_to_the_trash_and_bringing_it_back_pairs_them_again()

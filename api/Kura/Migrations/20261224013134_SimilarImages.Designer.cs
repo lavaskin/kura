@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Kura.Migrations
 {
     [DbContext(typeof(LibraryDb))]
-    [Migration("20261224010724_SimilarImages")]
+    [Migration("20261224013134_SimilarImages")]
     partial class SimilarImages
     {
         /// <inheritdoc />
@@ -378,6 +378,9 @@ namespace Kura.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("Ratings")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SimilarAlike")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("LibrarySettingsId");

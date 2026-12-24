@@ -137,7 +137,8 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 			throw SearchRefused.Because($"there's no image {id} in this library, so nothing matches {term.WithoutOperator}.");
 		}
 
-		var pairs = db.SimilarPairs.Where(SimilarImages.Shown);
+		int alike = await db.Settings.Select(s => s.SimilarAlike).SingleAsync(cancellation);
+		var pairs = db.SimilarPairs.Where(SimilarImages.Shown(alike));
 		return i => i.ImageId == id || pairs.Any(p => (p.ImageId == id && p.OtherImageId == i.ImageId) || (p.OtherImageId == id && p.ImageId == i.ImageId));
 	}
 

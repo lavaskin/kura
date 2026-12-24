@@ -6,7 +6,8 @@ namespace Kura.Indexing;
 public static class PerceptualHashes
 {
 	public const int Bytes = Kept * Kept / 8;
-	public const int Similar = 64;
+	public const int LeastAlike = 70;
+	public const int DefaultAlike = 75;
 
 	private const int Side = 32;
 	private const int Kept = 16;
@@ -50,6 +51,8 @@ public static class PerceptualHashes
 	public static bool HasDetail(byte[] hash) => hash.Length == Bytes && hash.Any(b => b != 0);
 
 	public static int Alike(int distance) => (int)Math.Floor(100.0 * (Bits - distance) / Bits);
+
+	public static int Furthest(int alike) => Bits * (100 - alike) / 100;
 
 	public static byte[] Featureless() => new byte[Bytes];
 

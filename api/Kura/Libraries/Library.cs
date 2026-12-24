@@ -310,6 +310,22 @@ public sealed class Library : IAsyncDisposable
 		}
 	}
 
+	public async Task SetSimilarAlikeAsync(int alike, CancellationToken cancellation)
+	{
+		await _changingSettings.WaitAsync(cancellation);
+		try
+		{
+			await using var db = OpenDb();
+			await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.SimilarAlike, alike), cancellation);
+			Update(status => status with { SimilarAlike = alike });
+			await RefreshAsync(db, cancellation);
+		}
+		finally
+		{
+			_changingSettings.Release();
+		}
+	}
+
 	public async Task<T> OneMoveAtATimeAsync<T>(Func<Task<T>> work, CancellationToken cancellation)
 	{
 		await _moving.WaitAsync(cancellation);
@@ -397,6 +413,7 @@ public sealed class Library : IAsyncDisposable
 			{
 				Ratings = settings.Ratings,
 				KeepSorted = settings.KeepSorted,
+				SimilarAlike = settings.SimilarAlike,
 				TidiedAt = Utc(settings.LastTidyAt),
 				ImportedAt = Utc(settings.LastImportAt),
 			});
@@ -509,7 +526,7 @@ public sealed class Library : IAsyncDisposable
 			.Select(g => new { Ignored = g.Key, Count = g.Count() })
 			.ToDictionaryAsync(g => g.Ignored, g => g.Count, cancellation);
 		int duplicates = await db.Images.CountAsync(ImageFilters.DuplicateNotKept, cancellation);
-		int similar = await db.SimilarPairs.CountAsync(SimilarImages.Shown, cancellation);
+		int similar = await db.SimilarPairs.CountAsync(SimilarImages.Shown(Status.SimilarAlike), cancellation);
 		await ForgetUnmovedGoneAsync(db, cancellation);
 		Update(status => status with
 		{

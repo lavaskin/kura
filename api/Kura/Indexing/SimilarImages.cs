@@ -9,10 +9,14 @@ public static class SimilarImages
 {
 	private const int HashAtOnce = 64;
 
-	public static readonly Expression<Func<SimilarPair, bool>> Shown = p =>
-		p.Image!.Files.Any(f => !f.Missing)
+	public static Expression<Func<SimilarPair, bool>> Shown(int alike)
+	{
+		int furthest = PerceptualHashes.Furthest(alike);
+		return p => p.Distance <= furthest
+			&& p.Image!.Files.Any(f => !f.Missing)
 		&& p.Other!.Files.Any(f => !f.Missing)
-		&& (p.Image.ImageSetId == null || p.Image.ImageSetId != p.Other.ImageSetId);
+			&& (p.Image.ImageSetId == null || p.Image.ImageSetId != p.Other.ImageSetId);
+	}
 
 	public static (string Sha256, string OtherSha256) Ordered(string sha256, string other) =>
 		string.CompareOrdinal(sha256, other) < 0 ? (sha256, other) : (other, sha256);
@@ -91,6 +95,7 @@ public static class SimilarImages
 	private static List<SimilarPair> Pairs(List<Hashed> hashed, List<Hashed> checking, HashSet<(string, string)> dismissed)
 	{
 		var found = new List<SimilarPair>();
+		int furthest = PerceptualHashes.Furthest(PerceptualHashes.LeastAlike);
 		var detailed = hashed.Where(i => i.Words is not null).ToList();
 		foreach (var image in checking.Where(i => i.Words is not null))
 		{
@@ -102,7 +107,7 @@ public static class SimilarImages
 				}
 
 				int distance = PerceptualHashes.Distance(image.Words!, other.Words!);
-				if (distance <= PerceptualHashes.Similar && !dismissed.Contains(Ordered(image.Sha256, other.Sha256)))
+				if (distance <= furthest && !dismissed.Contains(Ordered(image.Sha256, other.Sha256)))
 				{
 					found.Add(new SimilarPair
 					{

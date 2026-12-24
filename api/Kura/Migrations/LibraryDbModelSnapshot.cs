@@ -377,6 +377,9 @@ namespace Kura.Migrations
                     b.Property<bool>("Ratings")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("SimilarAlike")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("LibrarySettingsId");
 
                     b.HasIndex("DefaultCategoryId");
