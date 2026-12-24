@@ -17,7 +17,7 @@ let pickers = 0;
 			<hlm-toggle-group
 				type="single"
 				variant="outline"
-				[size]="phone() ? 'lg' : 'sm'"
+				[size]="buttonSize('sm')"
 				[attr.aria-labelledby]="headingId"
 				[value]="rating() === 'unrated' ? null : rating()"
 				(valueChange)="rate($event)"
@@ -34,7 +34,7 @@ export class RatingPicker {
 	readonly rated = output<Rating>();
 
 	protected readonly headingId = `rating-picker-${pickers++}`;
-	protected readonly phone = inject(PhoneWidth).phone;
+	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 	protected readonly choices = RATINGS;
 	protected readonly labels = RATING_LABELS;
 

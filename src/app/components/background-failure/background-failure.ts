@@ -32,7 +32,7 @@ const ACTIONS = { indexing: 'Try again', import: 'Import from folders', tidy: 'T
 				class="shrink-0"
 				[class.max-md:hidden]="short()"
 				variant="outline"
-				[size]="phone() ? 'lg' : 'sm'"
+				[size]="buttonSize('sm')"
 				type="button"
 				(click)="retry()"
 			>
@@ -52,7 +52,7 @@ export class BackgroundFailure {
 	private readonly removals = inject(RemovalFocus, { optional: true });
 	private readonly button = viewChild<ElementRef<HTMLElement>>('button');
 	protected readonly thisPc = inject(SessionService).thisPc;
-	protected readonly phone = inject(PhoneWidth).phone;
+	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 
 	protected readonly action = computed(() => ACTIONS[this.failure().work]);
 	protected readonly pending = signal(false);

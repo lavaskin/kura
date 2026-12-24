@@ -36,7 +36,9 @@ export class ImageInfo {
 
 	protected readonly mediaTypes = MEDIA_TYPE_LABELS;
 	protected readonly thisPc = inject(SessionService).thisPc;
-	protected readonly phone = inject(PhoneWidth).phone;
+	private readonly phoneWidth = inject(PhoneWidth);
+	protected readonly phone = this.phoneWidth.phone;
+	protected readonly buttonSize = this.phoneWidth.buttonSize;
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	private readonly makeBaseButton = viewChild<ElementRef<HTMLButtonElement>>('makeBaseButton');
 	private readonly removeButton = viewChild<ElementRef<HTMLButtonElement>>('removeButton');

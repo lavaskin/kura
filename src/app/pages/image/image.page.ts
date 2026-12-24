@@ -150,7 +150,9 @@ export class ImagePage {
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 	protected readonly thisPc = inject(SessionService).thisPc;
-	protected readonly phone = inject(PhoneWidth).phone;
+	private readonly phoneWidth = inject(PhoneWidth);
+	protected readonly phone = this.phoneWidth.phone;
+	protected readonly buttonSize = this.phoneWidth.buttonSize;
 	protected readonly barsShown = signal(true);
 	protected readonly position = computed(() => {
 		const image = this.image();

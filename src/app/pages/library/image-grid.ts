@@ -103,6 +103,7 @@ export class ImageGrid {
 	private readonly sizes = inject(ThumbnailSizes);
 	private readonly phoneWidth = inject(PhoneWidth);
 	protected readonly phone = this.phoneWidth.phone;
+	protected readonly buttonSize = this.phoneWidth.buttonSize;
 	private readonly document = inject(DOCUMENT);
 	private readonly injector = inject(Injector);
 	private readonly viewport = viewChild(CdkVirtualScrollViewport);
@@ -121,7 +122,7 @@ export class ImageGrid {
 
 	protected readonly placeholders = Array.from({ length: 30 }, (_, i) => i);
 	protected readonly columns = computed(() => {
-		if (this.phone()) return PHONE_COLUMNS[this.sizes.phoneSize()][this.phoneWidth.wide() ? 'wide' : 'narrow'];
+		if (this.phone()) return PHONE_COLUMNS[this.sizes.phoneSize()][this.phoneWidth.widePhone() ? 'wide' : 'narrow'];
 		return Math.max(1, Math.floor((this.width() + GAP) / (THUMBNAIL_PIXELS[this.sizes.size()] + GAP)));
 	});
 	protected readonly rowHeight = computed(() =>
@@ -237,7 +238,7 @@ export class ImageGrid {
 			shape = next;
 			if (!viewport || !previous || (previous.columns === next.columns && previous.rowHeight === next.rowHeight)) return;
 			const first = Math.floor(viewport.measureScrollOffset() / previous.rowHeight) * previous.columns;
-			afterNextRender(() => viewport.scrollToOffset(Math.floor(first / next.columns) * next.rowHeight), {
+			afterNextRender(() => viewport.scrollToOffset( Math.floor(first / next.columns) * next.rowHeight), {
 				injector: this.injector,
 			});
 		});

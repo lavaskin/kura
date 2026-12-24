@@ -1,4 +1,4 @@
-<button hlmBtn class="max-w-full" variant="ghost" [size]="phone() ? 'lg' : 'default'" type="button" [hlmDropdownMenuTrigger]="menu" align="start">
+<button hlmBtn class="max-w-full" variant="ghost" [size]="buttonSize('default')" type="button" [hlmDropdownMenuTrigger]="menu" align="start">
 	<span class="truncate">{{ open()?.name ?? 'Libraries' }}</span>
 	<ng-icon name="lucideChevronsUpDown" aria-hidden="true" />
 </button>

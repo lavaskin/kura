@@ -7,6 +7,7 @@
 		(kuraFileDrop)="dropped(library.id, $event)"
 	>
 		@if (phone()) {
+			@let scrolledDown = grid()?.scrolledDown();
 			<div cdkVirtualScrollingElement class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-4">
 				<div class="pt-4">
 					<ng-container *ngTemplateOutlet="header" />
@@ -15,10 +16,10 @@
 					<kura-search-box class="min-w-0 flex-1" [libraryId]="library.id" />
 					<div
 						class="flex shrink-0 justify-end overflow-hidden transition-all duration-200"
-						[class.w-12]="scrolledDown()"
-						[class.w-0]="!scrolledDown()"
-						[class.opacity-0]="!scrolledDown()"
-						[class.invisible]="!scrolledDown()"
+						[class.w-12]="scrolledDown"
+						[class.w-0]="!scrolledDown"
+						[class.opacity-0]="!scrolledDown"
+						[class.invisible]="!scrolledDown"
 					>
 						<button hlmBtn variant="outline" size="icon-lg" type="button" aria-label="Back to the top" (click)="grid()?.toTop()">
 							<ng-icon name="lucideArrowUp" aria-hidden="true" />

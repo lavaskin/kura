@@ -28,7 +28,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 				hlmBtn
 				class="ml-auto"
 				variant="ghost"
-				[size]="phone() ? 'icon-lg' : 'icon-xs'"
+				[size]="buttonSize('icon-xs')"
 				[routerLink]="['/libraries', libraryId(), 'tags', tag().id]"
 				[attr.aria-label]="'Edit ' + tag().name"
 			>
@@ -44,7 +44,7 @@ export class TagLink {
 
 	private readonly categories = inject(CategoriesService);
 	protected readonly thisPc = inject(SessionService).thisPc;
-	protected readonly phone = inject(PhoneWidth).phone;
+	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 
 	protected readonly colour = computed(() => this.categories.of(this.libraryId()).colour(this.tag().categoryId));
 	protected readonly search = computed(() => browseQueryParams(withSearch(this.browsing(), searchTermFor(this.tag().name))));

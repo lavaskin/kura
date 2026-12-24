@@ -98,7 +98,7 @@
 							[description]="hiddenReason(hiddenImage.rating)"
 							[level]="2"
 						>
-							<button hlmBtn variant="outline" [size]="phone() ? 'lg' : 'default'" type="button" (click)="reveal()">Show anyway</button>
+							<button hlmBtn variant="outline" [size]="buttonSize('default')" type="button" (click)="reveal()">Show anyway</button>
 						</kura-empty-state>
 					</div>
 				} @else {

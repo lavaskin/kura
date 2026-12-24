@@ -29,7 +29,7 @@ export class LibrariesPage {
 	protected readonly add = injectAddLibrary();
 	protected readonly openOtherDevices = injectOtherDevices();
 	protected readonly thisPc = inject(SessionService).thisPc;
-	protected readonly phone = inject(PhoneWidth).phone;
+	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 	private readonly confirmRemove = injectRemoveLibrary();
 	protected readonly removeError = signal<string | null>(null);
 

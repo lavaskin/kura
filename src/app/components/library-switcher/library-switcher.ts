@@ -24,5 +24,5 @@ export class LibrarySwitcher {
 	protected readonly libraries = computed(() => (this.service.libraries.hasValue() ? this.service.libraries.value() : []));
 	protected readonly add = injectAddLibrary();
 	protected readonly thisPc = inject(SessionService).thisPc;
-	protected readonly phone = inject(PhoneWidth).phone;
+	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 }

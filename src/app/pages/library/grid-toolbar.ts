@@ -61,7 +61,7 @@ export class GridToolbar {
 	protected readonly list = inject(ImageList);
 	protected readonly sizes = inject(ThumbnailSizes);
 	protected readonly thisPc = inject(SessionService).thisPc;
-	protected readonly phone = inject(PhoneWidth).phone;
+	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 	private readonly router = inject(Router);
 	private readonly route = inject(ActivatedRoute);
 	private readonly bucketsDialog = injectBucketsDialog();

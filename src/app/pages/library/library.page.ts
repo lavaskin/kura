@@ -1,6 +1,6 @@
 import { CdkVirtualScrollableElement } from '@angular/cdk/scrolling';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, viewChild } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
@@ -67,7 +67,6 @@ export class LibraryPage {
 	protected readonly thisPc = inject(SessionService).thisPc;
 	protected readonly phone = inject(PhoneWidth).phone;
 	protected readonly grid = viewChild(ImageGrid);
-	protected readonly scrolledDown = computed(() => !!this.grid()?.scrolledDown());
 	private readonly addFiles = injectAddFilesDialog();
 
 	constructor() {

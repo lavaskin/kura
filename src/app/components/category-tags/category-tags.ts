@@ -50,7 +50,7 @@ export class CategoryTags {
 					hlmBtn
 					kuraRemovable
 					variant="ghost"
-					[size]="phone() ? 'icon-lg' : 'icon-xs'"
+					[size]="buttonSize('icon-xs')"
 					type="button"
 					[attr.aria-label]="'Remove ' + tag().name"
 					(click)="removed.emit()"
@@ -72,7 +72,7 @@ export class CategoryTag {
 	readonly removed = output();
 
 	protected readonly thisPc = inject(SessionService).thisPc;
-	protected readonly phone = inject(PhoneWidth).phone;
+	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 }
 
 export const CategoryTagsImports = [CategoryTags, CategoryTag, RemovalFocus] as const;

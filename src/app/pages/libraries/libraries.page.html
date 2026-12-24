@@ -24,11 +24,11 @@
 				<h1 class="text-title font-semibold">Libraries</h1>
 				@if (thisPc()) {
 					<div class="flex flex-wrap items-center gap-2">
-						<button hlmBtn variant="outline" [size]="phone() ? 'lg' : 'default'" type="button" (click)="openOtherDevices()">
+						<button hlmBtn variant="outline" [size]="buttonSize('default')" type="button" (click)="openOtherDevices()">
 							<ng-icon name="lucideSmartphone" aria-hidden="true" />
 							Other devices
 						</button>
-						<button hlmBtn [size]="phone() ? 'lg' : 'default'" type="button" (click)="add()">
+						<button hlmBtn [size]="buttonSize('default')" type="button" (click)="add()">
 							<ng-icon name="lucideFolderPlus" aria-hidden="true" />
 							Add a library
 						</button>
@@ -54,7 +54,7 @@
 								#removeButton
 								hlmBtn
 								variant="ghost"
-								[size]="phone() ? 'lg' : 'sm'"
+								[size]="buttonSize('sm')"
 								type="button"
 								[attr.aria-label]="'Remove ' + library.name + ' from kura'"
 								(click)="remove(library)"
