@@ -55,6 +55,7 @@ const KEYED: readonly KeyedTerm[] = [
 const WORDS: readonly TermCompletion[] = [
 	{ term: 'inbox', label: 'In the inbox', finished: true },
 	{ term: 'archived', label: 'Archived', finished: true },
+	{ term: 'suggestions', label: 'With suggestions waiting', finished: true },
 	{ term: 'duplicates', label: 'With more than one file', finished: true },
 ];
 

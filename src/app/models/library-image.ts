@@ -1,3 +1,4 @@
+import { ImageSuggestions } from '@app/models/suggestion';
 import { ImageTag, SelectedTag } from '@app/models/tag';
 
 export type MediaType = 'image' | 'animation' | 'video';
@@ -54,6 +55,7 @@ export interface ImageDetails {
 	image: LibraryImage;
 	files: ImageFile[];
 	tags: ImageTag[];
+	suggestions: ImageSuggestions;
 	previous: LibraryImage | null;
 	next: LibraryImage | null;
 	remaining: number | null;

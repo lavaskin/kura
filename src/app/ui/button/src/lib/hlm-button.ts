@@ -1,4 +1,4 @@
-import { Directive, input, signal } from '@angular/core';
+import { booleanAttribute, Directive, input, signal } from '@angular/core';
 import { BrnButton } from '@spartan-ng/brain/button';
 import { classes } from '@spartan-ng/helm/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -27,10 +27,21 @@ export const buttonVariants = cva(
 				'icon-sm': 'size-8 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-md',
 				'icon-lg': 'size-10',
 			},
+			wrap: {
+				false: '',
+				true: 'h-auto min-w-0 shrink whitespace-normal',
+			},
 		},
+		compoundVariants: [
+			{ wrap: true, size: 'xs', class: 'min-h-6' },
+			{ wrap: true, size: 'sm', class: 'min-h-8' },
+			{ wrap: true, size: 'default', class: 'min-h-9' },
+			{ wrap: true, size: 'lg', class: 'min-h-10' },
+		],
 		defaultVariants: {
 			variant: 'default',
 			size: 'default',
+			wrap: false,
 		},
 	},
 );
@@ -52,8 +63,10 @@ export class HlmButton {
 
 	public readonly size = input<ButtonVariants['size']>(this._config.size);
 
+	public readonly wrap = input(false, { transform: booleanAttribute });
+
 	constructor() {
-		classes(() => [buttonVariants({ variant: this.variant(), size: this.size() }), this._additionalClasses()]);
+		classes(() => [buttonVariants({ variant: this.variant(), size: this.size(), wrap: this.wrap() }), this._additionalClasses()]);
 	}
 
 	setClass(classes: string): void {

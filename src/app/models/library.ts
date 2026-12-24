@@ -17,6 +17,18 @@ export interface Tidying {
 	undoing: boolean;
 }
 
+export type LookUpFrom = 'inbox' | 'all';
+
+export interface LookingUp {
+	done: number;
+	images: number;
+}
+
+export interface LastLookUp {
+	images: number;
+	found: number;
+}
+
 export interface Library {
 	id: string;
 	name: string;
@@ -47,6 +59,12 @@ export interface Library {
 	importError: string | null;
 	indexingError: string | null;
 	tidyError: string | null;
+	lookUpFrom: LookUpFrom;
+	lookUpAutomatically: boolean;
+	suggestExistingOnly: boolean;
+	lookingUp: LookingUp | null;
+	lastLookUp: LastLookUp | null;
+	lookUpError: string | null;
 }
 
 export interface FolderLevelChoices {
@@ -59,6 +77,9 @@ export interface LibraryChange {
 	ratings?: boolean;
 	keepSorted?: boolean;
 	similarAlike?: number;
+	lookUpFrom?: LookUpFrom;
+	lookUpAutomatically?: boolean;
+	suggestExistingOnly?: boolean;
 }
 
 export interface ChosenFolder {

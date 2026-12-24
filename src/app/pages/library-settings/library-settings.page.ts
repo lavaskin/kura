@@ -35,6 +35,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { CategorySettings } from './category-settings';
+import { SuggestionSettings } from './suggestion-settings';
 import { injectRestoreSnapshot } from './restore-snapshot-dialog';
 
 const SNAPSHOT_KINDS: Record<SnapshotKind, string> = {
@@ -56,6 +57,7 @@ const SNAPSHOT_KINDS: Record<SnapshotKind, string> = {
 		LoadError,
 		CategorySettings,
 		FolderLevels,
+		SuggestionSettings,
 		HlmButtonImports,
 		HlmSkeletonImports,
 		HlmSwitchImports,

@@ -25,6 +25,8 @@ Settings are in `api/Kura/appsettings.json` (the published app's address in `app
 | `Kura:TrashFolder` | The trash deleting sends files to when they're on the same mount (`files/` and `info/` inside, as file managers use them); it can start with `~/`. Files on other mounts go to that mount's own trash. The tests point it at a temporary folder. | `$XDG_DATA_HOME/Trash`, or `~/.local/share/Trash` |
 | `Kura:PauseCommand` | A command run (with `sh -c`) before indexing each file, at most every `Kura:PauseCheckEvery`: while it exits 0, indexing waits. The installed service gets it from `KURA_PAUSE_COMMAND` ([Deploy settings](#deploy-settings)). | None: indexing never waits |
 | `Kura:PauseCheckEvery` | How long kura keeps the pause command's answer, and waits between asking while it says to wait (`hh:mm:ss`). The end-to-end tests make it short, so a pause is seen at once. | `00:00:02` |
+| `Kura:DanbooruUrl` | Where kura looks up suggestions. The tests point it at a stand-in, so they never reach Danbooru. | `https://danbooru.donmai.us` |
+| `Kura:DanbooruEvery` | The least time between two requests to Danbooru (`hh:mm:ss`). | `00:00:01` |
 
 ## What kura needs on the machine
 

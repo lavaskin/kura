@@ -34,7 +34,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 		const string Refusal = "Couldn't tidy the library";
 		var library = await libraries.FindOpenAsync(libraryId, cancellation, Refusal);
 		await using var db = library.OpenDb();
-		if (library.Status.Importing is not null)
+		if (library.Status.Import.Progress is not null)
 		{
 			throw Importing(Refusal);
 		}
@@ -67,7 +67,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 			throw RefusedException.NotFound($"{Refusal}: there's nothing to put back.");
 		}
 
-		if (library.Status.Importing is not null)
+		if (library.Status.Import.Progress is not null)
 		{
 			throw Importing(Refusal);
 		}

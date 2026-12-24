@@ -21,6 +21,7 @@ import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { ImageStage } from '@app/components/image-stage/image-stage';
 import { LoadError } from '@app/components/load-error/load-error';
+import { ImageSuggestionsPanel } from '@app/components/image-suggestions/image-suggestions';
 import { TagEditor } from '@app/components/tag-editor/tag-editor';
 import { ImageDetails, ImageFile, ImageSet, LibraryImage, Rating } from '@app/models/library-image';
 import { ImageList } from '@app/pages/library/image-list';
@@ -77,6 +78,7 @@ const CONTROLS = '[data-control]';
 		ImageInfo,
 		ImageStage,
 		SetStrip,
+		ImageSuggestionsPanel,
 		TagEditor,
 		HlmButtonImports,
 		HlmSheetImports,
@@ -489,6 +491,9 @@ export class ImagePage {
 				return true;
 			case 'rate':
 				if (this.ratings()) void this.edits.rate(action.rating, true);
+				return true;
+			case 'accept':
+				void this.edits.accept();
 				return true;
 			case 'undo':
 				void this.undo();

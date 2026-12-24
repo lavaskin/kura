@@ -15,6 +15,7 @@ import {
 	viewChild,
 } from '@angular/core';
 import { ImageStage } from '@app/components/image-stage/image-stage';
+import { ImageSuggestionsPanel } from '@app/components/image-suggestions/image-suggestions';
 import { KeyList } from '@app/components/key-list/key-list';
 import { LoadError } from '@app/components/load-error/load-error';
 import { QueueEnd } from '@app/components/queue-end/queue-end';
@@ -75,6 +76,7 @@ export class QueuePanel {
 		NgIcon,
 		NgTemplateOutlet,
 		ImageStage,
+		ImageSuggestionsPanel,
 		KeyList,
 		LoadError,
 		QueueEnd,
@@ -120,6 +122,9 @@ export class QueueScreen {
 				return true;
 			case 'tag':
 				this.tagEditor()?.focus();
+				return true;
+			case 'accept':
+				if (queue.ready()) void queue.edits.accept();
 				return true;
 			case 'undo':
 				void this.undo();

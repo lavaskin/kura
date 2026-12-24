@@ -1,9 +1,13 @@
 import { inject, signal, WritableSignal } from '@angular/core';
 import { ImageDetails, Rating } from '@app/models/library-image';
+import { ImageSuggestions, SuggestionChoice } from '@app/models/suggestion';
 import { ImageTag } from '@app/models/tag';
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
+import { SuggestionsService } from '@app/services/suggestions.service';
+import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage, isNotFound } from '@app/shared/api';
+import { anySuggestions, everySuggestion, waitingSuggestions } from '@app/shared/suggestions';
 
 type Edit =
 	| { kind: 'tagged'; imageId: number; tagId: number }
@@ -11,7 +15,9 @@ type Edit =
 	| { kind: 'rated'; imageId: number; rating: Rating }
 	| { kind: 'archived'; imageId: number; archived: boolean }
 	| { kind: 'deleted'; imageId: number }
-	| { kind: 'copied'; imageId: number; edits: Edit[] }
+	| { kind: 'copied' | 'accepted'; imageId: number; edits: Edit[] }
+	| { kind: 'aliased'; imageId: number; tagId: number; alias: string; edits: Edit[] }
+	| { kind: 'dismissed'; imageId: number; choice: SuggestionChoice }
 	| { kind: 'bucketed'; imageId: number; tagId: number; edits: Edit[] };
 
 export interface Undone {
@@ -23,6 +29,7 @@ export interface Undone {
 
 export interface ImageChange {
 	tags?: ImageTag[];
+	suggestions?: ImageSuggestions;
 	rating?: Rating;
 	archived?: boolean;
 }
@@ -34,7 +41,8 @@ export function changed(details: ImageDetails, change: ImageChange): ImageDetail
 		...details.set,
 		images: details.set.images.map((image) => (image.id === details.image.id ? { ...image, rating, archived } : image)),
 	};
-	return { ...details, tags: change.tags ?? details.tags, image: { ...details.image, rating, archived }, set };
+	const suggestions = change.suggestions ?? details.suggestions;
+	return { ...details, tags: change.tags ?? details.tags, suggestions, image: { ...details.image, rating, archived }, set };
 }
 
 export class ImageEdits {
@@ -46,6 +54,8 @@ export class ImageEdits {
 
 	constructor(
 		private readonly service: ImagesService,
+		private readonly suggestions: SuggestionsService,
+		private readonly tags: TagsService,
 		private readonly list: ImageList | null,
 		private readonly libraryId: () => string,
 		private readonly details: WritableSignal<ImageDetails | null>,
@@ -169,6 +179,46 @@ export class ImageEdits {
 		return bucketed ?? false;
 	}
 
+	async accept(choice?: SuggestionChoice): Promise<void> {
+		const at = this.details();
+		if (!at) return;
+		await this.run(async () => {
+			const waiting = waitingSuggestions(this.shown(at));
+			if (!choice && !anySuggestions(waiting)) return;
+			const edits = await this.accepted(at, choice ?? everySuggestion(waiting));
+			if (edits.length > 0) this.history.push({ kind: 'accepted', imageId: at.image.id, edits });
+		});
+	}
+
+	async acceptAs(suggestionId: number, alias: string, typed: string): Promise<boolean> {
+		const at = this.details();
+		if (!at) return false;
+		const imageId = at.image.id;
+		const accepted = await this.run(async () => {
+			const tag = await this.tags.resolve(this.libraryId(), typed);
+			if (tag.id === null) {
+				this.error.set(`Couldn't find a tag called ${tag.name}.`);
+				return false;
+			}
+			await this.tags.addAlias(this.libraryId(), tag.id, alias);
+			const aliased: Edit = { kind: 'aliased', imageId, tagId: tag.id, alias, edits: [] };
+			this.history.push(aliased);
+			aliased.edits.push(...(await this.accepted(at, { suggestions: [suggestionId], rating: false })));
+			return true;
+		});
+		return accepted ?? false;
+	}
+
+	async dismiss(choice: SuggestionChoice): Promise<void> {
+		const at = this.details();
+		if (!at) return;
+		const imageId = at.image.id;
+		await this.run(async () => {
+			this.apply(imageId, { suggestions: await this.suggestions.dismiss(this.libraryId(), imageId, choice, true) });
+			this.history.push({ kind: 'dismissed', imageId, choice });
+		});
+	}
+
 	settled(): Promise<void> {
 		return this.queue.then(() => undefined);
 	}
@@ -206,11 +256,36 @@ export class ImageEdits {
 				return undefined;
 			case 'deleted':
 				return (await this.service.restore(this.libraryId(), [edit.imageId])).warning ?? undefined;
+			case 'dismissed':
+				this.apply(edit.imageId, { suggestions: await this.suggestions.dismiss(this.libraryId(), edit.imageId, edit.choice, false) });
+				return undefined;
+			case 'aliased':
+				for (const part of [...edit.edits].reverse()) await this.revert(part);
+				await this.tags.removeAlias(this.libraryId(), edit.tagId, edit.alias);
+				this.apply(edit.imageId, {
+					suggestions: await this.suggestions.ofImage(this.libraryId(), edit.imageId),
+				});
+				return undefined;
 			case 'copied':
+			case 'accepted':
 			case 'bucketed':
 				for (const part of [...edit.edits].reverse()) await this.revert(part);
 				return undefined;
 		}
+	}
+
+	private async accepted(at: ImageDetails, choice: SuggestionChoice): Promise<Edit[]> {
+		const imageId = at.image.id;
+		const rating = this.shown(at).image.rating;
+		const result = await this.suggestions.accept(this.libraryId(), imageId, choice);
+		const edits: Edit[] = result.given.map((tagId) => ({ kind: 'tagged', imageId, tagId }));
+		this.added.set(imageId, [...(this.added.get(imageId) ?? []), ...result.given]);
+		if (result.rating !== rating) {
+			edits.push({ kind: 'rated', imageId, rating });
+			this.list?.rated([imageId], result.rating);
+		}
+		this.apply(imageId, { tags: result.tags, rating: result.rating, suggestions: result.suggestions });
+		return edits;
 	}
 
 	private async archiving(at: ImageDetails): Promise<Edit> {
@@ -289,5 +364,5 @@ export class ImageEdits {
 }
 
 export function injectImageEdits(libraryId: () => string, details: WritableSignal<ImageDetails | null>): ImageEdits {
-	return new ImageEdits(inject(ImagesService), inject(ImageList, { optional: true }), libraryId, details);
+	return new ImageEdits(inject(ImagesService), inject(SuggestionsService), inject(TagsService), inject(ImageList, { optional: true }), libraryId, details);
 }

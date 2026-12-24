@@ -246,7 +246,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 	{
 		lock (_requests)
 		{
-			bool showingAJobsFailure = library.Status.TidyError is not null && !_keepSortedFailed;
+			bool showingAJobsFailure = library.Status.Tidy.Error is not null && !_keepSortedFailed;
 			if (_jobs.Count > 0 || showingAJobsFailure)
 			{
 				return;
@@ -322,7 +322,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 	private async Task KeepSortedAsync(List<int> imageIds, CancellationToken cancellation)
 	{
-		if (!library.Status.KeepSorted || library.Status.State != Models.LibraryState.Ready)
+		if (!library.Status.Tidy.KeepSorted || library.Status.State != Models.LibraryState.Ready)
 		{
 			return;
 		}

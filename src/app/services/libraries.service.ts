@@ -2,7 +2,7 @@ import { HttpClient, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { ChosenFolder, FolderLevelChoices, Library, LibraryChange, RestoredSnapshot, SnapshotList } from '@app/models/library';
 import { API, isNotFound } from '@app/shared/api';
-import { backgroundFailures, importingWork, indexingWork, tidyingWork } from '@app/shared/background-work';
+import { backgroundFailures, backgroundWork } from '@app/shared/background-work';
 import { firstValueFrom, map, Observable } from 'rxjs';
 
 const LIBRARIES_EVENT = 'libraries';
@@ -19,9 +19,7 @@ export class LibrariesService {
 		return this.libraries.hasValue() ? (this.libraries.value().find((library) => library.id === id) ?? null) : null;
 	});
 	private readonly all = computed(() => (this.libraries.hasValue() ? this.libraries.value() : []));
-	readonly indexing = computed(() => indexingWork(this.all()));
-	readonly importing = computed(() => importingWork(this.all()));
-	readonly tidying = computed(() => tidyingWork(this.all()));
+	readonly backgroundWork = computed(() => backgroundWork(this.all()));
 	readonly failures = computed(() => backgroundFailures(this.all()));
 	readonly several = computed(() => this.all().length > 1);
 

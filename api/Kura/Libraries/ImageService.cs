@@ -4,6 +4,7 @@ using Kura.Desktop;
 using Kura.Http;
 using Kura.Indexing;
 using Kura.Models;
+using Kura.Suggestions;
 using Kura.Tags;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
@@ -101,6 +102,8 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 		var libraryTags = new LibraryTags(db, time);
 		var tags = await libraryTags.OfImageAsync(imageId, cancellation);
 
+		var suggestions = await ImageSuggestions.OfImageAsync(db, libraryTags, imageId, cancellation);
+
 		var shown = await query.ShownAsync(db, libraryTags, cancellation);
 		var around = details.Fold
 			? await FoldedNeighboursAsync(query, shown, placed, details.Remaining, cancellation)
@@ -108,7 +111,7 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 		int similar = await db.SimilarPairs
 			.Where(SimilarImages.Shown(library.Status.SimilarAlike))
 			.CountAsync(p => p.ImageId == imageId || p.OtherImageId == imageId, cancellation);
-		return new ImageDetailsResponse(placed.Image, files, tags, around.Previous, around.Next, around.Remaining, set, similar);
+		return new ImageDetailsResponse(placed.Image, files, tags, suggestions, around.Previous, around.Next, around.Remaining, set, similar);
 	}
 
 	private static async Task<ImageNeighbours> FoldedNeighboursAsync(

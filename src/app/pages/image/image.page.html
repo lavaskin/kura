@@ -188,7 +188,9 @@
 		(undo)="undo()"
 		(left)="inSheet || host.focus()"
 		(rated)="edits.rate($event)"
-	/>
+	>
+		<kura-image-suggestions [libraryId]="id()" [details]="details" [edits]="edits" (left)="inSheet || host.focus()" />
+	</kura-tag-editor>
 	<kura-image-info
 		[details]="details"
 		[ratings]="ratings()"

@@ -162,7 +162,7 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 		return at;
 	}
 
-	private int StillToIndex() => library.Status.Indexing is { } indexing ? Math.Max(indexing.Found - indexing.Done, 0) : 0;
+	private int StillToIndex() => library.Status.Indexing.Progress is { } indexing ? Math.Max(indexing.Found - indexing.Done, 0) : 0;
 
 	private async Task<(List<int> Batch, int Left)> ApplyBatchAsync(ImportPlan plan, int after, CancellationToken cancellation)
 	{

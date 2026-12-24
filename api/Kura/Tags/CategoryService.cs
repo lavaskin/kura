@@ -27,6 +27,7 @@ public sealed class CategoryService(LibraryService libraries)
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		await RefuseIfTakenAsync(db, name, Refusal, cancellation);
+		await DropUnsearchableSuggestionsAsync(db, name, cancellation);
 		int position = await db.Categories.CountAsync(cancellation);
 		db.Categories.Add(new Category { Name = name, Colour = colour, Position = position });
 		await db.SaveChangesAsync(cancellation);
@@ -203,6 +204,7 @@ public sealed class CategoryService(LibraryService libraries)
 		if (!await db.CategoryPrefixes.AnyAsync(p => p.Name == prefix && p.CategoryId == categoryId, cancellation))
 		{
 			await RefuseIfTakenAsync(db, prefix, Refusal, cancellation);
+			await DropUnsearchableSuggestionsAsync(db, prefix, cancellation);
 			db.CategoryPrefixes.Add(new CategoryPrefix { Name = prefix, CategoryId = categoryId });
 			await db.SaveChangesAsync(cancellation);
 		}
@@ -238,6 +240,7 @@ public sealed class CategoryService(LibraryService libraries)
 		if (own is null)
 		{
 			await RefuseIfTakenAsync(db, name, refusal, cancellation);
+			await DropUnsearchableSuggestionsAsync(db, name, cancellation);
 		}
 		else
 		{
@@ -274,6 +277,12 @@ public sealed class CategoryService(LibraryService libraries)
 			throw RefusedException.Conflict(
 				$"{refusal}: {alias.Name}, an alias of {alias.Tag}, starts with {start}, so typing it would mean {alias.Name[start.Length..]} in that category.");
 		}
+	}
+
+	private static Task DropUnsearchableSuggestionsAsync(LibraryDb db, string prefix, CancellationToken cancellation)
+	{
+		string start = $"{prefix}:";
+		return db.SuggestedTags.Where(s => s.Name.StartsWith(start)).ExecuteDeleteAsync(cancellation);
 	}
 
 	private static async Task<IReadOnlyList<CategoryResponse>> ListAsync(LibraryDb db, CancellationToken cancellation)
