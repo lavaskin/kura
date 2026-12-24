@@ -509,6 +509,7 @@ public sealed class Library : IAsyncDisposable
 			.Select(g => new { Ignored = g.Key, Count = g.Count() })
 			.ToDictionaryAsync(g => g.Ignored, g => g.Count, cancellation);
 		int duplicates = await db.Images.CountAsync(ImageFilters.DuplicateNotKept, cancellation);
+		int similar = await db.SimilarPairs.CountAsync(SimilarImages.Shown, cancellation);
 		await ForgetUnmovedGoneAsync(db, cancellation);
 		Update(status => status with
 		{
@@ -516,6 +517,7 @@ public sealed class Library : IAsyncDisposable
 			UnreadableCount = unreadable.GetValueOrDefault(false),
 			IgnoredCount = unreadable.GetValueOrDefault(true),
 			DuplicateCount = duplicates,
+			SimilarCount = similar,
 			NewestImageId = newest,
 			IndexedAt = indexedAt ?? status.IndexedAt,
 		});

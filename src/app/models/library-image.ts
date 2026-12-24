@@ -58,6 +58,7 @@ export interface ImageDetails {
 	next: LibraryImage | null;
 	remaining: number | null;
 	set: ImageSet | null;
+	similarCount: number;
 }
 
 export interface Restored {

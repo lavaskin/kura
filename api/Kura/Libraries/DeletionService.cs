@@ -11,7 +11,7 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 	public async Task<DeletedImagesResponse> DeleteAsync(string libraryId, DeleteImagesRequest request, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		return await library.OneMoveAtATimeAsync(() => DeleteAsync(library, request, cancellation), cancellation);
+		return await library.OneMoveAtATimeAsync(() => DeleteMovingAsync(library, request, cancellation), cancellation);
 	}
 
 	public async Task<RestoreImagesResponse> RestoreAsync(string libraryId, RestoreImagesRequest request, CancellationToken cancellation)
@@ -21,7 +21,7 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		return await library.OneMoveAtATimeAsync(() => RestoreAsync(library, ids, cancellation), cancellation);
 	}
 
-	private async Task<DeletedImagesResponse> DeleteAsync(Library library, DeleteImagesRequest request, CancellationToken cancellation)
+	public async Task<DeletedImagesResponse> DeleteMovingAsync(Library library, DeleteImagesRequest request, CancellationToken cancellation)
 	{
 		await using var db = library.OpenDb();
 		var chosen = await ChosenImages.QueryAsync(db, new LibraryTags(db, time), request, "Couldn't delete the images", cancellation);
@@ -164,6 +164,7 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		var copy = (Image)db.Entry(trashed.Image).CurrentValues.ToObject();
 		copy.ImageSetId = null;
 		copy.SetPosition = null;
+		copy.SimilarChecked = false;
 		var image = db.Images.Add(copy).Entity;
 		var back = new List<TrashedFile>();
 		var left = new List<TrashProblem>();

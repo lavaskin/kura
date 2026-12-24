@@ -32,6 +32,10 @@ public sealed class Image
 
 	public int? SetPosition { get; set; }
 
+	public byte[]? PerceptualHash { get; set; }
+
+	public bool SimilarChecked { get; set; }
+
 	public ImageSet? Set { get; set; }
 
 	public List<LibraryFile> Files { get; } = [];

@@ -7,99 +7,132 @@
 			</a>
 			<h1 class="text-title font-semibold">Duplicates</h1>
 		</div>
-		@if (duplicates.hasValue()) {
-			@if (duplicates.value().length === 0) {
-				<kura-empty-state icon="lucideCopyCheck" title="No duplicates" description="Every image in this library has one file, or keeps all of its files." [level]="2" />
+		@if (loaded()) {
+			@let found = duplicates.value() ?? [];
+			@let alike = similar.value() ?? [];
+			@if (found.length === 0 && alike.length === 0) {
+				<kura-empty-state
+					icon="lucideCopyCheck"
+					title="No duplicates"
+					description="Every image in this library has one file, or keeps all of its files, and none looks like another."
+					[level]="2"
+				/>
 			} @else {
-				<div class="flex flex-col gap-4">
-					<div class="flex items-center justify-between gap-4">
-						<p class="text-sm text-muted-foreground">
-							{{ duplicates.value().length | count: 'image' }} with {{ files() | count: 'file' }}
-						</p>
-						<button hlmBtn [id]="keepSuggestedId" variant="destructive" type="button" [disabled]="acting()" (click)="keepSuggested()">
-							<ng-icon name="lucideListChecks" aria-hidden="true" />
-							Keep the suggested files
-						</button>
-					</div>
-					@if (actionError()) {
-						<p class="text-sm text-destructive">{{ actionError() }}</p>
-					}
-					<ul class="flex flex-col gap-4">
-						@for (duplicate of duplicates.value(); track duplicate.image.id) {
-							<li class="flex gap-4 rounded-lg border bg-card p-4">
-								<a
-									class="size-32 shrink-0 overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-									[routerLink]="['/libraries', library.id, 'images', duplicate.image.id]"
-									[queryParams]="viewerQuery"
-									[state]="closeGoesBack"
-								>
-									<img
-										class="size-full object-contain"
-										loading="lazy"
-										decoding="async"
-										[src]="thumbnail(duplicate.image.sha256)"
-										[alt]="duplicate.image.fileName"
-									/>
-								</a>
-								<div class="flex min-w-0 flex-1 flex-col gap-4">
-									<div class="flex items-center justify-between gap-4">
-										<p class="flex items-center gap-2 text-sm text-muted-foreground">
-											<ng-icon name="lucideFiles" aria-hidden="true" />
-											{{ duplicate.files.length | count: 'file' }}, {{ duplicate.image.size | bytes }} each
-										</p>
-										<button hlmBtn [id]="keepAllId(duplicate)" variant="outline" size="sm" type="button" [disabled]="acting()" (click)="keepAll(duplicate)">
-											Keep all
-										</button>
-									</div>
-									<ul class="grid grid-cols-2 gap-4">
-										@for (file of duplicate.files; track file.id) {
-											<li class="flex min-w-0 flex-col gap-3 rounded-md border p-3 text-sm">
-												<div class="flex min-w-0 flex-col gap-1">
-													<div class="flex items-start justify-between gap-2">
-														<span class="min-w-0 font-medium break-all" [id]="'file-' + file.id">{{ nameOf(file.path) }}</span>
-														@if (file.id === duplicate.suggested) {
-															<span hlmBadge variant="secondary">Suggested</span>
-														}
+				@if (actionError()) {
+					<p class="text-sm text-destructive">{{ actionError() }}</p>
+				}
+				@if (found.length > 0) {
+					<section class="flex flex-col gap-4" aria-labelledby="saved-twice-heading">
+						<div class="flex items-center justify-between gap-4">
+							<div class="flex flex-col gap-1">
+								<h2 id="saved-twice-heading" class="text-sm font-semibold">Saved more than once</h2>
+								<p class="text-sm text-muted-foreground">{{ found.length | count: 'image' }} with {{ files() | count: 'file' }}</p>
+							</div>
+							<button hlmBtn [id]="keepSuggestedId" variant="destructive" type="button" [disabled]="acting()" (click)="keepSuggested()">
+								<ng-icon name="lucideListChecks" aria-hidden="true" />
+								Keep the suggested files
+							</button>
+						</div>
+						<ul class="flex flex-col gap-4">
+							@for (duplicate of found; track duplicate.image.id) {
+								<li class="flex gap-4 rounded-lg border bg-card p-4">
+									<a
+										class="size-32 shrink-0 overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+										[routerLink]="['/libraries', library.id, 'images', duplicate.image.id]"
+										[queryParams]="viewerQuery"
+										[state]="closeGoesBack"
+									>
+										<img
+											class="size-full object-contain"
+											loading="lazy"
+											decoding="async"
+											[src]="thumbnail(duplicate.image.sha256)"
+											[alt]="duplicate.image.fileName"
+										/>
+									</a>
+									<div class="flex min-w-0 flex-1 flex-col gap-4">
+										<div class="flex items-center justify-between gap-4">
+											<p class="flex items-center gap-2 text-sm text-muted-foreground">
+												<ng-icon name="lucideFiles" aria-hidden="true" />
+												{{ duplicate.files.length | count: 'file' }}, {{ duplicate.image.size | bytes }} each
+											</p>
+											<button hlmBtn [id]="keepAllId(duplicate)" variant="outline" size="sm" type="button" [disabled]="acting()" (click)="keepAll(duplicate)">
+												Keep all
+											</button>
+										</div>
+										<ul class="grid grid-cols-2 gap-4">
+											@for (file of duplicate.files; track file.id) {
+												<li class="flex min-w-0 flex-col gap-3 rounded-md border p-3 text-sm">
+													<div class="flex min-w-0 flex-col gap-1">
+														<div class="flex items-start justify-between gap-2">
+															<span class="min-w-0 font-medium break-all" [id]="'file-' + file.id">{{ nameOf(file.path) }}</span>
+															@if (file.id === duplicate.suggested) {
+																<span hlmBadge variant="secondary">Suggested</span>
+															}
+														</div>
+														<span class="break-all text-muted-foreground">{{ folderOf(file.path) ?? library.name }}</span>
+														<span class="text-xs text-muted-foreground">Modified {{ file.modified | date: 'medium' }}</span>
 													</div>
-													<span class="break-all text-muted-foreground">{{ folderOf(file.path) ?? library.name }}</span>
-													<span class="text-xs text-muted-foreground">Modified {{ file.modified | date: 'medium' }}</span>
-												</div>
-												<div class="mt-auto flex items-center gap-2">
-													<button
-														hlmBtn
-														[id]="keepId(file.id)"
-														variant="destructive"
-														size="sm"
-														type="button"
-														[attr.aria-describedby]="'file-' + file.id"
-														[disabled]="acting()"
-														(click)="keep(duplicate, file)"
-													>
-														Keep this, delete {{ otherFiles(duplicate) }}
-													</button>
-													<button
-														hlmBtn
-														variant="ghost"
-														size="icon-sm"
-														type="button"
-														[attr.aria-label]="'Show ' + file.path + ' in its folder'"
-														[hlmTooltip]="'Show ' + file.path + ' in its folder'"
-														(click)="showInFolder(file)"
-													>
-														<ng-icon name="lucideFolderOpen" aria-hidden="true" />
-													</button>
-												</div>
-											</li>
-										}
-									</ul>
-								</div>
-							</li>
-						}
-					</ul>
-				</div>
+													<div class="mt-auto flex items-center gap-2">
+														<button
+															hlmBtn
+															[id]="keepId(file.id)"
+															variant="destructive"
+															size="sm"
+															type="button"
+															[attr.aria-describedby]="'file-' + file.id"
+															[disabled]="acting()"
+															(click)="keep(duplicate, file)"
+														>
+															Keep this, delete {{ otherFiles(duplicate) }}
+														</button>
+														<button
+															hlmBtn
+															variant="ghost"
+															size="icon-sm"
+															type="button"
+															[attr.aria-label]="'Show ' + file.path + ' in its folder'"
+															[hlmTooltip]="'Show ' + file.path + ' in its folder'"
+															(click)="showInFolder(file)"
+														>
+															<ng-icon name="lucideFolderOpen" aria-hidden="true" />
+														</button>
+													</div>
+												</li>
+											}
+										</ul>
+									</div>
+								</li>
+							}
+						</ul>
+					</section>
+				}
+				@if (alike.length > 0) {
+					<section class="flex flex-col gap-4" aria-labelledby="similar-heading">
+						<div class="flex flex-col gap-1">
+							<h2 id="similar-heading" class="text-sm font-semibold">Similar images</h2>
+							<p class="text-sm text-muted-foreground">
+								{{ alike.length | count: 'pair' }} of images that look alike: the same picture at another size, in another format or
+								cropped. Keeping one gives it the other's tags and rating, and sends the other's files to the trash.
+							</p>
+						</div>
+						<ul class="flex flex-col gap-4">
+							@for (pair of alike; track pair.images[0].id + '-' + pair.images[1].id) {
+								<li
+									kura-similar-pair
+									[libraryId]="library.id"
+									[pair]="pair"
+									[acting]="acting()"
+									(kept)="keepSimilar(pair, $event)"
+									(notDuplicates)="notDuplicates(pair)"
+								></li>
+							}
+						</ul>
+					</section>
+				}
 			}
-		} @else if (duplicates.error()) {
-			<kura-load-error title="Couldn't load the duplicates" [error]="duplicates.error()" [level]="2" (retry)="duplicates.reload()" />
+		} @else if (loadError()) {
+			<kura-load-error title="Couldn't load the duplicates" [error]="loadError()" [level]="2" (retry)="reload()" />
 		} @else {
 			<div class="flex flex-col gap-4">
 				@for (row of placeholders; track row) {

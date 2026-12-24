@@ -27,6 +27,7 @@ export interface Library {
 	unreadableCount: number;
 	ignoredCount: number;
 	duplicateCount: number;
+	similarCount: number;
 	indexing: Indexing | null;
 	indexedAt: string | null;
 	newestImageId: number;

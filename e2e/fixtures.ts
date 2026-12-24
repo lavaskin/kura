@@ -16,6 +16,8 @@ export interface Kura {
 	folder(relativePath: string): Promise<string>;
 	image(folder: string, relativePath: string, colour: string, size?: string): Promise<string>;
 	images(folder: string, pattern: string, count: number): Promise<string>;
+	picture(folder: string, relativePath: string, source: 'testsrc2' | 'mandelbrot', size?: string): Promise<string>;
+	resized(folder: string, original: string, relativePath: string, size: string, flipped?: boolean): Promise<string>;
 	animation(folder: string, relativePath: string): Promise<string>;
 	video(folder: string, relativePath: string, seconds: number): Promise<string>;
 	stop(): Promise<void>;
@@ -98,6 +100,15 @@ class KuraProcess implements Kura {
 
 	images(folder: string, pattern: string, count: number): Promise<string> {
 		return this.ffmpeg(folder, pattern, ['-f', 'lavfi', '-i', 'testsrc=size=96x64:rate=1', '-frames:v', String(count)]);
+	}
+
+	picture(folder: string, relativePath: string, source: 'testsrc2' | 'mandelbrot', size = '640x480'): Promise<string> {
+		return this.ffmpeg(folder, relativePath, ['-f', 'lavfi', '-i', `${source}=size=${size}`, '-frames:v', '1']);
+	}
+
+	resized(folder: string, original: string, relativePath: string, size: string, flipped = false): Promise<string> {
+		const scale = `scale=${size.replace('x', ':')}`;
+		return this.ffmpeg(folder, relativePath, ['-i', original, '-vf', flipped ? `${scale},vflip` : scale, '-frames:v', '1']);
 	}
 
 	animation(folder: string, relativePath: string): Promise<string> {

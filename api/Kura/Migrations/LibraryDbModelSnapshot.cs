@@ -200,6 +200,10 @@ namespace Kura.Migrations
                     b.Property<int>("MediaType")
                         .HasColumnType("INTEGER");
 
+                    b.Property<byte[]>("PerceptualHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("BLOB");
+
                     b.Property<int>("Rating")
                         .HasColumnType("INTEGER");
 
@@ -210,6 +214,9 @@ namespace Kura.Migrations
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("SimilarChecked")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long>("Size")
                         .HasColumnType("INTEGER");
@@ -377,6 +384,39 @@ namespace Kura.Migrations
                     b.HasIndex("FallbackCategoryId");
 
                     b.ToTable("library_settings", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.NotDuplicate", b =>
+                {
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OtherSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Sha256", "OtherSha256");
+
+                    b.ToTable("not_duplicate", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.SimilarPair", b =>
+                {
+                    b.Property<int>("ImageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OtherImageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Distance")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ImageId", "OtherImageId");
+
+                    b.HasIndex("OtherImageId");
+
+                    b.ToTable("similar_pair", (string)null);
                 });
 
             modelBuilder.Entity("Kura.Data.Tag", b =>
@@ -631,6 +671,25 @@ namespace Kura.Migrations
                     b.Navigation("DefaultCategory");
 
                     b.Navigation("FallbackCategory");
+                });
+
+            modelBuilder.Entity("Kura.Data.SimilarPair", b =>
+                {
+                    b.HasOne("Kura.Data.Image", "Image")
+                        .WithMany()
+                        .HasForeignKey("ImageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Kura.Data.Image", "Other")
+                        .WithMany()
+                        .HasForeignKey("OtherImageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Image");
+
+                    b.Navigation("Other");
                 });
 
             modelBuilder.Entity("Kura.Data.Tag", b =>

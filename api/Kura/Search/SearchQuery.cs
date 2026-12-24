@@ -40,6 +40,8 @@ public sealed record FileCondition(string Pattern) : Condition;
 
 public sealed record SetCondition(bool InSet) : Condition;
 
+public sealed record SimilarCondition(int ImageId) : Condition;
+
 public sealed record SearchTerm(string Text, TermMode Mode, Condition Condition)
 {
 	public string WithoutOperator => Mode == TermMode.Required ? Text : Text[1..];

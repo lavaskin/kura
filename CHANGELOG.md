@@ -4,6 +4,12 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Duplicates lists similar images too, in pairs: the same picture at another size, in another format or cropped, with how alike they are and the larger one suggested (#17).
+- Compare a pair of similar images side by side or overlaid, keep one (which takes the other's tags and rating, and sends its files to the trash), or mark them not duplicates for good (#17).
+- Similar images in the viewer, for an image that looks like others, and `similar:` in a search (#17).
+
 ## [0.8.0] - 2026-12-23
 
 ### Added

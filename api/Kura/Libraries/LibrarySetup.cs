@@ -27,6 +27,7 @@ public static class LibrarySetup
 		services.AddSingleton<SetService>();
 		services.AddSingleton<DeletionService>();
 		services.AddSingleton<DuplicateService>();
+		services.AddSingleton<SimilarService>();
 		services.AddSingleton<UnreadableFileService>();
 		services.AddSingleton<TagService>();
 		services.AddSingleton<ImageTagService>();

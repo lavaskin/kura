@@ -321,6 +321,7 @@ public sealed class LibraryService(
 			status.UnreadableCount,
 			status.IgnoredCount,
 			status.DuplicateCount,
+			status.SimilarCount,
 			status.Indexing is { } progress ? new IndexingResponse(progress.Done, progress.Found, pause.Paused) : null,
 			status.IndexedAt,
 			status.NewestImageId,

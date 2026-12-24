@@ -227,9 +227,14 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			await ReadAllAsync(db, root, [.. toRead.OrderBy(file => file.Modified)], cancellation);
 		}
 
+		bool similar = library.Status.State == LibraryState.Ready && await SimilarImages.FindAsync(db, library, work, reader, cancellation);
 		if ((gone || toRead.Count > 0) && library.Status.State == LibraryState.Ready)
 		{
 			await library.RefreshAfterPassAsync(db, cancellation);
+		}
+		else if (similar && library.Status.State == LibraryState.Ready)
+		{
+			await library.RefreshAsync(db, cancellation);
 		}
 	}
 
@@ -365,12 +370,21 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 					MediaType = media.MediaType,
 					DurationSeconds = media.DurationSeconds,
 					DateAdded = time.GetUtcNow().UtcDateTime,
+					PerceptualHash = media.PerceptualHash,
 				}).Entity;
 				landed = image;
 			}
-			else if (file is null)
+			else
 			{
-				file = await db.Files.FirstOrDefaultAsync(f => f.ImageId == image.ImageId && f.Missing, cancellation);
+				if (image.PerceptualHash is null && reading.Media?.PerceptualHash is { } hash)
+				{
+					image.PerceptualHash = hash;
+				}
+
+				if (file is null)
+				{
+					file = await db.Files.FirstOrDefaultAsync(f => f.ImageId == image.ImageId && f.Missing, cancellation);
+				}
 			}
 
 			file ??= db.Files.Add(new LibraryFile { Path = reading.File.Path }).Entity;

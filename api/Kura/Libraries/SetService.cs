@@ -77,6 +77,7 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 		}
 
 		await transaction.CommitAsync(cancellation);
+		await library.RefreshAsync(db, cancellation);
 		return await ReadAsync(db, targetSetId, cancellation);
 	}
 
@@ -146,6 +147,7 @@ public sealed class SetService(LibraryService libraries, TimeProvider time)
 		await db.SaveChangesAsync(cancellation);
 		var endedSets = await RepairSetsAsync(db, affectedSetIds, cancellation);
 		await transaction.CommitAsync(cancellation);
+		await library.RefreshAsync(db, cancellation);
 
 		var images = removedIds.Count == 0
 			? []

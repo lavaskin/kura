@@ -158,6 +158,15 @@ public sealed class KuraApp : IAsyncDisposable
 	public Task<HttpResponseMessage> KeepAll(string libraryId, IReadOnlyList<int>? fileIds) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/duplicates/keep-all", new KeepAllFilesRequest(fileIds), Json);
 
+	public async Task<List<SimilarResponse>> Similar(string libraryId) =>
+		(await Client.GetFromJsonAsync<List<SimilarResponse>>($"/api/libraries/{libraryId}/similar", Json))!;
+
+	public Task<HttpResponseMessage> KeepSimilar(string libraryId, int? keep, int? delete) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/similar/keep", new KeepSimilarRequest(keep, delete), Json);
+
+	public Task<HttpResponseMessage> NotDuplicates(string libraryId, IReadOnlyList<int>? images) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/similar/not-duplicates", new NotDuplicatesRequest(images), Json);
+
 	public Task<HttpResponseMessage> AddTag(string libraryId, int imageId, string name) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/tags", new AddImageTagRequest(name), Json);
 

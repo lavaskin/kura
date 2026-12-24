@@ -15,7 +15,7 @@ import {
 	untracked,
 	viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-images-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { ImageStage } from '@app/components/image-stage/image-stage';
@@ -40,6 +40,7 @@ import {
 	lucideArrowLeft,
 	lucideEyeOff,
 	lucideFolderOpen,
+	lucideImages,
 	lucideInbox,
 	lucideInfo,
 	lucideTrash2,
@@ -54,13 +55,14 @@ const INFO_KEY = 'kura.viewerInfo';
 
 @Component({
 	selector: 'kura-image-page',
-	imports: [NgIcon, EmptyState, LoadError, ImageInfo, ImageStage, SetStrip, TagEditor, HlmButtonImports, HlmSkeletonImports],
+	imports: [NgIcon, RouterLink, EmptyState, LoadError, ImageInfo, ImageStage, SetStrip, TagEditor, HlmButtonImports, HlmSkeletonImports],
 	providers: [
 		provideIcons({
 			lucideArchive,
 			lucideArrowLeft,
 			lucideEyeOff,
 			lucideFolderOpen,
+			lucideImages,
 			lucideInbox,
 			lucideInfo,
 			lucideTrash2,

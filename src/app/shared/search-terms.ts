@@ -48,6 +48,7 @@ const KEYED: readonly KeyedTerm[] = [
 			{ value: 'none', label: 'Not in a set' },
 		],
 	},
+	{ key: 'similar', label: 'Similar to an image', hint: "An image's number, for it and the images that look like it, like similar:1234." },
 	{ key: 'order', label: 'The order', values: Object.entries(ORDERS).map(([value, sort]) => ({ value, label: SORT_LABELS[sort] })) },
 ];
 
