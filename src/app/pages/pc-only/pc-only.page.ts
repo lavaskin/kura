@@ -15,7 +15,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 		<kura-empty-state
 			icon="lucideMonitor"
 			title="Open this on the PC kura runs on"
-			description="Other devices can view kura's libraries, but changing them is done on the PC."
+			description="This page changes the library, and other devices can only view it."
 		>
 			<a hlmBtn variant="outline" [routerLink]="['/libraries', id()]">Back to the grid</a>
 		</kura-empty-state>

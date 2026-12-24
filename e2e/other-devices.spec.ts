@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { addLibrary, expect, imageIds, test } from './fixtures';
 
 test.use({ network: true });
@@ -46,7 +48,10 @@ test('another device on the network signs in with the password set on this PC, v
 	await expect(viewer.getByRole('combobox', { name: 'Add a tag' })).toHaveCount(0);
 	await expect(viewer.getByRole('button', { name: /^(Delete|Archive|Show in folder|Remove hu_tao)$/ })).toHaveCount(0);
 	await page.keyboard.press('Delete');
-	await expect(viewer.getByRole('heading', { name: 'hu-tao.png' })).toBeVisible();
+	await page.keyboard.press('i');
+	await expect(viewer.getByRole('complementary', { name: 'Tags and info' })).toHaveCount(0);
+	await expect(page.getByRole('heading', { name: 'Delete hu-tao.png?' })).toHaveCount(0);
+	expect(existsSync(path.join(folder, 'hu-tao.png'))).toBe(true);
 	await page.keyboard.press('Escape');
 
 	await page.goto(`${kura.onTheNetwork}/libraries/${libraryId}/settings`);

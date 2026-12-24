@@ -98,7 +98,7 @@ export class ImageGrid {
 	protected readonly list = inject(ImageList);
 	private readonly edits = inject(GridEdits);
 	private readonly service = inject(ImagesService);
-	private readonly thisPc = inject(SessionService).thisPc;
+	protected readonly thisPc = inject(SessionService).thisPc;
 	private readonly sizes = inject(ThumbnailSizes);
 	private readonly document = inject(DOCUMENT);
 	private readonly injector = inject(Injector);
@@ -156,7 +156,9 @@ export class ImageGrid {
 				}
 			: {
 					title: 'The inbox is empty',
-					description: "New files wait here until they're archived. Add them with Add files, or by dropping them on this page.",
+					description: this.thisPc()
+						? "New files wait here until they're archived. Add them with Add files, or by dropping them on this page."
+						: "New files wait here until they're archived on the PC kura runs on.",
 				},
 	);
 	protected readonly nothingMatches = computed(() => {

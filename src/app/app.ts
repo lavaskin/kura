@@ -4,6 +4,7 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 import { BackgroundFailure } from '@app/components/background-failure/background-failure';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
 import { LibrarySwitcher } from '@app/components/library-switcher/library-switcher';
+import { LoadError } from '@app/components/load-error/load-error';
 import { LibrariesService } from '@app/services/libraries.service';
 import { SessionService } from '@app/services/session.service';
 import { StatusService } from '@app/services/status.service';
@@ -24,6 +25,7 @@ import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 		BackgroundFailure,
 		BackgroundProgress,
 		LibrarySwitcher,
+		LoadError,
 		RemovalFocus,
 		HlmButtonImports,
 		HlmLabelImports,
@@ -45,8 +47,9 @@ export class App {
 	private readonly session = inject(SessionService);
 	protected readonly thisPc = this.session.thisPc;
 	protected readonly signedIn = this.session.signedIn;
+	protected readonly sessionError = this.session.loadError;
 	protected readonly signOutError = signal<string | null>(null);
-	private readonly location = inject(DOCUMENT).location;
+	protected readonly location = inject(DOCUMENT).location;
 
 	private readonly safeModeLabel = viewChild.required<ElementRef<HTMLElement>>('safeModeLabel');
 	protected readonly safeModeSwitch = { focus: () => this.safeModeLabel().nativeElement.querySelector<HTMLElement>('[role=switch]')?.focus() };

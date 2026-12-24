@@ -29,13 +29,19 @@
 			}
 			<button hlmBtn variant="ghost" size="sm" type="button" (click)="signOut()">Sign out</button>
 		}
-		@if (status.hasValue()) {
-			<span class="text-xs text-muted-foreground">v{{ status.value().version }}</span>
-		} @else if (status.isLoading()) {
-			<hlm-skeleton class="h-4 w-12" />
+		@if (allowed) {
+			@if (status.hasValue()) {
+				<span class="text-xs text-muted-foreground">v{{ status.value().version }}</span>
+			} @else if (status.isLoading()) {
+				<hlm-skeleton class="h-4 w-12" />
+			}
 		}
 	</div>
 </header>
 <main class="flex min-h-0 flex-1 flex-col overflow-y-auto">
-	<router-outlet />
+	@if (sessionError(); as error) {
+		<kura-load-error title="Couldn't reach kura" [error]="error" (retry)="location.reload()" />
+	} @else {
+		<router-outlet />
+	}
 </main>

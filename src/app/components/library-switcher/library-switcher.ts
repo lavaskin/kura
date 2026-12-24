@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { RouterLink } from '@angular/router';
 import { injectAddLibrary } from '@app/components/add-library-dialog/add-library-dialog';
 import { LibrariesService } from '@app/services/libraries.service';
+import { SessionService } from '@app/services/session.service';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucideChevronsUpDown, lucideFolderPlus, lucideLibrary } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -20,4 +21,5 @@ export class LibrarySwitcher {
 	protected readonly open = this.service.open;
 	protected readonly libraries = computed(() => (this.service.libraries.hasValue() ? this.service.libraries.value() : []));
 	protected readonly add = injectAddLibrary();
+	protected readonly thisPc = inject(SessionService).thisPc;
 }

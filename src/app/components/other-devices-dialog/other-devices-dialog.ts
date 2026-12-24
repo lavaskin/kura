@@ -37,7 +37,7 @@ export class OtherDevicesDialog {
 	protected async setPassword(event: Event): Promise<void> {
 		event.preventDefault();
 		if (this.password() !== this.again()) {
-			this.error.set("The passwords don't match.");
+			this.error.set("Couldn't set the password: the two don't match.");
 			return;
 		}
 		const changing = this.session()?.passwordSet === true;

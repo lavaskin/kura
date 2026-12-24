@@ -1,6 +1,6 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { networkInterfaces, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -27,10 +27,19 @@ export interface Kura {
 	resume(): Promise<void>;
 }
 
+function isUp(name: string): boolean {
+	try {
+		return readFileSync(`/sys/class/net/${name}/operstate`, 'utf8').trim() === 'up';
+	} catch {
+		return false;
+	}
+}
+
 function lanAddress(): string {
-	const address = Object.values(networkInterfaces())
-		.flat()
-		.find((candidate) => candidate?.family === 'IPv4' && !candidate.internal)?.address;
+	const address = Object.entries(networkInterfaces())
+		.filter(([name]) => isUp(name))
+		.flatMap(([, addresses]) => addresses ?? [])
+		.find((candidate) => candidate.family === 'IPv4' && !candidate.internal)?.address;
 	if (!address) throw new Error("This machine has no IPv4 address on a network, so kura can't be opened from another device.");
 	return address;
 }

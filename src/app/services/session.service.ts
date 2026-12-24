@@ -11,14 +11,17 @@ export class SessionService {
 	private readonly http = inject(HttpClient);
 
 	readonly session = signal<Session | null>(null);
+	private readonly failed = signal<unknown>(null);
+	readonly loadError = computed(() => (this.session() === null ? this.failed() : null));
 	readonly thisPc = computed(() => this.session()?.device === 'this');
 	readonly signedIn = computed(() => this.session()?.signedIn === true);
 
 	async load(): Promise<void> {
 		try {
 			this.session.set(await firstValueFrom(this.http.get<Session>(SESSION)));
-		} catch {
-			this.session.set(null);
+			this.failed.set(null);
+		} catch (error) {
+			this.failed.set(error);
 		}
 	}
 

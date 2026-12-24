@@ -9,7 +9,6 @@ import { API } from './api';
 export const SIGN_IN_PATH = '/sign-in';
 
 export const signInInterceptor: HttpInterceptorFn = (request, next) => {
-	const router = inject(Router);
 	const location = inject(DOCUMENT).location;
 	return next(request).pipe(
 		catchError((error: unknown) => {
@@ -19,7 +18,7 @@ export const signInInterceptor: HttpInterceptorFn = (request, next) => {
 				!request.url.startsWith(`${API}/session`) &&
 				location.pathname !== SIGN_IN_PATH
 			) {
-				void router.navigate([SIGN_IN_PATH], { queryParams: { then: location.pathname + location.search } });
+				location.assign(`${SIGN_IN_PATH}?then=${encodeURIComponent(location.pathname + location.search)}`);
 			}
 			return throwError(() => error);
 		}),
@@ -30,6 +29,10 @@ export const onThisPc: CanMatchFn = () => inject(SessionService).thisPc();
 
 export const onOtherDevice: CanActivateFn = () => !inject(SessionService).thisPc() || inject(Router).parseUrl('/');
 
+const SAME_SITE = 'http://kura.invalid';
+
 export function afterSignIn(then: string | undefined): string {
-	return then?.startsWith('/') && !then.startsWith('//') && then !== SIGN_IN_PATH ? then : '/';
+	if (!then?.startsWith('/')) return '/';
+	const url = new URL(then, SAME_SITE);
+	return url.origin === SAME_SITE && url.pathname !== SIGN_IN_PATH ? url.pathname + url.search : '/';
 }
