@@ -12,7 +12,7 @@
 	</ul>
 } @else if (list.images().length === 0) {
 	@if (inboxOnly()) {
-		<kura-empty-state icon="lucideInbox" title="The inbox is empty" [level]="2" [description]="emptyInbox()" />
+		<kura-empty-state icon="lucideInbox" [title]="emptyInbox().title" [level]="2" [description]="emptyInbox().description" />
 	} @else if (filtered()) {
 		<kura-empty-state icon="lucideImages" title="No images match" [level]="2" [description]="nothingMatches()">
 			@if (list.query().search) {

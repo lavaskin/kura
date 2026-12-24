@@ -85,7 +85,7 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 	await expect(main.getByRole('link', { name: /^miku/ })).toBeVisible();
 });
 
-test("similar images are found from the viewer and listed in pairs, compared, kept with the other's tags and rating, or marked not duplicates, hidden by safe mode when rated questionable or explicit (regression: safe mode showed their thumbnails)", async ({ page, kura }) => {
+test("similar images are found from the viewer and listed in pairs, compared, kept with the other's tags and rating, or marked not duplicates, hidden by safe mode unless rated general or sensitive (regression: safe mode showed their thumbnails)", async ({ page, kura }) => {
 	const folder = await kura.folder('pictures');
 	const hutao = await kura.picture(folder, 'genshin/hu tao.png', 'testsrc2');
 	const small = await kura.resized(folder, hutao, 'downloads/hu tao small.jpg', '320x240');
@@ -96,6 +96,7 @@ test("similar images are found from the viewer and listed in pairs, compared, ke
 	const ids = await imageIds(page, 'pictures');
 	expect((await page.request.post(`/api/libraries/pictures/images/${ids['hu tao small.jpg']}/tags`, { data: { name: 'character:hu_tao' } })).ok()).toBe(true);
 	expect((await page.request.patch('/api/libraries/pictures/images', { data: { ids: [ids['hu tao small.jpg']], rating: 'explicit' } })).ok()).toBe(true);
+	expect((await page.request.patch('/api/libraries/pictures/images', { data: { ids: [ids['hu tao.png']], rating: 'general' } })).ok()).toBe(true);
 	const main = page.getByRole('main');
 	const settings = main.getByRole('region', { name: 'Files' });
 
@@ -110,6 +111,7 @@ test("similar images are found from the viewer and listed in pairs, compared, ke
 
 	await page.goto('/libraries/pictures/settings');
 	await settings.getByRole('link', { name: 'Open Duplicates' }).click();
+	await page.getByRole('switch', { name: 'Safe mode' }).click();
 	const pairs = main.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Not duplicates' }) });
 	const pair = (name: string) => pairs.filter({ hasText: name });
 	const image = (name: string) => pairs.getByRole('listitem').filter({ hasText: name });
@@ -122,6 +124,7 @@ test("similar images are found from the viewer and listed in pairs, compared, ke
 	await expect(image('hu tao small.jpg')).not.toContainText('Suggested');
 	await expect(image('hu tao small.jpg').getByRole('img', { name: 'hu tao small.jpg, hidden by safe mode' })).toBeVisible();
 	await expect(image('hu tao.png').getByRole('img', { name: 'hu tao.png', exact: true })).toBeVisible();
+	await expect(image('raiden.webp').getByRole('img', { name: 'raiden.webp, hidden by safe mode' })).toBeVisible();
 
 	const identical = ((await (await page.request.get('/api/libraries/pictures/similar')).json()) as { alike: number }[]).filter(
 		(listed) => listed.alike === 100,

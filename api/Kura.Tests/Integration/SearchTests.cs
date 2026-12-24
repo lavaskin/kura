@@ -122,11 +122,15 @@ public sealed class SearchTests : LibraryFolderTest
 			(await kura.Images(library.Id, "&seed=7&q=order:random")).Select(i => i.FileName));
 
 		var safe = await kura.Images(library.Id, "&safe=true");
-		Assert.Equal(["clip.mp4", "moving.gif", "small.png"], Names(safe));
+		Assert.Equal(["moving.gif", "small.png"], Names(safe));
 		Assert.Empty(await kura.Images(library.Id, "&safe=true&q=rating:e"));
-		var between = await kura.Details(library.Id, safe[1].Id, "safe=true");
-		Assert.Equal((safe[0].Id, safe[2].Id), (between.Previous?.Id, between.Next?.Id));
+		Assert.Empty(await kura.Images(library.Id, "&safe=true&q=-rating:g,s"));
+		var unsafeNeighbours = await kura.Details(library.Id, all["moving.gif"].Id, "sort=resolution");
+		Assert.Equal(("clip.mp4", "small.png"), (unsafeNeighbours.Previous?.FileName, unsafeNeighbours.Next?.FileName));
+		var safeNeighbours = await kura.Details(library.Id, all["moving.gif"].Id, "sort=resolution&safe=true");
+		Assert.Equal((null, "small.png"), (safeNeighbours.Previous?.FileName, safeNeighbours.Next?.FileName));
 		Assert.Equal(all["big.png"].Id, (await kura.Details(library.Id, all["big.png"].Id, "safe=true")).Image.Id);
+		Assert.Equal(all["clip.mp4"].Id, (await kura.Details(library.Id, all["clip.mp4"].Id, "safe=true")).Image.Id);
 		int sky = (await kura.FindTag(library.Id, "sky")).Id;
 		Assert.Equal(["big.png"], Names(await kura.Images(library.Id, $"&tag={sky}")));
 		Assert.Empty(await kura.Images(library.Id, $"&tag={sky}&safe=true"));

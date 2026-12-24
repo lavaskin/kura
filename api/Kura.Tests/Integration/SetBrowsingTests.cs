@@ -80,6 +80,9 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		Assert.Equal(
 			HttpStatusCode.OK,
 			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_2.png"]], Archived: null, Rating: Rating.Explicit))).StatusCode);
+		Assert.Equal(
+			HttpStatusCode.OK,
+			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_1.png"], byName["set_3.png"]], Archived: null, Rating: Rating.General))).StatusCode);
 
 		var fromBase = await kura.Details(library.Id, byName["set_1.png"], "sort=resolution");
 		Assert.Equal(set.Id, fromBase.Set?.Id);
@@ -118,6 +121,9 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		Assert.Equal(
 			HttpStatusCode.OK,
 			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["1.png"], byName["3.png"]], Archived: null, Rating: Rating.Explicit))).StatusCode);
+		Assert.Equal(
+			HttpStatusCode.OK,
+			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["2.png"], byName["4.png"]], Archived: null, Rating: Rating.General))).StatusCode);
 
 		var plain = (await kura.Images(library.Id, "&q=bikini")).Single();
 		Assert.Equal([byName["2.png"], byName["3.png"], byName["4.png"]], plain.Set?.Ids);

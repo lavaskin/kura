@@ -21,7 +21,7 @@ import { EmptyState } from '@app/components/empty-state/empty-state';
 import { ImageStage } from '@app/components/image-stage/image-stage';
 import { LoadError } from '@app/components/load-error/load-error';
 import { TagEditor } from '@app/components/tag-editor/tag-editor';
-import { ImageDetails, ImageFile, ImageSet, LibraryImage } from '@app/models/library-image';
+import { ImageDetails, ImageFile, ImageSet, LibraryImage, Rating } from '@app/models/library-image';
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
@@ -105,7 +105,6 @@ export class ImagePage {
 	protected readonly setBusy = signal(false);
 	protected readonly showInfo = signal(localStorage.getItem(INFO_KEY) !== 'hidden');
 	protected readonly revealed = signal<ReadonlySet<number>>(new Set());
-	protected readonly ratingLabels = RATING_LABELS;
 	protected readonly image = computed(() => this.details()?.image ?? null);
 	protected readonly setImages = computed(() => this.details()?.set?.images ?? []);
 	protected readonly hidden = computed(() => {
@@ -174,6 +173,10 @@ export class ImagePage {
 		if (id === undefined) return;
 		this.revealed.update((shown) => new Set([...shown, id]));
 		afterNextRender(() => this.host.focus(), { injector: this.injector });
+	}
+
+	protected hiddenReason(rating: Rating): string {
+		return rating === 'unrated' ? "This image isn't rated yet." : `This image is rated ${RATING_LABELS[rating].toLowerCase()}.`;
 	}
 
 	private isHidden(image: LibraryImage): boolean {
