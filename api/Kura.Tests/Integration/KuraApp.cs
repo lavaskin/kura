@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using Kura.Desktop;
 using Kura.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -24,16 +25,23 @@ public sealed class KuraApp : IAsyncDisposable
 
 	private readonly KuraFactory _factory = new();
 	private readonly WebApplicationFactory<Program> _app;
+	private readonly List<HttpClient> _otherDevices = [];
 
 	public KuraApp(
 		string? configFolder = null,
 		string? pauseCommand = null,
 		TimeProvider? time = null,
 		string? sessionBus = null,
-		Action<IServiceCollection>? services = null)
+		Action<IServiceCollection>? services = null,
+		bool network = false)
 	{
 		_app = _factory.WithWebHostBuilder(builder =>
 		{
+			if (network)
+			{
+				builder.UseSetting("Kura:Network", "true");
+			}
+
 			if (configFolder is not null)
 			{
 				builder.UseSetting("Kura:ConfigFolder", configFolder);
@@ -63,6 +71,13 @@ public sealed class KuraApp : IAsyncDisposable
 	}
 
 	public HttpClient Client { get; }
+
+	public HttpClient OtherDevice(string address = Integration.OtherDevice.Address, CookieContainer? cookies = null)
+	{
+		var client = _app.CreateDefaultClient(new CookieContainerHandler(cookies ?? new CookieContainer()), new Integration.OtherDevice.FromAddress(address));
+		_otherDevices.Add(client);
+		return client;
+	}
 
 	public T Service<T>()
 		where T : notnull => _app.Services.GetRequiredService<T>();
@@ -273,6 +288,11 @@ public sealed class KuraApp : IAsyncDisposable
 	public async ValueTask DisposeAsync()
 	{
 		Client.Dispose();
+		foreach (var client in _otherDevices)
+		{
+			client.Dispose();
+		}
+
 		await _factory.DisposeAsync();
 	}
 }
