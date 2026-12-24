@@ -22,7 +22,9 @@ public sealed class LibraryService(
 	private readonly SemaphoreSlim _editing = new(1, 1);
 	private readonly Lock _restoresLock = new();
 	private readonly Dictionary<string, Task> _restores = [];
+	private readonly Lock _stopLock = new();
 	private ImmutableArray<Library> _open = [];
+	private Task? _stopped;
 
 	public Task StartAsync(CancellationToken cancellationToken)
 	{
@@ -36,7 +38,15 @@ public sealed class LibraryService(
 		return Task.CompletedTask;
 	}
 
-	public async Task StopAsync(CancellationToken cancellationToken)
+	public Task StopAsync(CancellationToken cancellationToken)
+	{
+		lock (_stopLock)
+		{
+			return _stopped ??= CloseAllAsync();
+		}
+	}
+
+	private async Task CloseAllAsync()
 	{
 		pause.Changed -= changes.Notify;
 		Task[] restoring;
