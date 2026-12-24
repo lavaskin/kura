@@ -16,6 +16,7 @@ public sealed class SimilarService(LibraryService libraries, DeletionService del
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
+		await using var transaction = await db.BeginReadTransactionAsync(cancellation);
 		var pairs = await db.SimilarPairs
 			.Where(SimilarImages.Shown(PerceptualHashes.LeastAlike))
 			.OrderBy(p => p.Distance)
@@ -35,11 +36,13 @@ public sealed class SimilarService(LibraryService libraries, DeletionService del
 			.ToDictionaryAsync(i => i.Id, cancellation);
 		return
 		[
-			.. pairs.Select(p =>
-			{
-				var (keep, other) = Suggest(images[p.ImageId], images[p.OtherImageId]);
-				return new SimilarResponse([keep, other], keep.Id, PerceptualHashes.Alike(p.Distance));
-			}),
+			.. pairs
+				.Where(p => images.ContainsKey(p.ImageId) && images.ContainsKey(p.OtherImageId))
+				.Select(p =>
+				{
+					var (keep, other) = Suggest(images[p.ImageId], images[p.OtherImageId]);
+					return new SimilarResponse([keep, other], keep.Id, PerceptualHashes.Alike(p.Distance));
+				}),
 		];
 	}
 

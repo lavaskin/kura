@@ -28,6 +28,7 @@ export class CategoryRow {
 	readonly index = input.required<number>();
 	readonly last = input.required<boolean>();
 	readonly fallback = input(false);
+	readonly deleteDisabled = input(false);
 
 	private readonly deleteCategory = injectDeleteCategory();
 

@@ -5,11 +5,17 @@ using Kura.Indexing;
 using Kura.Models;
 using Kura.Search;
 using Kura.Suggestions;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 
 namespace Kura.Libraries;
+
+public enum TidyStart
+{
+	Started,
+	Importing,
+	Busy,
+}
 
 public sealed class Library : IAsyncDisposable
 {
@@ -29,14 +35,18 @@ public sealed class Library : IAsyncDisposable
 	private readonly SemaphoreSlim _opening = new(1, 1);
 	private readonly SemaphoreSlim _changingSettings = new(1, 1);
 	private readonly SemaphoreSlim _moving = new(1, 1);
+	private readonly SemaphoreSlim _counting = new(1, 1);
+	private readonly SemaphoreSlim _operations = new(1, 1);
 	private readonly CancellationTokenSource _closing = new();
 	private readonly Lock _statusLock = new();
 	private readonly Lock _dbLock = new();
+	private readonly Lock _operationsLock = new();
 	private FolderWatcher? _watcher;
 	private LibraryStatus _status = LibraryStatus.Opening;
 	private int _disposed;
 	private bool _addingCleared;
 	private bool _forgetTidy;
+	private int _startingImports;
 	private int _dbsOpen;
 	private bool _closedForRestore;
 	private TaskCompletionSource? _dbsClosed;
@@ -77,7 +87,78 @@ public sealed class Library : IAsyncDisposable
 
 	public bool Tidying => _tidier.Busy;
 
-	public bool Importing => _importer.Busy;
+	public bool Importing
+	{
+		get
+		{
+			lock (_operationsLock)
+			{
+				return _startingImports > 0 || _importer.Busy;
+			}
+		}
+	}
+
+	public bool IsSortingCategory(int categoryId)
+	{
+		var tidy = Status.Tidy;
+		return tidy.Levels.Contains(categoryId) || tidy.FallbackCategoryId == categoryId;
+	}
+
+	public async Task<bool> TryBeginImportAsync(CancellationToken cancellation)
+	{
+		await _operations.WaitAsync(cancellation);
+		try
+		{
+			lock (_operationsLock)
+			{
+				if (_tidier.Busy)
+				{
+					return false;
+				}
+
+				_startingImports++;
+				return true;
+			}
+		}
+		finally
+		{
+			_operations.Release();
+		}
+	}
+
+	public async Task<T> CoordinateAsync<T>(Func<Task<T>> work, CancellationToken cancellation)
+	{
+		await _operations.WaitAsync(cancellation);
+		try
+		{
+			return await work();
+		}
+		finally
+		{
+			_operations.Release();
+		}
+	}
+
+	public async Task CoordinateAsync(Func<Task> work, CancellationToken cancellation)
+	{
+		await _operations.WaitAsync(cancellation);
+		try
+		{
+			await work();
+		}
+		finally
+		{
+			_operations.Release();
+		}
+	}
+
+	public void EndImport()
+	{
+		lock (_operationsLock)
+		{
+			_startingImports--;
+		}
+	}
 
 	public LibraryStatus Status
 	{
@@ -185,7 +266,7 @@ public sealed class Library : IAsyncDisposable
 		}
 
 		await closed;
-		SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(DatabasePath)));
+		LibraryDb.ClearPool(DatabasePath);
 	}
 
 	public void MarkUnavailable(string reason)
@@ -225,9 +306,22 @@ public sealed class Library : IAsyncDisposable
 
 	public void Import(ImportPlan plan) => _importer.Start(plan);
 
+	public void StartImporting(ImportProgress progress) =>
+		Update(status => status with { Import = status.Import with { Progress = progress, Error = null } });
+
 	public void ClearImportError() => Update(status => status with { Import = status.Import with { Error = null } });
 
 	public void SetImporting(ImportProgress progress) => Update(status => status with { Import = status.Import with { Progress = progress } });
+
+	public void FinishImportPass(DateTime? finishedAt, string? error, ImportProgress next) => Update(status => status with
+	{
+		Import = status.Import with
+		{
+			Progress = next,
+			ImportedAt = finishedAt ?? status.Import.ImportedAt,
+			Error = error ?? status.Import.Error,
+		},
+	});
 
 	public void EndImporting(DateTime? finishedAt, string? error) => Update(status => status with
 	{
@@ -249,9 +343,26 @@ public sealed class Library : IAsyncDisposable
 		});
 	}
 
-	public bool Tidy() => _tidier.Tidy();
+	public async Task<TidyStart> StartTidyAsync(bool undo, CancellationToken cancellation)
+	{
+		await _operations.WaitAsync(cancellation);
+		try
+		{
+			lock (_operationsLock)
+			{
+				if (_startingImports > 0 || _importer.Busy)
+				{
+					return TidyStart.Importing;
+				}
 
-	public bool UndoTidy() => _tidier.Undo();
+				return (undo ? _tidier.Undo() : _tidier.Tidy()) ? TidyStart.Started : TidyStart.Busy;
+			}
+		}
+		finally
+		{
+			_operations.Release();
+		}
+	}
 
 	public void LookUp() => _suggester.Start(asked: true);
 
@@ -412,7 +523,7 @@ public sealed class Library : IAsyncDisposable
 			await _tidier.DisposeAsync();
 			await _suggester.DisposeAsync();
 			await _indexer.DisposeAsync();
-			SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(DatabasePath)));
+			LibraryDb.ClearPool(DatabasePath);
 		}
 		finally
 		{
@@ -428,6 +539,7 @@ public sealed class Library : IAsyncDisposable
 	{
 		try
 		{
+			LibraryDb.ClearPool(DatabasePath);
 			bool existed = File.Exists(DatabasePath);
 			Directory.CreateDirectory(Thumbnails.Folder);
 			await using var db = OpenDb();
@@ -583,32 +695,46 @@ public sealed class Library : IAsyncDisposable
 
 	private async Task CountAsync(LibraryDb db, DateTime? indexedAt, CancellationToken cancellation)
 	{
-		var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
-		int images = await shown.CountAsync(cancellation);
-		int newest = await shown.MaxAsync(i => (int?)i.ImageId, cancellation) ?? 0;
-		var unreadable = await db.Files
-			.Where(f => f.Problem != null)
-			.GroupBy(f => f.Ignored)
-			.Select(g => new { Ignored = g.Key, Count = g.Count() })
-			.ToDictionaryAsync(g => g.Ignored, g => g.Count, cancellation);
-		int duplicates = await db.Images.CountAsync(ImageFilters.DuplicateNotKept, cancellation);
-		int similar = await db.SimilarPairs.CountAsync(SimilarImages.Shown(Status.SimilarAlike), cancellation);
-		await ForgetUnmovedGoneAsync(db, cancellation);
-		Update(status => status with
+		await _counting.WaitAsync(cancellation);
+		try
 		{
-			Counts = new LibraryCounts(
-				images,
-				unreadable.GetValueOrDefault(false),
-				unreadable.GetValueOrDefault(true),
-				duplicates,
-				similar,
-				newest),
-			Indexing = status.Indexing with { IndexedAt = indexedAt ?? status.Indexing.IndexedAt },
-		});
+			await using var transaction = db.Database.CurrentTransaction is null
+				? await db.BeginReadTransactionAsync(cancellation)
+				: null;
+			var shown = db.Images.Where(i => i.Files.Any(f => !f.Missing));
+			int images = await shown.CountAsync(cancellation);
+			int newest = await shown.MaxAsync(i => (int?)i.ImageId, cancellation) ?? 0;
+			var unreadable = await db.Files
+				.Where(f => f.Problem != null)
+				.GroupBy(f => f.Ignored)
+				.Select(g => new { Ignored = g.Key, Count = g.Count() })
+				.ToDictionaryAsync(g => g.Ignored, g => g.Count, cancellation);
+			int duplicates = await db.Images.CountAsync(ImageFilters.DuplicateNotKept, cancellation);
+			int similar = await db.SimilarPairs.CountAsync(SimilarImages.Shown(Status.SimilarAlike), cancellation);
+			await ForgetUnmovedGoneAsync(db, cancellation);
+			Update(status => status with
+			{
+				Counts = new LibraryCounts(
+					images,
+					unreadable.GetValueOrDefault(false),
+					unreadable.GetValueOrDefault(true),
+					duplicates,
+					similar,
+					newest),
+				Indexing = status.Indexing with { IndexedAt = indexedAt ?? status.Indexing.IndexedAt },
+			});
+		}
+		finally
+		{
+			_counting.Release();
+		}
 	}
 
-	private LibraryStatus Unavailable(string reason) =>
-		Update(status => status with { State = LibraryState.Unavailable, Reason = reason, Indexing = status.Indexing with { Progress = null } });
+	private LibraryStatus Unavailable(string reason)
+	{
+		LibraryDb.ClearPool(DatabasePath);
+		return Update(status => status with { State = LibraryState.Unavailable, Reason = reason, Indexing = status.Indexing with { Progress = null } });
+	}
 
 	private LibraryStatus Update(Func<LibraryStatus, LibraryStatus> change)
 	{

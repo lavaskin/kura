@@ -319,7 +319,11 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 					return;
 				}
 
-				await ApplyAsync(db, reading, knownHashes, cancellation);
+				if (!await ApplyUnderMoveLockAsync(db, reading, knownHashes, cancellation))
+				{
+					RequeuePath(reading.File.Path);
+				}
+
 				library.SetProgress(new IndexingProgress(++done, files.Count));
 				if (time.GetElapsedTime(refreshedAt) >= RefreshEvery)
 				{
@@ -337,13 +341,20 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		}
 	}
 
-	private async Task ApplyAsync(LibraryDb db, FileReading reading, ConcurrentDictionary<string, bool> knownHashes, CancellationToken cancellation)
+	private Task<bool> ApplyUnderMoveLockAsync(
+		LibraryDb db,
+		FileReading reading,
+		ConcurrentDictionary<string, bool> knownHashes,
+		CancellationToken cancellation) =>
+		library.OneMoveAtATimeAsync(() => ApplyAsync(db, reading, knownHashes, cancellation), cancellation);
+
+	private async Task<bool> ApplyAsync(LibraryDb db, FileReading reading, ConcurrentDictionary<string, bool> knownHashes, CancellationToken cancellation)
 	{
 		db.ChangeTracker.Clear();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		if (!File.Exists(library.PathOf(reading.File.Path)))
 		{
-			return;
+			return true;
 		}
 
 		var file = await db.Files.SingleOrDefaultAsync(f => f.Path == reading.File.Path, cancellation);
@@ -360,7 +371,12 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			var image = await db.Images.SingleOrDefaultAsync(i => i.Sha256 == hashes.Sha256, cancellation);
 			if (image is null)
 			{
-				var media = reading.Media!;
+				if (reading.Media is not { } media || !library.Thumbnails.Exists(hashes.Sha256))
+				{
+					knownHashes.TryRemove(hashes.Sha256, out _);
+					return false;
+				}
+
 				image = db.Images.Add(new Image
 				{
 					Sha256 = hashes.Sha256,
@@ -420,6 +436,17 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		if (added)
 		{
 			library.ImagesChanged([file.Image!.ImageId]);
+		}
+
+		return true;
+	}
+
+	private void RequeuePath(string path)
+	{
+		lock (_requests)
+		{
+			_paths.Add(path);
+			Wake();
 		}
 	}
 

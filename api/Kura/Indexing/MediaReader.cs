@@ -8,7 +8,7 @@ public sealed record MediaInfo(int Width, int Height, MediaType MediaType, doubl
 
 public sealed record FileReading(DiskFile File, FileHashes? Hashes, MediaInfo? Media, FileProblem? Problem);
 
-public sealed class MediaReader
+public class MediaReader
 {
 	private const double VideoThumbnailAt = 0.1;
 
@@ -29,7 +29,7 @@ public sealed class MediaReader
 		_logger = logger;
 	}
 
-	public FileReading Read(string root, DiskFile file, Thumbnails thumbnails, Func<string, bool> isKnown)
+	public virtual FileReading Read(string root, DiskFile file, Thumbnails thumbnails, Func<string, bool> isKnown)
 	{
 		string path = Path.Combine(root, file.Path);
 		try

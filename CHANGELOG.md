@@ -4,6 +4,13 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+
+- A failed snapshot restore no longer forgets the last Tidy or turns Keep sorted off (#108).
+- Reopening a library whose folder was replaced on disk reads the replacement database instead of keeping a stale connection (#108).
+- Tidy, Undo the last Tidy, turning Keep sorted on and restoring a snapshot are refused as soon as an import from folders starts, and deleting a folder-level or fallback category is refused while a Tidy runs (#108).
+- Listing duplicates or similar images during a delete, and deleting an image while kura indexes another copy of it, no longer fail (#108).
+
 ## [0.9.1] - 2026-12-24
 
 ### Changed

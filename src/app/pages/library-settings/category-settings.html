@@ -15,7 +15,8 @@
 				[category]="category"
 				[index]="index"
 				[last]="last"
-				[fallback]="category.id === fallback()"
+				[fallback]="hasLevels() && category.id === fallback()"
+				[deleteDisabled]="tidying() && (category.folderLevel !== null || category.id === fallback())"
 			></li>
 		}
 	</ul>

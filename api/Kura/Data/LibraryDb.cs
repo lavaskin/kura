@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Kura.Data;
 
@@ -78,6 +79,22 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 	public Task<bool> SuggestExistingOnlyAsync(CancellationToken cancellation) =>
 		Settings.Select(s => s.SuggestExistingOnly).SingleAsync(cancellation);
 
+	public async Task<IAsyncDisposable> BeginReadTransactionAsync(CancellationToken cancellation)
+	{
+		await Database.OpenConnectionAsync(cancellation);
+		var sqlite = ((SqliteConnection)Database.GetDbConnection()).BeginTransaction(deferred: true);
+		try
+		{
+			var ef = await Database.UseTransactionAsync(sqlite, cancellation);
+			return new ReadTransaction(ef, sqlite);
+		}
+		catch
+		{
+			await sqlite.DisposeAsync();
+			throw;
+		}
+	}
+
 	public static LibraryDb Open(string databasePath, Action? closed = null) => new(new DbContextOptionsBuilder<LibraryDb>()
 		.UseSqlite(ConnectionString(databasePath), sqlite => sqlite.UseParameterizedCollectionMode(ParameterTranslationMode.Parameter))
 		.AddInterceptors(Functions)
@@ -94,6 +111,12 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 		ForeignKeys = true,
 		DefaultTimeout = 30,
 	}.ToString();
+
+	public static void ClearPool(string databasePath)
+	{
+		using var connection = new SqliteConnection(ConnectionString(databasePath));
+		SqliteConnection.ClearPool(connection);
+	}
 
 	public static long Shuffle(int imageId, int seed)
 	{
@@ -143,6 +166,19 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 			sqlite.CreateFunction<long, long, long>(ShuffleFunction, (imageId, seed) => Shuffle((int)imageId, (int)seed), isDeterministic: true);
 			sqlite.CreateFunction<string, string>(LowerFunction, Lower, isDeterministic: true);
 			sqlite.CreateFunction<string, string>(FileNameFunction, FileName, isDeterministic: true);
+		}
+	}
+
+	private sealed class ReadTransaction(IDbContextTransaction? ef, SqliteTransaction sqlite) : IAsyncDisposable
+	{
+		public async ValueTask DisposeAsync()
+		{
+			if (ef is not null)
+			{
+				await ef.DisposeAsync();
+			}
+
+			await sqlite.DisposeAsync();
 		}
 	}
 }

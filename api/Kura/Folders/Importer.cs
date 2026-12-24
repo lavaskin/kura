@@ -33,7 +33,18 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 	{
 		lock (_requests)
 		{
+			if (_stop.IsCancellationRequested)
+			{
+				return;
+			}
+
+			bool idle = !_running && _plans.Count == 0;
 			_plans.Enqueue(plan);
+			if (idle)
+			{
+				library.StartImporting(InitialProgress());
+			}
+
 			_loop ??= Task.Run(() => LoopAsync(_stop.Token));
 			_wake.Release();
 		}
@@ -63,38 +74,62 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 
 	private async Task LoopAsync(CancellationToken cancellation)
 	{
-		while (!cancellation.IsCancellationRequested)
+		try
 		{
-			try
+			while (!cancellation.IsCancellationRequested)
 			{
-				await _wake.WaitAsync(cancellation);
-				ImportPlan plan;
-				lock (_requests)
+				try
 				{
-					plan = _plans.Dequeue();
-					_running = true;
-				}
+					await _wake.WaitAsync(cancellation);
+					ImportPlan plan;
+					lock (_requests)
+					{
+						if (_plans.Count == 0)
+						{
+							continue;
+						}
 
-				await RunAsync(plan, cancellation);
+						plan = _plans.Dequeue();
+						_running = true;
+					}
+
+					await RunAsync(plan, cancellation);
+				}
+				catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+				{
+					return;
+				}
+				catch (Exception e) when (!cancellation.IsCancellationRequested)
+				{
+					logger.LogError(e, "Importing the folders of the library at {Root} failed", library.Root);
+				}
+				catch (Exception e)
+				{
+					logger.LogWarning(e, "Importing the folders of the library at {Root} failed while it was stopping", library.Root);
+					return;
+				}
+				finally
+				{
+					lock (_requests)
+					{
+						if (_running)
+						{
+							_running = false;
+							library.EndImporting(null, null);
+						}
+					}
+				}
 			}
-			catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+		}
+		finally
+		{
+			lock (_requests)
 			{
-				return;
-			}
-			catch (Exception e) when (!cancellation.IsCancellationRequested)
-			{
-				logger.LogError(e, "Importing the folders of the library at {Root} failed", library.Root);
-			}
-			catch (Exception e)
-			{
-				logger.LogWarning(e, "Importing the folders of the library at {Root} failed while it was stopping", library.Root);
-				return;
-			}
-			finally
-			{
-				lock (_requests)
+				if (_running || _plans.Count > 0)
 				{
 					_running = false;
+					_plans.Clear();
+					library.EndImporting(null, null);
 				}
 			}
 		}
@@ -150,9 +185,28 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 		}
 		finally
 		{
-			library.EndImporting(finishedAt, error);
+			EndRun(finishedAt, error);
 		}
 	}
+
+	private void EndRun(DateTime? finishedAt, string? error)
+	{
+		lock (_requests)
+		{
+			_running = false;
+			if (_plans.Count == 0 || _stop.IsCancellationRequested)
+			{
+				_plans.Clear();
+				library.EndImporting(finishedAt, error);
+			}
+			else
+			{
+				library.FinishImportPass(finishedAt, error, InitialProgress());
+			}
+		}
+	}
+
+	private ImportProgress InitialProgress() => new(0, library.Status.Counts.Images + StillToIndex());
 
 	private async Task<DateTime> FinishAsync(CancellationToken cancellation)
 	{

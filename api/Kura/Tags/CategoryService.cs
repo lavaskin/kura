@@ -82,60 +82,74 @@ public sealed class CategoryService(LibraryService libraries)
 	public async Task<IReadOnlyList<CategoryResponse>> DeleteAsync(string libraryId, int categoryId, int? moveTagsTo, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		await using var db = library.OpenDb();
-		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-		var category = await FindAsync(db, categoryId, cancellation);
-		string refusal = $"Couldn't delete {category.Name}";
-		if (await db.Categories.CountAsync(cancellation) == 1)
+		return await library.CoordinateAsync(async () =>
 		{
-			throw RefusedException.Conflict($"{refusal}: it's the library's only category.");
-		}
+			await using var db = library.OpenDb();
+			if (library.Tidying && library.IsSortingCategory(categoryId))
+			{
+				var sorting = await FindAsync(db, categoryId, cancellation);
+				throw TidyService.Tidying($"Couldn't delete {sorting.Name}");
+			}
 
-		int defaultId = await db.DefaultCategoryIdAsync(cancellation);
-		if (defaultId == categoryId)
-		{
-			throw RefusedException.Conflict($"{refusal}: it's the default category. Make another category the default first.");
-		}
+			await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+			var category = await FindAsync(db, categoryId, cancellation);
+			string refusal = $"Couldn't delete {category.Name}";
+			if (await db.Categories.CountAsync(cancellation) == 1)
+			{
+				throw RefusedException.Conflict($"{refusal}: it's the library's only category.");
+			}
 
-		int to = moveTagsTo ?? defaultId;
-		if (to == categoryId)
-		{
-			throw RefusedException.BadRequest($"{refusal}: choose another category for its tags.");
-		}
+			var settings = await db.Settings.SingleAsync(cancellation);
+			int defaultId = settings.DefaultCategoryId;
+			if (defaultId == categoryId)
+			{
+				throw RefusedException.Conflict($"{refusal}: it's the default category. Make another category the default first.");
+			}
 
-		if (!await db.Categories.AnyAsync(c => c.CategoryId == to, cancellation))
-		{
-			throw RefusedException.BadRequest($"{refusal}: there's no such category to move its tags to.");
-		}
+			bool wasFallback = settings.FallbackCategoryId == categoryId;
+			if ((category.FolderLevel is not null || wasFallback) && library.Tidying)
+			{
+				throw TidyService.Tidying(refusal);
+			}
 
-		var changed = await db.ImageTags.Where(t => t.Tag!.CategoryId == categoryId).Select(t => t.ImageId).Distinct().ToListAsync(cancellation);
-		await db.Tags
-			.Where(t => t.CategoryId == categoryId)
-			.ExecuteUpdateAsync(set => set.SetProperty(t => t.CategoryId, to), cancellation);
-		db.Categories.Remove(category);
-		var others = await db.Categories.Where(c => c.CategoryId != categoryId).OrderBy(c => c.Position).ToListAsync(cancellation);
-		Renumber(others);
-		var settings = await db.Settings.SingleAsync(cancellation);
-		bool wasFallback = settings.FallbackCategoryId == categoryId;
-		FolderLevels.Apply(
-			others,
-			settings,
-			[.. others.Where(c => c.FolderLevel != null).OrderBy(c => c.FolderLevel).Select(c => c.CategoryId)],
-			settings.NestedLevels,
-			wasFallback ? null : settings.FallbackCategoryId);
-		await db.SaveChangesAsync(cancellation);
-		await transaction.CommitAsync(cancellation);
-		if (category.FolderLevel is not null || wasFallback)
-		{
-			await library.SetKeepSortedAsync(false, cancellation);
-			await library.RefreshLevelsAsync(db, cancellation);
-		}
-		else
-		{
-			library.ImagesChanged(changed);
-		}
+			int to = moveTagsTo ?? defaultId;
+			if (to == categoryId)
+			{
+				throw RefusedException.BadRequest($"{refusal}: choose another category for its tags.");
+			}
 
-		return await ListAsync(db, cancellation);
+			if (!await db.Categories.AnyAsync(c => c.CategoryId == to, cancellation))
+			{
+				throw RefusedException.BadRequest($"{refusal}: there's no such category to move its tags to.");
+			}
+
+			var changed = await db.ImageTags.Where(t => t.Tag!.CategoryId == categoryId).Select(t => t.ImageId).Distinct().ToListAsync(cancellation);
+			await db.Tags
+				.Where(t => t.CategoryId == categoryId)
+				.ExecuteUpdateAsync(set => set.SetProperty(t => t.CategoryId, to), cancellation);
+			db.Categories.Remove(category);
+			var others = await db.Categories.Where(c => c.CategoryId != categoryId).OrderBy(c => c.Position).ToListAsync(cancellation);
+			Renumber(others);
+			FolderLevels.Apply(
+				others,
+				settings,
+				[.. others.Where(c => c.FolderLevel != null).OrderBy(c => c.FolderLevel).Select(c => c.CategoryId)],
+				settings.NestedLevels,
+				wasFallback ? null : settings.FallbackCategoryId);
+			await db.SaveChangesAsync(cancellation);
+			await transaction.CommitAsync(cancellation);
+			if (category.FolderLevel is not null || wasFallback)
+			{
+				await library.SetKeepSortedAsync(false, cancellation);
+				await library.RefreshLevelsAsync(db, cancellation);
+			}
+			else
+			{
+				library.ImagesChanged(changed);
+			}
+
+			return await ListAsync(db, cancellation);
+		}, cancellation);
 	}
 
 	public async Task<IReadOnlyList<CategoryResponse>> SaveFolderLevelsAsync(
@@ -152,34 +166,37 @@ public sealed class CategoryService(LibraryService libraries)
 		}
 
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		if (library.Tidying)
+		return await library.CoordinateAsync(async () =>
 		{
-			throw TidyService.Tidying(Refusal);
-		}
+			if (library.Tidying)
+			{
+				throw TidyService.Tidying(Refusal);
+			}
 
-		await using var db = library.OpenDb();
-		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-		var categories = await db.Categories.ToDictionaryAsync(c => c.CategoryId, cancellation);
-		if (!levels.All(categories.ContainsKey) || (request.Fallback is { } chosen && !categories.ContainsKey(chosen)))
-		{
-			throw LibraryTags.NoSuchCategory(Refusal);
-		}
+			await using var db = library.OpenDb();
+			await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+			var categories = await db.Categories.ToDictionaryAsync(c => c.CategoryId, cancellation);
+			if (!levels.All(categories.ContainsKey) || (request.Fallback is { } chosen && !categories.ContainsKey(chosen)))
+			{
+				throw LibraryTags.NoSuchCategory(Refusal);
+			}
 
-		if (request.Fallback is { } fallback && levels.Contains(fallback))
-		{
-			throw RefusedException.BadRequest($"{Refusal}: {categories[fallback].Name} is a folder level, so it can't be the fallback category too.");
-		}
+			if (request.Fallback is { } fallback && levels.Contains(fallback))
+			{
+				throw RefusedException.BadRequest($"{Refusal}: {categories[fallback].Name} is a folder level, so it can't be the fallback category too.");
+			}
 
-		bool changed = FolderLevels.Apply(categories.Values, await db.Settings.SingleAsync(cancellation), levels, nested, request.Fallback);
-		await db.SaveChangesAsync(cancellation);
-		await transaction.CommitAsync(cancellation);
-		if (changed)
-		{
-			await library.SetKeepSortedAsync(false, cancellation);
-		}
+			bool changed = FolderLevels.Apply(categories.Values, await db.Settings.SingleAsync(cancellation), levels, nested, request.Fallback);
+			await db.SaveChangesAsync(cancellation);
+			await transaction.CommitAsync(cancellation);
+			if (changed)
+			{
+				await library.SetKeepSortedAsync(false, cancellation);
+			}
 
-		await library.RefreshLevelsAsync(db, cancellation);
-		return await ListAsync(db, cancellation);
+			await library.RefreshLevelsAsync(db, cancellation);
+			return await ListAsync(db, cancellation);
+		}, cancellation);
 	}
 
 	public async Task<IReadOnlyList<CategoryResponse>> AddPrefixAsync(

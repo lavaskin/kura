@@ -76,19 +76,38 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 			});
 		}
 
-		await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken.None);
-		var deletedIds = deleted.Select(image => image.Image.ImageId).ToList();
-		var inSets = await db.Images
-			.Where(i => deletedIds.Contains(i.ImageId) && i.ImageSetId != null)
-			.ToDictionaryAsync(i => i.ImageId, i => i.ImageSetId!.Value, CancellationToken.None);
-		List<int> affectedSets = [.. inSets.Values.Distinct()];
-		var setImages = await db.Images.IdsBySetAsync(affectedSets, CancellationToken.None);
-		deleted = [.. deleted.Select(image => inSets.TryGetValue(image.Image.ImageId, out int setId)
-			? image with { Set = new TrashedSet(setId, [.. setImages[setId]]) }
-			: image)];
-		await db.SaveChangesAsync(CancellationToken.None);
-		var endedSets = await SetService.RepairSetsAsync(db, affectedSets, CancellationToken.None);
-		await transaction.CommitAsync(CancellationToken.None);
+		List<int> endedSets;
+		try
+		{
+			await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken.None);
+			var deletedIds = deleted.Select(image => image.Image.ImageId).ToList();
+			var inSets = await db.Images
+				.Where(i => deletedIds.Contains(i.ImageId) && i.ImageSetId != null)
+				.ToDictionaryAsync(i => i.ImageId, i => i.ImageSetId!.Value, CancellationToken.None);
+			List<int> affectedSets = [.. inSets.Values.Distinct()];
+			var setImages = await db.Images.IdsBySetAsync(affectedSets, CancellationToken.None);
+			deleted = [.. deleted.Select(image => inSets.TryGetValue(image.Image.ImageId, out int setId)
+				? image with { Set = new TrashedSet(setId, [.. setImages[setId]]) }
+				: image)];
+			await db.SaveChangesAsync(CancellationToken.None);
+			endedSets = await SetService.RepairSetsAsync(db, affectedSets, CancellationToken.None);
+			await transaction.CommitAsync(CancellationToken.None);
+		}
+		catch
+		{
+			foreach (var image in deleted)
+			{
+				foreach (var file in image.Files)
+				{
+					if (trash.Restore(library, file.Path, file.Trashed) is { } problem)
+					{
+						logger.LogError(problem.Problem, "Couldn't put {Path} back from the trash after saving its delete failed", file.Path);
+					}
+				}
+			}
+
+			throw;
+		}
 		await library.RefreshAsync(db, CancellationToken.None);
 		int forgotten = Math.Max(0, deleted.Count - RecentlyDeleted.Kept);
 		foreach (var image in deleted.Skip(forgotten))
