@@ -18,6 +18,7 @@ import { BigChange, injectConfirmBigChange } from '@app/components/big-change-di
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
+import { SafeModeCover } from '@app/components/safe-mode-cover/safe-mode-cover';
 import { Duplicate, DuplicateFile, SimilarPair } from '@app/models/duplicate';
 import { LibraryImage } from '@app/models/library-image';
 import { DuplicatesService } from '@app/services/duplicates.service';
@@ -27,6 +28,7 @@ import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
+import { SafeMode, safeModeHides } from '@app/shared/safe-mode';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft, lucideCopyCheck, lucideFiles, lucideFolderOpen, lucideListChecks } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -74,6 +76,7 @@ function resolvedBy(duplicates: Duplicate[], keeping: (duplicate: Duplicate) => 
 		EmptyState,
 		LibraryFallback,
 		LoadError,
+		SafeModeCover,
 		HlmBadgeImports,
 		HlmButtonImports,
 		HlmSkeletonImports,
@@ -96,6 +99,8 @@ export class DuplicatesPage {
 	private readonly locale = inject(LOCALE_ID);
 
 	protected readonly library = injectOpenLibrary(this.id);
+	private readonly safeMode = inject(SafeMode);
+	protected readonly safe = computed(() => this.safeMode.appliesTo(this.library()));
 	private readonly libraryId = computed(() => this.library()?.id);
 	private readonly listChanges = computed(() => {
 		const library = this.library();
@@ -147,6 +152,10 @@ export class DuplicatesPage {
 	protected reload(): void {
 		this.duplicates.reload();
 		this.similar.reload();
+	}
+
+	protected hides(image: LibraryImage): boolean {
+		return this.safe() && safeModeHides(image.rating);
 	}
 
 	protected thumbnail(sha256: string): string {

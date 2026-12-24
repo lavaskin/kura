@@ -85,7 +85,7 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 	await expect(main.getByRole('link', { name: /^miku/ })).toBeVisible();
 });
 
-test("similar images are found from the viewer and listed in pairs, compared, kept with the other's tags and rating, or marked not duplicates", async ({ page, kura }) => {
+test("similar images are found from the viewer and listed in pairs, compared, kept with the other's tags and rating, or marked not duplicates, hidden by safe mode when rated questionable or explicit (regression: safe mode showed their thumbnails)", async ({ page, kura }) => {
 	const folder = await kura.folder('pictures');
 	const hutao = await kura.picture(folder, 'genshin/hu tao.png', 'testsrc2');
 	const small = await kura.resized(folder, hutao, 'downloads/hu tao small.jpg', '320x240');
@@ -120,6 +120,8 @@ test("similar images are found from the viewer and listed in pairs, compared, ke
 	await expect(image('hu tao small.jpg')).toContainText('320 × 240');
 	await expect(image('hu tao small.jpg')).toContainText('JPEG');
 	await expect(image('hu tao small.jpg')).not.toContainText('Suggested');
+	await expect(image('hu tao small.jpg').getByRole('img', { name: 'hu tao small.jpg, hidden by safe mode' })).toBeVisible();
+	await expect(image('hu tao.png').getByRole('img', { name: 'hu tao.png', exact: true })).toBeVisible();
 
 	await pair('hu tao.png').getByRole('button', { name: 'Overlaid' }).click();
 

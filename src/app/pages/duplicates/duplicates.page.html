@@ -36,19 +36,25 @@
 						<ul class="flex flex-col gap-4">
 							@for (duplicate of found; track duplicate.image.id) {
 								<li class="flex gap-4 rounded-lg border bg-card p-4">
+									@let hidden = hides(duplicate.image);
 									<a
-										class="size-32 shrink-0 overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+										class="relative size-32 shrink-0 overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 										[routerLink]="['/libraries', library.id, 'images', duplicate.image.id]"
 										[queryParams]="viewerQuery"
 										[state]="closeGoesBack"
 									>
 										<img
 											class="size-full object-contain"
+											[class.blur-md]="hidden"
+											[class.scale-110]="hidden"
 											loading="lazy"
 											decoding="async"
 											[src]="thumbnail(duplicate.image.sha256)"
-											[alt]="duplicate.image.fileName"
+											[alt]="duplicate.image.fileName + (hidden ? ', hidden by safe mode' : '')"
 										/>
+										@if (hidden) {
+											<kura-safe-mode-cover />
+										}
 									</a>
 									<div class="flex min-w-0 flex-1 flex-col gap-4">
 										<div class="flex items-center justify-between gap-4">
@@ -122,6 +128,7 @@
 									kura-similar-pair
 									[libraryId]="library.id"
 									[pair]="pair"
+									[safe]="safe()"
 									[acting]="acting()"
 									(kept)="keepSimilar(pair, $event)"
 									(notDuplicates)="notDuplicates(pair)"

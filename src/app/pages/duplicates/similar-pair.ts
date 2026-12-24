@@ -1,12 +1,14 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { SafeModeCover } from '@app/components/safe-mode-cover/safe-mode-cover';
 import { SimilarPair } from '@app/models/duplicate';
 import { LibraryImage } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { CountPipe } from '@app/shared/count-pipe';
+import { safeModeHides } from '@app/shared/safe-mode';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSliderImports } from '@spartan-ng/helm/slider';
@@ -33,6 +35,7 @@ export function notDuplicatesId(pair: SimilarPair): string {
 		RouterLink,
 		BytesPipe,
 		CountPipe,
+		SafeModeCover,
 		HlmBadgeImports,
 		HlmButtonImports,
 		HlmSliderImports,
@@ -45,6 +48,7 @@ export function notDuplicatesId(pair: SimilarPair): string {
 export class SimilarPairCard {
 	readonly libraryId = input.required<string>();
 	readonly pair = input.required<SimilarPair>();
+	readonly safe = input(false);
 	readonly acting = input(false);
 	readonly kept = output<LibraryImage>();
 	readonly notDuplicates = output();
@@ -63,12 +67,20 @@ export class SimilarPairCard {
 		if (value === 'side' || value === 'overlay') this.comparing.set(value);
 	}
 
+	protected hides(image: LibraryImage): boolean {
+		return this.safe() && safeModeHides(image.rating);
+	}
+
+	protected alt(image: LibraryImage): string {
+		return this.hides(image) ? `${image.fileName}, hidden by safe mode` : image.fileName;
+	}
+
 	protected thumbnail(image: LibraryImage): string {
 		return this.images.thumbnail(this.libraryId(), image.sha256);
 	}
 
 	protected shown(image: LibraryImage): string {
-		return image.mediaType === 'video'
+		return image.mediaType === 'video' || this.hides(image)
 			? this.thumbnail(image)
 			: this.images.original(this.libraryId(), image.sha256);
 	}

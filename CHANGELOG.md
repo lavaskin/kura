@@ -10,6 +10,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Compare a pair of similar images side by side or overlaid, keep one (which takes the other's tags and rating, and sends its files to the trash), or mark them not duplicates for good (#17).
 - Similar images in the viewer, for an image that looks like others, and `similar:` in a search (#17).
 
+### Fixed
+
+- In safe mode, the Duplicates page blurs questionable and explicit images rather than showing them (#17).
+
 ## [0.8.0] - 2026-12-23
 
 ### Added

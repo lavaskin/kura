@@ -31,17 +31,22 @@
 	<div class="relative h-96 overflow-hidden rounded-md bg-muted">
 		<img
 			class="absolute inset-0 size-full object-contain"
+			[class.blur-xl]="hides(images[0])"
 			decoding="async"
 			[src]="shown(images[0])"
-			[alt]="images[0].fileName"
+			[alt]="alt(images[0])"
 		/>
 		<img
 			class="absolute inset-0 size-full object-contain"
+			[class.blur-xl]="hides(images[1])"
 			decoding="async"
 			[style.opacity]="blend()[0] / 100"
 			[src]="shown(images[1])"
-			[alt]="images[1].fileName"
+			[alt]="alt(images[1])"
 		/>
+		@if (hides(images[0]) || hides(images[1])) {
+			<kura-safe-mode-cover />
+		}
 	</div>
 	<div class="flex items-center gap-4 text-sm">
 		<span class="min-w-0 truncate">{{ images[0].fileName }}</span>
@@ -59,18 +64,23 @@
 		<li class="flex min-w-0 flex-col gap-3 rounded-md border p-3 text-sm">
 			@if (comparing() === 'side') {
 				<a
-					class="h-64 overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+					class="relative h-64 overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 					[routerLink]="['/libraries', libraryId(), 'images', image.id]"
 					[queryParams]="viewerQuery(image)"
 					[state]="closeGoesBack"
 				>
 					<img
 						class="size-full object-contain"
+						[class.blur-md]="hides(image)"
+						[class.scale-110]="hides(image)"
 						loading="lazy"
 						decoding="async"
 						[src]="thumbnail(image)"
-						[alt]="image.fileName"
+						[alt]="alt(image)"
 					/>
+					@if (hides(image)) {
+						<kura-safe-mode-cover />
+					}
 				</a>
 			}
 			<div class="flex min-w-0 flex-col gap-1">

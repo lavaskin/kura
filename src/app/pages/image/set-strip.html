@@ -34,9 +34,7 @@
 				alt=""
 			/>
 			@if (hidden) {
-				<span class="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/40 text-foreground" aria-hidden="true">
-					<ng-icon name="lucideEyeOff" class="text-sm" />
-				</span>
+				<kura-safe-mode-cover />
 			}
 		</button>
 	}
