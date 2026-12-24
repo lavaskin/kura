@@ -237,8 +237,10 @@ export class ImageGrid {
 			const previous = shape;
 			shape = next;
 			if (!viewport || !previous || (previous.columns === next.columns && previous.rowHeight === next.rowHeight)) return;
-			const first = Math.floor(viewport.measureScrollOffset() / previous.rowHeight) * previous.columns;
-			afterNextRender(() => viewport.scrollToOffset( Math.floor(first / next.columns) * next.rowHeight), {
+			const offset = viewport.measureScrollOffset();
+			if (offset === 0) return;
+			const first = Math.floor(offset / previous.rowHeight) * previous.columns;
+			afterNextRender(() => this.scrollWithin(viewport, Math.floor(first / next.columns) * next.rowHeight), {
 				injector: this.injector,
 			});
 		});
@@ -441,11 +443,13 @@ export class ImageGrid {
 		const top = Math.floor(index / this.columns()) * rowHeight;
 		const offset = viewport.measureScrollOffset();
 		const height = this.height();
-		if (top < offset || top + rowHeight > offset + height) {
-			const start = viewport.scrollable === viewport ? 0 : viewport.measureViewportOffset();
-			viewport.scrollToOffset(start + Math.max(0, top - (height - rowHeight) / 2));
-		}
+		if (top < offset || top + rowHeight > offset + height) this.scrollWithin(viewport, Math.max(0, top - (height - rowHeight) / 2));
 		this.focusing.set(tile.id);
+	}
+
+	private scrollWithin(viewport: CdkVirtualScrollViewport, top: number): void {
+		const start = viewport.scrollable === viewport ? 0 : viewport.measureViewportOffset();
+		viewport.scrollToOffset(start + top);
 	}
 
 	private rendered(): Promise<void> {
