@@ -27,6 +27,10 @@ test("looking up suggestions from the settings, then adding, aliasing, dismissin
 	await page.goto('/libraries/inbox/triage?q=inbox%20order:resolution');
 	const triage = page.getByRole('dialog', { name: 'Triage' });
 	const suggestions = triage.getByRole('region', { name: 'Suggestions' });
+	const heading = suggestions.getByRole('button', { name: /^Suggestions/ });
+	await expect(heading).toHaveText(/Suggestions\s*5/);
+	await expect(suggestions.getByRole('button', { name: 'Add all', exact: true })).toBeHidden();
+	await heading.click();
 	await expect(suggestions.getByRole('link', { name: 'Danbooru post 1' })).toBeVisible();
 
 	await suggestions.getByRole('button', { name: 'Use another tag for raiden_shogun_(genshin_impact)' }).click();
@@ -52,6 +56,7 @@ test("looking up suggestions from the settings, then adding, aliasing, dismissin
 	await expect(suggestions).toBeHidden();
 	await page.keyboard.press('Enter');
 
+	await expect(heading).toHaveText(/Suggestions\s*3/);
 	await expect(suggestions.getByRole('button', { name: 'Add raiden', exact: true })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await page.goto('/libraries/inbox?q=suggestions');

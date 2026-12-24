@@ -1,65 +1,73 @@
 @if (shown()) {
-	<section class="flex flex-col gap-4" aria-labelledby="suggestions-heading" [kuraRemovalFocus]="editor">
-		<div class="flex flex-col gap-2">
-			<h3 id="suggestions-heading" class="text-xs font-semibold text-muted-foreground">Suggestions</h3>
-			<div class="flex flex-wrap gap-2">
-				<button hlmBtn kuraRemovable variant="outline" [size]="buttonSize('xs')" type="button" (click)="accept(everything())">Add all</button>
-				@if (known(); as known) {
-					<button hlmBtn kuraRemovable variant="outline" [size]="buttonSize('xs')" type="button" (click)="accept(known)">Add all but new</button>
-				}
-				<button hlmBtn kuraRemovable variant="ghost" [size]="buttonSize('xs')" type="button" (click)="dismiss(everything())">Dismiss all</button>
-			</div>
-			@if (waiting().postId; as postId) {
-				<p class="flex gap-3 text-xs text-muted-foreground">
-					<a class="rounded-sm underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50" target="_blank" rel="noreferrer" [href]="'https://danbooru.donmai.us/posts/' + postId">Danbooru post {{ postId }}</a>
-					@if (source(); as source) {
-						<a class="rounded-sm underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50" target="_blank" rel="noreferrer" [href]="source">Source</a>
+	<section hlmCollapsible class="flex flex-col gap-2" aria-labelledby="suggestions-heading" [kuraRemovalFocus]="editor" [(expanded)]="open">
+		<h3 class="text-xs font-semibold text-muted-foreground">
+			<button hlmCollapsibleTrigger hlmBtn class="group -ml-2" variant="ghost" [size]="buttonSize('xs')" type="button">
+				<ng-icon name="lucideChevronRight" class="transition-transform group-aria-expanded:rotate-90" aria-hidden="true" />
+				<span id="suggestions-heading">Suggestions</span>
+				<span hlmBadge variant="secondary">{{ waitingCount() | number }}</span>
+			</button>
+		</h3>
+		<div hlmCollapsibleContent class="flex flex-col gap-4">
+			<div class="flex flex-col gap-2">
+				<div class="flex flex-wrap gap-2">
+					<button hlmBtn kuraRemovable variant="outline" [size]="buttonSize('xs')" type="button" (click)="accept(everything())">Add all</button>
+					@if (known(); as known) {
+						<button hlmBtn kuraRemovable variant="outline" [size]="buttonSize('xs')" type="button" (click)="accept(known)">Add all but new</button>
 					}
-				</p>
+					<button hlmBtn kuraRemovable variant="ghost" [size]="buttonSize('xs')" type="button" (click)="dismiss(everything())">Dismiss all</button>
+				</div>
+				@if (waiting().postId; as postId) {
+					<p class="flex gap-3 text-xs text-muted-foreground">
+						<a class="rounded-sm underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50" target="_blank" rel="noreferrer" [href]="'https://danbooru.donmai.us/posts/' + postId">Danbooru post {{ postId }}</a>
+						@if (source(); as source) {
+							<a class="rounded-sm underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50" target="_blank" rel="noreferrer" [href]="source">Source</a>
+						}
+					</p>
+				}
+			</div>
+			@if (waiting().rating; as rating) {
+				<div class="flex flex-col gap-1">
+					<h4 class="text-xs text-muted-foreground">Rating</h4>
+					<ul class="flex flex-wrap gap-1">
+						<li kura-removable-chip [removeLabel]="'Dismiss the rating ' + ratingLabels[rating]" (removed)="dismiss({ suggestions: [], rating: true })">
+							<button hlmBtn kuraRemovable variant="ghost" [size]="buttonSize('xs')" type="button" [attr.aria-label]="'Rate ' + ratingLabels[rating]" (click)="accept({ suggestions: [], rating: true })">
+								<ng-icon name="lucidePlus" aria-hidden="true" />
+								{{ ratingLabels[rating] }}
+							</button>
+						</li>
+					</ul>
+				</div>
+			}
+			@for (group of groups(); track group.categoryId) {
+				<div class="flex flex-col gap-1">
+					<h4 class="text-xs text-muted-foreground">{{ group.label }}</h4>
+					<ul class="flex flex-wrap gap-1">
+						@for (tag of group.tags; track tag.id) {
+							<li kura-removable-chip [removeLabel]="'Dismiss ' + tag.name" (removed)="dismiss({ suggestions: [tag.id], rating: false })">
+								<button hlmBtn kuraRemovable class="h-auto min-w-0 shrink whitespace-normal" variant="ghost" [size]="buttonSize('xs')" type="button" [attr.aria-label]="'Add ' + tag.name" (click)="accept({ suggestions: [tag.id], rating: false })">
+									<ng-icon name="lucidePlus" aria-hidden="true" />
+									<kura-typed-tag-name [libraryId]="libraryId()" [tag]="{ id: tag.tagId, name: tag.name, categoryId: tag.categoryId }" />
+								</button>
+								@if (tag.tagId === null) {
+									<button hlmBtn kuraRemovable variant="ghost" [size]="buttonSize('icon-xs')" type="button" [attr.aria-label]="'Use another tag for ' + tag.name" hlmTooltip="Use another tag" (click)="startAliasing(tag)">
+										<ng-icon name="lucideTags" aria-hidden="true" />
+									</button>
+								}
+							</li>
+						}
+					</ul>
+					@if (aliasing(); as aliased) {
+						@if (aliased.categoryId === group.categoryId) {
+							<div class="flex flex-col gap-2 rounded-md border p-2">
+								<label hlmLabel class="break-all" for="suggestion-alias">Which tag is {{ aliased.name }}?</label>
+								<kura-tag-field inputId="suggestion-alias" placeholder="A tag in this library…" [libraryId]="libraryId()" (added)="acceptAs(aliased, $event)" (left)="stopAliasing()" />
+								<p class="text-xs text-muted-foreground">kura adds that tag, and remembers {{ aliased.name }} as an alias of it.</p>
+								<button hlmBtn class="self-start" variant="ghost" [size]="buttonSize('xs')" type="button" (click)="stopAliasing()">Cancel</button>
+							</div>
+						}
+					}
+				</div>
 			}
 		</div>
-		@if (waiting().rating; as rating) {
-			<div class="flex flex-col gap-1">
-				<h4 class="text-xs text-muted-foreground">Rating</h4>
-				<ul class="flex flex-wrap gap-1">
-					<li kura-removable-chip [removeLabel]="'Dismiss the rating ' + ratingLabels[rating]" (removed)="dismiss({ suggestions: [], rating: true })">
-						<button hlmBtn kuraRemovable variant="ghost" [size]="buttonSize('xs')" type="button" [attr.aria-label]="'Rate ' + ratingLabels[rating]" (click)="accept({ suggestions: [], rating: true })">
-							<ng-icon name="lucidePlus" aria-hidden="true" />
-							{{ ratingLabels[rating] }}
-						</button>
-					</li>
-				</ul>
-			</div>
-		}
-		@for (group of groups(); track group.categoryId) {
-			<div class="flex flex-col gap-1">
-				<h4 class="text-xs text-muted-foreground">{{ group.label }}</h4>
-				<ul class="flex flex-wrap gap-1">
-					@for (tag of group.tags; track tag.id) {
-						<li kura-removable-chip [removeLabel]="'Dismiss ' + tag.name" (removed)="dismiss({ suggestions: [tag.id], rating: false })">
-							<button hlmBtn kuraRemovable class="h-auto min-w-0 shrink whitespace-normal" variant="ghost" [size]="buttonSize('xs')" type="button" [attr.aria-label]="'Add ' + tag.name" (click)="accept({ suggestions: [tag.id], rating: false })">
-								<ng-icon name="lucidePlus" aria-hidden="true" />
-								<kura-typed-tag-name [libraryId]="libraryId()" [tag]="{ id: tag.tagId, name: tag.name, categoryId: tag.categoryId }" />
-							</button>
-							@if (tag.tagId === null) {
-								<button hlmBtn kuraRemovable variant="ghost" [size]="buttonSize('icon-xs')" type="button" [attr.aria-label]="'Use another tag for ' + tag.name" hlmTooltip="Use another tag" (click)="startAliasing(tag)">
-									<ng-icon name="lucideTags" aria-hidden="true" />
-								</button>
-							}
-						</li>
-					}
-				</ul>
-				@if (aliasing(); as aliased) {
-					@if (aliased.categoryId === group.categoryId) {
-						<div class="flex flex-col gap-2 rounded-md border p-2">
-							<label hlmLabel class="break-all" for="suggestion-alias">Which tag is {{ aliased.name }}?</label>
-							<kura-tag-field inputId="suggestion-alias" placeholder="A tag in this library…" [libraryId]="libraryId()" (added)="acceptAs(aliased, $event)" (left)="stopAliasing()" />
-							<p class="text-xs text-muted-foreground">kura adds that tag, and remembers {{ aliased.name }} as an alias of it.</p>
-							<button hlmBtn class="self-start" variant="ghost" [size]="buttonSize('xs')" type="button" (click)="stopAliasing()">Cancel</button>
-						</div>
-					}
-				}
-			</div>
-		}
 	</section>
 }

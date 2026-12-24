@@ -1,4 +1,5 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, Injector, input, linkedSignal, output, viewChild } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, inject, Injector, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { TagEditor } from '@app/components/tag-editor/tag-editor';
 import { TagField } from '@app/components/tag-field/tag-field';
@@ -13,15 +14,19 @@ import { RemovalFocusImports } from '@app/shared/removal-focus';
 import { anySuggestions, everySuggestion, waitingSuggestions } from '@app/shared/suggestions';
 import { RATING_LABELS, tagGroups } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePlus, lucideTags } from '@ng-icons/lucide';
+import { lucideChevronRight, lucidePlus, lucideTags } from '@ng-icons/lucide';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmCollapsibleImports } from '@spartan-ng/helm/collapsible';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 
+const OPEN_KEY = 'kura.suggestionsOpen';
+
 @Component({
 	selector: 'kura-image-suggestions',
-	imports: [NgIcon, RemovableChip, RemovalFocusImports, TagField, TypedTagName, HlmButtonImports, HlmLabelImports, HlmTooltipImports],
-	providers: [provideIcons({ lucidePlus, lucideTags })],
+	imports: [DecimalPipe, NgIcon, RemovableChip, RemovalFocusImports, TagField, TypedTagName, HlmBadgeImports, HlmButtonImports, HlmCollapsibleImports, HlmLabelImports, HlmTooltipImports],
+	providers: [provideIcons({ lucideChevronRight, lucidePlus, lucideTags })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'empty:hidden' },
 	templateUrl: './image-suggestions.html',
@@ -43,6 +48,8 @@ export class ImageSuggestionsPanel {
 
 	protected readonly waiting = computed(() => waitingSuggestions(this.details()));
 	protected readonly shown = computed(() => this.thisPc() && anySuggestions(this.waiting()));
+	protected readonly waitingCount = computed(() => this.waiting().tags.length + (this.waiting().rating === null ? 0 : 1));
+	protected readonly open = signal(localStorage.getItem(OPEN_KEY) === 'yes');
 	protected readonly everything = computed(() => everySuggestion(this.waiting()));
 	protected readonly known = computed<SuggestionChoice | null>(() => {
 		const { tags } = this.waiting();
@@ -60,6 +67,10 @@ export class ImageSuggestionsPanel {
 	});
 	private readonly imageId = computed(() => this.details().image.id);
 	protected readonly aliasing = linkedSignal<number, SuggestedTag | null>({ source: this.imageId, computation: () => null });
+
+	constructor() {
+		effect(() => localStorage.setItem(OPEN_KEY, this.open() ? 'yes' : 'no'));
+	}
 
 	protected async accept(choice: SuggestionChoice): Promise<void> {
 		if (this.ready()) await this.edits().accept(choice);
