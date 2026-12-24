@@ -27,6 +27,8 @@ export interface Library {
 	unreadableCount: number;
 	ignoredCount: number;
 	duplicateCount: number;
+	similarCount: number;
+	similarAlike: number;
 	indexing: Indexing | null;
 	indexedAt: string | null;
 	newestImageId: number;
@@ -56,6 +58,7 @@ export interface FolderLevelChoices {
 export interface LibraryChange {
 	ratings?: boolean;
 	keepSorted?: boolean;
+	similarAlike?: number;
 }
 
 export interface ChosenFolder {

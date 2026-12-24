@@ -4,7 +4,7 @@ using NetVips;
 
 namespace Kura.Indexing;
 
-public sealed record MediaInfo(int Width, int Height, MediaType MediaType, double? DurationSeconds);
+public sealed record MediaInfo(int Width, int Height, MediaType MediaType, double? DurationSeconds, byte[]? PerceptualHash = null);
 
 public sealed record FileReading(DiskFile File, FileHashes? Hashes, MediaInfo? Media, FileProblem? Problem);
 
@@ -52,7 +52,7 @@ public sealed class MediaReader
 				_ when IsAvifSequence(path) => ReadAvifSequence(path, hashes.Sha256, thumbnails),
 				_ => ReadImage(path, hashes.Sha256, thumbnails),
 			};
-			return new FileReading(file, hashes, media, null);
+			return new FileReading(file, hashes, media with { PerceptualHash = HashOf(thumbnails, hashes.Sha256) }, null);
 		}
 		catch (UnreadableException e)
 		{
@@ -77,6 +77,19 @@ public sealed class MediaReader
 		{
 			_logger.LogError(e, "Couldn't read {Path}", path);
 			return Unreadable(file, FileProblem.Unexpected);
+		}
+	}
+
+	public byte[] HashOf(Thumbnails thumbnails, string sha256)
+	{
+		try
+		{
+			return PerceptualHashes.OfFile(thumbnails.PathOf(sha256));
+		}
+		catch (Exception e) when (e is VipsException or IOException or UnauthorizedAccessException)
+		{
+			_logger.LogInformation("Couldn't read the thumbnail {Path} to compare it with others: {Detail}", thumbnails.PathOf(sha256), e.Message.Trim());
+			return PerceptualHashes.Featureless();
 		}
 	}
 

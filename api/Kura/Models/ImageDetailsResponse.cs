@@ -7,4 +7,5 @@ public sealed record ImageDetailsResponse(
 	ImageResponse? Previous,
 	ImageResponse? Next,
 	int? Remaining = null,
-	ImageSetResponse? Set = null);
+	ImageSetResponse? Set = null,
+	int SimilarCount = 0);

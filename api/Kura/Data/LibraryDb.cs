@@ -29,6 +29,10 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public DbSet<DeletedImage> DeletedImages => Set<DeletedImage>();
 
+	public DbSet<SimilarPair> SimilarPairs => Set<SimilarPair>();
+
+	public DbSet<NotDuplicate> NotDuplicates => Set<NotDuplicate>();
+
 	public DbSet<Tag> Tags => Set<Tag>();
 
 	public DbSet<TagAlias> TagAliases => Set<TagAlias>();

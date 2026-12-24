@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, utimes } from 'node:fs/promises';
 import path from 'node:path';
-import { addLibrary, expect, test } from './fixtures';
+import { addLibrary, expect, imageIds, test } from './fixtures';
 
 const HOUR = 60 * 60;
 
@@ -41,7 +41,7 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 	const card = (name: string) => cards.filter({ hasText: name });
 	const file = (name: string, folderName: string) => card(name).getByRole('listitem').filter({ hasText: folderName });
 
-	await expect(settings).toContainText('4 images in this library are saved more than once');
+	await expect(settings).toContainText('4 images are saved more than once.');
 	await duplicates.click();
 
 	await expect(page).toHaveURL('/libraries/pictures/duplicates');
@@ -65,7 +65,7 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 	expect(existsSync(miku) && existsSync(mikuCopy)).toBe(true);
 	await main.getByRole('link', { name: 'Settings', exact: true }).click();
 	await expect(page).toHaveURL('/libraries/pictures/settings');
-	await expect(settings).toContainText('2 images in this library are saved more than once');
+	await expect(settings).toContainText('2 images are saved more than once.');
 	await duplicates.click();
 
 	await main.getByRole('button', { name: 'Keep the suggested files' }).click();
@@ -79,8 +79,117 @@ test('duplicates are listed with their files, and keeping one, keeping all and k
 	expect(existsSync(path.join(kura.trash, 'files', 'raiden.png'))).toBe(true);
 	expect(existsSync(path.join(kura.trash, 'files', 'aru.png'))).toBe(true);
 	await main.getByRole('link', { name: 'Settings', exact: true }).click();
-	await expect(settings).toContainText('Every image in this library has one file, or keeps all of its files.');
+	await expect(settings).toContainText('Every image in this library has one file, or keeps all of its files, and none looks like another.');
 	await expect(duplicates).toHaveCount(0);
 	await main.getByRole('link', { name: 'pictures', exact: true }).click();
 	await expect(main.getByRole('link', { name: /^miku/ })).toBeVisible();
+});
+
+test("similar images are found from the viewer and listed in pairs, compared, kept with the other's tags and rating, or marked not duplicates, hidden by safe mode when rated questionable or explicit (regression: safe mode showed their thumbnails)", async ({ page, kura }) => {
+	const folder = await kura.folder('pictures');
+	const hutao = await kura.picture(folder, 'genshin/hu tao.png', 'testsrc2');
+	const small = await kura.resized(folder, hutao, 'downloads/hu tao small.jpg', '320x240');
+	const raiden = await kura.resized(folder, hutao, 'genshin/raiden.png', '640x480', true);
+	await kura.resized(folder, raiden, 'downloads/raiden.webp', '400x300');
+	await kura.picture(folder, 'mandelbrot.png', 'mandelbrot');
+	await addLibrary(page, folder, 5);
+	const ids = await imageIds(page, 'pictures');
+	expect((await page.request.post(`/api/libraries/pictures/images/${ids['hu tao small.jpg']}/tags`, { data: { name: 'character:hu_tao' } })).ok()).toBe(true);
+	expect((await page.request.patch('/api/libraries/pictures/images', { data: { ids: [ids['hu tao small.jpg']], rating: 'explicit' } })).ok()).toBe(true);
+	const main = page.getByRole('main');
+	const settings = main.getByRole('region', { name: 'Files' });
+
+	await page.goto('/libraries/pictures/settings');
+	await expect(settings).toContainText('2 pairs of images look alike.');
+
+	await page.goto(`/libraries/pictures/images/${ids['raiden.png']}`);
+	await page.getByRole('link', { name: 'Similar images' }).click();
+
+	await expect(page).toHaveURL(`/libraries/pictures?q=similar:${ids['raiden.png']}`);
+	await expect(main.getByRole('link', { name: /^raiden/ })).toHaveCount(2);
+
+	await page.goto('/libraries/pictures/settings');
+	await settings.getByRole('link', { name: 'Open Duplicates' }).click();
+	const pairs = main.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Not duplicates' }) });
+	const pair = (name: string) => pairs.filter({ hasText: name });
+	const image = (name: string) => pairs.getByRole('listitem').filter({ hasText: name });
+
+	await expect(pairs).toHaveCount(2);
+	await expect(image('hu tao.png')).toContainText('Suggested');
+	await expect(image('hu tao.png')).toContainText('640 × 480');
+	await expect(image('hu tao small.jpg')).toContainText('320 × 240');
+	await expect(image('hu tao small.jpg')).toContainText('JPEG');
+	await expect(image('hu tao small.jpg')).not.toContainText('Suggested');
+	await expect(image('hu tao small.jpg').getByRole('img', { name: 'hu tao small.jpg, hidden by safe mode' })).toBeVisible();
+	await expect(image('hu tao.png').getByRole('img', { name: 'hu tao.png', exact: true })).toBeVisible();
+
+	const identical = ((await (await page.request.get('/api/libraries/pictures/similar')).json()) as { alike: number }[]).filter(
+		(listed) => listed.alike === 100,
+	).length;
+	const cutoff = main.getByRole('slider', { name: 'Alike at least 75%' });
+	await cutoff.focus();
+	await page.keyboard.press('End');
+
+	await expect(main.getByRole('slider', { name: 'Alike at least 100%' })).toBeFocused();
+	await expect(pairs).toHaveCount(identical);
+	await expect.poll(async () => ((await (await page.request.get('/api/libraries/pictures')).json()) as { similarCount: number }).similarCount).toBe(identical);
+
+	await page.keyboard.press('Home');
+
+	await expect(pairs).toHaveCount(2);
+	await expect.poll(async () => ((await (await page.request.get('/api/libraries/pictures')).json()) as { similarAlike: number }).similarAlike).toBe(70);
+	await pair('hu tao.png').getByRole('button', { name: 'Overlaid' }).click();
+
+	await expect(pair('hu tao.png').getByRole('slider', { name: 'Blend between them' })).toBeVisible();
+	await expect(pair('hu tao.png').getByRole('img')).toHaveCount(2);
+
+	await image('hu tao.png').getByRole('button', { name: 'Keep this, delete the other' }).click();
+
+	await expect(pairs).toHaveCount(1);
+	await expect(page.locator(':focus')).toHaveAccessibleName('Keep this, delete the other');
+	expect(existsSync(small)).toBe(false);
+	expect(existsSync(path.join(kura.trash, 'files', 'hu tao small.jpg'))).toBe(true);
+
+	await pair('raiden.png').getByRole('button', { name: 'Not duplicates' }).click();
+
+	await expect(main.getByRole('heading', { name: 'No duplicates' })).toBeVisible();
+	await page.goto(`/libraries/pictures/images/${ids['hu tao.png']}`);
+	await expect(page.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Explicit', pressed: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Similar images' })).toHaveCount(0);
+});
+
+test('the similar images cut-off is saved where it was left when it moves during a save (regressions: it jumped back to the value saved, and moved back to that value it was never saved)', async ({ page, kura }) => {
+	const folder = await kura.folder('pictures');
+	const hutao = await kura.picture(folder, 'hu tao.png', 'testsrc2');
+	await kura.resized(folder, hutao, 'hu tao small.jpg', '320x240');
+	await addLibrary(page, folder, 2);
+	let release = () => {};
+	const held = new Promise<void>((done) => (release = done));
+	let saves = 0;
+	await page.route('/api/libraries/pictures', async (route) => {
+		if (route.request().method() !== 'PATCH') return route.fallback();
+		if (saves++ === 0) await held;
+		await route.fallback();
+	});
+	const main = page.getByRole('main');
+	const similarAlike = async () => ((await (await page.request.get('/api/libraries/pictures')).json()) as { similarAlike: number }).similarAlike;
+
+	await page.goto('/libraries/pictures/duplicates');
+	await main.getByRole('slider', { name: 'Alike at least 75%' }).focus();
+	const first = page.waitForRequest((request) => request.method() === 'PATCH');
+	await page.keyboard.press('End');
+	await first;
+	for (let step = 0; step < 25; step++) await page.keyboard.press('ArrowLeft');
+	const firstSaved = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.request().postDataJSON().similarAlike === 100);
+	release();
+	await firstSaved;
+
+	await expect(main.getByRole('slider', { name: 'Alike at least 75%' })).toBeFocused();
+	await expect.poll(similarAlike).toBe(75);
+	await expect(main.getByRole('slider', { name: 'Alike at least 75%' })).toBeFocused();
+
+	await page.keyboard.press('ArrowLeft');
+
+	await expect.poll(similarAlike).toBe(74);
 });

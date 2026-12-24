@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Kura.Data;
 using Kura.Desktop;
 using Kura.Http;
+using Kura.Indexing;
 using Kura.Models;
 using Kura.Tags;
 using Microsoft.AspNetCore.StaticFiles;
@@ -104,7 +105,10 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 		var around = details.Fold
 			? await FoldedNeighboursAsync(query, shown, placed, details.Remaining, cancellation)
 			: await new UnfoldedOrder(db, query, shown).AroundAsync(placed, details.Remaining, cancellation);
-		return new ImageDetailsResponse(placed.Image, files, tags, around.Previous, around.Next, around.Remaining, set);
+		int similar = await db.SimilarPairs
+			.Where(SimilarImages.Shown(library.Status.SimilarAlike))
+			.CountAsync(p => p.ImageId == imageId || p.OtherImageId == imageId, cancellation);
+		return new ImageDetailsResponse(placed.Image, files, tags, around.Previous, around.Next, around.Remaining, set, similar);
 	}
 
 	private static async Task<ImageNeighbours> FoldedNeighboursAsync(

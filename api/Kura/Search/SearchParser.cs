@@ -93,6 +93,7 @@ public static partial class SearchParser
 			"a set filter",
 			"Use set:any for images in a set or set:none for images not in one",
 			single: true)[0]),
+		["similar"] = Similar,
 	};
 
 	public static readonly IReadOnlyList<string> Keys = [.. Readers.Keys, OrderKey];
@@ -261,6 +262,11 @@ public static partial class SearchParser
 			: name.Contains('/') ? throw SearchRefused.Because($"{raw} has a / in it. Use folder: to search by folder, and file: for the file's name.")
 			: new FileCondition(name);
 	}
+
+	private static SimilarCondition Similar(string raw, string value) =>
+		int.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int id) && id > 0
+			? new SimilarCondition(id)
+			: throw SearchRefused.Because($"{raw} needs an image's number, like similar:1234. The viewer's Similar images searches for one.");
 
 	private static IEnumerable<(string Raw, string Unquoted)> Split(string text)
 	{

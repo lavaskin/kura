@@ -13,6 +13,12 @@
 					<ng-icon [name]="image.archived ? 'lucideInbox' : 'lucideArchive'" aria-hidden="true" />
 					{{ image.archived ? 'Move to inbox' : 'Archive' }}
 				</button>
+				@if (details()?.similarCount) {
+					<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', id()]" [queryParams]="{ q: 'similar:' + image.id }">
+						<ng-icon name="lucideImages" aria-hidden="true" />
+						Similar images
+					</a>
+				}
 				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="!firstFile()" (click)="showInFolder(firstFile())">
 					<ng-icon name="lucideFolderOpen" aria-hidden="true" />
 					Show in folder

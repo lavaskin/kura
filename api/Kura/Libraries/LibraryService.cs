@@ -110,6 +110,16 @@ public sealed class LibraryService(
 			await library.SetKeepSortedAsync(keepSorted, cancellation);
 		}
 
+		if (request.SimilarAlike is { } alike)
+		{
+			if (alike is < PerceptualHashes.LeastAlike or > 100)
+			{
+				throw RefusedException.BadRequest($"Couldn't change how alike similar images are: give a percentage from {PerceptualHashes.LeastAlike} to 100.");
+			}
+
+			await library.SetSimilarAlikeAsync(alike, cancellation);
+		}
+
 		return Respond(library);
 	}
 
@@ -321,6 +331,8 @@ public sealed class LibraryService(
 			status.UnreadableCount,
 			status.IgnoredCount,
 			status.DuplicateCount,
+			status.SimilarCount,
+			status.SimilarAlike,
 			status.Indexing is { } progress ? new IndexingResponse(progress.Done, progress.Found, pause.Paused) : null,
 			status.IndexedAt,
 			status.NewestImageId,
