@@ -45,12 +45,13 @@ export class SimilarImages {
 	protected readonly cutoffError = signal<string | null>(null);
 	protected readonly leastAlike = LEAST_ALIKE;
 	readonly shown = computed(() => this.pairs().filter((pair) => pair.alike >= this.cutoff()));
+	private saving = false;
 
 	constructor() {
 		effect((onCleanup) => {
 			const cutoff = this.cutoff();
 			if (cutoff === untracked(() => this.savedCutoff())) return;
-			const timer = setTimeout(() => void this.saveCutoff(cutoff), SAVE_CUTOFF_AFTER_MS);
+			const timer = setTimeout(() => void this.saveCutoff(), SAVE_CUTOFF_AFTER_MS);
 			onCleanup(() => clearTimeout(timer));
 		});
 	}
@@ -66,13 +67,22 @@ export class SimilarImages {
 		if (value.length > 0) this.cutoff.set(value[0]);
 	}
 
-	private async saveCutoff(similarAlike: number): Promise<void> {
+	private async saveCutoff(): Promise<void> {
+		if (this.saving) return;
+		this.saving = true;
 		this.cutoffError.set(null);
+		const id = this.library().id;
+		let sent = this.savedCutoff();
 		try {
-			await this.libraries.change(this.library().id, { similarAlike });
+			while (this.library().id === id && this.cutoff() !== sent) {
+				sent = this.cutoff();
+				await this.libraries.change(id, { similarAlike: sent });
+			}
 		} catch (error) {
 			this.cutoff.set(this.savedCutoff());
 			this.cutoffError.set(apiErrorMessage(error));
+		} finally {
+			this.saving = false;
 		}
 	}
 }

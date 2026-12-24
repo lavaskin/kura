@@ -159,42 +159,37 @@ test("similar images are found from the viewer and listed in pairs, compared, ke
 	await expect(page.getByRole('link', { name: 'Similar images' })).toHaveCount(0);
 });
 
-test('the similar images cut-off stays where it was moved when an earlier save comes back (regression: it jumped back to the value saved)', async ({ page, kura }) => {
+test('the similar images cut-off is saved where it was left when it moves during a save (regressions: it jumped back to the value saved, and moved back to that value it was never saved)', async ({ page, kura }) => {
 	const folder = await kura.folder('pictures');
 	const hutao = await kura.picture(folder, 'hu tao.png', 'testsrc2');
 	await kura.resized(folder, hutao, 'hu tao small.jpg', '320x240');
 	await addLibrary(page, folder, 2);
-	const gates = [0, 1].map(() => {
-		let resolve = () => {};
-		const promise = new Promise<void>((done) => (resolve = done));
-		return { promise, resolve: () => resolve() };
-	});
+	let release = () => {};
+	const held = new Promise<void>((done) => (release = done));
 	let saves = 0;
 	await page.route('/api/libraries/pictures', async (route) => {
 		if (route.request().method() !== 'PATCH') return route.fallback();
-		await gates[Math.min(saves++, 1)].promise;
+		if (saves++ === 0) await held;
 		await route.fallback();
 	});
-	const saved = (alike: number) =>
-		page.waitForResponse((response) => response.request().method() === 'PATCH' && response.request().postDataJSON().similarAlike === alike);
 	const main = page.getByRole('main');
+	const similarAlike = async () => ((await (await page.request.get('/api/libraries/pictures')).json()) as { similarAlike: number }).similarAlike;
 
 	await page.goto('/libraries/pictures/duplicates');
 	await main.getByRole('slider', { name: 'Alike at least 75%' }).focus();
 	const first = page.waitForRequest((request) => request.method() === 'PATCH');
 	await page.keyboard.press('End');
 	await first;
-	const second = page.waitForRequest((request) => request.method() === 'PATCH' && request.postDataJSON().similarAlike === 99);
-	await page.keyboard.press('ArrowLeft');
-	await second;
-	const firstSaved = saved(100);
-	gates[0].resolve();
+	for (let step = 0; step < 25; step++) await page.keyboard.press('ArrowLeft');
+	const firstSaved = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.request().postDataJSON().similarAlike === 100);
+	release();
 	await firstSaved;
 
-	await expect(main.getByRole('slider', { name: 'Alike at least 99%' })).toBeFocused();
+	await expect(main.getByRole('slider', { name: 'Alike at least 75%' })).toBeFocused();
+	await expect.poll(similarAlike).toBe(75);
+	await expect(main.getByRole('slider', { name: 'Alike at least 75%' })).toBeFocused();
 
-	gates[1].resolve();
+	await page.keyboard.press('ArrowLeft');
 
-	await expect.poll(async () => ((await (await page.request.get('/api/libraries/pictures')).json()) as { similarAlike: number }).similarAlike).toBe(99);
-	await expect(main.getByRole('slider', { name: 'Alike at least 99%' })).toBeFocused();
+	await expect.poll(similarAlike).toBe(74);
 });
