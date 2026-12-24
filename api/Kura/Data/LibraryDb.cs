@@ -9,6 +9,7 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 {
 	private const string ShuffleFunction = "kura_shuffle";
 	private const string LowerFunction = "kura_lower";
+	private const string FileNameFunction = "kura_file_name";
 
 	private static readonly SqlFunctions Functions = new();
 
@@ -91,6 +92,8 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public static string Lower(string text) => text.ToLowerInvariant();
 
+	public static string FileName(string path) => Path.GetFileName(path);
+
 	public override void Dispose()
 	{
 		base.Dispose();
@@ -108,6 +111,7 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 		modelBuilder.ApplyConfigurationsFromAssembly(typeof(LibraryDb).Assembly);
 		modelBuilder.HasDbFunction(() => Shuffle(default, default)).HasName(ShuffleFunction);
 		modelBuilder.HasDbFunction(() => Lower(default!)).HasName(LowerFunction);
+		modelBuilder.HasDbFunction(() => FileName(default!)).HasName(FileNameFunction);
 	}
 
 	private sealed class SqlFunctions : DbConnectionInterceptor
@@ -125,6 +129,7 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 			var sqlite = (SqliteConnection)connection;
 			sqlite.CreateFunction<long, long, long>(ShuffleFunction, (imageId, seed) => Shuffle((int)imageId, (int)seed), isDeterministic: true);
 			sqlite.CreateFunction<string, string>(LowerFunction, Lower, isDeterministic: true);
+			sqlite.CreateFunction<string, string>(FileNameFunction, FileName, isDeterministic: true);
 		}
 	}
 }

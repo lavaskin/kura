@@ -39,6 +39,7 @@ const KEYED: readonly KeyedTerm[] = [
 	{ key: 'size', label: 'File size', hint: 'A file size, like size:>5mb, size:<=500kb or size:1mb..2mb.' },
 	{ key: 'tagcount', label: 'How many tags', hint: 'How many tags, like tagcount:<3, tagcount:>=10 or tagcount:5..10.' },
 	{ key: 'folder', label: 'In a folder', hint: 'A folder in the library and the folders in it, like folder:"genshin/hu tao".' },
+	{ key: 'file', label: 'File name', hint: 'Part of a file name, or a whole one with * for any letters, like file:hu_tao or file:*.png.' },
 	{
 		key: 'set',
 		label: 'In a set',

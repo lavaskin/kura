@@ -174,6 +174,7 @@ A library's page has a search box above its grid, and the search is the `q` in i
 | `type:image`, `type:animation,video` | By media type (`picture` is `image`) |
 | `width:>2000`, `height:<=1080`, `size:>5mb`, `tagcount:<3` | By number, with `<`, `<=`, `>`, `>=`, `=` or none, or a range (`1000..2000`, `1000..`, `..2000`). Sizes are bytes, or `kb`, `mb` or `gb` (1,024 each), with decimals (`1.5mb`) |
 | `folder:"blue archive/asuna"` | Images with a file in that folder or below it, in any case |
+| `file:hu_tao`, `file:*.png` | Images with a file whose name (not its folders') has that in it, or with `*`, is that whole name, `*` standing for any letters, in any case |
 | `set:any`, `set:none` | Images in a set, or not in one |
 | `order:added`, `order:added_asc`, `order:modified`, `order:size`, `order:resolution`, `order:random`, `order:tagcount` | The order, replacing the sort menu's |
 
