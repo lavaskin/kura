@@ -1,6 +1,6 @@
 import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList } from '@angular/cdk/drag-drop';
 import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, input, output, viewChild } from '@angular/core';
-import { SafeModeCover } from '@app/components/safe-mode-cover/safe-mode-cover';
+import { SafeThumbnail } from '@app/components/safe-thumbnail/safe-thumbnail';
 import { LibraryImage } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 
@@ -11,7 +11,7 @@ export interface SetMove {
 
 @Component({
 	selector: 'kura-set-strip',
-	imports: [CdkDropList, CdkDrag, CdkDragPlaceholder, SafeModeCover],
+	imports: [CdkDropList, CdkDrag, CdkDragPlaceholder, SafeThumbnail],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex shrink-0 border-t bg-card' },
 	templateUrl: './set-strip.html',

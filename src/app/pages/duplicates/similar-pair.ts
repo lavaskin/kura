@@ -2,13 +2,14 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SafeModeCover } from '@app/components/safe-mode-cover/safe-mode-cover';
+import { SafeThumbnail } from '@app/components/safe-thumbnail/safe-thumbnail';
 import { SimilarPair } from '@app/models/duplicate';
 import { LibraryImage } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { CountPipe } from '@app/shared/count-pipe';
-import { safeModeHides } from '@app/shared/safe-mode';
+import { hiddenName, safeModeHides } from '@app/shared/safe-mode';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSliderImports } from '@spartan-ng/helm/slider';
@@ -36,6 +37,7 @@ export function notDuplicatesId(pair: SimilarPair): string {
 		BytesPipe,
 		CountPipe,
 		SafeModeCover,
+		SafeThumbnail,
 		HlmBadgeImports,
 		HlmButtonImports,
 		HlmSliderImports,
@@ -72,7 +74,7 @@ export class SimilarPairCard {
 	}
 
 	protected alt(image: LibraryImage): string {
-		return this.hides(image) ? `${image.fileName}, hidden by safe mode` : image.fileName;
+		return hiddenName(image.fileName, this.hides(image));
 	}
 
 	protected thumbnail(image: LibraryImage): string {
@@ -100,6 +102,6 @@ export class SimilarPairCard {
 	}
 
 	protected nameId(image: LibraryImage): string {
-		return `similar-${notDuplicatesId(this.pair())}-${image.id}`;
+		return `similar-${pairKey(this.pair())}-${image.id}`;
 	}
 }

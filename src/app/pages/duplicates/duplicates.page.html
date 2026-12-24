@@ -9,8 +9,8 @@
 		</div>
 		@if (loaded()) {
 			@let found = duplicates.value() ?? [];
-			@let alike = pairs();
-			@if (found.length === 0 && allPairs().length === 0) {
+			@let pairs = similar.value() ?? [];
+			@if (found.length === 0 && pairs.length === 0) {
 				<kura-empty-state
 					icon="lucideCopyCheck"
 					title="No duplicates"
@@ -36,25 +36,17 @@
 						<ul class="flex flex-col gap-4">
 							@for (duplicate of found; track duplicate.image.id) {
 								<li class="flex gap-4 rounded-lg border bg-card p-4">
-									@let hidden = hides(duplicate.image);
 									<a
 										class="relative size-32 shrink-0 overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 										[routerLink]="['/libraries', library.id, 'images', duplicate.image.id]"
 										[queryParams]="viewerQuery"
 										[state]="closeGoesBack"
 									>
-										<img
-											class="size-full object-contain"
-											[class.blur-md]="hidden"
-											[class.scale-110]="hidden"
-											loading="lazy"
-											decoding="async"
+										<kura-safe-thumbnail
 											[src]="thumbnail(duplicate.image.sha256)"
-											[alt]="duplicate.image.fileName + (hidden ? ', hidden by safe mode' : '')"
+											[name]="duplicate.image.fileName"
+											[hidden]="hides(duplicate.image)"
 										/>
-										@if (hidden) {
-											<kura-safe-mode-cover />
-										}
 									</a>
 									<div class="flex min-w-0 flex-1 flex-col gap-4">
 										<div class="flex items-center justify-between gap-4">
@@ -113,56 +105,16 @@
 						</ul>
 					</section>
 				}
-				@if (allPairs().length > 0) {
-					<section class="flex flex-col gap-4" aria-labelledby="similar-heading">
-						<div class="flex flex-col gap-1">
-							<h2 id="similar-heading" class="text-sm font-semibold">Similar images</h2>
-							<p class="text-sm text-muted-foreground">
-								{{ alike.length | count: 'pair' }} of images that look alike: the same picture at another size, in another format or
-								cropped. Keeping one gives it the other's tags and rating, and sends the other's files to the trash.
-							</p>
-						</div>
-						<div class="flex flex-col gap-2">
-							<div class="flex items-center gap-4">
-								<span id="cutoff-label" class="shrink-0 text-sm">Alike at least</span>
-								<hlm-slider
-									class="max-w-64"
-									aria-labelledby="cutoff-label cutoff-value"
-									[min]="leastAlike"
-									[max]="100"
-									[step]="1"
-									[value]="[cutoff()]"
-									(valueChange)="setCutoff($event)"
-								/>
-								<span id="cutoff-value" class="shrink-0 text-sm tabular-nums">{{ cutoff() }}%</span>
-							</div>
-							<p class="text-xs text-muted-foreground">Pairs less alike than this aren't listed here, counted in the settings or found by the viewer's Similar images.</p>
-							@if (cutoffError()) {
-								<p class="text-sm text-destructive">{{ cutoffError() }}</p>
-							}
-						</div>
-						@if (alike.length === 0) {
-							<kura-empty-state
-								icon="lucideCopyCheck"
-								title="No pairs this alike"
-								[description]="'No two images are ' + cutoff() + '% alike or more. Lower the cut-off to list pairs less alike.'"
-								[level]="2"
-							/>
-						}
-						<ul class="flex flex-col gap-4">
-							@for (pair of alike; track pair.images[0].id + '-' + pair.images[1].id) {
-								<li
-									kura-similar-pair
-									[libraryId]="library.id"
-									[pair]="pair"
-									[safe]="safe()"
-									[acting]="acting()"
-									(kept)="keepSimilar(pair, $event)"
-									(notDuplicates)="notDuplicates(pair)"
-								></li>
-							}
-						</ul>
-					</section>
+				@if (pairs.length > 0) {
+					<section
+						kura-similar-images
+						[library]="library"
+						[pairs]="pairs"
+						[safe]="safe()"
+						[acting]="acting()"
+						(kept)="keepSimilar($event)"
+						(notDuplicates)="notDuplicates($event)"
+					></section>
 				}
 			}
 		} @else if (loadError()) {

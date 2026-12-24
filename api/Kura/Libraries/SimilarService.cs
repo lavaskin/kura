@@ -133,7 +133,7 @@ public sealed class SimilarService(LibraryService libraries, DeletionService del
 				.Select(t => (t.TagId, t.Source))];
 		}
 
-		await deletion.DeleteMovingAsync(library, new DeleteImagesRequest([delete]), cancellation);
+		await deletion.DeleteUnderMoveLockAsync(library, new DeleteImagesRequest([delete]), cancellation);
 
 		await using var merging = library.OpenDb();
 		await using var transaction = await merging.Database.BeginTransactionAsync(CancellationToken.None);

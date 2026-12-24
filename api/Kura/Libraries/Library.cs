@@ -6,6 +6,7 @@ using Kura.Models;
 using Kura.Search;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 
 namespace Kura.Libraries;
 
@@ -280,51 +281,14 @@ public sealed class Library : IAsyncDisposable
 		SetUnmoved(Unmoved.Count);
 	}
 
-	public async Task SetRatingsAsync(bool ratings, CancellationToken cancellation)
-	{
-		await _changingSettings.WaitAsync(cancellation);
-		try
-		{
-			await using var db = OpenDb();
-			await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.Ratings, ratings), cancellation);
-			Update(status => status with { Ratings = ratings });
-		}
-		finally
-		{
-			_changingSettings.Release();
-		}
-	}
+	public Task SetRatingsAsync(bool ratings, CancellationToken cancellation) =>
+		ChangeSettingAsync(set => set.SetProperty(s => s.Ratings, ratings), status => status with { Ratings = ratings }, false, cancellation);
 
-	public async Task SetKeepSortedAsync(bool keepSorted, CancellationToken cancellation)
-	{
-		await _changingSettings.WaitAsync(cancellation);
-		try
-		{
-			await using var db = OpenDb();
-			await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.KeepSorted, keepSorted), cancellation);
-			Update(status => status with { KeepSorted = keepSorted });
-		}
-		finally
-		{
-			_changingSettings.Release();
-		}
-	}
+	public Task SetKeepSortedAsync(bool keepSorted, CancellationToken cancellation) =>
+		ChangeSettingAsync(set => set.SetProperty(s => s.KeepSorted, keepSorted), status => status with { KeepSorted = keepSorted }, false, cancellation);
 
-	public async Task SetSimilarAlikeAsync(int alike, CancellationToken cancellation)
-	{
-		await _changingSettings.WaitAsync(cancellation);
-		try
-		{
-			await using var db = OpenDb();
-			await db.Settings.ExecuteUpdateAsync(set => set.SetProperty(s => s.SimilarAlike, alike), cancellation);
-			Update(status => status with { SimilarAlike = alike });
-			await RefreshAsync(db, cancellation);
-		}
-		finally
-		{
-			_changingSettings.Release();
-		}
-	}
+	public Task SetSimilarAlikeAsync(int alike, CancellationToken cancellation) =>
+		ChangeSettingAsync(set => set.SetProperty(s => s.SimilarAlike, alike), status => status with { SimilarAlike = alike }, true, cancellation);
 
 	public async Task<T> OneMoveAtATimeAsync<T>(Func<Task<T>> work, CancellationToken cancellation)
 	{
@@ -512,6 +476,29 @@ public sealed class Library : IAsyncDisposable
 		if (CheckStillThere())
 		{
 			_ = Snapshots.MakeDailyIfDueAsync();
+		}
+	}
+
+	private async Task ChangeSettingAsync(
+		Action<UpdateSettersBuilder<LibrarySettings>> setting,
+		Func<LibraryStatus, LibraryStatus> change,
+		bool recount,
+		CancellationToken cancellation)
+	{
+		await _changingSettings.WaitAsync(cancellation);
+		try
+		{
+			await using var db = OpenDb();
+			await db.Settings.ExecuteUpdateAsync(setting, cancellation);
+			Update(change);
+			if (recount)
+			{
+				await RefreshAsync(db, cancellation);
+			}
+		}
+		finally
+		{
+			_changingSettings.Release();
 		}
 	}
 

@@ -5,13 +5,13 @@ namespace Kura.Indexing;
 
 public static class PerceptualHashes
 {
-	public const int Bytes = Kept * Kept / 8;
+	public const int Bytes = Frequencies * Frequencies / 8;
 	public const int LeastAlike = 70;
 	public const int DefaultAlike = 75;
 
 	private const int Side = 32;
-	private const int Kept = 16;
-	private const int Bits = Kept * Kept;
+	private const int Frequencies = 16;
+	private const int Bits = Frequencies * Frequencies;
 	private const double Flat = 2;
 
 	private static readonly double[,] Cosines = MakeCosines();
@@ -58,10 +58,10 @@ public static class PerceptualHashes
 
 	private static byte[] Hash(byte[] pixels)
 	{
-		var rows = new double[Side, Kept];
+		var rows = new double[Side, Frequencies];
 		for (int y = 0; y < Side; y++)
 		{
-			for (int u = 0; u < Kept; u++)
+			for (int u = 0; u < Frequencies; u++)
 			{
 				double sum = 0;
 				for (int x = 0; x < Side; x++)
@@ -74,9 +74,9 @@ public static class PerceptualHashes
 		}
 
 		var coefficients = new double[Bits];
-		for (int v = 0; v < Kept; v++)
+		for (int v = 0; v < Frequencies; v++)
 		{
-			for (int u = 0; u < Kept; u++)
+			for (int u = 0; u < Frequencies; u++)
 			{
 				double sum = 0;
 				for (int y = 0; y < Side; y++)
@@ -84,7 +84,7 @@ public static class PerceptualHashes
 					sum += rows[y, u] * Cosines[v, y];
 				}
 
-				coefficients[(v * Kept) + u] = sum / Side;
+				coefficients[(v * Frequencies) + u] = sum / Side;
 			}
 		}
 
@@ -110,8 +110,8 @@ public static class PerceptualHashes
 
 	private static double[,] MakeCosines()
 	{
-		var cosines = new double[Kept, Side];
-		for (int u = 0; u < Kept; u++)
+		var cosines = new double[Frequencies, Side];
+		for (int u = 0; u < Frequencies; u++)
 		{
 			for (int x = 0; x < Side; x++)
 			{

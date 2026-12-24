@@ -8,22 +8,21 @@ import {
 	inject,
 	Injector,
 	input,
-	linkedSignal,
 	LOCALE_ID,
 	resource,
 	signal,
 	untracked,
+	viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BigChange, injectConfirmBigChange } from '@app/components/big-change-dialog/big-change-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
-import { SafeModeCover } from '@app/components/safe-mode-cover/safe-mode-cover';
+import { SafeThumbnail } from '@app/components/safe-thumbnail/safe-thumbnail';
 import { Duplicate, DuplicateFile, SimilarPair } from '@app/models/duplicate';
 import { LibraryImage } from '@app/models/library-image';
 import { DuplicatesService } from '@app/services/duplicates.service';
-import { LibrariesService } from '@app/services/libraries.service';
 import { ImagesService } from '@app/services/images.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
@@ -36,15 +35,12 @@ import { lucideArrowLeft, lucideCopyCheck, lucideFiles, lucideFolderOpen, lucide
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { HlmSliderImports } from '@spartan-ng/helm/slider';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
-import { keepSimilarId, notDuplicatesId, SimilarPairCard } from './similar-pair';
+import { KeptSimilarChoice, SimilarImages } from './similar-images';
+import { keepSimilarId, notDuplicatesId } from './similar-pair';
 
 const BACK_ID = 'duplicates-back';
 const KEEP_SUGGESTED_ID = 'keep-suggested';
-const LEAST_ALIKE = 70;
-const DEFAULT_ALIKE = 75;
-const SAVE_CUTOFF_AFTER_MS = 400;
 
 type Acted =
 	| { kind: 'keep' | 'keepAll' | 'keepSimilar' | 'notDuplicates'; index: number; control: string }
@@ -82,13 +78,12 @@ function resolvedBy(duplicates: Duplicate[], keeping: (duplicate: Duplicate) => 
 		EmptyState,
 		LibraryFallback,
 		LoadError,
-		SafeModeCover,
+		SafeThumbnail,
+		SimilarImages,
 		HlmBadgeImports,
 		HlmButtonImports,
 		HlmSkeletonImports,
-		HlmSliderImports,
 		HlmTooltipImports,
-		SimilarPairCard,
 	],
 	providers: [provideIcons({ lucideArrowLeft, lucideCopyCheck, lucideFiles, lucideFolderOpen, lucideListChecks })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -99,7 +94,6 @@ export class DuplicatesPage {
 	readonly id = input.required<string>();
 
 	private readonly service = inject(DuplicatesService);
-	private readonly libraries = inject(LibrariesService);
 	private readonly images = inject(ImagesService);
 	private readonly confirm = injectConfirmBigChange();
 	private readonly document = inject(DOCUMENT);
@@ -139,15 +133,7 @@ export class DuplicatesPage {
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 	protected readonly viewerQuery = { q: 'duplicates' };
 	private readonly list = computed(() => (this.duplicates.hasValue() ? this.duplicates.value() : []));
-	private readonly savedCutoff = computed(() => this.library()?.similarAlike ?? DEFAULT_ALIKE);
-	protected readonly cutoff = linkedSignal<{ id: string | undefined; saved: number }, number>({
-		source: () => ({ id: this.library()?.id, saved: this.savedCutoff() }),
-		computation: (source, previous) => (previous !== undefined && previous.source.id !== undefined && previous.source.id === source.id ? previous.value : source.saved),
-	});
-	protected readonly cutoffError = signal<string | null>(null);
-	protected readonly leastAlike = LEAST_ALIKE;
-	protected readonly allPairs = computed(() => (this.similar.hasValue() ? this.similar.value() : []));
-	protected readonly pairs = computed(() => this.allPairs().filter((pair) => pair.alike >= this.cutoff()));
+	private readonly similarImages = viewChild(SimilarImages);
 	protected readonly loaded = computed(() => this.duplicates.hasValue() && this.similar.hasValue());
 	protected readonly loadError = computed(() => this.duplicates.error() ?? this.similar.error());
 	protected readonly files = computed(() => this.list().reduce((files, duplicate) => files + duplicate.files.length, 0));
@@ -163,27 +149,6 @@ export class DuplicatesPage {
 			if (seen?.id === changes.id && seen.version !== changes.version) untracked(() => this.reload());
 			seen = changes;
 		});
-		effect((onCleanup) => {
-			const cutoff = this.cutoff();
-			const id = untracked(() => this.libraryId());
-			if (id === undefined || cutoff === untracked(() => this.savedCutoff())) return;
-			const timer = setTimeout(() => void this.saveCutoff(id, cutoff), SAVE_CUTOFF_AFTER_MS);
-			onCleanup(() => clearTimeout(timer));
-		});
-	}
-
-	protected setCutoff(value: number[]): void {
-		if (value.length > 0) this.cutoff.set(value[0]);
-	}
-
-	private async saveCutoff(id: string, similarAlike: number): Promise<void> {
-		this.cutoffError.set(null);
-		try {
-			await this.libraries.change(id, { similarAlike });
-		} catch (error) {
-			this.cutoff.set(this.savedCutoff());
-			this.cutoffError.set(apiErrorMessage(error));
-		}
 	}
 
 	protected reload(): void {
@@ -234,23 +199,27 @@ export class DuplicatesPage {
 		});
 	}
 
-	protected keepSimilar(pair: SimilarPair, image: LibraryImage): Promise<void> {
+	protected keepSimilar({ pair, image }: KeptSimilarChoice): Promise<void> {
 		const other = pair.images.find((shown) => shown.id !== image.id);
 		if (!other) return Promise.resolve();
-		return this.act({ kind: 'keepSimilar', index: this.pairs().indexOf(pair), control: keepSimilarId(pair, image.id) }, async (id) => {
+		return this.act({ kind: 'keepSimilar', index: this.shownPairIndex(pair), control: keepSimilarId(pair, image.id) }, async (id) => {
 			await this.service.keepSimilar(id, image.id, other.id);
 			return { warning: null, resolved: [other.id], pairsGone: (listed) => listed.images.some((shown) => shown.id === other.id) };
 		});
 	}
 
 	protected notDuplicates(pair: SimilarPair): Promise<void> {
-		return this.act({ kind: 'notDuplicates', index: this.pairs().indexOf(pair), control: notDuplicatesId(pair) }, async (id) => {
+		return this.act({ kind: 'notDuplicates', index: this.shownPairIndex(pair), control: notDuplicatesId(pair) }, async (id) => {
 			await this.service.notDuplicates(
 				id,
 				pair.images.map((image) => image.id),
 			);
 			return { warning: null, resolved: [], pairsGone: (listed) => samePair(listed, pair) };
 		});
+	}
+
+	private shownPairIndex(pair: SimilarPair): number {
+		return this.similarImages()?.shown().indexOf(pair) ?? -1;
 	}
 
 	protected async keepSuggested(): Promise<void> {
@@ -317,11 +286,7 @@ export class DuplicatesPage {
 	private refocus(acted: Acted, resolved: boolean): void {
 		let control = acted.control;
 		if (resolved && (acted.kind === 'keepSimilar' || acted.kind === 'notDuplicates')) {
-			const pairs = this.pairs();
-			const next = pairs[acted.index] ?? pairs[acted.index - 1];
-			if (next) {
-				control = acted.kind === 'notDuplicates' ? notDuplicatesId(next) : keepSimilarId(next, next.suggested);
-			}
+			control = this.similarImages()?.controlAt(acted.index, acted.kind) ?? control;
 		} else if (resolved && acted.kind !== 'keepSuggested') {
 			const listed = this.list();
 			const next = listed[acted.index] ?? listed[acted.index - 1];

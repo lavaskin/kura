@@ -69,18 +69,7 @@
 					[queryParams]="viewerQuery(image)"
 					[state]="closeGoesBack"
 				>
-					<img
-						class="size-full object-contain"
-						[class.blur-md]="hides(image)"
-						[class.scale-110]="hides(image)"
-						loading="lazy"
-						decoding="async"
-						[src]="thumbnail(image)"
-						[alt]="alt(image)"
-					/>
-					@if (hides(image)) {
-						<kura-safe-mode-cover />
-					}
+					<kura-safe-thumbnail [src]="thumbnail(image)" [name]="image.fileName" [hidden]="hides(image)" />
 				</a>
 			}
 			<div class="flex min-w-0 flex-col gap-1">
