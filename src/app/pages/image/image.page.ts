@@ -31,6 +31,7 @@ import { SetsService } from '@app/services/sets.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
+import { injectDialogOpen } from '@app/shared/dialog-open';
 import { changed, injectImageEdits } from '@app/shared/image-edits';
 import { repeatDropped } from '@app/shared/keys';
 import { PhoneWidth } from '@app/shared/phone-width';
@@ -46,17 +47,23 @@ import {
 	lucideImages,
 	lucideInbox,
 	lucideInfo,
+	lucideTimer,
 	lucideTrash2,
 	lucideX,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSheet, HlmSheetImports } from '@spartan-ng/helm/sheet';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmToggleImports } from '@spartan-ng/helm/toggle';
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
+import { injectIdle } from './idle';
 import { ImageInfo, SetControl } from './image-info';
 import { SetMove, SetStrip } from './set-strip';
-import { changesImage, viewerAction } from './viewer-keys';
+import { changesImage, showsControls, viewerAction } from './viewer-keys';
 
 const INFO_KEY = 'kura.viewerInfo';
+const AUTO_HIDE_KEY = 'kura.viewerAutoHide';
+const CONTROLS = '[data-control]';
 
 @Component({
 	selector: 'kura-image-page',
@@ -74,6 +81,8 @@ const INFO_KEY = 'kura.viewerInfo';
 		HlmButtonImports,
 		HlmSheetImports,
 		HlmSkeletonImports,
+		HlmToggleImports,
+		HlmTooltipImports,
 	],
 	providers: [
 		provideIcons({
@@ -84,6 +93,7 @@ const INFO_KEY = 'kura.viewerInfo';
 			lucideImages,
 			lucideInbox,
 			lucideInfo,
+			lucideTimer,
 			lucideTrash2,
 			lucideX,
 		}),
@@ -96,6 +106,12 @@ const INFO_KEY = 'kura.viewerInfo';
 		'aria-modal': 'true',
 		'aria-labelledby': 'viewer-title',
 		tabindex: '-1',
+		'(pointermove)': 'pointed($event)',
+		'(pointerdown)': 'pointed($event)',
+		'(pointerleave)': 'overControls.set(false)',
+		'(wheel)': 'idle.wake()',
+		'(focusin)': 'focused($event)',
+		'(focusout)': 'focusInControls.set(false)',
 	},
 	templateUrl: './image.page.html',
 	styles: `
@@ -157,6 +173,26 @@ export class ImagePage {
 	protected readonly buttonSize = this.phoneWidth.buttonSize;
 	protected readonly barsShown = signal(true);
 	protected readonly stripImage = computed(() => (this.setImages().length > 0 && (this.barsShown() || !this.phone()) ? this.image() : null));
+	protected readonly autoHide = signal(localStorage.getItem(AUTO_HIDE_KEY) === 'on');
+	protected readonly overlaid = computed(() => this.autoHide() && !this.phone());
+	protected readonly overControls = signal(false);
+	protected readonly focusInControls = signal(false);
+	protected readonly failedFile = signal<number | null>(null);
+	private readonly dialogOpen = injectDialogOpen();
+	private readonly controlsHeld = computed(
+		() =>
+			this.overControls() ||
+			this.focusInControls() ||
+			this.dialogOpen() ||
+			this.actionError() !== null ||
+			this.edits.error() !== null ||
+			this.error() !== null ||
+			this.image() === null ||
+			this.failedFile() === this.image()?.id,
+	);
+	protected readonly idle = injectIdle(computed(() => this.overlaid() && !this.controlsHeld()));
+	protected readonly controlsHidden = this.idle.idle;
+	protected readonly panelShown = computed(() => !this.phone() && this.showInfo() && this.details() !== null);
 	protected readonly position = computed(() => {
 		const image = this.image();
 		if (!image || this.list.more()) return null;
@@ -182,6 +218,7 @@ export class ImagePage {
 			untracked(() => void this.load(id, imageId, query));
 		});
 		effect(() => localStorage.setItem(INFO_KEY, this.showInfo() ? 'shown' : 'hidden'));
+		effect(() => localStorage.setItem(AUTO_HIDE_KEY, this.autoHide() ? 'on' : 'off'));
 		effect(() => {
 			if (!this.query().safe) this.revealed.set(new Set());
 		});
@@ -198,6 +235,16 @@ export class ImagePage {
 		});
 		inject(DestroyRef).onDestroy(() => this.infoSheet()?.close());
 		onShortcut((event) => this.shortcut(event));
+	}
+
+	protected pointed(event: PointerEvent): void {
+		this.overControls.set(event.target instanceof Element && event.target.closest(CONTROLS) !== null);
+		this.idle.wake();
+	}
+
+	protected focused(event: FocusEvent): void {
+		const target = event.target;
+		this.focusInControls.set(target instanceof Element && target.closest(CONTROLS) !== null && target.matches(':focus-visible'));
 	}
 
 	protected openInfo(): void {
@@ -415,6 +462,8 @@ export class ImagePage {
 		const action = viewerAction(event);
 		if (!action || (!this.thisPc() && changesImage(action))) return false;
 		if (repeatDropped(event, action)) return true;
+		const wasHidden = this.controlsHidden();
+		if (showsControls(action) && (action.kind !== 'rate' || this.ratings())) this.idle.wake();
 		const details = this.details();
 		switch (action.kind) {
 			case 'previous':
@@ -451,7 +500,7 @@ export class ImagePage {
 				if (this.phone()) {
 					this.openInfo();
 				} else {
-					this.showInfo.update((shown) => !shown);
+					this.showInfo.update((shown) => wasHidden || !shown);
 				}
 				return true;
 			case 'delete':

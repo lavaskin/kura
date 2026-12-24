@@ -83,6 +83,84 @@ test('the viewer steps through the grid in its order, plays a video, archives fr
 	await expect(imageTiles(page)).toHaveCount(1);
 });
 
+function shownOpacity(locator: Locator): Promise<number> {
+	return locator.evaluate((element) => {
+		let opacity = 1;
+		for (let at: Element | null = element; at; at = at.parentElement) opacity *= Number(getComputedStyle(at).opacity);
+		return opacity;
+	});
+}
+
+async function idleFor(page: Page, ms: number): Promise<void> {
+	await page.clock.fastForward(ms);
+	await page.clock.runFor(250);
+}
+
+test("the viewer's auto-hide hides its controls after 3 seconds idle, until the pointer moves or the keyboard reaches one, and is kept across a reload", async ({
+	page,
+	kura,
+}) => {
+	const folder = await kura.folder('quiet');
+	await kura.image(folder, 'one.png', 'red', '400x300');
+	await kura.image(folder, 'two.png', 'teal', '400x300');
+	await kura.image(folder, 'three.png', 'olive', '400x300');
+	await addLibrary(page, folder, 3);
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.clock.install();
+	await page.goto('/libraries/quiet');
+	await imageTiles(page).first().click();
+	const viewer = page.getByRole('dialog');
+	const title = viewer.getByRole('heading', { level: 2 });
+	const back = viewer.getByRole('button', { name: 'Back to the grid' });
+	const next = viewer.getByRole('button', { name: 'Next image' });
+	const panel = viewer.getByRole('complementary', { name: 'Tags and info' });
+	const autoHide = viewer.getByRole('button', { name: 'Auto-hide controls' });
+	await expect(next).toBeVisible();
+	await page.mouse.move(500, 450);
+
+	await idleFor(page, 4000);
+	expect(await shownOpacity(back)).toBe(1);
+
+	await autoHide.click();
+	await expect(autoHide).toHaveAttribute('aria-pressed', 'true');
+	await page.mouse.click(500, 450);
+	await idleFor(page, 4000);
+	await expect.poll(() => shownOpacity(back)).toBe(0);
+	expect(await shownOpacity(next)).toBe(0);
+	expect(await shownOpacity(panel)).toBe(0);
+
+	const first = await title.textContent();
+	await page.keyboard.press('ArrowRight');
+	await expect(title).not.toHaveText(first ?? '');
+	await page.clock.runFor(250);
+	expect(await shownOpacity(back)).toBe(0);
+
+	await page.keyboard.press('i');
+	await expect(panel).toBeVisible();
+	await expect.poll(() => shownOpacity(panel)).toBe(1);
+	await idleFor(page, 4000);
+	await expect.poll(() => shownOpacity(back)).toBe(0);
+
+	await page.mouse.move(520, 460);
+	await expect.poll(() => shownOpacity(back)).toBe(1);
+	await idleFor(page, 4000);
+	await expect.poll(() => shownOpacity(back)).toBe(0);
+
+	await page.keyboard.press('Tab');
+	await expect(back).toBeFocused();
+	await expect.poll(() => shownOpacity(back)).toBe(1);
+	await idleFor(page, 4000);
+	expect(await shownOpacity(back)).toBe(1);
+
+	await page.reload();
+	await expect(autoHide).toHaveAttribute('aria-pressed', 'true');
+	await autoHide.click();
+	await expect(autoHide).toHaveAttribute('aria-pressed', 'false');
+	await page.mouse.move(500, 450);
+	await idleFor(page, 4000);
+	expect(await shownOpacity(back)).toBe(1);
+});
+
 test("going back from an image opened from its address scrolls the grid to it, loading the pages it hadn't loaded", async ({ page, kura }) => {
 	const folder = await kura.folder('many');
 	await kura.images(folder, 'frame-%03d.png', 130);
