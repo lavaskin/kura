@@ -20,6 +20,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 ### Fixed
 
 - In safe mode, the Duplicates page blurs questionable and explicit images rather than showing them (#17).
+- Another website open in the same browser can no longer start a Tidy, or undo one, in a library (#83).
 
 ## [0.8.0] - 2026-12-23
 
