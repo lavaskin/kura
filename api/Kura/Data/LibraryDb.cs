@@ -112,6 +112,12 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 		DefaultTimeout = 30,
 	}.ToString();
 
+	public static void ClearPool(string databasePath)
+	{
+		using var connection = new SqliteConnection(ConnectionString(databasePath));
+		SqliteConnection.ClearPool(connection);
+	}
+
 	public static long Shuffle(int imageId, int seed)
 	{
 		ulong z = ((ulong)(uint)seed << 32 | (uint)imageId) + 0x9E3779B97F4A7C15UL;

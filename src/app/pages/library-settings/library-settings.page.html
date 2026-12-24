@@ -34,8 +34,7 @@
 		<section
 			kura-category-settings
 			[libraryId]="library.id"
-			[fallback]="sortingFallback()"
-			[fallbackCategoryId]="library.fallbackCategoryId"
+			[fallback]="library.fallbackCategoryId"
 			[tidying]="library.tidying !== null"
 		></section>
 		@if (levelCategories()?.ready()) {

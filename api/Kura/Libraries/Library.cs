@@ -5,7 +5,6 @@ using Kura.Indexing;
 using Kura.Models;
 using Kura.Search;
 using Kura.Suggestions;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 
@@ -267,7 +266,7 @@ public sealed class Library : IAsyncDisposable
 		}
 
 		await closed;
-		ClearPool();
+		LibraryDb.ClearPool(DatabasePath);
 	}
 
 	public void MarkUnavailable(string reason)
@@ -524,7 +523,7 @@ public sealed class Library : IAsyncDisposable
 			await _tidier.DisposeAsync();
 			await _suggester.DisposeAsync();
 			await _indexer.DisposeAsync();
-			ClearPool();
+			LibraryDb.ClearPool(DatabasePath);
 		}
 		finally
 		{
@@ -540,7 +539,7 @@ public sealed class Library : IAsyncDisposable
 	{
 		try
 		{
-			ClearPool();
+			LibraryDb.ClearPool(DatabasePath);
 			bool existed = File.Exists(DatabasePath);
 			Directory.CreateDirectory(Thumbnails.Folder);
 			await using var db = OpenDb();
@@ -731,11 +730,9 @@ public sealed class Library : IAsyncDisposable
 		}
 	}
 
-	private void ClearPool() => SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(DatabasePath)));
-
 	private LibraryStatus Unavailable(string reason)
 	{
-		ClearPool();
+		LibraryDb.ClearPool(DatabasePath);
 		return Update(status => status with { State = LibraryState.Unavailable, Reason = reason, Indexing = status.Indexing with { Progress = null } });
 	}
 

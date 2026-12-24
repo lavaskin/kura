@@ -21,12 +21,12 @@ import { ColourPicker } from './colour-picker';
 export class CategorySettings {
 	readonly libraryId = input.required<string>();
 	readonly fallback = input.required<number | null>();
-	readonly fallbackCategoryId = input<number | null>(null);
 	readonly tidying = input(false);
 
 	private readonly service = inject(CategoriesService);
 
 	protected readonly categories = computed(() => this.service.of(this.libraryId()));
+	protected readonly hasLevels = computed(() => this.categories().list().some((category) => category.folderLevel !== null));
 	protected readonly name = signal('');
 	protected readonly colour = linkedSignal<CategoryColour>(() => {
 		const used = new Set(this.categories().list().map((category) => category.colour));

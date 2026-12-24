@@ -140,10 +140,6 @@ export class LibrarySettingsPage {
 	);
 	protected readonly folderLevels = linkedSignal<FolderLevelChoices>(() => this.savedLevels());
 	protected readonly folderLevelsError = signal<string | null>(null);
-	protected readonly sortingFallback = computed(() => {
-		const saved = this.savedLevels();
-		return saved.levels.length > 0 ? saved.fallback : null;
-	});
 
 	constructor() {
 		let seen: { id: string; state: Library['state']; restoredAt: string | null } | null = null;
