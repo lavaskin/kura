@@ -11,6 +11,7 @@ builder.Services.AddControllers().AddApiErrors().AddApiJson();
 var app = builder.Build();
 
 app.UseApiErrors();
+app.UseCrossSiteRefusal();
 app.UseSite();
 app.MapControllers();
 
