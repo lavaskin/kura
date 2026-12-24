@@ -109,11 +109,12 @@ public sealed class SimilarService(LibraryService libraries, DeletionService del
 	{
 		List<(int TagId, TagSource Source)> given;
 		Rating rating;
+		string? otherSource;
 		await using (var db = library.OpenDb())
 		{
 			var images = await db.Images
 				.Where(i => (i.ImageId == keep || i.ImageId == delete) && i.Files.Any(f => !f.Missing))
-				.Select(i => new { i.ImageId, i.Rating })
+				.Select(i => new { i.ImageId, i.Rating, i.Source })
 				.ToDictionaryAsync(i => i.ImageId, cancellation);
 			if (!images.ContainsKey(keep))
 			{
@@ -126,6 +127,7 @@ public sealed class SimilarService(LibraryService libraries, DeletionService del
 			}
 
 			rating = other.Rating;
+			otherSource = other.Source;
 			given = [.. (await db.ImageTags
 					.Where(t => t.ImageId == delete && t.Source != null)
 					.Select(t => new { t.TagId, Source = t.Source!.Value })
@@ -148,6 +150,12 @@ public sealed class SimilarService(LibraryService libraries, DeletionService del
 		await merging.Images
 			.Where(i => i.ImageId == keep && i.Rating < rating)
 			.ExecuteUpdateAsync(set => set.SetProperty(i => i.Rating, rating), CancellationToken.None);
+		if (otherSource is not null)
+		{
+			await merging.Images
+				.Where(i => i.ImageId == keep && i.Source == null)
+				.ExecuteUpdateAsync(set => set.SetProperty(i => i.Source, otherSource), CancellationToken.None);
+		}
 		await transaction.CommitAsync(CancellationToken.None);
 		await library.RefreshAsync(merging, CancellationToken.None);
 		library.ImagesChanged([keep]);

@@ -168,9 +168,6 @@ namespace Kura.Migrations
                     b.Property<bool>("RatingDismissed")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Source")
-                        .HasColumnType("TEXT");
-
                     b.HasKey("ImageId");
 
                     b.ToTable("danbooru_lookup", (string)null);
@@ -245,6 +242,10 @@ namespace Kura.Migrations
 
                     b.Property<long>("Size")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("Width")
                         .HasColumnType("INTEGER");

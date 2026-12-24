@@ -49,7 +49,7 @@ public static class ImageSuggestions
 		Rating? rating = lookup is { RatingDismissed: false } && lookup.Rating != Rating.Unrated && await db.RatingsOnAsync(cancellation) ? lookup.Rating : null;
 		if (suggested.Count == 0)
 		{
-			return new ImageSuggestionsResponse(lookup?.PostId, lookup?.Source, rating, []);
+			return new ImageSuggestionsResponse(lookup?.PostId, rating, []);
 		}
 
 		var called = suggested.Select(s => s.Name).ToList();
@@ -68,7 +68,6 @@ public static class ImageSuggestions
 		var positions = await db.Categories.ToDictionaryAsync(c => c.CategoryId, c => c.Position, cancellation);
 		return new ImageSuggestionsResponse(
 			lookup?.PostId,
-			lookup?.Source,
 			rating,
 			[
 				.. suggested

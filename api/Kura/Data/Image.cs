@@ -24,6 +24,8 @@ public sealed class Image
 
 	public Rating Rating { get; set; }
 
+	public string? Source { get; set; }
+
 	public DateTime DateAdded { get; set; }
 
 	public int FilesKept { get; set; }

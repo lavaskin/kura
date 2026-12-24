@@ -168,8 +168,8 @@ public sealed class Suggester(Library library, Danbooru danbooru, TimeProvider t
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tags = new LibraryTags(db, time);
 		var ids = batch.Select(image => image.ImageId).ToList();
-		var still = await db.Images.Where(i => ids.Contains(i.ImageId) && i.Lookup == null).Select(i => i.ImageId).ToHashSetAsync(cancellation);
-		var saving = batch.Where(image => still.Contains(image.ImageId)).ToList();
+		var still = await db.Images.Where(i => ids.Contains(i.ImageId) && i.Lookup == null).ToDictionaryAsync(i => i.ImageId, cancellation);
+		var saving = batch.Where(image => still.ContainsKey(image.ImageId)).ToList();
 		var now = time.GetUtcNow().UtcDateTime;
 		DanbooruFileName? reader = null;
 		var suggested = new Dictionary<int, List<DanbooruTag>>();
@@ -177,8 +177,9 @@ public sealed class Suggester(Library library, Danbooru danbooru, TimeProvider t
 		foreach (var image in saving)
 		{
 			var post = image.Hashes.Select(posts.GetValueOrDefault).FirstOrDefault(p => p is not null);
-			var lookup = new DanbooruLookup { ImageId = image.ImageId, DateLookedUp = now, PostId = post?.Id, Source = post?.Source, Rating = post?.Rating ?? Rating.Unrated };
+			var lookup = new DanbooruLookup { ImageId = image.ImageId, DateLookedUp = now, PostId = post?.Id, Rating = post?.Rating ?? Rating.Unrated };
 			db.DanbooruLookups.Add(lookup);
+			still[image.ImageId].Source ??= ImageSource.LinkIn(post?.Source);
 			if (post is null && image.FileNames.Any(DanbooruFileName.Matches))
 			{
 				reader ??= await ReaderAsync(db, tags, cancellation);

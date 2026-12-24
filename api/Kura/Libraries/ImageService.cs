@@ -93,6 +93,7 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 			.Select(ImageQuery.Placed)
 			.SingleOrDefaultAsync(cancellation) ?? throw RefusedException.NotFound("Couldn't find that image.");
 		var set = placed.SetId is { } setId ? await SetService.ReadAsync(db, setId, cancellation) : null;
+		string? source = await db.Images.Where(i => i.ImageId == imageId).Select(i => i.Source).SingleOrDefaultAsync(cancellation);
 		var files = await db.Files
 			.Where(f => f.ImageId == imageId)
 			.OrderBy(f => f.Missing)
@@ -111,7 +112,7 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 		int similar = await db.SimilarPairs
 			.Where(SimilarImages.Shown(library.Status.SimilarAlike))
 			.CountAsync(p => p.ImageId == imageId || p.OtherImageId == imageId, cancellation);
-		return new ImageDetailsResponse(placed.Image, files, tags, suggestions, around.Previous, around.Next, around.Remaining, set, similar);
+		return new ImageDetailsResponse(placed.Image, files, tags, suggestions, around.Previous, around.Next, around.Remaining, set, similar, source);
 	}
 
 	private static async Task<ImageNeighbours> FoldedNeighboursAsync(
@@ -272,6 +273,17 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 				.ThenBy(g => g.Key.Rating)
 				.Select(g => new ImagesBeforeResponse([.. g.Select(i => i.ImageId).Order()], g.Key.Archived, g.Key.Rating)),
 		]);
+	}
+
+	public async Task<ImageSourceResponse> SetSourceAsync(string libraryId, int imageId, SetImageSourceRequest request, CancellationToken cancellation)
+	{
+		string? source = ImageSource.Read(request.Source);
+		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		await using var db = library.OpenDb();
+		int found = await db.Images
+			.Where(i => i.ImageId == imageId)
+			.ExecuteUpdateAsync(set => set.SetProperty(i => i.Source, source), cancellation);
+		return found > 0 ? new ImageSourceResponse(source) : throw RefusedException.NotFound("Couldn't find that image.");
 	}
 
 	public async Task ShowInFolderAsync(string libraryId, int fileId, CancellationToken cancellation)

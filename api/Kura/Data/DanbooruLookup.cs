@@ -10,8 +10,6 @@ public sealed class DanbooruLookup
 
 	public int? PostId { get; set; }
 
-	public string? Source { get; set; }
-
 	public Rating Rating { get; set; }
 
 	public bool RatingDismissed { get; set; }

@@ -82,6 +82,49 @@ test("tagging an image in the viewer: a new tag in a category, one completed as 
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toHaveCount(0);
 });
 
+test("an image's source is added, refused when it isn't a web address, changed, undone and cleared in the viewer, and a pixiv file's opens its artwork's page", async ({ page, kura }) => {
+	const folder = await kura.folder('sources');
+	await kura.image(folder, 'a.png', 'red', '400x300');
+	await addLibrary(page, folder, 1);
+	await page.goto('/libraries/sources');
+	await page.getByRole('link', { name: /^a\.png/ }).click();
+	const viewer = page.getByRole('dialog', { name: 'a.png' });
+	const add = viewer.getByRole('button', { name: 'Add source' });
+	const edit = viewer.getByRole('button', { name: 'Edit source' });
+	const field = viewer.getByRole('textbox', { name: 'Source' });
+
+	await add.click();
+	await expect(field).toBeFocused();
+	await page.keyboard.type('example.com/1');
+	await page.keyboard.press('Enter');
+	await expect(viewer.getByText(/Couldn't save the source/)).toBeVisible();
+	await field.fill('https://example.com/1');
+	await page.keyboard.press('Enter');
+	await expect(viewer.getByRole('link', { name: 'example.com/1' })).toHaveAttribute('href', 'https://example.com/1');
+	await expect(edit).toBeFocused();
+
+	await page.keyboard.press('Enter');
+	await field.fill('https://example.com/2');
+	await page.keyboard.press('Escape');
+	await expect(viewer.getByRole('link', { name: 'example.com/1' })).toBeVisible();
+	await expect(edit).toBeFocused();
+
+	await edit.click();
+	await field.fill('https://i.pximg.net/img-original/img/2022/10/08/00/00/12/101752123_p0.png');
+	await viewer.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(viewer.getByRole('link', { name: 'pixiv.net/artworks/101752123' })).toHaveAttribute('href', 'https://www.pixiv.net/artworks/101752123');
+	await expect(edit).toBeFocused();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(viewer.getByRole('link', { name: 'example.com/1' })).toBeVisible();
+
+	await edit.click();
+	await field.fill('');
+	await page.keyboard.press('Enter');
+	await expect(add).toBeFocused();
+	await page.reload();
+	await expect(add).toBeVisible();
+});
+
 test('Enter adds the tag typed, not a suggestion the mouse is over, even with the text selected by Shift+Home, nor one arrowed to before typing on (regression: Enter added a suggestion highlighted earlier, even once typing on had left no tags matching)', async ({ page, kura }) => {
 	const folder = await kura.folder('genshin');
 	await kura.image(folder, 'hu-tao.png', 'maroon', '300x200');

@@ -1,4 +1,5 @@
 using Kura.Indexing;
+using Kura.Libraries;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -13,6 +14,7 @@ public sealed class ImageConfiguration : IEntityTypeConfiguration<Image>
 
 		image.Property(i => i.Sha256).HasMaxLength(64);
 		image.Property(i => i.Md5).HasMaxLength(32);
+		image.Property(i => i.Source).HasMaxLength(ImageSource.Longest);
 		image.Property(i => i.PerceptualHash).HasMaxLength(PerceptualHashes.Bytes);
 
 		image.HasIndex(i => i.Sha256).IsUnique();

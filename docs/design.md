@@ -193,6 +193,7 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | implied | a tag an image has because another of its tags implies it | inherited |
   | suggestion | a tag or a rating kura offers for an image, from its post on Danbooru or its file name, waiting until it's added or dismissed | recommendation, match |
   | look up | ask Danbooru about images by their MD5 hashes, to suggest tags | scan, fetch, sync |
+  | source | the web address an image came from, from its post on Danbooru or added by hand | origin, URL |
   | dismiss | turn a suggestion down, so it stops waiting | reject, ignore |
   | rating | general, sensitive, questionable or explicit, or unrated, in a library with ratings on | |
   | search | what's typed in a library's search box, and finding the images it matches | query |

@@ -10,6 +10,7 @@ import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { SessionService } from '@app/services/session.service';
 import { ImageEdits } from '@app/shared/image-edits';
+import { sourceLink } from '@app/shared/image-source';
 import { PhoneWidth } from '@app/shared/phone-width';
 import { RemovalFocusImports } from '@app/shared/removal-focus';
 import { anySuggestions, everySuggestion, waitingSuggestions } from '@app/shared/suggestions';
@@ -60,10 +61,7 @@ export class ImageSuggestionsPanel {
 		const known = this.waiting().tags.filter((tag) => tag.tagId !== null);
 		return known.length === 0 ? null : { suggestions: known.map((tag) => tag.id), rating: false };
 	});
-	protected readonly source = computed(() => {
-		const source = this.waiting().source;
-		return source && /^https?:\/\//i.test(source) ? source : null;
-	});
+	protected readonly source = computed(() => sourceLink(this.details().source));
 	protected readonly groups = computed(() => {
 		const categories = this.categories.of(this.libraryId());
 		return tagGroups(this.waiting().tags, (categoryId) => categories.label(categoryId));

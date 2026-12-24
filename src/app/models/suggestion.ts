@@ -10,7 +10,6 @@ export interface SuggestedTag {
 
 export interface ImageSuggestions {
 	postId: number | null;
-	source: string | null;
 	rating: Rating | null;
 	tags: SuggestedTag[];
 }

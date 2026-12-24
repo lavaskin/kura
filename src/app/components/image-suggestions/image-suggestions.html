@@ -20,9 +20,11 @@
 					}
 					<button hlmBtn kuraRemovable variant="ghost" [size]="buttonSize('xs')" type="button" (click)="dismiss(everything())">Dismiss all</button>
 				</div>
-				@if (waiting().postId; as postId) {
+				@if (waiting().postId || source()) {
 					<p class="flex gap-3 text-xs text-muted-foreground">
-						<a class="rounded-sm underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50" target="_blank" rel="noreferrer" [href]="'https://danbooru.donmai.us/posts/' + postId">Danbooru post {{ postId }}</a>
+						@if (waiting().postId; as postId) {
+							<a class="rounded-sm underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50" target="_blank" rel="noreferrer" [href]="'https://danbooru.donmai.us/posts/' + postId">Danbooru post {{ postId }}</a>
+						}
 						@if (source(); as source) {
 							<a class="rounded-sm underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50" target="_blank" rel="noreferrer" [href]="source">Source</a>
 						}
