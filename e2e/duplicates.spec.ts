@@ -158,3 +158,43 @@ test("similar images are found from the viewer and listed in pairs, compared, ke
 	await expect(page.getByRole('button', { name: 'Explicit', pressed: true })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Similar images' })).toHaveCount(0);
 });
+
+test('the similar images cut-off stays where it was moved when an earlier save comes back (regression: it jumped back to the value saved)', async ({ page, kura }) => {
+	const folder = await kura.folder('pictures');
+	const hutao = await kura.picture(folder, 'hu tao.png', 'testsrc2');
+	await kura.resized(folder, hutao, 'hu tao small.jpg', '320x240');
+	await addLibrary(page, folder, 2);
+	const gates = [0, 1].map(() => {
+		let resolve = () => {};
+		const promise = new Promise<void>((done) => (resolve = done));
+		return { promise, resolve: () => resolve() };
+	});
+	let saves = 0;
+	await page.route('/api/libraries/pictures', async (route) => {
+		if (route.request().method() !== 'PATCH') return route.fallback();
+		await gates[Math.min(saves++, 1)].promise;
+		await route.fallback();
+	});
+	const saved = (alike: number) =>
+		page.waitForResponse((response) => response.request().method() === 'PATCH' && response.request().postDataJSON().similarAlike === alike);
+	const main = page.getByRole('main');
+
+	await page.goto('/libraries/pictures/duplicates');
+	await main.getByRole('slider', { name: 'Alike at least 75%' }).focus();
+	const first = page.waitForRequest((request) => request.method() === 'PATCH');
+	await page.keyboard.press('End');
+	await first;
+	const second = page.waitForRequest((request) => request.method() === 'PATCH' && request.postDataJSON().similarAlike === 99);
+	await page.keyboard.press('ArrowLeft');
+	await second;
+	const firstSaved = saved(100);
+	gates[0].resolve();
+	await firstSaved;
+
+	await expect(main.getByRole('slider', { name: 'Alike at least 99%' })).toBeFocused();
+
+	gates[1].resolve();
+
+	await expect.poll(async () => ((await (await page.request.get('/api/libraries/pictures')).json()) as { similarAlike: number }).similarAlike).toBe(99);
+	await expect(main.getByRole('slider', { name: 'Alike at least 99%' })).toBeFocused();
+});

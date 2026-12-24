@@ -140,7 +140,10 @@ export class DuplicatesPage {
 	protected readonly viewerQuery = { q: 'duplicates' };
 	private readonly list = computed(() => (this.duplicates.hasValue() ? this.duplicates.value() : []));
 	private readonly savedCutoff = computed(() => this.library()?.similarAlike ?? DEFAULT_ALIKE);
-	protected readonly cutoff = linkedSignal(() => this.savedCutoff());
+	protected readonly cutoff = linkedSignal<{ id: string | undefined; saved: number }, number>({
+		source: () => ({ id: this.library()?.id, saved: this.savedCutoff() }),
+		computation: (source, previous) => (previous !== undefined && previous.source.id !== undefined && previous.source.id === source.id ? previous.value : source.saved),
+	});
 	protected readonly cutoffError = signal<string | null>(null);
 	protected readonly leastAlike = LEAST_ALIKE;
 	protected readonly allPairs = computed(() => (this.similar.hasValue() ? this.similar.value() : []));

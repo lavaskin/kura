@@ -124,16 +124,17 @@
 						</div>
 						<div class="flex flex-col gap-2">
 							<div class="flex items-center gap-4">
-								<span id="cutoff-label" class="shrink-0 text-sm">Alike at least {{ cutoff() }}%</span>
+								<span id="cutoff-label" class="shrink-0 text-sm">Alike at least</span>
 								<hlm-slider
 									class="max-w-64"
-									aria-labelledby="cutoff-label"
+									aria-labelledby="cutoff-label cutoff-value"
 									[min]="leastAlike"
 									[max]="100"
 									[step]="1"
 									[value]="[cutoff()]"
 									(valueChange)="setCutoff($event)"
 								/>
+								<span id="cutoff-value" class="shrink-0 text-sm tabular-nums">{{ cutoff() }}%</span>
 							</div>
 							<p class="text-xs text-muted-foreground">Pairs less alike than this aren't listed here, counted in the settings or found by the viewer's Similar images.</p>
 							@if (cutoffError()) {
