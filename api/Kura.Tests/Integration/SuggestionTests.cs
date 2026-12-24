@@ -31,7 +31,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags/{huTao}/aliases", new AddAliasRequest("hu_tao_(genshin_impact)"), KuraApp.Json);
 
 		Assert.Empty(danbooru.Asked);
-		Assert.Equal(new LastLookUpResponse(3, 2), await LookUp(kura, library.Id));
+		Assert.Equal(new LastLookUpResponse(3, 2), await kura.LookUp(library.Id));
 
 		Assert.DoesNotContain(archived.Md5, danbooru.Asked);
 		var categories = await kura.CategoryIds(library.Id);
@@ -44,7 +44,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		Assert.Equal(["archived.png", "unknown.png"], await Found(kura, library.Id, "-suggestions"));
 
 		int asked = danbooru.Asked.Count;
-		await LookUp(kura, library.Id, new LastLookUpResponse(0, 0));
+		await kura.LookUp(library.Id, new LastLookUpResponse(0, 0));
 		Assert.Equal(asked, danbooru.Asked.Count);
 
 		int Id(string name) => suggestions.Tags.Single(t => t.Name == name).Id;
@@ -80,7 +80,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await kura.Indexed(library.Id, 1);
 		var image = (await kura.Images(library.Id)).Single();
 		danbooru.Post(1, image.Md5, "s");
-		await LookUp(kura, library.Id);
+		await kura.LookUp(library.Id);
 
 		Assert.Equal(["a.png"], await Found(kura, library.Id, "suggestions"));
 		await Change(kura, library.Id, new ChangeLibraryRequest(false));
@@ -106,7 +106,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		danbooru.Post(1, a.Md5, "", general: "smile hat");
 		danbooru.Post(2, b.Md5, "", general: "hat headwear");
 		await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags", new CreateTagRequest("smile", null), KuraApp.Json);
-		await LookUp(kura, library.Id);
+		await kura.LookUp(library.Id);
 		Assert.Equal(["a.png", "b.png"], await Found(kura, library.Id, "suggestions"));
 
 		await Change(kura, library.Id, new ChangeLibraryRequest(null, SuggestExistingOnly: true));
@@ -157,14 +157,14 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags", new CreateTagRequest("series:genshin_impact", null), KuraApp.Json);
 
 		danbooru.Status = 503;
-		await PostLookUp(kura, library.Id);
+		await kura.PostLookUp(library.Id);
 		var failed = await KuraApp.Eventually(() => kura.Library(library.Id), l => l.LookUpError is not null, "the lookup to fail");
 		Assert.Contains("Danbooru", failed.LookUpError);
 		Assert.Null(failed.LookingUp);
 		Assert.Equal(3, danbooru.Requests);
 
 		danbooru.Status = 200;
-		Assert.Equal(new LastLookUpResponse(1, 1), await LookUp(kura, library.Id));
+		Assert.Equal(new LastLookUpResponse(1, 1), await kura.LookUp(library.Id));
 		Assert.Null((await kura.Library(library.Id)).LookUpError);
 		var suggestions = (await kura.Details(library.Id, image.Id)).Suggestions;
 		Assert.Null(suggestions.PostId);
@@ -185,14 +185,14 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await kura.Indexed(library.Id, 51);
 
 		danbooru.StatusFor = request => request == 1 ? 200 : 503;
-		await PostLookUp(kura, library.Id);
+		await kura.PostLookUp(library.Id);
 		var failed = await KuraApp.Eventually(() => kura.Library(library.Id), l => l.LookUpError is not null, "the second batch to fail");
 		Assert.Contains("Danbooru", failed.LookUpError);
 		Assert.Equal(4, danbooru.Requests);
 		Assert.Equal(100, danbooru.Asked.Count);
 
 		danbooru.StatusFor = null;
-		Assert.Equal(new LastLookUpResponse(1, 0), await LookUp(kura, library.Id));
+		Assert.Equal(new LastLookUpResponse(1, 0), await kura.LookUp(library.Id));
 		Assert.Equal(5, danbooru.Requests);
 		Assert.Equal(102, danbooru.Asked.Count);
 	}
@@ -212,7 +212,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		danbooru.Post(2, b.Md5, "", series: "re:zero", general: "smile");
 		var tag = await KuraApp.Succeeded<TagResponse>(await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags", new CreateTagRequest("long_hair", null), KuraApp.Json));
 		await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags/{tag.Id}/aliases", new AddAliasRequest("very_long_hair"), KuraApp.Json);
-		await LookUp(kura, library.Id);
+		await kura.LookUp(library.Id);
 
 		var shown = await KuraApp.Succeeded<ImageSuggestionsResponse>(await kura.Client.GetAsync($"/api/libraries/{library.Id}/images/{a.Id}/suggestions"));
 		var only = Assert.Single(shown.Tags);
@@ -251,21 +251,9 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await kura.Indexed(library.Id, 1);
 
 		danbooru.Html = "<html><body>busy</body></html>";
-		await PostLookUp(kura, library.Id);
+		await kura.PostLookUp(library.Id);
 		var failed = await KuraApp.Eventually(() => kura.Library(library.Id), l => l.LookUpError is not null, "the lookup to fail");
 		Assert.Contains("can't read", failed.LookUpError);
-	}
-
-	private static async Task PostLookUp(KuraApp kura, string libraryId) =>
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{libraryId}/suggestions/look-up", null)).StatusCode);
-
-	private static async Task<LastLookUpResponse> LookUp(KuraApp kura, string libraryId, LastLookUpResponse? expected = null)
-	{
-		await PostLookUp(kura, libraryId);
-		return (await KuraApp.Eventually(
-			() => kura.Library(libraryId),
-			l => l.LookingUp is null && l.LastLookUp is not null && (expected is null || l.LastLookUp == expected),
-			"the lookup to finish")).LastLookUp!;
 	}
 
 	private static async Task Change(KuraApp kura, string libraryId, ChangeLibraryRequest change) =>

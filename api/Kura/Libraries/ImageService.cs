@@ -277,14 +277,7 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 
 	public async Task<ImageSourceResponse> SetSourceAsync(string libraryId, int imageId, SetImageSourceRequest request, CancellationToken cancellation)
 	{
-		string? source = ImageSource.LinkIn(request.Source);
-		if (source is null && !string.IsNullOrWhiteSpace(request.Source))
-		{
-			throw RefusedException.BadRequest(request.Source.Trim().Length > ImageSource.Longest
-				? $"Couldn't save the source: it's longer than {ImageSource.Longest:N0} characters."
-				: "Couldn't save the source: it needs to be a web address, starting with http:// or https://.");
-		}
-
+		string? source = ImageSource.Read(request.Source);
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		int found = await db.Images

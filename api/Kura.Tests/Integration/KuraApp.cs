@@ -127,6 +127,18 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<string?> SetSource(string libraryId, int imageId, string? source) =>
 		(await Succeeded<ImageSourceResponse>(await PutSource(libraryId, imageId, source))).Source;
 
+	public async Task PostLookUp(string libraryId) =>
+		Assert.Equal(HttpStatusCode.Accepted, (await Client.PostAsync($"/api/libraries/{libraryId}/suggestions/look-up", null)).StatusCode);
+
+	public async Task<LastLookUpResponse> LookUp(string libraryId, LastLookUpResponse? expected = null)
+	{
+		await PostLookUp(libraryId);
+		return (await Eventually(
+			() => Library(libraryId),
+			l => l.LookingUp is null && l.LastLookUp is not null && (expected is null || l.LastLookUp == expected),
+			"the lookup to finish")).LastLookUp!;
+	}
+
 	public Task<HttpResponseMessage> PostSet(string libraryId, MakeSetRequest request) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/sets", request, Json);
 

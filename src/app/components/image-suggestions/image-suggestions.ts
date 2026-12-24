@@ -61,10 +61,7 @@ export class ImageSuggestionsPanel {
 		const known = this.waiting().tags.filter((tag) => tag.tagId !== null);
 		return known.length === 0 ? null : { suggestions: known.map((tag) => tag.id), rating: false };
 	});
-	protected readonly source = computed(() => {
-		const source = this.details().source;
-		return source === null ? null : sourceLink(source);
-	});
+	protected readonly source = computed(() => sourceLink(this.details().source));
 	protected readonly groups = computed(() => {
 		const categories = this.categories.of(this.libraryId());
 		return tagGroups(this.waiting().tags, (categoryId) => categories.label(categoryId));
