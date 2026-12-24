@@ -173,7 +173,7 @@ public sealed partial class FolderReviewer(int defaultCategory, Func<string, Pla
 			.. folders
 				.Where(folder => folder != LibraryFolders.Root)
 				.GroupBy(folder => KeyOf(LibraryFolders.NameOf(folder)), StringComparer.Ordinal)
-				.Where(group => group.Count() > 1)
+				.Where(group => group.Count() > 1 || choices.Names.GetValueOrDefault(group.Key) is { Same: true, Gives: not null })
 				.Select(group =>
 				{
 					var depths = group.Select(LibraryFolders.DepthOf).ToList();

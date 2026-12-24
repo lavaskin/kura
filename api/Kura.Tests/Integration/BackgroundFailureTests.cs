@@ -176,6 +176,52 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 		Assert.Equal(failed.TidyError, (await kura.Library(library.Id)).TidyError);
 	}
 
+	[Fact]
+	public async Task A_tidy_that_fails_on_a_later_batch_still_records_folders_from_committed_batches_so_undo_removes_them_regression_undo_left_new_folders_behind_empty()
+	{
+		string source = TestMedia.Image(LibraryFolder, "old_first/img-001.png", 1, 16, 16);
+		for (int i = 2; i <= 100; i++)
+		{
+			File.Copy(source, Path.Combine(LibraryFolder, $"old_first/img-{i:000}.png"));
+		}
+
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		int imageId = (await kura.ImagesWhen(library.Id, list => list.Count == 1 && list[0].FileCount == 100, "the first 100 copies indexed")).Single().Id;
+		Directory.CreateDirectory(Path.Combine(LibraryFolder, "old_second"));
+		File.Copy(source, Path.Combine(LibraryFolder, "old_second/img-101.png"));
+		await kura.ImagesWhen(library.Id, list => list.Count == 1 && list[0].FileCount == 101, "the 101st copy indexed");
+		var empty = new FolderGivesRequest([], [], false);
+		await kura.Import(
+			library.Id,
+			new ImportRequest(
+				null,
+				null,
+				null,
+				[new ImportFolderRequest("old_first", empty), new ImportFolderRequest("old_second", empty)],
+				false));
+		await kura.Tag(library.Id, imageId, "series:genshin");
+		await kura.Tag(library.Id, imageId, "character:hutao");
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([imageId], Archived: true, Rating: null));
+		Run("CREATE TRIGGER failing BEFORE INSERT ON tidy_move WHEN (SELECT COUNT(*) FROM tidy_move) >= 100 BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
+
+		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
+		var failed = await TidyFailedAsync(kura, library.Id);
+
+		Assert.StartsWith("Couldn't finish tidying: ", failed.TidyError);
+		Assert.True(Directory.Exists(Path.Combine(LibraryFolder, "genshin/hutao")));
+		Assert.False(Directory.Exists(Path.Combine(LibraryFolder, "old_first")));
+		Assert.True(File.Exists(Path.Combine(LibraryFolder, "old_second/img-101.png")));
+
+		StopFailing();
+		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy/undo", null)).StatusCode);
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.TidiedAt is null, "the partial Tidy undone");
+
+		Assert.False(Directory.Exists(Path.Combine(LibraryFolder, "genshin")));
+		Assert.Equal(100, Directory.GetFiles(Path.Combine(LibraryFolder, "old_first"), "*.png").Length);
+		Assert.True(File.Exists(Path.Combine(LibraryFolder, "old_second/img-101.png")));
+	}
+
 	private static async Task TidiedAsync(KuraApp kura, string libraryId)
 	{
 		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{libraryId}/tidy", null)).StatusCode);

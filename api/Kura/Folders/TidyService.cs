@@ -120,7 +120,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 			await RenamesAsync(db, places.Renames(), moves, cancellation),
 			TidyPlan.NewFolders(moves, folder => Directory.Exists(library.PathOf(folder)), InTheWay),
 			TidyPlan.InTheWay(moves, InTheWay),
-			TidyPlan.LeftEmpty(moves, folder => EntriesOf(library, folder), places.Imported.GivesInbox),
+			TidyPlan.LeftEmpty(moves, folder => EntriesOf(library, folder), places.Imported.GivesInbox, InTheWay),
 			Most(moves.GroupBy(move => move.To, StringComparer.Ordinal)),
 			Most(moves.GroupBy(move => LibraryFolders.FolderOf(move.From), StringComparer.Ordinal)),
 			library.Unmoved.OnlyRetries(moves),

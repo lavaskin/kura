@@ -159,11 +159,23 @@ public static partial class SearchParser
 			throw SearchRefused.Because($"{raw} has nothing to search for.");
 		}
 
-		return Statuses.TryGetValue(name, out bool archived) ? new ArchivedCondition(archived)
-			: name == DuplicatesWord ? new DuplicatesCondition()
-			: name == SuggestionsWord ? new SuggestionsCondition()
-			: name.Contains('*') ? new WildcardCondition(name)
-			: new TagCondition(name);
+		if (Statuses.TryGetValue(name, out bool archived))
+		{
+			return new ArchivedCondition(archived);
+		}
+
+		if (name == DuplicatesWord)
+		{
+			return new DuplicatesCondition();
+		}
+
+		if (name == SuggestionsWord)
+		{
+			return new SuggestionsCondition();
+		}
+
+		string typed = content.Contains(':') ? content.Trim() : name;
+		return name.Contains('*') ? new WildcardCondition(typed) : new TagCondition(typed);
 	}
 
 	private static List<T> Listed<T>(string raw, string value, Dictionary<string, T> known, string what, string kinds, bool single = false)

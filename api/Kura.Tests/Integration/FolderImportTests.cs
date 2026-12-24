@@ -320,4 +320,72 @@ public sealed class FolderImportTests : LibraryFolderTest
 			"Couldn't add the tag: a tag's name can't start with -, which searches use.",
 			await KuraApp.Refused(await kura.GetResolve(library.Id, "-hsr"), HttpStatusCode.BadRequest));
 	}
+
+	[Fact]
+	public async Task Reimporting_when_a_previously_repeated_same_name_remains_in_only_one_folder_keeps_its_decision_and_inbox_status_regression_the_saved_decision_was_dropped()
+	{
+		TestMedia.Image(LibraryFolder, "_tosort/a.png", 1);
+		string second = TestMedia.Image(LibraryFolder, "genshin/_tosort/b.png", 2);
+		TestMedia.Image(LibraryFolder, "genshin/hutao/c.png", 3);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 3);
+		await kura.Import(library.Id, new ImportRequest(null, null, [new ImportNameRequest("_tosort", true, Inbox)], null, false));
+
+		File.Delete(second);
+		Directory.Delete(Path.GetDirectoryName(second)!);
+		TestMedia.Image(LibraryFolder, "_tosort/d.png", 4);
+		await kura.ImagesWhen(library.Id, list => list.Count == 3 && list.Any(i => i.FileName == "d.png"), "the deleted copy gone and the new file indexed");
+
+		var review = await kura.Review(library.Id);
+		var saved = Assert.Single(review.Names);
+		Assert.Equal(("_tosort", 1, true, true, true), (saved.Name, saved.Folders, saved.Same, saved.Decided, saved.Gives.Inbox));
+		Assert.Equal((FolderOrigin.Name, true), (review.Folders.Single(f => f.Path == "_tosort").Origin, review.Folders.Single(f => f.Path == "_tosort").Gives.Inbox));
+
+		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
+		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
+
+		Assert.False(images["d.png"].Archived);
+		Assert.Empty((await kura.Details(library.Id, images["d.png"].Id)).Tags);
+		var after = await kura.Review(library.Id);
+		Assert.Equal(("_tosort", true, true), (after.Names.Single().Name, after.Names.Single().Decided, after.Names.Single().Gives.Inbox));
+	}
+
+	[Fact]
+	public async Task A_character_folder_inside_a_joined_crossover_folder_does_not_imply_both_parent_series_regression_it_implied_every_series_and_went_to_unsorted()
+	{
+		TestMedia.Image(LibraryFolder, "genshin/hutao/a.png", 1);
+		TestMedia.Image(LibraryFolder, "honkai/mei/b.png", 2);
+		TestMedia.Image(LibraryFolder, "genshin_honkai/keqing/c.png", 3);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 3);
+
+		await kura.Import(library.Id, new ImportRequest(null, null, null, null, Implications: true));
+
+		Assert.Equal(["genshin"], (await kura.TagDetails(library.Id, (await kura.FindTag(library.Id, "hutao")).Id)).Parents.Select(t => t.Name));
+		Assert.Equal(["honkai"], (await kura.TagDetails(library.Id, (await kura.FindTag(library.Id, "mei")).Id)).Parents.Select(t => t.Name));
+		Assert.Empty((await kura.TagDetails(library.Id, (await kura.FindTag(library.Id, "keqing")).Id)).Parents);
+	}
+
+	[Fact]
+	public async Task Neighbours_excludes_subfolder_files_in_a_folder_with_multiple_emoji_regression_utf16_length_skipped_past_the_subfolders_slash()
+	{
+		const string EmojiFolder = "\U0001F3A8\U0001F3A8";
+		foreach (var (file, seed) in new[] { ("1.png", 1), ("2.png", 2), ("3.png", 3) })
+		{
+			TestMedia.Image(LibraryFolder, $"{EmojiFolder}/a/{file}", seed);
+		}
+
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 3);
+		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
+
+		TestMedia.Image(LibraryFolder, $"{EmojiFolder}/loose.png", 4);
+		var afterSubfolder = (await kura.ImagesWhen(library.Id, list => list.Count == 4, "the loose image in the emoji folder indexed")).ToDictionary(i => i.FileName);
+
+		Assert.False(afterSubfolder["loose.png"].Archived);
+		Assert.Empty((await kura.Details(library.Id, afterSubfolder["loose.png"].Id)).Tags);
+	}
 }

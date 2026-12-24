@@ -6,6 +6,13 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Fixed
 
+- A saved "same everywhere" folder decision (such as an inbox folder) is still kept when only one folder with that name remains (#109).
+- Importing from folders no longer makes a character inside a joined crossover folder imply every series in the parent's name (#109).
+- Undoing a Tidy that failed or stopped partway removes the new folders its completed batches created, and Tidy's summary no longer promises to remove folders whose files are blocked (#109).
+- Adding a file whose only copy was removed from disk before indexing noticed adds it instead of reporting it as already in the library (#109).
+- Files with names from 246 to 255 bytes can be deleted to the trash and restored, and folders whose names end in a space can be added as libraries (#109).
+- Tag autocomplete still returns up to ten tags when early matches have many matching aliases, and quoted searches with a space after a category prefix (such as `"character: hu tao"` or `"character: hu*"`) match as expected (#109).
+- New files in a folder whose name contains multiple emoji no longer inherit tags from files in its subfolders (#109).
 - A failed snapshot restore no longer forgets the last Tidy or turns Keep sorted off (#108).
 - Reopening a library whose folder was replaced on disk reads the replacement database instead of keeping a stale connection (#108).
 - Tidy, Undo the last Tidy, turning Keep sorted on and restoring a snapshot are refused as soon as an import from folders starts, and deleting a folder-level or fallback category is refused while a Tidy runs (#108).

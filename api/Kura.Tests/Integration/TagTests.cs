@@ -285,6 +285,35 @@ public sealed class TagTests : LibraryFolderTest
 			(await Completions(kura, library.Id, "hu", $"&except={huTao}&except=9999")).Select(c => c.Item1));
 	}
 
+	[Fact]
+	public async Task Autocomplete_returns_ten_distinct_tags_even_when_early_tags_have_many_matching_aliases_regression_aliases_filled_the_limit_before_deduplicating()
+	{
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		string tags = $"/api/libraries/{library.Id}/tags";
+		int first = (await kura.Tag(library.Id, (await kura.Images(library.Id)).Single().Id, "alpha_01")).TagId;
+		for (int i = 1; i <= 25; i++)
+		{
+			Assert.Equal(
+				HttpStatusCode.NoContent,
+				(await kura.Client.PostAsJsonAsync($"{tags}/{first}/aliases", new AddAliasRequest($"alpha_01_a{i:00}"), KuraApp.Json)).StatusCode);
+		}
+
+		for (int i = 2; i <= 12; i++)
+		{
+			await KuraApp.Succeeded<TagResponse>(await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest($"alpha_{i:00}", null), KuraApp.Json));
+		}
+
+		var completed = await Completions(kura, library.Id, "alpha");
+
+		Assert.Equal(10, completed.Count);
+		Assert.Equal(
+			Enumerable.Range(1, 10).Select(i => $"alpha_{i:00}"),
+			completed.Select(c => c.Item1));
+	}
+
 	private static async Task<List<(string, string?)>> Completions(KuraApp kura, string libraryId, string typed, string also = "") =>
 	[
 		.. (await kura.Client.GetFromJsonAsync<List<TagCompletionResponse>>(

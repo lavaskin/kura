@@ -19,4 +19,16 @@ public sealed class FolderPathsTests
 	[InlineData("art", "artwork/1.png", false)]
 	public void A_path_is_inside_a_folder_only_below_one_of_its_slashes(string folder, string path, bool inside) =>
 		Assert.Equal(inside, FolderPaths.Contains(folder, path));
+
+	[Fact]
+	public void FromTyped_keeps_a_trailing_space_when_that_folder_exists_and_trims_otherwise_regression_trailing_space_folders_couldnt_be_added()
+	{
+		using var root = new TempFolder();
+		string trailing = Directory.CreateDirectory(Path.Combine(root.Path, "art ")).FullName;
+		string plain = Directory.CreateDirectory(Path.Combine(root.Path, "plain")).FullName;
+
+		Assert.Equal(trailing, FolderPaths.FromTyped(trailing));
+		Assert.Equal(trailing, FolderPaths.FromTyped($"  {trailing}"));
+		Assert.Equal(plain, FolderPaths.FromTyped($"  {plain}  "));
+	}
 }

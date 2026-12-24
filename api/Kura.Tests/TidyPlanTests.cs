@@ -26,7 +26,7 @@ public sealed class TidyPlanTests
 			["_tosort"] = ["e.png"],
 		};
 
-		Assert.Equal(["genshin/raiden/_lewd", "minah", "minah/_lewd"], TidyPlan.LeftEmpty(moves, disk.GetValueOrDefault, folder => folder == "_tosort"));
+		Assert.Equal(["genshin/raiden/_lewd", "minah", "minah/_lewd"], TidyPlan.LeftEmpty(moves, disk.GetValueOrDefault, folder => folder == "_tosort", _ => false));
 		Assert.Equal(["unsorted"], TidyPlan.NewFolders(moves, disk.ContainsKey, _ => false));
 	}
 
@@ -45,5 +45,26 @@ public sealed class TidyPlanTests
 
 		Assert.Equal(["genshin/raiden"], TidyPlan.NewFolders(moves, folders.Contains, files.Contains));
 		Assert.Equal(["ff7", "genshin/klee"], TidyPlan.InTheWay(moves, files.Contains));
+	}
+
+	[Fact]
+	public void A_folder_whose_files_are_blocked_by_something_in_the_way_isnt_listed_as_removed_regression_the_summary_promised_to_remove_it()
+	{
+		var moves = new List<PlannedMove>
+		{
+			new(1, 1, "blocked/a.png", "genshin/klee"),
+			new(2, 2, "partial/b.png", "genshin/raiden"),
+			new(3, 3, "partial/c.png", "genshin/klee"),
+			new(4, 4, "clear/d.png", "genshin/raiden"),
+		};
+		var disk = new Dictionary<string, IReadOnlyCollection<string>>
+		{
+			["blocked"] = ["a.png"],
+			["partial"] = ["b.png", "c.png"],
+			["clear"] = ["d.png"],
+		};
+		string[] files = ["genshin/klee"];
+
+		Assert.Equal(["clear"], TidyPlan.LeftEmpty(moves, disk.GetValueOrDefault, _ => false, files.Contains));
 	}
 }
