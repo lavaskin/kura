@@ -65,9 +65,7 @@ public static class SimilarImages
 				.ToListAsync(cancellation))
 			.Select(i => new Hashed(i.ImageId, i.Sha256, PerceptualHashes.HasDetail(i.PerceptualHash!) ? PerceptualHashes.Words(i.PerceptualHash!) : null, i.SimilarChecked))
 			.ToList();
-		var dismissed = (await db.NotDuplicates.Select(d => new { d.Sha256, d.OtherSha256 }).ToListAsync(cancellation))
-			.Select(d => (d.Sha256, d.OtherSha256))
-			.ToHashSet();
+		var dismissed = await DismissedAsync(db, cancellation);
 		var checking = hashed.Where(i => !i.Checked).ToList();
 		var found = await work.Run(() => Pairs(hashed, checking, dismissed), cancellation);
 
@@ -81,7 +79,12 @@ public static class SimilarImages
 				.ToListAsync(cancellation))
 			.Select(p => (p.ImageId, p.OtherImageId))
 			.ToHashSet();
-		var adding = found.Where(p => still.Contains(p.ImageId) && still.Contains(p.OtherImageId) && !known.Contains((p.ImageId, p.OtherImageId))).ToList();
+		var sha256s = hashed.ToDictionary(i => i.ImageId, i => i.Sha256);
+		var dismissedSince = await DismissedAsync(db, cancellation);
+		var adding = found
+			.Where(p => still.Contains(p.ImageId) && still.Contains(p.OtherImageId) && !known.Contains((p.ImageId, p.OtherImageId)))
+			.Where(p => !dismissedSince.Contains(Ordered(sha256s[p.ImageId], sha256s[p.OtherImageId])))
+			.ToList();
 		db.SimilarPairs.AddRange(adding);
 		await db.SaveChangesAsync(cancellation);
 		await db.Images
@@ -91,6 +94,11 @@ public static class SimilarImages
 		db.ChangeTracker.Clear();
 		return adding.Count > 0;
 	}
+
+	private static async Task<HashSet<(string, string)>> DismissedAsync(LibraryDb db, CancellationToken cancellation) =>
+		(await db.NotDuplicates.Select(d => new { d.Sha256, d.OtherSha256 }).ToListAsync(cancellation))
+			.Select(d => (d.Sha256, d.OtherSha256))
+			.ToHashSet();
 
 	private static List<SimilarPair> Pairs(List<Hashed> hashed, List<Hashed> checking, HashSet<(string, string)> dismissed)
 	{

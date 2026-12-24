@@ -71,7 +71,7 @@ public sealed class SimilarService(LibraryService libraries, DeletionService del
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var hashes = await db.Images
-			.Where(i => ids.Contains(i.ImageId))
+			.Where(i => ids.Contains(i.ImageId) && i.Files.Any(f => !f.Missing))
 			.Select(i => i.Sha256)
 			.ToListAsync(cancellation);
 		if (hashes.Count != 2)

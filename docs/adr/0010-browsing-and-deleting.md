@@ -70,7 +70,7 @@ Comparing is every image with every other, about 140 million comparisons for tha
 
 ## Not duplicates is remembered by the images' contents
 
-Not duplicates hides a pair for good, so it's kept by the two images' SHA-256s (`not_duplicate`) rather than their ids: a pair's rows go when an image is deleted, and an image that comes back with the same contents (brought back from the trash, or saved again after a delete) is compared again, which would pair it once more. The comparison skips any two hashes marked, and marking deletes the pair already found. `api/Kura/Libraries/SimilarService.cs` (`NotDuplicatesAsync`)
+Not duplicates hides a pair for good, so it's kept by the two images' SHA-256s (`not_duplicate`) rather than their ids: a pair's rows go when an image is deleted, and an image that comes back with the same contents (brought back from the trash, or saved again after a delete) is compared again, which would pair it once more. The comparison skips any two hashes marked, and marking deletes the pair already found. A comparison takes seconds and reads what's marked before it starts, so it reads it again in the transaction that keeps its pairs: a pair marked while it ran would otherwise be found again. `api/Kura/Libraries/SimilarService.cs` (`NotDuplicatesAsync`), `api/Kura/Indexing/SimilarImages.cs` (`CompareAsync`)
 
 ## Keeping one of a similar pair deletes the other as a delete does, then gives its tags to the one kept
 
