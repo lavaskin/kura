@@ -21,6 +21,8 @@ import { ColourPicker } from './colour-picker';
 export class CategorySettings {
 	readonly libraryId = input.required<string>();
 	readonly fallback = input.required<number | null>();
+	readonly fallbackCategoryId = input<number | null>(null);
+	readonly tidying = input(false);
 
 	private readonly service = inject(CategoriesService);
 

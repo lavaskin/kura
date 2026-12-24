@@ -16,6 +16,7 @@
 				[index]="index"
 				[last]="last"
 				[fallback]="category.id === fallback()"
+				[deleteDisabled]="tidying() && (category.folderLevel !== null || category.id === (fallbackCategoryId() ?? fallback()))"
 			></li>
 		}
 	</ul>

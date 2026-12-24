@@ -16,6 +16,7 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
+		await using var transaction = await db.BeginReadTransactionAsync(cancellation);
 		var images = await db.Images
 			.Where(ImageFilters.DuplicateNotKept)
 			.OrderByDescending(i => i.ImageId)
@@ -39,23 +40,28 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 			.ToLookup(t => t.ImageId, t => t.TagId);
 		var given = await ImportService.GivenNowAsync(library, db, cancellation);
 		var places = await Places.LoadAsync(db, cancellation);
-		return
-		[
-			.. images.Select(image =>
+		var result = new List<DuplicateResponse>(images.Count);
+		foreach (var image in images)
+		{
+			var copies = files[image.Id].ToList();
+			if (copies.Count < 2)
 			{
-				var copies = files[image.Id].ToList();
-				var suggested = Suggest(copies, tags[image.Id].ToHashSet(), given, places?.Of(image.Id));
-				return new DuplicateResponse(
-					image,
-					[
-						.. copies
-							.OrderBy(copy => copy != suggested)
-							.ThenBy(copy => copy.Path, StringComparer.Ordinal)
-							.Select(copy => new DuplicateFileResponse(copy.FileId, copy.Path, copy.Modified)),
-					],
-					suggested.FileId);
-			}),
-		];
+				continue;
+			}
+
+			var suggested = Suggest(copies, tags[image.Id].ToHashSet(), given, places?.Of(image.Id));
+			result.Add(new DuplicateResponse(
+				image,
+				[
+					.. copies
+						.OrderBy(copy => copy != suggested)
+						.ThenBy(copy => copy.Path, StringComparer.Ordinal)
+						.Select(copy => new DuplicateFileResponse(copy.FileId, copy.Path, copy.Modified)),
+				],
+				suggested.FileId));
+		}
+
+		return result;
 	}
 
 	public async Task<KeptFilesResponse> KeepAsync(string libraryId, KeepFilesRequest request, CancellationToken cancellation)

@@ -44,7 +44,15 @@
 			<span class="size-8 shrink-0"></span>
 		} @else {
 			<button hlmBtn variant="outline" size="sm" type="button" [disabled]="acting()" (click)="makeDefault()">Make default</button>
-			<button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Delete ' + label()" (click)="delete()">
+			<button
+				hlmBtn
+				variant="ghost"
+				size="icon-sm"
+				type="button"
+				[attr.aria-label]="'Delete ' + label()"
+				[disabled]="acting() || deleteDisabled()"
+				(click)="delete()"
+			>
 				<ng-icon name="lucideTrash2" aria-hidden="true" />
 			</button>
 		}

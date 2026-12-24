@@ -31,7 +31,13 @@
 				<p class="text-sm text-destructive">{{ ratingsError() }}</p>
 			}
 		</section>
-		<section kura-category-settings [libraryId]="library.id" [fallback]="sortingFallback()"></section>
+		<section
+			kura-category-settings
+			[libraryId]="library.id"
+			[fallback]="sortingFallback()"
+			[fallbackCategoryId]="library.fallbackCategoryId"
+			[tidying]="library.tidying !== null"
+		></section>
 		@if (levelCategories()?.ready()) {
 			<section
 				kura-folder-levels
@@ -124,7 +130,7 @@
 					aria-labelledby="keep-sorted-heading"
 					aria-describedby="keep-sorted-description"
 					[checked]="keepSorted()"
-					[disabled]="library.state !== 'ready' || !library.tidiedAt || library.tidying !== null"
+					[disabled]="library.state !== 'ready' || !library.tidiedAt || library.tidying !== null || library.importing !== null"
 					(checkedChange)="setKeepSorted(library.id, $event)"
 				/>
 			</div>

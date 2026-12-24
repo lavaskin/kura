@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Runtime.Versioning;
 using System.Text;
 using Kura.Data;
 using Kura.Libraries;
@@ -139,6 +140,40 @@ public sealed class SnapshotRestoreTests : LibraryFolderTest
 		Assert.Equal(LibraryState.Ready, restored.Library.State);
 		Assert.Contains(migration, AppliedMigrations(Database));
 		await kura.ImagesWhen(library.Id, images => images.Count == 1, "the image once the library opens");
+	}
+
+	[Fact]
+	[UnsupportedOSPlatform("windows")]
+	public async Task A_failed_snapshot_swap_leaves_keep_sorted_and_the_last_tidy_untouched_regression_failed_restore_forgot_tidy()
+	{
+		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/a.png", 1);
+		var kura = Start(time: _clock);
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
+		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
+		var tidied = await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted && l.TidiedAt is not null, "the library tidied");
+		var summaryBefore = (await kura.Client.GetFromJsonAsync<TidyResponse>($"/api/libraries/{library.Id}/tidy", KuraApp.Json))!;
+		Assert.NotNull(summaryBefore.Last);
+		string snapshot = (await ListSnapshots(kura, library.Id)).Snapshots.First().FileName;
+
+		File.SetUnixFileMode(Backups, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+		try
+		{
+			await Refused(kura, library.Id, snapshot, HttpStatusCode.Conflict);
+		}
+		finally
+		{
+			File.SetUnixFileMode(Backups, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+		}
+
+		var after = await kura.Library(library.Id);
+		Assert.Equal(LibraryState.Ready, after.State);
+		Assert.True(after.KeepSorted);
+		Assert.Equal(tidied.TidiedAt, after.TidiedAt);
+		Assert.Null(after.RestoredAt);
+		var summaryAfter = (await kura.Client.GetFromJsonAsync<TidyResponse>($"/api/libraries/{library.Id}/tidy", KuraApp.Json))!;
+		Assert.Equal(summaryBefore.Last, summaryAfter.Last);
 	}
 
 	private static async Task<RestoredSnapshotResponse> RestoreAsync(KuraApp kura, string libraryId, string fileName) =>

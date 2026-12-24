@@ -34,7 +34,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 		const string Refusal = "Couldn't tidy the library";
 		var library = await libraries.FindOpenAsync(libraryId, cancellation, Refusal);
 		await using var db = library.OpenDb();
-		if (library.Status.Import.Progress is not null)
+		if (library.Importing)
 		{
 			throw Importing(Refusal);
 		}
@@ -51,7 +51,13 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 				$"{Refusal}: it has no folder levels, so its images have no places to go in. Choose them in Folder levels, in its settings.");
 		}
 
-		if (!library.Tidy())
+		var started = await libraries.StartTidyAsync(library, undo: false, Refusal, cancellation);
+		if (started == TidyStart.Importing)
+		{
+			throw Importing(Refusal);
+		}
+
+		if (started == TidyStart.Busy)
 		{
 			throw Busy(Refusal);
 		}
@@ -67,12 +73,18 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 			throw RefusedException.NotFound($"{Refusal}: there's nothing to put back.");
 		}
 
-		if (library.Status.Import.Progress is not null)
+		if (library.Importing)
 		{
 			throw Importing(Refusal);
 		}
 
-		if (!library.UndoTidy())
+		var started = await libraries.StartTidyAsync(library, undo: true, Refusal, cancellation);
+		if (started == TidyStart.Importing)
+		{
+			throw Importing(Refusal);
+		}
+
+		if (started == TidyStart.Busy)
 		{
 			throw Busy(Refusal);
 		}

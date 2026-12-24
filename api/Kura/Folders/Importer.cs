@@ -33,7 +33,18 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 	{
 		lock (_requests)
 		{
+			if (_stop.IsCancellationRequested)
+			{
+				return;
+			}
+
+			bool idle = !_running && _plans.Count == 0;
 			_plans.Enqueue(plan);
+			if (idle)
+			{
+				library.StartImporting(InitialProgress());
+			}
+
 			_loop ??= Task.Run(() => LoopAsync(_stop.Token));
 			_wake.Release();
 		}
@@ -94,7 +105,11 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 			{
 				lock (_requests)
 				{
-					_running = false;
+					if (_running)
+					{
+						_running = false;
+						library.EndImporting(null, null);
+					}
 				}
 			}
 		}
@@ -150,9 +165,27 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 		}
 		finally
 		{
-			library.EndImporting(finishedAt, error);
+			EndRun(finishedAt, error);
 		}
 	}
+
+	private void EndRun(DateTime? finishedAt, string? error)
+	{
+		lock (_requests)
+		{
+			_running = false;
+			if (_plans.Count == 0)
+			{
+				library.EndImporting(finishedAt, error);
+			}
+			else
+			{
+				library.FinishImportPass(finishedAt, error, InitialProgress());
+			}
+		}
+	}
+
+	private ImportProgress InitialProgress() => new(0, library.Status.Counts.Images + StillToIndex());
 
 	private async Task<DateTime> FinishAsync(CancellationToken cancellation)
 	{

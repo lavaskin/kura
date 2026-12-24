@@ -7,6 +7,21 @@ using Kura.Models;
 
 namespace Kura.Libraries;
 
+public sealed class ImportLease(Library library) : IDisposable
+{
+	private int _ended;
+
+	public Library Library { get; } = library;
+
+	public void Dispose()
+	{
+		if (Interlocked.Exchange(ref _ended, 1) == 0)
+		{
+			Library.EndImport();
+		}
+	}
+}
+
 public sealed class LibraryService(
 	LibraryList list,
 	IServiceProvider services,
@@ -77,7 +92,7 @@ public sealed class LibraryService(
 		{
 			if (refusalWhileRestoring is not null)
 			{
-				throw RefusedException.Conflict($"{refusalWhileRestoring}: kura is restoring a snapshot of the library. Try again once that's done.");
+				throw Restoring(refusalWhileRestoring);
 			}
 
 			await restore.WaitAsync(cancellation);
@@ -97,9 +112,90 @@ public sealed class LibraryService(
 	public async Task RetryIndexingAsync(string id, CancellationToken cancellation) =>
 		(await FindOpenAsync(id, cancellation)).RetryIndexing();
 
+	public async Task<ImportLease> BeginImportAsync(string id, CancellationToken cancellation, string refusal)
+	{
+		await FindOpenAsync(id, cancellation, refusal);
+		await _editing.WaitAsync(cancellation);
+		try
+		{
+			if (RestoreOf(id) is not null)
+			{
+				throw Restoring(refusal);
+			}
+
+			var library = Find(id);
+			if (library.Status.State != LibraryState.Ready)
+			{
+				throw RefusedException.Conflict(library.Status.Error ?? $"{refusal}: the library isn't ready.");
+			}
+
+			if (!library.TryBeginImport())
+			{
+				throw TidyService.Tidying(refusal);
+			}
+
+			return new ImportLease(library);
+		}
+		finally
+		{
+			_editing.Release();
+		}
+	}
+
+	public async Task<TidyStart> StartTidyAsync(Library library, bool undo, string refusal, CancellationToken cancellation)
+	{
+		await _editing.WaitAsync(cancellation);
+		try
+		{
+			if (RestoreOf(library.Entry.Id) is not null)
+			{
+				throw Restoring(refusal);
+			}
+
+			if (!ReferenceEquals(_open.FirstOrDefault(open => open.Entry.Id == library.Entry.Id), library))
+			{
+				throw RefusedException.Conflict($"{refusal}: the library changed meanwhile. Try again.");
+			}
+
+			return undo ? library.StartUndoTidy() : library.StartTidy();
+		}
+		finally
+		{
+			_editing.Release();
+		}
+	}
+
 	public async Task<LibraryResponse> ChangeAsync(string id, ChangeLibraryRequest request, CancellationToken cancellation)
 	{
 		var library = await FindOpenAsync(id, cancellation, request.KeepSorted == true ? KeepSortedRefusal : null);
+		if (request.SimilarAlike is { } alike && alike is < PerceptualHashes.LeastAlike or > 100)
+		{
+			throw RefusedException.BadRequest($"Couldn't change how alike similar images are: give a percentage from {PerceptualHashes.LeastAlike} to 100.");
+		}
+
+		if (request.LookUpFrom is { } from && !Enum.IsDefined(from))
+		{
+			throw RefusedException.BadRequest("Couldn't change which images to look up: choose inbox or all.");
+		}
+
+		if (request.KeepSorted == true)
+		{
+			if (library.Status.Tidy.TidiedAt is null)
+			{
+				throw RefusedException.Conflict($"{KeepSortedRefusal}: tidy it first, to see what kura would move.");
+			}
+
+			if (library.Tidying)
+			{
+				throw RefusedException.Conflict($"{KeepSortedRefusal}: kura is tidying it, or putting its files back. Try again once that's done.");
+			}
+
+			if (library.Importing)
+			{
+				throw RefusedException.Conflict($"{KeepSortedRefusal}: kura is importing its folders. Try again once that's done.");
+			}
+		}
+
 		if (request.Ratings is { } ratings)
 		{
 			await library.SetRatingsAsync(ratings, cancellation);
@@ -107,32 +203,12 @@ public sealed class LibraryService(
 
 		if (request.KeepSorted is { } keepSorted)
 		{
-			if (keepSorted && library.Status.Tidy.TidiedAt is null)
-			{
-				throw RefusedException.Conflict($"{KeepSortedRefusal}: tidy it first, to see what kura would move.");
-			}
-
-			if (keepSorted && library.Tidying)
-			{
-				throw RefusedException.Conflict($"{KeepSortedRefusal}: kura is tidying it, or putting its files back. Try again once that's done.");
-			}
-
 			await library.SetKeepSortedAsync(keepSorted, cancellation);
 		}
 
-		if (request.SimilarAlike is { } alike)
+		if (request.SimilarAlike is { } validAlike)
 		{
-			if (alike is < PerceptualHashes.LeastAlike or > 100)
-			{
-				throw RefusedException.BadRequest($"Couldn't change how alike similar images are: give a percentage from {PerceptualHashes.LeastAlike} to 100.");
-			}
-
-			await library.SetSimilarAlikeAsync(alike, cancellation);
-		}
-
-		if (request.LookUpFrom is { } from && !Enum.IsDefined(from))
-		{
-			throw RefusedException.BadRequest("Couldn't change which images to look up: choose inbox or all.");
+			await library.SetSimilarAlikeAsync(validAlike, cancellation);
 		}
 
 		if (request.LookUpFrom is not null || request.LookUpAutomatically is not null)
@@ -313,10 +389,10 @@ public sealed class LibraryService(
 	{
 		await old.CloseForRestoreAsync();
 		var fresh = Create(old.Entry);
-		fresh.Restored(time.GetUtcNow().UtcDateTime);
 		try
 		{
 			var swapped = await fresh.Snapshots.SwapInAsync(prepared);
+			fresh.Restored(time.GetUtcNow().UtcDateTime);
 			logger.LogInformation("Restored a snapshot of the library at {Root}, snapshotting the database it replaced as {Replaced}", old.Root, swapped.Replaced ?? swapped.MovedAside);
 			return swapped;
 		}
@@ -458,6 +534,9 @@ public sealed class LibraryService(
 			logger.LogWarning(e, "Couldn't remove the {KuraFolder} folder kura made for a library it then couldn't add", kuraFolder);
 		}
 	}
+
+	private static RefusedException Restoring(string refusal) =>
+		RefusedException.Conflict($"{refusal}: kura is restoring a snapshot of the library. Try again once that's done.");
 
 	private static RefusedException Refused(string reason, int status = StatusCodes.Status400BadRequest) =>
 		new(status, $"Couldn't add the library: {reason}");

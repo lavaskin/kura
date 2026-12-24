@@ -83,6 +83,18 @@ public sealed class CategoryService(LibraryService libraries)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
+		if (library.Tidying)
+		{
+			var existing = await FindAsync(db, categoryId, cancellation);
+			var current = await db.Settings.AsNoTracking().SingleAsync(cancellation);
+			if (existing.FolderLevel is not null || current.FallbackCategoryId == categoryId)
+			{
+				throw TidyService.Tidying($"Couldn't delete {existing.Name}");
+			}
+
+			db.ChangeTracker.Clear();
+		}
+
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var category = await FindAsync(db, categoryId, cancellation);
 		string refusal = $"Couldn't delete {category.Name}";
@@ -91,10 +103,17 @@ public sealed class CategoryService(LibraryService libraries)
 			throw RefusedException.Conflict($"{refusal}: it's the library's only category.");
 		}
 
-		int defaultId = await db.DefaultCategoryIdAsync(cancellation);
+		var settings = await db.Settings.SingleAsync(cancellation);
+		int defaultId = settings.DefaultCategoryId;
 		if (defaultId == categoryId)
 		{
 			throw RefusedException.Conflict($"{refusal}: it's the default category. Make another category the default first.");
+		}
+
+		bool wasFallback = settings.FallbackCategoryId == categoryId;
+		if ((category.FolderLevel is not null || wasFallback) && library.Tidying)
+		{
+			throw TidyService.Tidying(refusal);
 		}
 
 		int to = moveTagsTo ?? defaultId;
@@ -115,8 +134,6 @@ public sealed class CategoryService(LibraryService libraries)
 		db.Categories.Remove(category);
 		var others = await db.Categories.Where(c => c.CategoryId != categoryId).OrderBy(c => c.Position).ToListAsync(cancellation);
 		Renumber(others);
-		var settings = await db.Settings.SingleAsync(cancellation);
-		bool wasFallback = settings.FallbackCategoryId == categoryId;
 		FolderLevels.Apply(
 			others,
 			settings,
