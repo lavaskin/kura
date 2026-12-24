@@ -2,16 +2,17 @@ import { expect, test as base, type Page } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import path from 'node:path';
 
 export { expect };
 
 const APP = path.resolve('artifacts/kura');
-const LISTENING = /Now listening on: (http:\/\/127\.0\.0\.1:\d+)/;
+const LISTENING = /Now listening on: http:\/\/(?:127\.0\.0\.1|0\.0\.0\.0):(\d+)/;
 
 export interface Kura {
 	readonly url: string;
+	readonly onTheNetwork: string;
 	readonly trash: string;
 	folder(relativePath: string): Promise<string>;
 	image(folder: string, relativePath: string, colour: string, size?: string): Promise<string>;
@@ -26,14 +27,26 @@ export interface Kura {
 	resume(): Promise<void>;
 }
 
+function lanAddress(): string {
+	const address = Object.values(networkInterfaces())
+		.flat()
+		.find((candidate) => candidate?.family === 'IPv4' && !candidate.internal)?.address;
+	if (!address) throw new Error("This machine has no IPv4 address on a network, so kura can't be opened from another device.");
+	return address;
+}
+
 class KuraProcess implements Kura {
 	url = '';
+	onTheNetwork = '';
 	private app: ChildProcess | undefined;
 
 	readonly trash: string;
 	private readonly paused: string;
 
-	constructor(readonly work: string) {
+	constructor(
+		readonly work: string,
+		private readonly network: boolean,
+	) {
 		this.trash = path.join(work, 'trash');
 		this.paused = path.join(work, 'paused');
 	}
@@ -49,6 +62,8 @@ class KuraProcess implements Kura {
 			`test -e '${this.paused}'`,
 			'--Kura:PauseCheckEvery',
 			'00:00:00.1',
+			'--Kura:Network',
+			String(this.network),
 		];
 		const app = spawn('./Kura', ['--urls', `http://127.0.0.1:${port}`, ...settings], {
 			cwd: APP,
@@ -64,12 +79,13 @@ class KuraProcess implements Kura {
 				if (!listening) return;
 				app.stdout?.off('data', read).resume();
 				app.off('exit', exited);
-				resolve(listening[1]);
+				resolve(`http://127.0.0.1:${listening[1]}`);
 			};
 			const exited = (code: number | null): void => reject(new Error(`kura exited with ${code} before it was listening:\n${output}`));
 			app.stdout?.on('data', read);
 			app.on('exit', exited);
 		});
+		if (this.network) this.onTheNetwork = `http://${lanAddress()}:${new URL(this.url).port}`;
 	}
 
 	async stop(): Promise<void> {
@@ -130,12 +146,13 @@ class KuraProcess implements Kura {
 	}
 }
 
-export const test = base.extend<{ kura: Kura; pageErrors: void }>({
-	kura: async ({}, use) => {
+export const test = base.extend<{ kura: Kura; pageErrors: void; network: boolean }>({
+	network: [false, { option: true }],
+	kura: async ({ network }, use) => {
 		if (!existsSync(path.join(APP, 'Kura'))) {
 			throw new Error('There is no published app in artifacts/kura: run npm run build and npm run publish first.');
 		}
-		const kura = new KuraProcess(await mkdtemp(path.join(tmpdir(), 'kura-e2e-')));
+		const kura = new KuraProcess(await mkdtemp(path.join(tmpdir(), 'kura-e2e-')), network);
 		await kura.start();
 
 		await use(kura);
@@ -147,7 +164,9 @@ export const test = base.extend<{ kura: Kura; pageErrors: void }>({
 		await use(kura.url);
 	},
 	storageState: async ({ kura }, use) => {
-		await use({ cookies: [], origins: [{ origin: kura.url, localStorage: [{ name: 'kura.safeMode', value: 'off' }] }] });
+		const safeModeOff = [{ name: 'kura.safeMode', value: 'off' }];
+		const origins = [kura.url, kura.onTheNetwork].filter(Boolean).map((origin) => ({ origin, localStorage: safeModeOff }));
+		await use({ cookies: [], origins });
 	},
 	pageErrors: [
 		async ({ page }, use) => {
