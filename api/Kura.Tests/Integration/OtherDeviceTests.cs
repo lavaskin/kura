@@ -52,10 +52,15 @@ public sealed class OtherDeviceTests : LibraryFolderTest
 		await SetPassword(kura, Password);
 		var phone = kura.OtherDevice();
 
-		await KuraApp.Refused(await phone.PostAsync($"/api/libraries/{library.Id}/tidy", null), HttpStatusCode.Forbidden);
-		Assert.Equal(HttpStatusCode.NoContent, (await SignIn(phone, Password)).StatusCode);
+		async Task EveryChangeIsRefused()
+		{
+			foreach (var change in Changes())
+			{
+				await KuraApp.Refused(await phone.SendAsync(change), HttpStatusCode.Forbidden);
+			}
+		}
 
-		HttpRequestMessage[] changes =
+		HttpRequestMessage[] Changes() =>
 		[
 			new(HttpMethod.Post, $"/api/libraries/{library.Id}/tidy"),
 			new(HttpMethod.Patch, $"/api/libraries/{library.Id}") { Content = JsonContent.Create(new ChangeLibraryRequest(false, null), options: KuraApp.Json) },
@@ -65,10 +70,10 @@ public sealed class OtherDeviceTests : LibraryFolderTest
 			new(HttpMethod.Delete, "/api/session/password"),
 			new(HttpMethod.Post, "/api/session/sign-out-everywhere"),
 		];
-		foreach (var change in changes)
-		{
-			await KuraApp.Refused(await phone.SendAsync(change), HttpStatusCode.Forbidden);
-		}
+
+		await EveryChangeIsRefused();
+		Assert.Equal(HttpStatusCode.NoContent, (await SignIn(phone, Password)).StatusCode);
+		await EveryChangeIsRefused();
 
 		Assert.True((await SessionOf(phone)).SignedIn);
 		Assert.True((await kura.Library(library.Id)).Ratings);
@@ -94,6 +99,20 @@ public sealed class OtherDeviceTests : LibraryFolderTest
 
 		clock.Skip(SignInAttempts.Window);
 		Assert.Equal(HttpStatusCode.NoContent, (await SignIn(phone, Password)).StatusCode);
+	}
+
+	[Fact]
+	public async Task Wrong_passwords_sent_all_at_once_are_tried_one_at_a_time_so_no_more_than_five_get_through()
+	{
+		var kura = Start();
+		await SetPassword(kura, Password);
+		var phone = kura.OtherDevice();
+
+		var responses = await Task.WhenAll(Enumerable.Range(0, SignInAttempts.Allowed * 3).Select(_ => SignIn(phone, "wrong horse")));
+
+		Assert.Equal(SignInAttempts.Allowed, responses.Count(response => response.StatusCode == HttpStatusCode.Unauthorized));
+		Assert.All(responses, response => Assert.Contains(response.StatusCode, new[] { HttpStatusCode.Unauthorized, HttpStatusCode.TooManyRequests }));
+		await KuraApp.Refused(await SignIn(phone, Password), HttpStatusCode.TooManyRequests);
 	}
 
 	[Fact]
@@ -152,6 +171,7 @@ public sealed class OtherDeviceTests : LibraryFolderTest
 
 		Assert.Equal(network, (await SessionOf(kura.Client)).Network);
 		Assert.Equal(HttpStatusCode.OK, await StatusFor(kura, "localhost"));
+		Assert.Equal(HttpStatusCode.OK, await StatusFor(kura, "127.0.0.1"));
 		Assert.Equal(network ? HttpStatusCode.OK : HttpStatusCode.BadRequest, await StatusFor(kura, NetworkHosts.MachineName));
 		Assert.Equal(network ? HttpStatusCode.OK : HttpStatusCode.BadRequest, await StatusFor(kura, address));
 		Assert.Equal(HttpStatusCode.BadRequest, await StatusFor(kura, "kura.attacker.example"));

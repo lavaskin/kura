@@ -22,20 +22,24 @@ public sealed class SessionService(Passwords passwords, SignInAttempts attempts,
 
 	public async Task SignInAsync(HttpContext context, string? password)
 	{
-		var address = context.Connection.RemoteIpAddress;
-		attempts.Check(address);
-		if (passwords.Stamp is not { } stamp)
+		string stamp;
+		using (var attempt = await attempts.BeginAsync(context.Connection.RemoteIpAddress, context.RequestAborted))
 		{
-			throw RefusedException.Conflict("kura has no password yet. Set one on the PC it runs on.");
+			if (!passwords.IsSet)
+			{
+				throw RefusedException.Conflict("kura has no password yet. Set one on the PC it runs on.");
+			}
+
+			if (passwords.StampFor(password ?? "") is not { } current)
+			{
+				attempt.Failed();
+				throw RefusedException.Unauthorized("That isn't kura's password.");
+			}
+
+			attempt.Succeeded();
+			stamp = current;
 		}
 
-		if (!passwords.Verify(password ?? ""))
-		{
-			attempts.Failed(address);
-			throw new RefusedException(StatusCodes.Status401Unauthorized, "That isn't kura's password.");
-		}
-
-		attempts.Succeeded(address);
 		var identity = new ClaimsIdentity([new Claim(StampClaim, stamp)], CookieAuthenticationDefaults.AuthenticationScheme);
 		await context.SignInAsync(
 			CookieAuthenticationDefaults.AuthenticationScheme,

@@ -23,8 +23,10 @@ public sealed class Passwords(IOptions<KuraOptions> options, ILogger<Passwords> 
 
 	public string? Stamp => Current()?.Stamp;
 
-	public bool Verify(string password) =>
-		Current() is { } saved && _hasher.VerifyHashedPassword(Owner, saved.Hash, password) != PasswordVerificationResult.Failed;
+	public string? StampFor(string password) =>
+		Current() is { } saved && _hasher.VerifyHashedPassword(Owner, saved.Hash, password) != PasswordVerificationResult.Failed
+			? saved.Stamp
+			: null;
 
 	public void Set(string? password)
 	{
@@ -38,8 +40,11 @@ public sealed class Passwords(IOptions<KuraOptions> options, ILogger<Passwords> 
 
 	public void SignOutEverywhere()
 	{
-		var saved = Current() ?? throw RefusedException.Conflict("Couldn't sign every device out: kura has no password yet.");
-		Save(saved with { Stamp = NewStamp() });
+		lock (_lock)
+		{
+			var saved = Current() ?? throw RefusedException.Conflict("Couldn't sign every device out: kura has no password yet.");
+			Save(saved with { Stamp = NewStamp() });
+		}
 	}
 
 	public void Remove()
@@ -91,10 +96,16 @@ public sealed class Passwords(IOptions<KuraOptions> options, ILogger<Passwords> 
 		{
 			Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
 			string next = $"{_file}.next";
-			File.WriteAllText(next, JsonSerializer.Serialize(saved, Json));
+			File.Delete(next);
+			var created = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
 			if (!OperatingSystem.IsWindows())
 			{
-				File.SetUnixFileMode(next, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+				created.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+			}
+
+			using (var stream = new FileStream(next, created))
+			{
+				JsonSerializer.Serialize(stream, saved, Json);
 			}
 
 			File.Move(next, _file, overwrite: true);
