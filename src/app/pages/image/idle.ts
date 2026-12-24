@@ -1,6 +1,6 @@
 import { DestroyRef, effect, inject, Signal, signal, untracked } from '@angular/core';
 
-export const IDLE_MS = 3000;
+const IDLE_MS = 3000;
 
 export interface Idle {
 	readonly idle: Signal<boolean>;

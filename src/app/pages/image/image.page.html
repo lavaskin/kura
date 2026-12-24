@@ -84,7 +84,7 @@
 					[gestures]="phone()"
 					[hides]="isHidden"
 					[controlsHidden]="controlsHidden()"
-					[panelOver]="overlaid() && showInfo() && !!details()"
+					[panelOver]="overlaid() && panelShown()"
 					(stepped)="step($event)"
 					(tapped)="barsShown.set(!barsShown())"
 				>
@@ -134,7 +134,7 @@
 				/>
 			}
 		</div>
-		@if (!phone() && showInfo() && details(); as details) {
+		@if (panelShown() && details(); as details) {
 			<aside
 				class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l p-4 transition-opacity duration-200 motion-reduce:transition-none"
 				[class]="overlaid() ? 'relative z-10 bg-background/90' : 'bg-card'"

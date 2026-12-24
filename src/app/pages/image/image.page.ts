@@ -31,6 +31,7 @@ import { SetsService } from '@app/services/sets.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
+import { injectDialogOpen } from '@app/shared/dialog-open';
 import { changed, injectImageEdits } from '@app/shared/image-edits';
 import { repeatDropped } from '@app/shared/keys';
 import { PhoneWidth } from '@app/shared/phone-width';
@@ -176,19 +177,20 @@ export class ImagePage {
 	protected readonly overlaid = computed(() => this.autoHide() && !this.phone());
 	protected readonly overControls = signal(false);
 	protected readonly focusInControls = signal(false);
-	private readonly confirming = signal(false);
+	private readonly dialogOpen = injectDialogOpen();
 	private readonly controlsHeld = computed(
 		() =>
 			this.overControls() ||
 			this.focusInControls() ||
-			this.confirming() ||
+			this.dialogOpen() ||
 			this.actionError() !== null ||
 			this.edits.error() !== null ||
 			this.error() !== null ||
 			this.image() === null,
 	);
-	protected readonly idle = injectIdle(this.overlaid);
-	protected readonly controlsHidden = computed(() => this.overlaid() && this.idle.idle() && !this.controlsHeld());
+	protected readonly idle = injectIdle(computed(() => this.overlaid() && !this.controlsHeld()));
+	protected readonly controlsHidden = this.idle.idle;
+	protected readonly panelShown = computed(() => !this.phone() && this.showInfo() && this.details() !== null);
 	protected readonly position = computed(() => {
 		const image = this.image();
 		if (!image || this.list.more()) return null;
@@ -215,9 +217,6 @@ export class ImagePage {
 		});
 		effect(() => localStorage.setItem(INFO_KEY, this.showInfo() ? 'shown' : 'hidden'));
 		effect(() => localStorage.setItem(AUTO_HIDE_KEY, this.autoHide() ? 'on' : 'off'));
-		effect(() => {
-			if (!this.controlsHeld()) untracked(() => this.idle.wake());
-		});
 		effect(() => {
 			if (!this.query().safe) this.revealed.set(new Set());
 		});
@@ -359,10 +358,9 @@ export class ImagePage {
 		const { image, set } = details;
 		const setIndex = set ? set.images.findIndex((item) => item.id === image.id) : -1;
 		const setTarget = set && setIndex >= 0 ? (set.images[setIndex + 1] ?? set.images[setIndex - 1]) : undefined;
-		this.confirming.set(true);
 		const result = await this.deleteImages({ count: 1, files: image.fileCount, name: image.fileName }, () =>
 			this.service.delete(this.id(), [image.id]),
-		).finally(() => this.confirming.set(false));
+		);
 		if (result === undefined) return;
 		if ('error' in result) {
 			this.actionError.set(result.error);
