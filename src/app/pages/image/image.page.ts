@@ -146,6 +146,7 @@ export class ImagePage {
 		const neighbours = next?.id === previous?.id ? [next] : [next, previous];
 		return neighbours.filter((neighbour): neighbour is LibraryImage => neighbour !== undefined && !this.isHidden(neighbour));
 	});
+	protected readonly hidesImage = (image: LibraryImage): boolean => this.isHidden(image);
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 	protected readonly thisPc = inject(SessionService).thisPc;

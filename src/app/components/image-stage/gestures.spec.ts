@@ -1,4 +1,4 @@
-import { pinched, swiped } from './gestures';
+import { dragged, pinched, swiped } from './gestures';
 import { FIT, zoomedAt } from './zoom';
 
 const BOTH = { previous: true, next: true };
@@ -45,5 +45,17 @@ describe('pinched', () => {
 
 	it('stops at the largest zoom', () => {
 		expect(pinched(FIT, [{ x: 0, y: 0 }, { x: 1, y: 0 }], [{ x: -500, y: 0 }, { x: 500, y: 0 }]).scale).toBe(16);
+	});
+});
+
+describe('dragged', () => {
+	it('follows the finger towards an image there is', () => {
+		expect(dragged(-90, BOTH)).toBe(-90);
+		expect(dragged(90, BOTH)).toBe(90);
+	});
+
+	it('pulls a third as far towards an end of the grid', () => {
+		expect(dragged(-90, { previous: true, next: false })).toBe(-30);
+		expect(dragged(90, { previous: false, next: true })).toBe(30);
 	});
 });

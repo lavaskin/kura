@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal, untracked } from '@angular/core';
 import { LibraryImage } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { Zoom } from '@app/shared/keys';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronLeft, lucideChevronRight } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { Pair, pinched, swiped } from './gestures';
+import { dragged, Neighbours, Pair, pinched, swiped } from './gestures';
 import { FIT, panned, Point, View, zoomedAt } from './zoom';
 
 const ZOOM_STEP = 1.25;
@@ -14,6 +15,8 @@ const SWIPE_SLOP = 10;
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_DISTANCE = 30;
 const TAP_ZOOM = 2;
+const SLIDE_MS = 200;
+const SLIDE_GAP = 16;
 
 type Gesture = 'none' | 'tap' | 'swipe' | 'pan' | 'pinch';
 
@@ -23,7 +26,7 @@ function pointOf(event: MouseEvent): Point {
 
 @Component({
 	selector: 'kura-image-stage',
-	imports: [NgIcon, HlmButtonImports],
+	imports: [NgIcon, NgTemplateOutlet, HlmButtonImports],
 	providers: [provideIcons({ lucideChevronLeft, lucideChevronRight })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: {
@@ -46,6 +49,7 @@ export class ImageStage {
 	readonly preload = input<readonly LibraryImage[]>([]);
 	readonly videoMenu = input(true);
 	readonly gestures = input(false);
+	readonly hides = input<(image: LibraryImage) => boolean>(() => false);
 	readonly stepped = output<LibraryImage>();
 	readonly tapped = output<void>();
 
@@ -64,6 +68,10 @@ export class ImageStage {
 	protected readonly swipeTranslate = computed(() => (this.offset() === 0 ? null : `${this.offset()}px 0`));
 
 	private readonly imageId = computed(() => this.image()?.id);
+	private readonly shown = computed(() => [this.image()?.id, this.previous()?.id, this.next()?.id].join(' '));
+	private readonly neighbours = computed<Neighbours>(() => ({ previous: !!this.previous(), next: !!this.next() }));
+	private sliding = false;
+	private slideTimer: ReturnType<typeof setTimeout> | undefined;
 	private lastPointer: Point | null = null;
 	private readonly pointers = new Map<number, Point>();
 	private gesture: Gesture = 'none';
@@ -77,11 +85,23 @@ export class ImageStage {
 			this.view.set(FIT);
 		});
 		effect(() => {
+			this.shown();
+			untracked(() => {
+				clearTimeout(this.slideTimer);
+				this.sliding = false;
+				this.springing.set(false);
+				this.offset.set(0);
+			});
+		});
+		effect(() => {
 			for (const neighbour of [this.next(), this.previous(), ...this.preload()]) {
 				if (neighbour && neighbour.mediaType !== 'video') new Image().src = this.original(neighbour);
 			}
 		});
-		inject(DestroyRef).onDestroy(() => clearTimeout(this.tapTimer));
+		inject(DestroyRef).onDestroy(() => {
+			clearTimeout(this.tapTimer);
+			clearTimeout(this.slideTimer);
+		});
 	}
 
 	zoom(zoom: Zoom): void {
@@ -94,6 +114,10 @@ export class ImageStage {
 
 	protected original(image: LibraryImage): string {
 		return this.service.original(this.libraryId(), image.sha256);
+	}
+
+	protected thumbnail(image: LibraryImage): string {
+		return this.service.thumbnail(this.libraryId(), image.sha256);
 	}
 
 	protected wheel(event: WheelEvent): void {
@@ -147,6 +171,7 @@ export class ImageStage {
 
 	private gestureDown(event: PointerEvent): void {
 		event.preventDefault();
+		if (this.sliding) return;
 		this.host.setPointerCapture(event.pointerId);
 		this.pointers.set(event.pointerId, pointOf(event));
 		this.springing.set(false);
@@ -182,7 +207,7 @@ export class ImageStage {
 		if (this.gesture === 'pan') {
 			this.view.update((view) => panned(view, { x: now.x - last.x, y: now.y - last.y }));
 		} else if (this.gesture === 'swipe') {
-			this.offset.set(now.x - start.x);
+			this.offset.set(dragged(now.x - start.x, this.neighbours()));
 		}
 	}
 
@@ -207,14 +232,18 @@ export class ImageStage {
 	}
 
 	private release(): void {
-		const swipe = swiped(this.offset(), this.host.clientWidth, { previous: !!this.previous(), next: !!this.next() }, this.view());
+		const width = this.host.clientWidth;
+		const swipe = swiped(this.offset(), width, this.neighbours(), this.view());
+		const slide = width + SLIDE_GAP;
 		const to = swipe === 'next' ? this.next() : swipe === 'previous' ? this.previous() : null;
-		if (to) {
-			this.offset.set(0);
-			this.stepped.emit(to);
-		} else {
+		if (!to) {
 			this.springBack();
+			return;
 		}
+		this.sliding = true;
+		this.springing.set(true);
+		this.offset.set(swipe === 'next' ? -slide : slide);
+		this.slideTimer = setTimeout(() => this.stepped.emit(to), SLIDE_MS);
 	}
 
 	private springBack(): void {

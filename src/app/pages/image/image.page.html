@@ -76,6 +76,7 @@
 				[next]="details()?.next ?? null"
 				[preload]="setNeighbours()"
 				[gestures]="phone()"
+				[hides]="hidesImage"
 				(stepped)="step($event)"
 				(tapped)="barsShown.set(!barsShown())"
 			>

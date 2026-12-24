@@ -18,6 +18,7 @@
 				loop
 				playsinline
 				[src]="original(image)"
+				[attr.poster]="gestures() ? thumbnail(image) : null"
 				[attr.aria-label]="image.fileName"
 				[attr.controlslist]="videoMenu() ? null : 'nodownload noplaybackrate noremoteplayback'"
 				[attr.disablepictureinpicture]="videoMenu() ? null : ''"
@@ -35,7 +36,31 @@
 	} @else {
 		<ng-content />
 	}
+	@if (gestures()) {
+		@if (previous(); as previous) {
+			<div class="absolute inset-y-0 -left-full -ml-4 w-full overflow-hidden" aria-hidden="true">
+				<ng-container *ngTemplateOutlet="neighbour; context: { $implicit: previous }" />
+			</div>
+		}
+		@if (next(); as next) {
+			<div class="absolute inset-y-0 left-full ml-4 w-full overflow-hidden" aria-hidden="true">
+				<ng-container *ngTemplateOutlet="neighbour; context: { $implicit: next }" />
+			</div>
+		}
+	}
 </div>
+<ng-template #neighbour let-image>
+	@if (hides()(image)) {
+		<img class="size-full scale-105 object-contain blur-xl select-none" draggable="false" [src]="thumbnail(image)" alt="" />
+	} @else {
+		<img
+			class="size-full object-contain select-none"
+			draggable="false"
+			[src]="image.mediaType === 'video' ? thumbnail(image) : original(image)"
+			alt=""
+		/>
+	}
+</ng-template>
 @if (image() && !gestures()) {
 	@if (previous(); as previous) {
 		<div class="absolute top-1/2 left-4 -translate-y-1/2">

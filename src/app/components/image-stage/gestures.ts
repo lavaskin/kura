@@ -8,6 +8,11 @@ export interface Neighbours {
 }
 
 const STEP_SHARE = 1 / 3;
+const END_PULL = 1 / 3;
+
+export function dragged(moved: number, neighbours: Neighbours): number {
+	return neighbours[moved < 0 ? 'next' : 'previous'] ? moved : moved * END_PULL;
+}
 
 export function swiped(offset: number, width: number, neighbours: Neighbours, view: View): Swipe | null {
 	if (view.scale > 1 || width <= 0 || Math.abs(offset) < width * STEP_SHARE) return null;
