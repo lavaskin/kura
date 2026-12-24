@@ -4,6 +4,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-24
+
 ### Added
 
 - Duplicates lists similar images too, in pairs: the same picture at another size, in another format or cropped, with how alike they are and the larger one suggested (#17).
@@ -201,7 +203,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.8.0...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.9.0...dev
+[0.9.0]: https://github.com/lavaskin/kura/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/lavaskin/kura/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/lavaskin/kura/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/lavaskin/kura/compare/v0.6.0...v0.6.1
