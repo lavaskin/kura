@@ -250,6 +250,41 @@ public sealed class TagTests : LibraryFolderTest
 		Assert.Empty(await Completions(kura, library.Id, "porche_t", $"&childOf={porche}"));
 	}
 
+	[Fact]
+	public async Task Suggestions_leave_out_the_tags_excepted_and_their_aliases_and_still_show_ten()
+	{
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		string tags = $"/api/libraries/{library.Id}/tags";
+		string[] others = [.. Enumerable.Range(1, 10).Select(n => $"hu_{n:00}")];
+		var ids = new Dictionary<string, int>();
+		foreach (string name in others)
+		{
+			ids[name] = (await KuraApp.Succeeded<TagResponse>(
+				await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest(name, null), KuraApp.Json))).Id;
+		}
+
+		int huTao = (await kura.Tag(library.Id, (await kura.Images(library.Id)).Single().Id, "hu_tao")).TagId;
+		await kura.Client.PostAsJsonAsync($"{tags}/{huTao}/aliases", new AddAliasRequest("hutao"), KuraApp.Json);
+		await kura.AddChild(library.Id, ids["hu_02"], "hu_01");
+
+		Assert.Equal(["hu_tao", .. others[..9]], (await Completions(kura, library.Id, "hu")).Select(c => c.Item1));
+		Assert.Equal([.. others], (await Completions(kura, library.Id, "hu", $"&except={huTao}")).Select(c => c.Item1));
+		Assert.Equal([("hu_tao", "hutao")], await Completions(kura, library.Id, "hut"));
+		Assert.Empty(await Completions(kura, library.Id, "hut", $"&except={huTao}"));
+		Assert.Equal(
+			[.. others[1..]],
+			(await Completions(kura, library.Id, "hu", $"&except={huTao}&except={ids["hu_01"]}")).Select(c => c.Item1));
+		Assert.Equal(
+			[.. others[2..]],
+			(await Completions(kura, library.Id, "hu", $"&except={huTao}&parentOf={ids["hu_01"]}")).Select(c => c.Item1));
+		Assert.Equal(
+			[.. others],
+			(await Completions(kura, library.Id, "hu", $"&except={huTao}&except=9999")).Select(c => c.Item1));
+	}
+
 	private static async Task<List<(string, string?)>> Completions(KuraApp kura, string libraryId, string typed, string also = "") =>
 	[
 		.. (await kura.Client.GetFromJsonAsync<List<TagCompletionResponse>>(

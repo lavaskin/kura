@@ -6,6 +6,8 @@
 			#tagField
 			inputId="tag-editor-field"
 			[libraryId]="libraryId()"
+			[except]="tags()"
+			[thereAlready]="onThisImage"
 			(added)="added.emit($event)"
 			(removeLast)="removeLast.emit()"
 			(undo)="undo.emit()"

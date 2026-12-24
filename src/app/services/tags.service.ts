@@ -15,6 +15,7 @@ export interface TagListRequest {
 export interface TagCompletionLinking {
 	parentOf?: number;
 	childOf?: number;
+	except?: readonly number[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -38,6 +39,7 @@ export class TagsService {
 		let params = new HttpParams().set('q', typed);
 		if (linking.parentOf !== undefined) params = params.set('parentOf', linking.parentOf);
 		if (linking.childOf !== undefined) params = params.set('childOf', linking.childOf);
+		for (const id of linking.except ?? []) params = params.append('except', id);
 		return firstValueFrom(this.http.get<TagCompletion[]>(`${libraryUrl(libraryId)}/tags/autocomplete`, { params }));
 	}
 

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { Router, RouterLink } from '@angular/router';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
-import { TagField } from '@app/components/tag-field/tag-field';
+import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { TypedTagName } from '@app/components/typed-tag-name/typed-tag-name';
 import { AddedFile, Addition } from '@app/models/addition';
 import { TypedTag } from '@app/models/tag';
@@ -92,6 +92,10 @@ export class AddFilesDialog {
 		this.libraries.libraries.hasValue() ? this.libraries.libraries.value().find((library) => library.id === this.context.libraryId) : undefined,
 	);
 	protected readonly tags = signal<ChosenTag[]>([]);
+	protected readonly existingTags = computed(() =>
+		this.tags().flatMap(({ tag }): LeftOutTag[] => (tag.id === null ? [] : [{ id: tag.id, name: tag.name }])),
+	);
+	protected readonly oneOfTheirTags = (tag: LeftOutTag): string => `${tag.name} is one of their tags already.`;
 	protected readonly archive = signal(false);
 	protected readonly makeSet = signal(false);
 	protected readonly stage = signal<Stage>('choosing');

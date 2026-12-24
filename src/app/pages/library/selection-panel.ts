@@ -7,7 +7,7 @@ import { EmptyState } from '@app/components/empty-state/empty-state';
 import { KeyList } from '@app/components/key-list/key-list';
 import { LoadError } from '@app/components/load-error/load-error';
 import { RatingPicker } from '@app/components/rating-picker/rating-picker';
-import { TagField } from '@app/components/tag-field/tag-field';
+import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { CategoriesService } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
@@ -101,6 +101,12 @@ export class SelectionPanel {
 		const categories = this.categories.of(this.libraryId());
 		return tagGroups(this.selected()?.tags ?? [], (categoryId) => categories.label(categoryId));
 	});
+	protected readonly onThemAll = computed(() => {
+		const selected = this.selected();
+		if (selected === null || this.summary.stale()) return [];
+		return selected.tags.filter((tag) => tag.count === selected.count);
+	});
+	protected readonly onThemAllAlready = (tag: LeftOutTag): string => `${tag.name} is on them all already.`;
 	protected readonly canMakeSet = computed(() => {
 		const selected = this.selected();
 		return selected !== null && selected.count >= 2 && !(selected.inSet === selected.count && selected.sets === 1);
