@@ -16,17 +16,19 @@ public static class ImageSuggestions
 		[SuggestedCategory.General] = ["general"],
 	};
 
-	private static readonly Expression<Func<Image, bool>> TagsWaiting = i => i.Suggestions.Any(s =>
-		!s.Dismissed
-		&& !i.Tags.Any(t => t.Tag!.Name == s.SuggestedTag!.Name || t.Tag.Aliases.Any(a => a.Name == s.SuggestedTag.Name)));
-
 	private static readonly Expression<Func<Image, bool>> RatingWaiting = i =>
 		i.Rating == Rating.Unrated && i.Lookup != null && i.Lookup.Rating != Rating.Unrated && !i.Lookup.RatingDismissed;
 
-	public static IReadOnlyList<Expression<Func<Image, bool>>> Waiting(bool ratings) => ratings ? [TagsWaiting, RatingWaiting] : [TagsWaiting];
+	public static IReadOnlyList<Expression<Func<Image, bool>>> Waiting(LibraryDb db, bool ratings) =>
+		ratings ? [TagsWaiting(db), RatingWaiting] : [TagsWaiting(db)];
 
 	public static int? CategoryIn(TagNames names, SuggestedCategory category) =>
 		Prefixes[category].Select(names.CategoryOf).FirstOrDefault(id => id is not null);
+
+	private static Expression<Func<Image, bool>> TagsWaiting(LibraryDb db) => i => i.Suggestions.Any(s =>
+		!s.Dismissed
+		&& !db.Tags.Any(t => t.Name == s.SuggestedTag!.Name && db.ImageTags.Any(has => has.TagId == t.TagId && has.ImageId == i.ImageId))
+		&& !db.TagAliases.Any(a => a.Name == s.SuggestedTag!.Name && db.ImageTags.Any(has => has.TagId == a.TagId && has.ImageId == i.ImageId)));
 
 	public static async Task<ImageSuggestionsResponse> OfImageAsync(LibraryDb db, LibraryTags tags, int imageId, CancellationToken cancellation)
 	{

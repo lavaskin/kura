@@ -37,6 +37,8 @@ A `suggested_tag` keeps Danbooru's name and category, not a tag's id. Each time 
 
 A suggestion waits while it isn't dismissed and the image doesn't have its tag, given or implied, so tagging the image by hand settles it, and taking the tag off brings it back. Accepting one stores nothing on it. A suggested rating waits only while the image is unrated and the library has ratings on, so it never replaces one chosen. The `suggestions` search and the image's details share these rules; the site applies the same ones to an image it has open, so a tag typed takes its suggestion away without asking the API again. `api/Kura/Suggestions/ImageSuggestions.cs` (`Waiting`), `src/app/shared/suggestions.ts` (`waitingSuggestions`)
 
+The search finds a suggestion's tag by its name, then its alias, and asks whether the image has it, rather than going through the image's tags for one with that name. Both read the same, but once a large library's suggestions are nearly all added every one of them is checked, and only a tag's and an alias's name have an index: with 16,500 images and 40 suggestions on each, going through the image's tags made each step of triage take over 5 seconds. `api/Kura/Suggestions/ImageSuggestions.cs` (`TagsWaiting`)
+
 ## Danbooru's meta tags are left out
 
 `highres`, `commentary_request` and the like describe Danbooru's copy and its post rather than the picture. Names kura's search couldn't find (with a `:` that reads as a term, say) are left out too, as they couldn't be made tags. `api/Kura/Suggestions/Danbooru.cs` (`Fields`), `api/Kura/Suggestions/Suggester.cs` (`SearchableAsync`)
