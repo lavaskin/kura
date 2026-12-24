@@ -63,14 +63,22 @@
 </ng-template>
 @if (image() && !gestures()) {
 	@if (previous(); as previous) {
-		<div class="absolute top-1/2 left-4 -translate-y-1/2">
+		<div
+			class="absolute top-1/2 left-4 -translate-y-1/2 transition-opacity duration-200 motion-reduce:transition-none"
+			[class.opacity-0]="controlsHidden()"
+		>
 			<button hlmBtn variant="secondary" size="icon" type="button" aria-label="Previous image" (click)="stepped.emit(previous)">
 				<ng-icon name="lucideChevronLeft" aria-hidden="true" />
 			</button>
 		</div>
 	}
 	@if (next(); as next) {
-		<div class="absolute top-1/2 right-4 -translate-y-1/2">
+		<div
+			class="absolute top-1/2 -translate-y-1/2 transition-opacity duration-200 motion-reduce:transition-none"
+			[class.right-4]="!panelOver()"
+			[class.right-100]="panelOver()"
+			[class.opacity-0]="controlsHidden()"
+		>
 			<button hlmBtn variant="secondary" size="icon" type="button" aria-label="Next image" (click)="stepped.emit(next)">
 				<ng-icon name="lucideChevronRight" aria-hidden="true" />
 			</button>

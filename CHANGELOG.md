@@ -14,6 +14,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - The library's settings count the pairs of similar images in the Duplicates row, and open Duplicates while there are any (#17).
 - A phone layout for the libraries page, a library's grid and the viewer, below 768px wide: the header's buttons in a More menu, the filters in a Filter menu, three or four columns of tiles, a choice of small or large thumbnails, and a viewer that fills the screen. Scrolled down, the search box stays at the top with Back to the top beside it (#97).
 - Swipe between images in the viewer on a phone, or tap the left or right of the screen (zoomed in too), pinch or double-tap to zoom, tap the middle to hide its bar, and open an image's tags and info from the bottom with Info (#97).
+- Auto-hide controls in the viewer: with it on, the bar, the info panel and the pointer fade away after 3 seconds without touching anything, leaving just the image, and come back when the mouse moves (#29).
 
 ### Changed
 

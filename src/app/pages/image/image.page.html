@@ -20,7 +20,11 @@
 			</header>
 		}
 	} @else {
-		<header class="flex h-14 shrink-0 items-center gap-4 border-b px-4">
+		<header
+			class="flex h-14 shrink-0 items-center gap-4 border-b px-4 transition-opacity duration-200 motion-reduce:transition-none"
+			[class]="overlaid() ? 'relative z-10 bg-background/80' : ''"
+			[class.opacity-0]="controlsHidden()"
+		>
 			<button hlmBtn variant="ghost" size="icon" type="button" aria-label="Back to the grid" (click)="close()">
 				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
 			</button>
@@ -57,6 +61,18 @@
 						variant="ghost"
 						size="icon"
 						type="button"
+						aria-label="Auto-hide controls"
+						hlmTooltip="Auto-hide controls"
+						[attr.aria-pressed]="autoHide()"
+						(click)="autoHide.set(!autoHide())"
+					>
+						<ng-icon name="lucideTimer" aria-hidden="true" />
+					</button>
+					<button
+						hlmBtn
+						variant="ghost"
+						size="icon"
+						type="button"
 						aria-label="Info"
 						[attr.aria-pressed]="showInfo()"
 						(click)="showInfo.set(!showInfo())"
@@ -68,49 +84,56 @@
 		</header>
 	}
 	<div class="flex min-h-0 flex-1">
-		<div class="flex min-h-0 min-w-0 flex-1 flex-col">
-			<kura-image-stage
-				[libraryId]="id()"
-				[image]="hidden() ? null : image()"
-				[previous]="details()?.previous ?? null"
-				[next]="details()?.next ?? null"
-				[preload]="setNeighbours()"
-				[gestures]="phone()"
-				[hides]="isHidden"
-				(stepped)="step($event)"
-				(tapped)="barsShown.set(!barsShown())"
-			>
-				@if (error()) {
-					<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
-				} @else if (hidden() && image(); as hiddenImage) {
-					<div class="relative flex size-full items-center justify-center overflow-hidden">
-						<img
-							class="size-full scale-105 object-contain blur-xl select-none"
-							draggable="false"
-							[src]="thumbnail(hiddenImage)"
-							alt=""
-							aria-hidden="true"
-						/>
-						<kura-empty-state
-							class="absolute inset-0 bg-background/60"
-							icon="lucideEyeOff"
-							title="Hidden by safe mode"
-							[description]="hiddenReason(hiddenImage.rating)"
-							[level]="2"
-						>
-							<button hlmBtn variant="outline" [size]="buttonSize('default')" type="button" (click)="reveal()">Show anyway</button>
-						</kura-empty-state>
-					</div>
-				} @else {
-					<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
-				}
-			</kura-image-stage>
+		<div class="flex min-h-0 min-w-0 flex-1 flex-col" [class.justify-end]="overlaid()">
+			<div class="flex min-h-0 min-w-0 flex-1 flex-col" [class.absolute]="overlaid()" [class.inset-0]="overlaid()">
+				<kura-image-stage
+					[libraryId]="id()"
+					[image]="hidden() ? null : image()"
+					[previous]="details()?.previous ?? null"
+					[next]="details()?.next ?? null"
+					[preload]="setNeighbours()"
+					[gestures]="phone()"
+					[hides]="isHidden"
+					[controlsHidden]="controlsHidden()"
+					[panelOver]="overlaid() && showInfo() && !!details()"
+					(stepped)="step($event)"
+					(tapped)="barsShown.set(!barsShown())"
+				>
+					@if (error()) {
+						<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
+					} @else if (hidden() && image(); as hiddenImage) {
+						<div class="relative flex size-full items-center justify-center overflow-hidden">
+							<img
+								class="size-full scale-105 object-contain blur-xl select-none"
+								draggable="false"
+								[src]="thumbnail(hiddenImage)"
+								alt=""
+								aria-hidden="true"
+							/>
+							<kura-empty-state
+								class="absolute inset-0 bg-background/60"
+								icon="lucideEyeOff"
+								title="Hidden by safe mode"
+								[description]="hiddenReason(hiddenImage.rating)"
+								[level]="2"
+							>
+								<button hlmBtn variant="outline" [size]="buttonSize('default')" type="button" (click)="reveal()">Show anyway</button>
+							</kura-empty-state>
+						</div>
+					} @else {
+						<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
+					}
+				</kura-image-stage>
+			</div>
 			@if (stripImage(); as current) {
 				<kura-set-strip
+					class="transition-opacity duration-200 motion-reduce:transition-none"
 					[class.absolute]="phone()"
 					[class.inset-x-0]="phone()"
 					[class.bottom-0]="phone()"
-					[class.z-10]="phone()"
+					[class.relative]="overlaid()"
+					[class.z-10]="phone() || overlaid()"
+					[class.opacity-0]="controlsHidden()"
 					[libraryId]="id()"
 					[images]="setImages()"
 					[currentId]="current.id"
@@ -123,7 +146,12 @@
 			}
 		</div>
 		@if (!phone() && showInfo() && details(); as details) {
-			<aside class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l bg-card p-4" aria-label="Tags and info">
+			<aside
+				class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l p-4 transition-opacity duration-200 motion-reduce:transition-none"
+				[class]="overlaid() ? 'relative z-10 bg-background/90' : 'bg-card'"
+				[class.opacity-0]="controlsHidden()"
+				aria-label="Tags and info"
+			>
 				<ng-container *ngTemplateOutlet="info; context: { $implicit: details, inSheet: false }" />
 			</aside>
 		}

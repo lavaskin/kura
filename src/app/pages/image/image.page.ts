@@ -46,17 +46,22 @@ import {
 	lucideImages,
 	lucideInbox,
 	lucideInfo,
+	lucideTimer,
 	lucideTrash2,
 	lucideX,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSheet, HlmSheetImports } from '@spartan-ng/helm/sheet';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
+import { injectIdle } from './idle';
 import { ImageInfo, SetControl } from './image-info';
 import { SetMove, SetStrip } from './set-strip';
-import { changesImage, viewerAction } from './viewer-keys';
+import { changesImage, showsControls, viewerAction } from './viewer-keys';
 
 const INFO_KEY = 'kura.viewerInfo';
+const AUTO_HIDE_KEY = 'kura.viewerAutoHide';
+const CONTROLS = 'header, aside, kura-set-strip, kura-image-stage button';
 
 @Component({
 	selector: 'kura-image-page',
@@ -74,6 +79,7 @@ const INFO_KEY = 'kura.viewerInfo';
 		HlmButtonImports,
 		HlmSheetImports,
 		HlmSkeletonImports,
+		HlmTooltipImports,
 	],
 	providers: [
 		provideIcons({
@@ -84,6 +90,7 @@ const INFO_KEY = 'kura.viewerInfo';
 			lucideImages,
 			lucideInbox,
 			lucideInfo,
+			lucideTimer,
 			lucideTrash2,
 			lucideX,
 		}),
@@ -96,6 +103,12 @@ const INFO_KEY = 'kura.viewerInfo';
 		'aria-modal': 'true',
 		'aria-labelledby': 'viewer-title',
 		tabindex: '-1',
+		'(pointermove)': 'pointed($event)',
+		'(pointerdown)': 'pointed($event)',
+		'(pointerleave)': 'overControls.set(false)',
+		'(wheel)': 'idle.wake()',
+		'(focusin)': 'focused($event)',
+		'(focusout)': 'focusInControls.set(false)',
 	},
 	templateUrl: './image.page.html',
 	styles: `
@@ -157,6 +170,23 @@ export class ImagePage {
 	protected readonly buttonSize = this.phoneWidth.buttonSize;
 	protected readonly barsShown = signal(true);
 	protected readonly stripImage = computed(() => (this.setImages().length > 0 && (this.barsShown() || !this.phone()) ? this.image() : null));
+	protected readonly autoHide = signal(localStorage.getItem(AUTO_HIDE_KEY) === 'on');
+	protected readonly overlaid = computed(() => this.autoHide() && !this.phone());
+	protected readonly overControls = signal(false);
+	protected readonly focusInControls = signal(false);
+	private readonly confirming = signal(false);
+	private readonly controlsHeld = computed(
+		() =>
+			this.overControls() ||
+			this.focusInControls() ||
+			this.confirming() ||
+			this.actionError() !== null ||
+			this.edits.error() !== null ||
+			this.error() !== null ||
+			this.image() === null,
+	);
+	protected readonly idle = injectIdle(this.overlaid);
+	protected readonly controlsHidden = computed(() => this.overlaid() && this.idle.idle() && !this.controlsHeld());
 	protected readonly position = computed(() => {
 		const image = this.image();
 		if (!image || this.list.more()) return null;
@@ -182,6 +212,10 @@ export class ImagePage {
 			untracked(() => void this.load(id, imageId, query));
 		});
 		effect(() => localStorage.setItem(INFO_KEY, this.showInfo() ? 'shown' : 'hidden'));
+		effect(() => localStorage.setItem(AUTO_HIDE_KEY, this.autoHide() ? 'on' : 'off'));
+		effect(() => {
+			if (!this.controlsHeld()) untracked(() => this.idle.wake());
+		});
 		effect(() => {
 			if (!this.query().safe) this.revealed.set(new Set());
 		});
@@ -198,6 +232,16 @@ export class ImagePage {
 		});
 		inject(DestroyRef).onDestroy(() => this.infoSheet()?.close());
 		onShortcut((event) => this.shortcut(event));
+	}
+
+	protected pointed(event: PointerEvent): void {
+		this.overControls.set(event.target instanceof Element && event.target.closest(CONTROLS) !== null);
+		this.idle.wake();
+	}
+
+	protected focused(event: FocusEvent): void {
+		const target = event.target;
+		this.focusInControls.set(target instanceof Element && target !== this.host && target.matches(':focus-visible'));
 	}
 
 	protected openInfo(): void {
@@ -313,9 +357,10 @@ export class ImagePage {
 		const { image, set } = details;
 		const setIndex = set ? set.images.findIndex((item) => item.id === image.id) : -1;
 		const setTarget = set && setIndex >= 0 ? (set.images[setIndex + 1] ?? set.images[setIndex - 1]) : undefined;
+		this.confirming.set(true);
 		const result = await this.deleteImages({ count: 1, files: image.fileCount, name: image.fileName }, () =>
 			this.service.delete(this.id(), [image.id]),
-		);
+		).finally(() => this.confirming.set(false));
 		if (result === undefined) return;
 		if ('error' in result) {
 			this.actionError.set(result.error);
@@ -415,6 +460,8 @@ export class ImagePage {
 		const action = viewerAction(event);
 		if (!action || (!this.thisPc() && changesImage(action))) return false;
 		if (repeatDropped(event, action)) return true;
+		const wasHidden = this.controlsHidden();
+		if (showsControls(action)) this.idle.wake();
 		const details = this.details();
 		switch (action.kind) {
 			case 'previous':
@@ -451,7 +498,7 @@ export class ImagePage {
 				if (this.phone()) {
 					this.openInfo();
 				} else {
-					this.showInfo.update((shown) => !shown);
+					this.showInfo.update((shown) => wasHidden || !shown);
 				}
 				return true;
 			case 'delete':

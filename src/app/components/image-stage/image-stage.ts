@@ -25,8 +25,9 @@ function pointOf(event: MouseEvent): Point {
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: {
 		class: 'relative flex min-w-0 flex-1 touch-none flex-col overflow-hidden',
-		'[class.cursor-grab]': 'view().scale > 1 && !dragging()',
-		'[class.cursor-grabbing]': 'dragging()',
+		'[class.cursor-grab]': 'view().scale > 1 && !dragging() && !controlsHidden()',
+		'[class.cursor-grabbing]': 'dragging() && !controlsHidden()',
+		'[class.cursor-none]': 'controlsHidden()',
 		'(wheel)': 'wheel($event)',
 		'(pointerdown)': 'pointerDown($event)',
 		'(pointermove)': 'pointerMove($event)',
@@ -44,6 +45,8 @@ export class ImageStage {
 	readonly videoMenu = input(true);
 	readonly gestures = input(false);
 	readonly hides = input<(image: LibraryImage) => boolean>(() => false);
+	readonly controlsHidden = input(false);
+	readonly panelOver = input(false);
 	readonly stepped = output<LibraryImage>();
 	readonly tapped = output<void>();
 

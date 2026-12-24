@@ -39,6 +39,12 @@ export function changesImage(action: ViewerAction): boolean {
 	return CHANGES.has(action.kind);
 }
 
+const SHOWS_CONTROLS = new Set<ViewerAction['kind']>([...CHANGES, 'info']);
+
+export function showsControls(action: ViewerAction): boolean {
+	return SHOWS_CONTROLS.has(action.kind);
+}
+
 export function viewerAction(event: PressedKey): ViewerAction | null {
 	return keyAction(event, KEYS);
 }
