@@ -25,6 +25,20 @@ export const VIEWER_KEYS: readonly KeyHint[] = [
 	{ keys: 'Delete', does: 'Delete' },
 ];
 
+export const VIEW_ONLY_KEYS: readonly KeyHint[] = [
+	{ keys: '← →', does: 'Previous and next' },
+	SET_HINT,
+	BACK_HINT,
+	ZOOM_HINT,
+	{ keys: 'I', does: 'Show or hide this panel' },
+];
+
+const CHANGES = new Set<ViewerAction['kind']>(['tag', 'rate', 'undo', 'archive', 'delete']);
+
+export function changesImage(action: ViewerAction): boolean {
+	return CHANGES.has(action.kind);
+}
+
 export function viewerAction(event: PressedKey): ViewerAction | null {
 	return keyAction(event, KEYS);
 }

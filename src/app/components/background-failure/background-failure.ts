@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input
 import { Router } from '@angular/router';
 import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
 import { LibrariesService } from '@app/services/libraries.service';
+import { SessionService } from '@app/services/session.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BackgroundFailure as Failure } from '@app/shared/background-work';
 import { Removable, RemovalFocus } from '@app/shared/removal-focus';
@@ -22,9 +23,11 @@ const ACTIONS = { indexing: 'Try again', import: 'Import from folders', tidy: 'T
 			}
 			{{ retryError() ?? current.error }}
 		</span>
-		<button #button hlmBtn kuraRemovable class="shrink-0" variant="outline" size="sm" type="button" (click)="retry()">
-			{{ action() }}
-		</button>
+		@if (thisPc()) {
+			<button #button hlmBtn kuraRemovable class="shrink-0" variant="outline" size="sm" type="button" (click)="retry()">
+				{{ action() }}
+			</button>
+		}
 	`,
 })
 export class BackgroundFailure {
@@ -35,7 +38,8 @@ export class BackgroundFailure {
 	private readonly router = inject(Router);
 	private readonly openTidy = injectTidyDialog();
 	private readonly removals = inject(RemovalFocus, { optional: true });
-	private readonly button = viewChild.required<ElementRef<HTMLElement>>('button');
+	private readonly button = viewChild<ElementRef<HTMLElement>>('button');
+	protected readonly thisPc = inject(SessionService).thisPc;
 
 	protected readonly action = computed(() => ACTIONS[this.failure().work]);
 	protected readonly pending = signal(false);
@@ -62,8 +66,9 @@ export class BackgroundFailure {
 
 	private restoreFocus(): (() => void) | undefined {
 		const removals = this.removals;
-		if (!removals) return undefined;
-		const refocus = removals.refocusFrom(this.button().nativeElement);
+		const button = this.button()?.nativeElement;
+		if (!removals || !button) return undefined;
+		const refocus = removals.refocusFrom(button);
 		return () => {
 			if (removals.focusLost()) refocus();
 		};

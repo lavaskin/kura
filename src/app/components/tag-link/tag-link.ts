@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 import { Tag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
+import { SessionService } from '@app/services/session.service';
 import { BrowseQuery, browseQueryParams, DEFAULT_QUERY, withSearch } from '@app/shared/browse-query';
 import { searchTermFor } from '@app/shared/search';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -21,16 +22,18 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 			[routerLink]="['/libraries', libraryId()]"
 			[queryParams]="search()"
 		>{{ tag().name }}</a>
-		<a
-			hlmBtn
-			class="ml-auto"
-			variant="ghost"
-			size="icon-xs"
-			[routerLink]="['/libraries', libraryId(), 'tags', tag().id]"
-			[attr.aria-label]="'Edit ' + tag().name"
-		>
-			<ng-icon name="lucidePencil" aria-hidden="true" />
-		</a>
+		@if (thisPc()) {
+			<a
+				hlmBtn
+				class="ml-auto"
+				variant="ghost"
+				size="icon-xs"
+				[routerLink]="['/libraries', libraryId(), 'tags', tag().id]"
+				[attr.aria-label]="'Edit ' + tag().name"
+			>
+				<ng-icon name="lucidePencil" aria-hidden="true" />
+			</a>
+		}
 	`,
 })
 export class TagLink {
@@ -39,6 +42,7 @@ export class TagLink {
 	readonly browsing = input<BrowseQuery>(DEFAULT_QUERY);
 
 	private readonly categories = inject(CategoriesService);
+	protected readonly thisPc = inject(SessionService).thisPc;
 
 	protected readonly colour = computed(() => this.categories.of(this.libraryId()).colour(this.tag().categoryId));
 	protected readonly search = computed(() => browseQueryParams(withSearch(this.browsing(), searchTermFor(this.tag().name))));

@@ -1,0 +1,50 @@
+<hlm-dialog-header>
+	<h2 hlmDialogTitle>Other devices</h2>
+	<p hlmDialogDescription>
+		Phones and other computers on the home network can view kura's libraries once they sign in with a password. They can't change
+		anything: that's done on this PC.
+	</p>
+</hlm-dialog-header>
+@if (session(); as session) {
+	<section class="flex flex-col gap-2" aria-labelledby="other-devices-address">
+		<h3 id="other-devices-address" class="text-sm font-semibold">Address</h3>
+		@if (session.network && session.address) {
+			<p class="text-sm">Open <span class="font-mono select-all">{{ session.address }}</span> on another device.</p>
+		} @else {
+			<p class="text-sm text-muted-foreground">
+				kura only listens on this PC. To open it from other devices, set KURA_NETWORK=on in its deploy settings.
+			</p>
+		}
+	</section>
+	<form class="flex flex-col gap-4" (submit)="setPassword($event)">
+		<div class="flex flex-col gap-1">
+			<h3 class="text-sm font-semibold">Password</h3>
+			<p class="text-sm text-muted-foreground">
+				{{ session.passwordSet ? 'Changing it signs every other device out.' : "There's no password yet, so no other device can sign in." }}
+			</p>
+		</div>
+		<div class="flex flex-col gap-2">
+			<label hlmLabel for="other-devices-new">{{ session.passwordSet ? 'New password' : 'Password' }}</label>
+			<input hlmInput id="other-devices-new" type="password" autocomplete="new-password" [value]="password()" (input)="edit('password', $event)" />
+		</div>
+		<div class="flex flex-col gap-2">
+			<label hlmLabel for="other-devices-again">Type it again</label>
+			<input hlmInput id="other-devices-again" type="password" autocomplete="new-password" [value]="again()" (input)="edit('again', $event)" />
+		</div>
+		<div class="flex flex-wrap gap-2">
+			<button hlmBtn type="submit" [disabled]="busy() || password() === ''">{{ session.passwordSet ? 'Change password' : 'Set password' }}</button>
+			@if (session.passwordSet) {
+				<button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="signOutEverywhere()">Sign out every device</button>
+				<button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="removePassword()">Remove password</button>
+			}
+		</div>
+		@if (error()) {
+			<p class="text-sm text-destructive" role="alert">{{ error() }}</p>
+		} @else if (done()) {
+			<p class="text-sm" role="status">{{ done() }}</p>
+		}
+	</form>
+}
+<hlm-dialog-footer>
+	<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Close</button>
+</hlm-dialog-footer>

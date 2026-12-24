@@ -25,6 +25,7 @@ import { ImageDetails, ImageFile, ImageSet, LibraryImage, Rating } from '@app/mo
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
+import { SessionService } from '@app/services/session.service';
 import { SetsService } from '@app/services/sets.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
@@ -49,7 +50,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { ImageInfo, SetControl } from './image-info';
 import { SetMove, SetStrip } from './set-strip';
-import { viewerAction } from './viewer-keys';
+import { changesImage, viewerAction } from './viewer-keys';
 
 const INFO_KEY = 'kura.viewerInfo';
 
@@ -122,6 +123,7 @@ export class ImagePage {
 	});
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
+	protected readonly thisPc = inject(SessionService).thisPc;
 
 	private readonly injector = inject(Injector);
 	private readonly movedAt = computed(() => this.library()?.movedAt ?? null);
@@ -361,7 +363,7 @@ export class ImagePage {
 
 	private shortcut(event: KeyboardEvent): boolean {
 		const action = viewerAction(event);
-		if (!action) return false;
+		if (!action || (!this.thisPc() && changesImage(action))) return false;
 		if (repeatDropped(event, action)) return true;
 		const details = this.details();
 		switch (action.kind) {

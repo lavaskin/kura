@@ -4,6 +4,7 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
 import { CategoriesService } from '@app/services/categories.service';
+import { SessionService } from '@app/services/session.service';
 import { ADDABLE_ACCEPT } from '@app/shared/addable-files';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
@@ -52,6 +53,7 @@ export class LibraryPage {
 	protected readonly library = injectOpenLibrary(this.id);
 	protected readonly openTidy = injectTidyDialog();
 	protected readonly accept = ADDABLE_ACCEPT;
+	protected readonly thisPc = inject(SessionService).thisPc;
 	private readonly addFiles = injectAddFilesDialog();
 
 	constructor() {

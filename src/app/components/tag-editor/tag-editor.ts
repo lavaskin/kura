@@ -7,7 +7,7 @@ import { Rating } from '@app/models/library-image';
 import { ImageTag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { BrowseQuery } from '@app/shared/browse-query';
-import { tagGroups } from '@app/shared/tags';
+import { RATING_LABELS, tagGroups } from '@app/shared/tags';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 
 @Component({
@@ -24,6 +24,7 @@ export class TagEditor {
 	readonly rating = input.required<Rating>();
 	readonly ratings = input.required<boolean>();
 	readonly error = input<string | null>(null);
+	readonly viewOnly = input(false);
 	readonly added = output<string>();
 	readonly removed = output<ImageTag>();
 	readonly removeLast = output<void>();
@@ -31,7 +32,7 @@ export class TagEditor {
 	readonly left = output<void>();
 	readonly rated = output<Rating>();
 
-	private readonly field = viewChild.required(TagField);
+	private readonly field = viewChild(TagField);
 	private readonly categories = inject(CategoriesService);
 
 	protected readonly groups = computed(() => {
@@ -39,9 +40,12 @@ export class TagEditor {
 		return tagGroups(this.tags(), (categoryId) => categories.label(categoryId));
 	});
 
+	protected readonly ratingLabels = RATING_LABELS;
+	protected readonly fieldFocus = { focus: (): void => this.focus() };
+
 	protected readonly onThisImage = (tag: LeftOutTag): string => `${tag.name} is on this image already.`;
 
 	focus(): void {
-		this.field().focus();
+		this.field()?.focus();
 	}
 }

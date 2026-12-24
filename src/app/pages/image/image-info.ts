@@ -10,7 +10,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFolderOpen } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { SET_HINT, VIEWER_KEYS } from './viewer-keys';
+import { SET_HINT, VIEW_ONLY_KEYS, VIEWER_KEYS } from './viewer-keys';
 
 export type SetControl = 'makeBase' | 'removeFromSet';
 
@@ -28,6 +28,7 @@ export class ImageInfo {
 	readonly details = input.required<ImageDetails>();
 	readonly ratings = input.required<boolean>();
 	readonly setBusy = input(false);
+	readonly viewOnly = input(false);
 	readonly showInFolder = output<ImageFile>();
 	readonly makeBase = output<void>();
 	readonly removeFromSet = output<void>();
@@ -41,7 +42,7 @@ export class ImageInfo {
 		return set ? set.images.findIndex((image) => image.id === this.details().image.id) : -1;
 	});
 	protected readonly keys = computed(() => {
-		const base = keysWith(VIEWER_KEYS, this.ratings());
+		const base = this.viewOnly() ? VIEW_ONLY_KEYS : keysWith(VIEWER_KEYS, this.ratings());
 		return this.details().set ? base : base.filter((hint) => hint !== SET_HINT);
 	});
 

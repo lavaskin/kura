@@ -22,7 +22,7 @@
 		}
 	</hlm-toggle-group>
 	<div class="ml-auto flex items-center gap-4">
-		@if (list.libraryId(); as libraryId) {
+		@if (thisPc() && list.libraryId(); as libraryId) {
 			<div class="flex items-center gap-2">
 				<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', libraryId, 'triage']" queryParamsHandling="preserve" [state]="closeGoesBack">
 					<ng-icon name="lucideListChecks" aria-hidden="true" />

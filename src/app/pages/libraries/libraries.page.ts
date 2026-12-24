@@ -3,11 +3,13 @@ import { RouterLink } from '@angular/router';
 import { injectAddLibrary } from '@app/components/add-library-dialog/add-library-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LoadError } from '@app/components/load-error/load-error';
+import { injectOtherDevices } from '@app/components/other-devices-dialog/other-devices-dialog';
 import { Library } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
+import { SessionService } from '@app/services/session.service';
 import { RemovalFocus } from '@app/shared/removal-focus';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideFolderPlus, lucideImages } from '@ng-icons/lucide';
+import { lucideFolderPlus, lucideImages, lucideSmartphone } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { LibrarySummary } from './library-summary';
@@ -16,7 +18,7 @@ import { injectRemoveLibrary } from './remove-library-dialog';
 @Component({
 	selector: 'kura-libraries-page',
 	imports: [RouterLink, NgIcon, EmptyState, LibrarySummary, LoadError, RemovalFocus, HlmButtonImports, HlmSkeletonImports],
-	providers: [provideIcons({ lucideFolderPlus, lucideImages })],
+	providers: [provideIcons({ lucideFolderPlus, lucideImages, lucideSmartphone })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './libraries.page.html',
@@ -24,6 +26,8 @@ import { injectRemoveLibrary } from './remove-library-dialog';
 export class LibrariesPage {
 	protected readonly libraries = inject(LibrariesService).libraries;
 	protected readonly add = injectAddLibrary();
+	protected readonly openOtherDevices = injectOtherDevices();
+	protected readonly thisPc = inject(SessionService).thisPc;
 	private readonly confirmRemove = injectRemoveLibrary();
 	protected readonly removeError = signal<string | null>(null);
 

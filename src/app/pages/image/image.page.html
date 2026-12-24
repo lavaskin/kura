@@ -9,24 +9,28 @@
 		}
 		@if (image(); as image) {
 			<div class="ml-auto flex shrink-0 items-center gap-2">
-				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="acting()" (click)="toggleArchived()">
-					<ng-icon [name]="image.archived ? 'lucideInbox' : 'lucideArchive'" aria-hidden="true" />
-					{{ image.archived ? 'Move to inbox' : 'Archive' }}
-				</button>
+				@if (thisPc()) {
+					<button hlmBtn variant="outline" size="sm" type="button" [disabled]="acting()" (click)="toggleArchived()">
+						<ng-icon [name]="image.archived ? 'lucideInbox' : 'lucideArchive'" aria-hidden="true" />
+						{{ image.archived ? 'Move to inbox' : 'Archive' }}
+					</button>
+				}
 				@if (details()?.similarCount) {
 					<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', id()]" [queryParams]="{ q: 'similar:' + image.id }">
 						<ng-icon name="lucideImages" aria-hidden="true" />
 						Similar images
 					</a>
 				}
-				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="!firstFile()" (click)="showInFolder(firstFile())">
-					<ng-icon name="lucideFolderOpen" aria-hidden="true" />
-					Show in folder
-				</button>
-				<button hlmBtn variant="destructive" size="sm" type="button" (click)="delete()">
-					<ng-icon name="lucideTrash2" aria-hidden="true" />
-					Delete
-				</button>
+				@if (thisPc()) {
+					<button hlmBtn variant="outline" size="sm" type="button" [disabled]="!firstFile()" (click)="showInFolder(firstFile())">
+						<ng-icon name="lucideFolderOpen" aria-hidden="true" />
+						Show in folder
+					</button>
+					<button hlmBtn variant="destructive" size="sm" type="button" (click)="delete()">
+						<ng-icon name="lucideTrash2" aria-hidden="true" />
+						Delete
+					</button>
+				}
 				<button
 					hlmBtn
 					variant="ghost"
@@ -83,6 +87,7 @@
 					[currentId]="current.id"
 					[hiddenIds]="hiddenInSet()"
 					[busy]="setBusy()"
+					[reorderable]="thisPc()"
 					(selected)="selectFromSet($event)"
 					(reordered)="reorderSet($event)"
 				/>
@@ -97,6 +102,7 @@
 					[rating]="details.image.rating"
 					[ratings]="ratings()"
 					[error]="edits.error()"
+					[viewOnly]="!thisPc()"
 					(added)="edits.tag($event)"
 					(removed)="edits.untag($event)"
 					(removeLast)="edits.untagLast()"
@@ -108,6 +114,7 @@
 					[details]="details"
 					[ratings]="ratings()"
 					[setBusy]="setBusy()"
+					[viewOnly]="!thisPc()"
 					(showInFolder)="showInFolder($event)"
 					(makeBase)="makeBase()"
 					(removeFromSet)="removeFromSet()"

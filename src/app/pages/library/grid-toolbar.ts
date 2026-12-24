@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { injectBucketsDialog } from '@app/pages/buckets/buckets-dialog';
 import { MediaType } from '@app/models/library-image';
+import { SessionService } from '@app/services/session.service';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryParams, changeQuery, ImageSort, MEDIA_LABELS, MEDIA_TYPES, newSeed, orderOf, Shown, SHOWN, SORT_LABELS } from '@app/shared/browse-query';
 import { withoutOrder } from '@app/shared/search';
@@ -51,6 +52,7 @@ const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 export class GridToolbar {
 	protected readonly list = inject(ImageList);
 	protected readonly sizes = inject(ThumbnailSizes);
+	protected readonly thisPc = inject(SessionService).thisPc;
 	private readonly router = inject(Router);
 	private readonly route = inject(ActivatedRoute);
 	private readonly bucketsDialog = injectBucketsDialog();

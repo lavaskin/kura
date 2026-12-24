@@ -22,6 +22,7 @@ export class SetStrip {
 	readonly currentId = input.required<number>();
 	readonly hiddenIds = input<ReadonlySet<number>>(new Set());
 	readonly busy = input(false);
+	readonly reorderable = input(true);
 
 	readonly selected = output<number>();
 	readonly reordered = output<SetMove>();
