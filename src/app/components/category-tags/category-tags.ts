@@ -5,6 +5,7 @@ import { TagLink } from '@app/components/tag-link/tag-link';
 import { Tag } from '@app/models/tag';
 import { SessionService } from '@app/services/session.service';
 import { BrowseQuery } from '@app/shared/browse-query';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { RemovalFocus, Removable } from '@app/shared/removal-focus';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideX } from '@ng-icons/lucide';
@@ -49,7 +50,7 @@ export class CategoryTags {
 					hlmBtn
 					kuraRemovable
 					variant="ghost"
-					size="icon-xs"
+					[size]="phone() ? 'icon-lg' : 'icon-xs'"
 					type="button"
 					[attr.aria-label]="'Remove ' + tag().name"
 					(click)="removed.emit()"
@@ -71,6 +72,7 @@ export class CategoryTag {
 	readonly removed = output();
 
 	protected readonly thisPc = inject(SessionService).thisPc;
+	protected readonly phone = inject(PhoneWidth).phone;
 }
 
 export const CategoryTagsImports = [CategoryTags, CategoryTag, RemovalFocus] as const;

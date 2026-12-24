@@ -9,10 +9,10 @@
 		</div>
 		@if (thisPc()) {
 			<div class="flex flex-wrap gap-2">
-				<button #makeBaseButton hlmBtn variant="outline" size="sm" type="button" [disabled]="setBusy() || setIndex() === 0" (click)="makeBase.emit()">
+				<button #makeBaseButton hlmBtn variant="outline" [size]="phone() ? 'lg' : 'sm'" type="button" [disabled]="setBusy() || setIndex() === 0" (click)="makeBase.emit()">
 					Make base
 				</button>
-				<button #removeButton hlmBtn variant="outline" size="sm" type="button" [disabled]="setBusy()" (click)="removeFromSet.emit()">
+				<button #removeButton hlmBtn variant="outline" [size]="phone() ? 'lg' : 'sm'" type="button" [disabled]="setBusy()" (click)="removeFromSet.emit()">
 					Remove from set
 				</button>
 			</div>
@@ -69,7 +69,7 @@
 					<button
 						hlmBtn
 						variant="ghost"
-						size="icon-sm"
+						[size]="phone() ? 'icon-lg' : 'icon-sm'"
 						type="button"
 						[attr.aria-label]="'Show ' + file.path + ' in its folder'"
 						(click)="showInFolder.emit(file)"
@@ -94,4 +94,6 @@
 		</div>
 	</dl>
 </section>
-<kura-key-list class="mt-auto" [keys]="keys()" />
+@if (!phone()) {
+	<kura-key-list class="mt-auto" [keys]="keys()" />
+}

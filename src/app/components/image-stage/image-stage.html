@@ -1,25 +1,42 @@
-@if (image(); as image) {
-	@if (image.mediaType === 'video') {
-		<video
-			class="size-full"
-			controls
-			autoplay
-			loop
-			[src]="original(image)"
-			[attr.aria-label]="image.fileName"
-			[attr.controlslist]="videoMenu() ? null : 'nodownload noplaybackrate noremoteplayback'"
-			[attr.disablepictureinpicture]="videoMenu() ? null : ''"
-			[attr.disableremoteplayback]="videoMenu() ? null : ''"
-		></video>
+<div
+	class="relative flex min-h-0 flex-1 flex-col"
+	[class.transition-transform]="springing()"
+	[class.duration-200]="springing()"
+	[class.ease-out]="springing()"
+	[style.translate]="swipeTranslate()"
+>
+	@if (image(); as image) {
+		@if (image.mediaType === 'video') {
+			<video
+				[class.size-full]="!gestures()"
+				[class.m-auto]="gestures()"
+				[class.max-h-full]="gestures()"
+				[class.max-w-full]="gestures()"
+				[class.min-h-0]="gestures()"
+				controls
+				autoplay
+				loop
+				playsinline
+				[src]="original(image)"
+				[attr.aria-label]="image.fileName"
+				[attr.controlslist]="videoMenu() ? null : 'nodownload noplaybackrate noremoteplayback'"
+				[attr.disablepictureinpicture]="videoMenu() ? null : ''"
+				[attr.disableremoteplayback]="videoMenu() ? null : ''"
+			></video>
+		} @else {
+			<img
+				class="size-full object-contain select-none"
+				draggable="false"
+				[src]="original(image)"
+				[alt]="image.fileName"
+				[style.transform]="transform()"
+			/>
+		}
 	} @else {
-		<img
-			class="size-full object-contain select-none"
-			draggable="false"
-			[src]="original(image)"
-			[alt]="image.fileName"
-			[style.transform]="transform()"
-		/>
+		<ng-content />
 	}
+</div>
+@if (image() && !gestures()) {
 	@if (previous(); as previous) {
 		<div class="absolute top-1/2 left-4 -translate-y-1/2">
 			<button hlmBtn variant="secondary" size="icon" type="button" aria-label="Previous image" (click)="stepped.emit(previous)">
@@ -34,6 +51,4 @@
 			</button>
 		</div>
 	}
-} @else {
-	<ng-content />
 }

@@ -1,10 +1,11 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { DOCUMENT, Location } from '@angular/common';
+import { DecimalPipe, DOCUMENT, Location } from '@angular/common';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	DestroyRef,
 	effect,
 	ElementRef,
 	inject,
@@ -32,6 +33,7 @@ import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { changed, injectImageEdits } from '@app/shared/image-edits';
 import { repeatDropped } from '@app/shared/keys';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { safeModeHides } from '@app/shared/safe-mode';
 import { onShortcut } from '@app/shared/shortcuts';
 import { RATING_LABELS } from '@app/shared/tags';
@@ -45,8 +47,10 @@ import {
 	lucideInbox,
 	lucideInfo,
 	lucideTrash2,
+	lucideX,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmSheet, HlmSheetImports } from '@spartan-ng/helm/sheet';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { ImageInfo, SetControl } from './image-info';
 import { SetMove, SetStrip } from './set-strip';
@@ -56,7 +60,20 @@ const INFO_KEY = 'kura.viewerInfo';
 
 @Component({
 	selector: 'kura-image-page',
-	imports: [NgIcon, RouterLink, EmptyState, LoadError, ImageInfo, ImageStage, SetStrip, TagEditor, HlmButtonImports, HlmSkeletonImports],
+	imports: [
+		DecimalPipe,
+		NgIcon,
+		RouterLink,
+		EmptyState,
+		LoadError,
+		ImageInfo,
+		ImageStage,
+		SetStrip,
+		TagEditor,
+		HlmButtonImports,
+		HlmSheetImports,
+		HlmSkeletonImports,
+	],
 	providers: [
 		provideIcons({
 			lucideArchive,
@@ -67,6 +84,7 @@ const INFO_KEY = 'kura.viewerInfo';
 			lucideInbox,
 			lucideInfo,
 			lucideTrash2,
+			lucideX,
 		}),
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,6 +97,12 @@ const INFO_KEY = 'kura.viewerInfo';
 		tabindex: '-1',
 	},
 	templateUrl: './image.page.html',
+	styles: `
+		/* Not Tailwind: a share of the window's height needs a bracket value */
+		.info-sheet {
+			max-height: 75dvh;
+		}
+	`,
 })
 export class ImagePage {
 	readonly id = input.required<string>();
@@ -96,6 +120,7 @@ export class ImagePage {
 	private readonly tagEditor = viewChild(TagEditor);
 	private readonly stage = viewChild.required(ImageStage);
 	private readonly info = viewChild(ImageInfo);
+	private readonly infoSheet = viewChild(HlmSheet);
 
 	protected readonly details = signal<ImageDetails | null>(null);
 	protected readonly edits = injectImageEdits(this.id, this.details);
@@ -124,6 +149,16 @@ export class ImagePage {
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 	protected readonly thisPc = inject(SessionService).thisPc;
+	protected readonly phone = inject(PhoneWidth).phone;
+	protected readonly barsShown = signal(true);
+	protected readonly position = computed(() => {
+		const image = this.image();
+		if (!image || this.list.more()) return null;
+		const tiles = this.list.images();
+		const tile = this.list.tileFor(image.id);
+		const index = tile ? tiles.indexOf(tile) : -1;
+		return index < 0 ? null : { index: index + 1, total: tiles.length };
+	});
 
 	private readonly injector = inject(Injector);
 	private readonly movedAt = computed(() => this.library()?.movedAt ?? null);
@@ -151,7 +186,16 @@ export class ImagePage {
 				this.seenMovedAt = movedAt;
 			});
 		});
+		effect(() => {
+			const sheet = this.infoSheet();
+			if (!this.phone()) untracked(() => sheet?.close());
+		});
+		inject(DestroyRef).onDestroy(() => this.infoSheet()?.close());
 		onShortcut((event) => this.shortcut(event));
+	}
+
+	protected openInfo(): void {
+		if (this.details()) this.infoSheet()?.open();
 	}
 
 	protected reload(): void {
@@ -306,6 +350,10 @@ export class ImagePage {
 	}
 
 	private focusTagField(): void {
+		if (this.phone()) {
+			this.openInfo();
+			return;
+		}
 		const editor = this.tagEditor();
 		if (editor) {
 			editor.focus();
@@ -398,7 +446,11 @@ export class ImagePage {
 				void this.toggleArchived();
 				return true;
 			case 'info':
-				this.showInfo.update((shown) => !shown);
+				if (this.phone()) {
+					this.openInfo();
+				} else {
+					this.showInfo.update((shown) => !shown);
+				}
 				return true;
 			case 'delete':
 				void this.delete();

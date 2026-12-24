@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { Rating } from '@app/models/library-image';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { RATING_LABELS, RATINGS } from '@app/shared/tags';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 
@@ -16,7 +17,7 @@ let pickers = 0;
 			<hlm-toggle-group
 				type="single"
 				variant="outline"
-				size="sm"
+				[size]="phone() ? 'lg' : 'sm'"
 				[attr.aria-labelledby]="headingId"
 				[value]="rating() === 'unrated' ? null : rating()"
 				(valueChange)="rate($event)"
@@ -33,6 +34,7 @@ export class RatingPicker {
 	readonly rated = output<Rating>();
 
 	protected readonly headingId = `rating-picker-${pickers++}`;
+	protected readonly phone = inject(PhoneWidth).phone;
 	protected readonly choices = RATINGS;
 	protected readonly labels = RATING_LABELS;
 

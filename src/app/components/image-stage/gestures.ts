@@ -1,0 +1,34 @@
+import { panned, Point, View, zoomedAt } from './zoom';
+
+export type Swipe = 'previous' | 'next';
+
+export interface Neighbours {
+	previous: boolean;
+	next: boolean;
+}
+
+const STEP_SHARE = 1 / 3;
+
+export function swiped(offset: number, width: number, neighbours: Neighbours, view: View): Swipe | null {
+	if (view.scale > 1 || width <= 0 || Math.abs(offset) < width * STEP_SHARE) return null;
+	const swipe = offset < 0 ? 'next' : 'previous';
+	return neighbours[swipe] ? swipe : null;
+}
+
+export type Pair = readonly [Point, Point];
+
+function distance([a, b]: Pair): number {
+	return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function midpoint([a, b]: Pair): Point {
+	return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+export function pinched(view: View, before: Pair, after: Pair): View {
+	const from = distance(before);
+	if (from === 0) return view;
+	const start = midpoint(before);
+	const end = midpoint(after);
+	return panned(zoomedAt(view, distance(after) / from, start), { x: end.x - start.x, y: end.y - start.y });
+}
