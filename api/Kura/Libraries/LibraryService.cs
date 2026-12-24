@@ -97,7 +97,7 @@ public sealed class LibraryService(
 
 		if (request.KeepSorted is { } keepSorted)
 		{
-			if (keepSorted && library.Status.TidiedAt is null)
+			if (keepSorted && library.Status.Tidy.TidiedAt is null)
 			{
 				throw RefusedException.Conflict($"{KeepSortedRefusal}: tidy it first, to see what kura would move.");
 			}
@@ -337,36 +337,36 @@ public sealed class LibraryService(
 			library.Entry.Path,
 			status.State,
 			status.Error,
-			status.ImageCount,
-			status.UnreadableCount,
-			status.IgnoredCount,
-			status.DuplicateCount,
-			status.SimilarCount,
+			status.Counts.Images,
+			status.Counts.Unreadable,
+			status.Counts.Ignored,
+			status.Counts.Duplicates,
+			status.Counts.Similar,
 			status.SimilarAlike,
-			status.Indexing is { } progress ? new IndexingResponse(progress.Done, progress.Found, pause.Paused) : null,
-			status.IndexedAt,
-			status.NewestImageId,
+			status.Indexing.Progress is { } progress ? new IndexingResponse(progress.Done, progress.Found, pause.Paused) : null,
+			status.Indexing.IndexedAt,
+			status.Counts.NewestImageId,
 			status.Ratings,
-			status.Importing is { } importing ? new ImportingResponse(importing.Done, importing.Images) : null,
-			status.ImportedAt,
-			status.KeepSorted,
-			status.TidiedAt,
-			status.Tidying is { } tidying ? new TidyingResponse(tidying.Done, tidying.Files, tidying.Undoing) : null,
-			status.UnmovedCount,
-			status.Levels,
-			status.NestedLevels,
-			status.FallbackCategoryId,
-			status.MovedAt,
+			status.Import.Progress is { } importing ? new ImportingResponse(importing.Done, importing.Images) : null,
+			status.Import.ImportedAt,
+			status.Tidy.KeepSorted,
+			status.Tidy.TidiedAt,
+			status.Tidy.Progress is { } tidying ? new TidyingResponse(tidying.Done, tidying.Files, tidying.Undoing) : null,
+			status.Tidy.UnmovedCount,
+			status.Tidy.Levels,
+			status.Tidy.NestedLevels,
+			status.Tidy.FallbackCategoryId,
+			status.Tidy.MovedAt,
 			status.RestoredAt,
-			status.ImportError,
-			status.IndexingError,
-			status.TidyError,
-			status.LookUpFrom,
-			status.LookUpAutomatically,
-			status.SuggestExistingOnly,
-			status.LookingUp is { } lookingUp ? new LookUpProgressResponse(lookingUp.Done, lookingUp.Images) : null,
-			status.LastLookUp is { } last ? new LastLookUpResponse(last.Images, last.Found) : null,
-			status.LookUpError);
+			status.Import.Error,
+			status.Indexing.Error,
+			status.Tidy.Error,
+			status.LookUp.From,
+			status.LookUp.Automatically,
+			status.LookUp.SuggestExistingOnly,
+			status.LookUp.Progress is { } lookingUp ? new LookUpProgressResponse(lookingUp.Done, lookingUp.Images) : null,
+			status.LookUp.Last is { } last ? new LastLookUpResponse(last.Images, last.Found) : null,
+			status.LookUp.Error);
 	}
 
 	private static string FolderFrom(string? path)

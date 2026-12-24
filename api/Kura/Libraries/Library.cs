@@ -175,7 +175,7 @@ public sealed class Library : IAsyncDisposable
 
 	public async Task CloseForRestoreAsync()
 	{
-		Update(status => status with { State = LibraryState.Opening, Reason = null, Indexing = null });
+		Update(status => status with { State = LibraryState.Opening, Reason = null, Indexing = status.Indexing with { Progress = null } });
 		await DisposeAsync();
 		Task closed;
 		lock (_dbLock)
@@ -210,34 +210,43 @@ public sealed class Library : IAsyncDisposable
 		return true;
 	}
 
-	public void SetProgress(IndexingProgress? progress) => Update(status => status with { Indexing = progress });
+	public void SetProgress(IndexingProgress? progress) => Update(status => status with { Indexing = status.Indexing with { Progress = progress } });
 
 	public void ReadAgain(IReadOnlyCollection<string> paths) => _indexer.RequestReadAgain(paths);
 
 	public void RetryIndexing() => _indexer.RetryFailed();
 
-	public void ClearIndexingError() => Update(status => status with { IndexingError = null });
+	public void ClearIndexingError() => Update(status => status with { Indexing = status.Indexing with { Error = null } });
 
-	public void EndIndexing(string? error) => Update(status => status with { Indexing = null, IndexingError = error ?? status.IndexingError });
+	public void EndIndexing(string? error) => Update(status => status with
+	{
+		Indexing = status.Indexing with { Progress = null, Error = error ?? status.Indexing.Error },
+	});
 
 	public void Import(ImportPlan plan) => _importer.Start(plan);
 
-	public void ClearImportError() => Update(status => status with { ImportError = null });
+	public void ClearImportError() => Update(status => status with { Import = status.Import with { Error = null } });
 
-	public void SetImporting(ImportProgress progress) => Update(status => status with { Importing = progress });
+	public void SetImporting(ImportProgress progress) => Update(status => status with { Import = status.Import with { Progress = progress } });
 
 	public void EndImporting(DateTime? finishedAt, string? error) => Update(status => status with
 	{
-		Importing = null,
-		ImportedAt = finishedAt ?? status.ImportedAt,
-		ImportError = error ?? status.ImportError,
+		Import = status.Import with
+		{
+			Progress = null,
+			ImportedAt = finishedAt ?? status.Import.ImportedAt,
+			Error = error ?? status.Import.Error,
+		},
 	});
 
 	public async Task RefreshLevelsAsync(LibraryDb db, CancellationToken cancellation)
 	{
 		var levels = await PlaceLevels.ReadAsync(db, cancellation);
 		var settings = await db.Settings.Select(s => new { s.NestedLevels, s.FallbackCategoryId }).SingleAsync(cancellation);
-		Update(status => status with { Levels = levels, NestedLevels = settings.NestedLevels, FallbackCategoryId = settings.FallbackCategoryId });
+		Update(status => status with
+		{
+			Tidy = status.Tidy with { Levels = levels, NestedLevels = settings.NestedLevels, FallbackCategoryId = settings.FallbackCategoryId },
+		});
 	}
 
 	public bool Tidy() => _tidier.Tidy();
@@ -248,21 +257,24 @@ public sealed class Library : IAsyncDisposable
 
 	public void LookUpIfAutomatic()
 	{
-		if (Status is { State: LibraryState.Ready, LookUpAutomatically: true })
+		if (Status is { State: LibraryState.Ready, LookUp.Automatically: true })
 		{
 			_suggester.Start(asked: false);
 		}
 	}
 
-	public void SetLookingUp(LookUpProgress progress) => Update(status => status with { LookingUp = progress });
+	public void SetLookingUp(LookUpProgress progress) => Update(status => status with { LookUp = status.LookUp with { Progress = progress } });
 
-	public void ClearLookUpError() => Update(status => status with { LookUpError = null });
+	public void ClearLookUpError() => Update(status => status with { LookUp = status.LookUp with { Error = null } });
 
 	public void EndLookingUp(LookUpResult? result, string? error) => Update(status => status with
 	{
-		LookingUp = null,
-		LastLookUp = result ?? status.LastLookUp,
-		LookUpError = error ?? status.LookUpError,
+		LookUp = status.LookUp with
+		{
+			Progress = null,
+			Last = result ?? status.LookUp.Last,
+			Error = error ?? status.LookUp.Error,
+		},
 	});
 
 	public async Task SetLookUpAsync(LookUpFrom? from, bool? automatically, CancellationToken cancellation)
@@ -280,7 +292,14 @@ public sealed class Library : IAsyncDisposable
 					set.SetProperty(s => s.LookUpAutomatically, on);
 				}
 			},
-			status => status with { LookUpFrom = from ?? status.LookUpFrom, LookUpAutomatically = automatically ?? status.LookUpAutomatically },
+			status => status with
+			{
+				LookUp = status.LookUp with
+				{
+					From = from ?? status.LookUp.From,
+					Automatically = automatically ?? status.LookUp.Automatically,
+				},
+			},
 			false,
 			cancellation);
 		LookUpIfAutomatic();
@@ -288,33 +307,36 @@ public sealed class Library : IAsyncDisposable
 
 	public Task SetSuggestExistingOnlyAsync(bool existingOnly, CancellationToken cancellation) => ChangeSettingAsync(
 		set => set.SetProperty(s => s.SuggestExistingOnly, existingOnly),
-		status => status with { SuggestExistingOnly = existingOnly },
+		status => status with { LookUp = status.LookUp with { SuggestExistingOnly = existingOnly } },
 		false,
 		cancellation);
 
 	public void ImagesChanged(IEnumerable<int> imageIds)
 	{
-		if (Status.KeepSorted)
+		if (Status.Tidy.KeepSorted)
 		{
 			_tidier.Changed(imageIds);
 		}
 	}
 
-	public void SetTidying(TidyProgress? progress) => Update(status => status with { Tidying = progress });
+	public void SetTidying(TidyProgress? progress) => Update(status => status with { Tidy = status.Tidy with { Progress = progress } });
 
-	public void StartTidying(TidyProgress progress) => Update(status => status with { Tidying = progress, TidyError = null });
+	public void StartTidying(TidyProgress progress) => Update(status => status with { Tidy = status.Tidy with { Progress = progress, Error = null } });
 
-	public void EndTidying(string? error) => Update(status => status with { Tidying = null, TidyError = error ?? status.TidyError });
+	public void EndTidying(string? error) => Update(status => status with
+	{
+		Tidy = status.Tidy with { Progress = null, Error = error ?? status.Tidy.Error },
+	});
 
-	public void ClearTidyError() => Update(status => status with { TidyError = null });
+	public void ClearTidyError() => Update(status => status with { Tidy = status.Tidy with { Error = null } });
 
-	public void KeepSortedFailed(string error) => Update(status => status with { TidyError = error });
+	public void KeepSortedFailed(string error) => Update(status => status with { Tidy = status.Tidy with { Error = error } });
 
-	public void SetUnmoved(int count) => Update(status => status with { UnmovedCount = count });
+	public void SetUnmoved(int count) => Update(status => status with { Tidy = status.Tidy with { UnmovedCount = count } });
 
-	public void Tidied(DateTime? at) => Update(status => status with { TidiedAt = Utc(at) });
+	public void Tidied(DateTime? at) => Update(status => status with { Tidy = status.Tidy with { TidiedAt = Utc(at) } });
 
-	public void Moved() => Update(status => status with { MovedAt = _time.GetUtcNow().UtcDateTime });
+	public void Moved() => Update(status => status with { Tidy = status.Tidy with { MovedAt = _time.GetUtcNow().UtcDateTime } });
 
 	public async Task ForgetUnmovedGoneAsync(LibraryDb db, CancellationToken cancellation)
 	{
@@ -336,7 +358,7 @@ public sealed class Library : IAsyncDisposable
 		ChangeSettingAsync(set => set.SetProperty(s => s.Ratings, ratings), status => status with { Ratings = ratings }, false, cancellation);
 
 	public Task SetKeepSortedAsync(bool keepSorted, CancellationToken cancellation) =>
-		ChangeSettingAsync(set => set.SetProperty(s => s.KeepSorted, keepSorted), status => status with { KeepSorted = keepSorted }, false, cancellation);
+		ChangeSettingAsync(set => set.SetProperty(s => s.KeepSorted, keepSorted), status => status with { Tidy = status.Tidy with { KeepSorted = keepSorted } }, false, cancellation);
 
 	public Task SetSimilarAlikeAsync(int alike, CancellationToken cancellation) =>
 		ChangeSettingAsync(set => set.SetProperty(s => s.SimilarAlike, alike), status => status with { SimilarAlike = alike }, true, cancellation);
@@ -428,13 +450,15 @@ public sealed class Library : IAsyncDisposable
 			Update(status => status with
 			{
 				Ratings = settings.Ratings,
-				KeepSorted = settings.KeepSorted,
 				SimilarAlike = settings.SimilarAlike,
-				LookUpFrom = settings.LookUpFrom,
-				LookUpAutomatically = settings.LookUpAutomatically,
-				SuggestExistingOnly = settings.SuggestExistingOnly,
-				TidiedAt = Utc(settings.LastTidyAt),
-				ImportedAt = Utc(settings.LastImportAt),
+				Import = status.Import with { ImportedAt = Utc(settings.LastImportAt) },
+				Tidy = status.Tidy with { KeepSorted = settings.KeepSorted, TidiedAt = Utc(settings.LastTidyAt) },
+				LookUp = status.LookUp with
+				{
+					From = settings.LookUpFrom,
+					Automatically = settings.LookUpAutomatically,
+					SuggestExistingOnly = settings.SuggestExistingOnly,
+				},
 			});
 			await RefreshLevelsAsync(db, cancellation);
 			await RefreshAsync(db, cancellation);
@@ -572,18 +596,19 @@ public sealed class Library : IAsyncDisposable
 		await ForgetUnmovedGoneAsync(db, cancellation);
 		Update(status => status with
 		{
-			ImageCount = images,
-			UnreadableCount = unreadable.GetValueOrDefault(false),
-			IgnoredCount = unreadable.GetValueOrDefault(true),
-			DuplicateCount = duplicates,
-			SimilarCount = similar,
-			NewestImageId = newest,
-			IndexedAt = indexedAt ?? status.IndexedAt,
+			Counts = new LibraryCounts(
+				images,
+				unreadable.GetValueOrDefault(false),
+				unreadable.GetValueOrDefault(true),
+				duplicates,
+				similar,
+				newest),
+			Indexing = status.Indexing with { IndexedAt = indexedAt ?? status.Indexing.IndexedAt },
 		});
 	}
 
 	private LibraryStatus Unavailable(string reason) =>
-		Update(status => status with { State = LibraryState.Unavailable, Reason = reason, Indexing = null });
+		Update(status => status with { State = LibraryState.Unavailable, Reason = reason, Indexing = status.Indexing with { Progress = null } });
 
 	private LibraryStatus Update(Func<LibraryStatus, LibraryStatus> change)
 	{

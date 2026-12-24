@@ -43,10 +43,7 @@ import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 })
 export class App {
 	protected readonly status = inject(StatusService).status;
-	protected readonly indexing = inject(LibrariesService).indexing;
-	protected readonly lookingUp = inject(LibrariesService).lookingUp;
-	protected readonly importing = inject(LibrariesService).importing;
-	protected readonly tidying = inject(LibrariesService).tidying;
+	protected readonly backgroundWork = inject(LibrariesService).backgroundWork;
 	protected readonly failures = inject(LibrariesService).failures;
 	protected readonly several = inject(LibrariesService).several;
 	protected readonly safeMode = inject(SafeMode);

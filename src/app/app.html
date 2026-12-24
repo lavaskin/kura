@@ -6,16 +6,7 @@
 	}
 	<div class="ml-auto flex min-w-0 items-center gap-6 max-md:gap-2" [kuraRemovalFocus]="safeModeSwitch">
 		@if (allowed) {
-			@if (indexing(); as work) {
-				<kura-background-progress short [work]="work" />
-			}
-			@if (importing(); as work) {
-				<kura-background-progress short [work]="work" />
-			}
-			@if (tidying(); as work) {
-				<kura-background-progress short [work]="work" />
-			}
-			@if (lookingUp(); as work) {
+			@for (work of backgroundWork(); track work.name) {
 				<kura-background-progress short [work]="work" />
 			}
 			@for (failure of failures(); track failure.library.id + failure.work) {
