@@ -20,10 +20,12 @@
 			}
 			<hlm-dropdown-menu-separator />
 		}
-		<button hlmDropdownMenuItem type="button" (triggered)="add()">
-			<ng-icon name="lucideFolderPlus" aria-hidden="true" />
-			Add a library…
-		</button>
+		@if (thisPc()) {
+			<button hlmDropdownMenuItem type="button" (triggered)="add()">
+				<ng-icon name="lucideFolderPlus" aria-hidden="true" />
+				Add a library…
+			</button>
+		}
 		<a hlmDropdownMenuItem routerLink="/">
 			<ng-icon name="lucideLibrary" aria-hidden="true" />
 			All libraries

@@ -1,30 +1,47 @@
 <header class="flex h-14 shrink-0 items-center gap-4 border-b px-4">
 	<a routerLink="/" class="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><img src="favicon.svg" alt="kura" class="block size-8" /></a>
-	<kura-library-switcher />
+	@let allowed = thisPc() || signedIn();
+	@if (allowed) {
+		<kura-library-switcher />
+	}
 	<div class="ml-auto flex items-center gap-6" [kuraRemovalFocus]="safeModeSwitch">
-		@if (indexing(); as work) {
-			<kura-background-progress [work]="work" />
-		}
-		@if (importing(); as work) {
-			<kura-background-progress [work]="work" />
-		}
-		@if (tidying(); as work) {
-			<kura-background-progress [work]="work" />
-		}
-		@for (failure of failures(); track failure.library.id + failure.work) {
-			<kura-background-failure [failure]="failure" [named]="several()" />
+		@if (allowed) {
+			@if (indexing(); as work) {
+				<kura-background-progress [work]="work" />
+			}
+			@if (importing(); as work) {
+				<kura-background-progress [work]="work" />
+			}
+			@if (tidying(); as work) {
+				<kura-background-progress [work]="work" />
+			}
+			@for (failure of failures(); track failure.library.id + failure.work) {
+				<kura-background-failure [failure]="failure" [named]="several()" />
+			}
 		}
 		<label #safeModeLabel hlmLabel class="shrink-0">
 			<hlm-switch [checked]="safeMode.on()" (checkedChange)="safeMode.on.set($event)" />
 			Safe mode
 		</label>
-		@if (status.hasValue()) {
-			<span class="text-xs text-muted-foreground">v{{ status.value().version }}</span>
-		} @else if (status.isLoading()) {
-			<hlm-skeleton class="h-4 w-12" />
+		@if (!thisPc() && signedIn()) {
+			@if (signOutError(); as error) {
+				<span class="text-xs text-destructive">{{ error }}</span>
+			}
+			<button hlmBtn variant="ghost" size="sm" type="button" (click)="signOut()">Sign out</button>
+		}
+		@if (allowed) {
+			@if (status.hasValue()) {
+				<span class="text-xs text-muted-foreground">v{{ status.value().version }}</span>
+			} @else if (status.isLoading()) {
+				<hlm-skeleton class="h-4 w-12" />
+			}
 		}
 	</div>
 </header>
 <main class="flex min-h-0 flex-1 flex-col overflow-y-auto">
-	<router-outlet />
+	@if (sessionError(); as error) {
+		<kura-load-error title="Couldn't reach kura" [error]="error" (retry)="location.reload()" />
+	} @else {
+		<router-outlet />
+	}
 </main>

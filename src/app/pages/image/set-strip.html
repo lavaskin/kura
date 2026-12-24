@@ -17,7 +17,7 @@
 			[class.ring-primary]="current"
 			type="button"
 			cdkDrag
-			[cdkDragDisabled]="busy()"
+			[cdkDragDisabled]="busy() || !reorderable()"
 			[attr.aria-current]="current ? 'true' : null"
 			[attr.aria-label]="'Image ' + ($index + 1) + ' of ' + images().length + (hidden ? ', hidden by safe mode' : '')"
 			(click)="selected.emit(image.id)"

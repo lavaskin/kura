@@ -180,6 +180,9 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | safe mode | showing only general and sensitive images everywhere, the switch in the top bar: lists leave the rest out (unrated, questionable and explicit), and the viewer blurs one behind "Hidden by safe mode" with Show anyway | NSFW filter |
   | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
   | trash | the desktop's trash, where deleting sends files | bin, recycle bin |
+  | the PC kura runs on, this PC | the machine kura runs on, with the images, which never signs in and is where everything is changed | the server, the host |
+  | other device | a phone or another computer on the home network viewing kura, signed in with its password; it can view but never change anything | client, remote |
+  | sign in, sign out | a device starting and ending its time with kura's password; Sign out every device signs every other device out | log in, log out |
 
 - **Delete** means sending an image's files, a duplicate's other files, or an unreadable file, to the trash: kura never deletes a file outright, and its words never suggest it might. An image whose contents come back after being deleted is "Deleted before".
 - **Open** is the button on a settings row that goes to that row's page (Import from folders, Unreadable files, Duplicates): the row's heading already says what it is, so the button doesn't repeat it. Its accessible name is both, the button then the heading (`aria-labelledby`, "Open Duplicates"), so a list of the page's links tells them apart. It has no icon: a button's icon shows what it does, and one here would only show what the row is about. A row whose button does the thing itself is named for it (Tidy).

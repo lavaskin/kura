@@ -39,6 +39,7 @@ load_settings() {
 	PORT="${KURA_PORT:-${installed_port:-5080}}"
 	START_TIMEOUT="${KURA_START_TIMEOUT:-60}"
 	PAUSE_COMMAND="${KURA_PAUSE_COMMAND:-}"
+	NETWORK="${KURA_NETWORK:-off}"
 	UNITS="${XDG_DATA_HOME:-$HOME/.local/share}/systemd/user"
 	SRC="$DATA/src"
 	RELEASES="$DATA/releases"
@@ -48,6 +49,7 @@ load_settings() {
 
 	[[ "$PORT" =~ ^[0-9]+$ ]] || fail "KURA_PORT must be a port number: $PORT"
 	[[ "$START_TIMEOUT" =~ ^[0-9]+$ ]] || fail "KURA_START_TIMEOUT must be a number of seconds: $START_TIMEOUT"
+	[[ "$NETWORK" == on || "$NETWORK" == off ]] || fail "KURA_NETWORK must be on or off: $NETWORK"
 }
 
 install() {
@@ -73,6 +75,7 @@ install() {
 	systemctl --user enable --now kura.service kura-deploy.timer
 	wait_until_up || fail "kura isn't answering on http://127.0.0.1:$PORT. Check: journalctl --user -u kura"
 	echo "kura is running on http://127.0.0.1:$PORT, and checks $BRANCH for a new commit every 5 minutes."
+	[[ "$NETWORK" == off ]] || echo "Other devices on the network can open it at http://$(hostname | tr '[:upper:]' '[:lower:]').local:$PORT once a password is set."
 }
 
 holding_lock() {
@@ -229,6 +232,7 @@ render_unit() {
 		line=${line//@DATA@/"$DATA"}
 		line=${line//@PORT@/"$PORT"}
 		line=${line//@PAUSE_COMMAND@/"$pause"}
+		line=${line//@NETWORK@/"$([[ "$NETWORK" == on ]] && echo true || echo false)"}
 		printf '%s\n' "$line"
 	done < "$1"
 }

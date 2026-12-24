@@ -1,4 +1,5 @@
 using System.Reflection;
+using Kura.Http;
 using Kura.Models;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,5 +13,6 @@ public sealed class StatusController : ControllerBase
 		.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 
 	[HttpGet]
+	[OpenToOtherDevices]
 	public StatusResponse Get() => new(Version);
 }

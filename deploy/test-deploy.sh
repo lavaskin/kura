@@ -25,7 +25,7 @@ export KURA_BRANCH=main
 export KURA_PORT="${KURA_TEST_PORT:-4820}"
 export KURA_START_TIMEOUT=5
 export KURA_TEST_WORK="$WORK"
-unset KURA_PAUSE_COMMAND
+unset KURA_PAUSE_COMMAND KURA_NETWORK
 
 UNITS="$XDG_DATA_HOME/systemd/user"
 DEPLOY="$KURA_DATA/current/deploy/deploy.sh"
@@ -271,6 +271,17 @@ logs=$(log_count)
 "$DEPLOY" > /dev/null
 check "a changed pause command restarts kura with it, quoted for systemd, so its indexing pauses too" \
 	equal "$(grep '^Environment="Kura__PauseCommand=' "$UNITS/kura.service") $(log_count)" 'Environment="Kura__PauseCommand=pgrep -x \"game\" || test -e 100%%\\done" '"$((logs + 1))"
+rm "$XDG_CONFIG_HOME/kura/deploy.env"
+"$DEPLOY" > /dev/null
+
+check "kura's service stays off the network unless it's turned on" grep -qx 'Environment=Kura__Network=false' "$UNITS/kura.service"
+echo 'KURA_NETWORK=on' > "$XDG_CONFIG_HOME/kura/deploy.env"
+logs=$(log_count)
+"$DEPLOY" > /dev/null
+check "turning the network on restarts kura with it" \
+	equal "$(grep '^Environment=Kura__Network=' "$UNITS/kura.service") $(log_count)" "Environment=Kura__Network=true $((logs + 1))"
+echo 'KURA_NETWORK=yes' > "$XDG_CONFIG_HOME/kura/deploy.env"
+check "a network setting that isn't on or off is refused" fails_saying "KURA_NETWORK must be on or off" "$DEPLOY"
 rm "$XDG_CONFIG_HOME/kura/deploy.env"
 "$DEPLOY" > /dev/null
 

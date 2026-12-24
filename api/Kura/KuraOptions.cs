@@ -6,6 +6,8 @@ public sealed class KuraOptions
 
 	public string? ConfigFolder { get; set; }
 
+	public bool Network { get; set; }
+
 	public string? PauseCommand { get; set; }
 
 	public TimeSpan? PauseCheckEvery { get; set; }

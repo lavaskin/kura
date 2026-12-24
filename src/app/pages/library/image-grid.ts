@@ -20,6 +20,7 @@ import { LoadError } from '@app/components/load-error/load-error';
 import { SetBadge } from '@app/components/set-badge/set-badge';
 import { LibraryImage } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
+import { SessionService } from '@app/services/session.service';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { CountPipe } from '@app/shared/count-pipe';
@@ -97,6 +98,7 @@ export class ImageGrid {
 	protected readonly list = inject(ImageList);
 	private readonly edits = inject(GridEdits);
 	private readonly service = inject(ImagesService);
+	protected readonly thisPc = inject(SessionService).thisPc;
 	private readonly sizes = inject(ThumbnailSizes);
 	private readonly document = inject(DOCUMENT);
 	private readonly injector = inject(Injector);
@@ -154,7 +156,9 @@ export class ImageGrid {
 				}
 			: {
 					title: 'The inbox is empty',
-					description: "New files wait here until they're archived. Add them with Add files, or by dropping them on this page.",
+					description: this.thisPc()
+						? "New files wait here until they're archived. Add them with Add files, or by dropping them on this page."
+						: "New files wait here until they're archived on the PC kura runs on.",
 				},
 	);
 	protected readonly nothingMatches = computed(() => {
@@ -251,7 +255,7 @@ export class ImageGrid {
 	}
 
 	private shortcut(event: KeyboardEvent): boolean {
-		const action = this.list.viewerOpen() ? null : gridAction(event);
+		const action = this.list.viewerOpen() || !this.thisPc() ? null : gridAction(event);
 		if (!action || !this.applies(action)) return false;
 		if (repeatDropped(event, action)) return true;
 		switch (action.kind) {
@@ -287,6 +291,7 @@ export class ImageGrid {
 	}
 
 	protected clicked(event: MouseEvent, image: LibraryImage): void {
+		if (!this.thisPc()) return;
 		if (event.ctrlKey || event.metaKey) {
 			event.preventDefault();
 			this.list.toggleSelected(image.id);
@@ -314,7 +319,7 @@ export class ImageGrid {
 	protected pointerdown(event: PointerEvent): void {
 		const element = this.viewport()?.elementRef.nativeElement;
 		this.swallowClick = false;
-		if (!element || event.button !== 0 || this.drag || this.onSelectedTile(event)) return;
+		if (!element || !this.thisPc() || event.button !== 0 || this.drag || this.onSelectedTile(event)) return;
 		const rect = element.getBoundingClientRect();
 		if (event.clientX - rect.left >= element.clientWidth) return;
 		this.drag = {

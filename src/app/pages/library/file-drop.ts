@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Directive, inject, output, signal } from '@angular/core';
+import { DestroyRef, Directive, inject, input, output, signal } from '@angular/core';
 
 export interface DroppedFiles {
 	files: File[];
@@ -18,6 +18,7 @@ export interface DroppedFiles {
 })
 export class FileDrop {
 	readonly filesDropped = output<DroppedFiles>({ alias: 'kuraFileDrop' });
+	readonly enabled = input(true, { alias: 'kuraFileDropEnabled' });
 	readonly dragging = signal(false);
 
 	private depth = 0;
@@ -32,7 +33,7 @@ export class FileDrop {
 			this.ownDrag = false;
 		};
 		const elsewhere = (event: DragEvent): void => {
-			if (event.defaultPrevented || !this.carriesFiles(event) || !event.dataTransfer) return;
+			if (event.defaultPrevented || !this.fromOutside(event) || !event.dataTransfer) return;
 			event.preventDefault();
 			event.dataTransfer.dropEffect = 'none';
 		};
@@ -89,6 +90,10 @@ export class FileDrop {
 	}
 
 	private carriesFiles(event: DragEvent): boolean {
+		return this.enabled() && this.fromOutside(event);
+	}
+
+	private fromOutside(event: DragEvent): boolean {
 		return !this.ownDrag && (event.dataTransfer?.types.includes('Files') ?? false);
 	}
 }

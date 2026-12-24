@@ -2,6 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { KeyList } from '@app/components/key-list/key-list';
 import { ImageDetails, ImageFile, MediaType } from '@app/models/library-image';
+import { SessionService } from '@app/services/session.service';
 import { AspectRatioPipe } from '@app/shared/aspect-ratio-pipe';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
@@ -10,7 +11,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFolderOpen } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { SET_HINT, VIEWER_KEYS } from './viewer-keys';
+import { SET_HINT, VIEW_ONLY_KEYS, VIEWER_KEYS } from './viewer-keys';
 
 export type SetControl = 'makeBase' | 'removeFromSet';
 
@@ -33,6 +34,7 @@ export class ImageInfo {
 	readonly removeFromSet = output<void>();
 
 	protected readonly mediaTypes = MEDIA_TYPE_LABELS;
+	protected readonly thisPc = inject(SessionService).thisPc;
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	private readonly makeBaseButton = viewChild<ElementRef<HTMLButtonElement>>('makeBaseButton');
 	private readonly removeButton = viewChild<ElementRef<HTMLButtonElement>>('removeButton');
@@ -41,7 +43,7 @@ export class ImageInfo {
 		return set ? set.images.findIndex((image) => image.id === this.details().image.id) : -1;
 	});
 	protected readonly keys = computed(() => {
-		const base = keysWith(VIEWER_KEYS, this.ratings());
+		const base = this.thisPc() ? keysWith(VIEWER_KEYS, this.ratings()) : VIEW_ONLY_KEYS;
 		return this.details().set ? base : base.filter((hint) => hint !== SET_HINT);
 	});
 
