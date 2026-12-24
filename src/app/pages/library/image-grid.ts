@@ -146,21 +146,28 @@ export class ImageGrid {
 		const query = this.list.query();
 		return query.show === 'inbox' && query.media.length === 0 && query.search === '' && (this.list.library()?.imageCount ?? 0) > 0;
 	});
-	protected readonly emptyInbox = computed(() => {
-		const added = "New files wait here until they're archived. Add them with Add files, or by dropping them on this page.";
-		return this.list.query().safe ? `${added} Safe mode hides any that are questionable or explicit.` : added;
-	});
+	protected readonly emptyInbox = computed(() =>
+		this.list.query().safe
+			? {
+					title: 'No images shown',
+					description: 'Safe mode shows only general and sensitive images, and none are in the inbox. Turn it off in the top bar to see the rest.',
+				}
+			: {
+					title: 'The inbox is empty',
+					description: "New files wait here until they're archived. Add them with Add files, or by dropping them on this page.",
+				},
+	);
 	protected readonly nothingMatches = computed(() => {
 		const query = this.list.query();
 		const filters = this.filtering(query);
 		const searched = query.search !== '';
 		if (!filters && !searched) {
-			return "Safe mode hides this library's questionable and explicit images, and it has no others yet. Turn it off in the top bar to see them.";
+			return "Safe mode shows only general and sensitive images, and none of this library's are rated either yet. Turn it off in the top bar to see them.";
 		}
 		const chosen = !searched ? 'the filters you chose' : filters ? 'the search and filters you chose' : 'the search';
 		const change = `Change ${searched && !filters ? 'it' : 'them'} to see others`;
 		return query.safe
-			? `None of this library's images match ${chosen}. ${change}, or turn off safe mode, which hides questionable and explicit images.`
+			? `None of this library's images match ${chosen}. ${change}, or turn off safe mode, which shows only general and sensitive images.`
 			: `None of this library's images match ${chosen}. ${change}.`;
 	});
 

@@ -12,6 +12,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Choose how alike two images must be to count as similar, with a slider on the Duplicates page (#17).
 - The library's settings count the pairs of similar images in the Duplicates row, and open Duplicates while there are any (#17).
 
+### Changed
+
+- Safe mode shows only general and sensitive images, hiding unrated ones too, so turn it off to triage new images (#79).
+
 ### Fixed
 
 - In safe mode, the Duplicates page blurs questionable and explicit images rather than showing them (#17).

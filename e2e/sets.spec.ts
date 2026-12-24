@@ -95,8 +95,10 @@ test('safe mode blurs questionable and explicit images in a set behind a warning
 	const byName = new Map<string, number>(listed.images.map((image: { fileName: string; id: number }) => [image.fileName, image.id]));
 	await page.request.post('/api/libraries/safe-sets/sets', { data: { ids: [byName.get('1.png'), byName.get('2.png')] } });
 	await page.request.patch('/api/libraries/safe-sets/images', { data: { ids: [byName.get('2.png')], rating: 'explicit' } });
+	await page.request.patch('/api/libraries/safe-sets/images', { data: { ids: [byName.get('1.png')], rating: 'general' } });
 
 	await page.goto('/libraries/safe-sets');
+	await page.getByRole('switch', { name: 'Safe mode' }).click();
 	const tiles = imageTiles(page);
 	await expect(tiles).toHaveCount(1);
 	await expect(tiles.first().getByLabel('Set of 2 images')).toHaveText('2');
@@ -130,8 +132,10 @@ test('an image safe mode hides stays hidden out of a set, after Remove from set 
 	const byName = new Map<string, number>(listed.images.map((image: { fileName: string; id: number }) => [image.fileName, image.id]));
 	await page.request.post('/api/libraries/safe-removed/sets', { data: { ids: [byName.get('1.png'), byName.get('2.png')] } });
 	await page.request.patch('/api/libraries/safe-removed/images', { data: { ids: [byName.get('2.png')], rating: 'explicit' } });
+	await page.request.patch('/api/libraries/safe-removed/images', { data: { ids: [byName.get('1.png')], rating: 'general' } });
 
 	await page.goto('/libraries/safe-removed');
+	await page.getByRole('switch', { name: 'Safe mode' }).click();
 	await expect(imageTiles(page)).toHaveCount(1);
 	await imageTiles(page).first().click();
 	const viewer = page.getByRole('dialog');
@@ -164,8 +168,10 @@ test('a set badge under safe mode counts the images it hides, which it once left
 	const byName = new Map<string, number>(listed.images.map((image: { fileName: string; id: number }) => [image.fileName, image.id]));
 	await page.request.post('/api/libraries/safe-badge/sets', { data: { ids: [byName.get('1.png'), byName.get('2.png'), byName.get('3.png')] } });
 	await page.request.patch('/api/libraries/safe-badge/images', { data: { ids: [byName.get('3.png')], rating: 'explicit' } });
+	await page.request.patch('/api/libraries/safe-badge/images', { data: { ids: [byName.get('1.png'), byName.get('2.png')], rating: 'general' } });
 
 	await page.goto('/libraries/safe-badge');
+	await page.getByRole('switch', { name: 'Safe mode' }).click();
 	const tiles = imageTiles(page);
 	await expect(tiles).toHaveCount(1);
 	await expect(tiles.first().getByLabel('Set of 3 images')).toHaveText('3');

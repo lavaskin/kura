@@ -115,7 +115,7 @@ Colour only where it means something.
   - `FolderMark`: a folder icon beside a tag an image got from its folders (an import, or a new file's neighbours), with "From its folder" in a tooltip, reached with Tab, so an image that arrived tagged says why. The selection panel shows it when every one of the images that has the tag given got it from a folder. Every list of an image's or images' tags uses it, through `CategoryTag`.
   - `RatingPicker`: the Rating heading and its toggle group, one rating pressed or none, pressing the one pressed clearing it. Every place one image or many are rated uses it.
   - `TagKeysBar`: the tags on the number keys along the bottom of a screen, in equal slots, each with its key and a check while the image has its tag, and a bucket's count, with the button that edits them. Every screen with tags on its number keys (triage's presets, buckets) uses it.
-  - `SafeThumbnail`: a thumbnail that safe mode can blur, filling the box it's in: blurred (`blur-md`) under a `SafeModeCover` when `[hidden]`, with ", hidden by safe mode" after its `[name]` (or no alt text without one, where its control is labelled already, as in a set's strip). Every thumbnail of a questionable or explicit image shown outside a list that leaves them out (a set's strip in the viewer, the Duplicates page) is one.
+  - `SafeThumbnail`: a thumbnail that safe mode can blur, filling the box it's in: blurred (`blur-md`) under a `SafeModeCover` when `[hidden]`, with ", hidden by safe mode" after its `[name]` (or no alt text without one, where its control is labelled already, as in a set's strip). Every thumbnail of an image safe mode hides shown outside a list that leaves them out (a set's strip in the viewer, the Duplicates page) is one.
   - `SafeModeCover`: the eye-off mark over an image that safe mode blurs. A `SafeThumbnail` has one, and an image shown larger (a similar pair overlaid) puts it over itself, blurred with `blur-xl`, its name followed by ", hidden by safe mode" too (`hiddenName`).
   - `SetBadge`: the layers badge in a corner of a set's tile, with how many images the tile stands for, or the icon alone for one. Every list of the grid's tiles (the grid, a tag's page) uses it.
   - `RemovableChip`: a bordered chip (`li[kura-removable-chip]`) with what's projected into it and an × that removes it, labelled with `[removeLabel]`. Every list of short things removed one at a time (a tag's aliases, a category's prefixes, a folder's tags in the import's review) uses it.
@@ -177,7 +177,7 @@ A control that goes, or is disabled, as it's used never leaves the focus on the 
   | rating | general, sensitive, questionable or explicit, or unrated, in a library with ratings on | |
   | search | what's typed in a library's search box, and finding the images it matches | query |
   | term | one word of a search: a tag, or one of kura's own like `rating:e` or `order:random` | metatag, keyword |
-  | safe mode | hiding questionable and explicit images everywhere, the switch in the top bar: lists leave them out, and the viewer blurs one behind "Hidden by safe mode" with Show anyway | NSFW filter |
+  | safe mode | showing only general and sensitive images everywhere, the switch in the top bar: lists leave the rest out (unrated, questionable and explicit), and the viewer blurs one behind "Hidden by safe mode" with Show anyway | NSFW filter |
   | snapshot | a copy of a library's database that kura keeps in its `.kura/backups/` | backup |
   | trash | the desktop's trash, where deleting sends files | bin, recycle bin |
 

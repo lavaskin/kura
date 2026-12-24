@@ -319,3 +319,32 @@ test('triage with no search goes through what the grid shows, oldest first: ever
 	await page.getByRole('link', { name: 'Triage' }).click();
 	await expect(triage.getByText('0 done, 3 left')).toBeVisible();
 });
+
+test('triage under safe mode goes through only the general and sensitive images, and its end says safe mode hides the others rather than that the inbox is empty', async ({ page, kura }) => {
+	const folder = await kura.folder('safe-inbox');
+	await kura.image(folder, 'a.png', 'red', '400x300');
+	await kura.image(folder, 'b.png', 'blue', '300x200');
+	await kura.image(folder, 'c.png', 'green', '200x200');
+	const libraryId = await addLibrary(page, folder, 3);
+	const { images } = (await (await page.request.get(`/api/libraries/${libraryId}/images`)).json()) as { images: { id: number; fileName: string }[] };
+	const general = images.find((image) => image.fileName === 'a.png')!.id;
+	const explicit = images.find((image) => image.fileName === 'b.png')!.id;
+	expect((await page.request.patch(`/api/libraries/${libraryId}/images`, { data: { ids: [general], rating: 'general' } })).ok()).toBe(true);
+	expect((await page.request.patch(`/api/libraries/${libraryId}/images`, { data: { ids: [explicit], rating: 'explicit' } })).ok()).toBe(true);
+	await page.goto(`/libraries/${libraryId}?show=inbox`);
+	await page.getByRole('switch', { name: 'Safe mode' }).click();
+	await expectTiles(page, ['a.png']);
+
+	await page.getByRole('link', { name: 'Triage' }).click();
+	const triage = page.getByRole('dialog', { name: 'Triage' });
+	await expect(triage.getByRole('img', { name: 'a.png' })).toBeVisible();
+	await expect(triage.getByText('0 done, 1 left')).toBeVisible();
+	await page.keyboard.press('Enter');
+
+	await expect(triage.getByRole('heading', { name: 'All done' })).toBeVisible();
+	await expect(triage.getByText('No more general or sensitive images are in the inbox. Safe mode hides the others: turn it off in the top bar to see them.')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('heading', { name: 'No images shown' })).toBeVisible();
+	await page.getByRole('switch', { name: 'Safe mode' }).click();
+	await expectTiles(page, ['b.png', 'c.png']);
+});

@@ -146,6 +146,9 @@ export const test = base.extend<{ kura: Kura; pageErrors: void }>({
 	baseURL: async ({ kura }, use) => {
 		await use(kura.url);
 	},
+	storageState: async ({ kura }, use) => {
+		await use({ cookies: [], origins: [{ origin: kura.url, localStorage: [{ name: 'kura.safeMode', value: 'off' }] }] });
+	},
 	pageErrors: [
 		async ({ page }, use) => {
 			const errors: string[] = [];

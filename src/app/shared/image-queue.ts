@@ -29,6 +29,14 @@ const SHOWN: Readonly<Record<Shown, QueueWords>> = {
 	archived: { label: 'Archived', again: 'the archived images', none: 'No images are archived.', noMore: 'No archived images are left.' },
 };
 
+const SAFE_SHOWN: Readonly<Record<Shown, Pick<QueueWords, 'none' | 'noMore'>>> = {
+	all: { none: 'No images are general or sensitive.', noMore: 'No more general or sensitive images are left.' },
+	inbox: { none: 'No general or sensitive images are in the inbox.', noMore: 'No more general or sensitive images are in the inbox.' },
+	archived: { none: 'No archived images are general or sensitive.', noMore: 'No more archived general or sensitive images are left.' },
+};
+
+const SAFE_HIDES = 'Safe mode hides the others: turn it off in the top bar to see them.';
+
 const FINISHING: ReadonlySet<Undone['kind']> = new Set(['archived', 'deleted', 'bucketed']);
 
 function queueQuery(query: BrowseQuery): BrowseQuery {
@@ -36,11 +44,29 @@ function queueQuery(query: BrowseQuery): BrowseQuery {
 }
 
 export function queueWords(query: BrowseQuery): QueueWords {
+	const words = shownWords(query);
+	if (!query.safe) return words;
+	const safe = safeWords(query);
+	return { ...words, none: `${safe.none} ${SAFE_HIDES}`, noMore: `${safe.noMore} ${SAFE_HIDES}` };
+}
+
+function shownWords(query: BrowseQuery): QueueWords {
 	const { search } = query;
 	if (search !== '') {
 		return { label: search, again: `what still matches ${search}`, none: `No images match ${search}.`, noMore: `No more images match ${search}.` };
 	}
 	return query.media.length > 0 ? { ...FILTERED, label: SHOWN[query.show].label } : SHOWN[query.show];
+}
+
+function safeWords(query: BrowseQuery): Pick<QueueWords, 'none' | 'noMore'> {
+	const { search } = query;
+	if (search !== '') {
+		return { none: `No general or sensitive images match ${search}.`, noMore: `No more general or sensitive images match ${search}.` };
+	}
+	if (query.media.length > 0) {
+		return { none: 'No general or sensitive images match the filters you chose.', noMore: 'No more general or sensitive images match the filters you chose.' };
+	}
+	return SAFE_SHOWN[query.show];
 }
 
 export class ImageQueue {

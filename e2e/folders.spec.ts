@@ -48,7 +48,10 @@ test("adding a library imports its folders as tags after a review with a name de
 	await expect(page.getByRole('main').getByRole('img')).toHaveCount(1);
 	await expect(page.getByRole('img', { name: 'unsorted.png' })).toBeVisible();
 	await page.getByRole('button', { name: 'Archived' }).click();
-	await expect(page.getByRole('main').getByRole('img')).toHaveCount(3);
+	await expect(page.getByRole('main').getByRole('img')).toHaveCount(5);
+	await page.getByRole('switch', { name: 'Safe mode' }).click();
+	await expect(page.getByRole('main').getByRole('img')).toHaveCount(0);
+	await expect(page.getByText('or turn off safe mode, which shows only general and sensitive images.')).toBeVisible();
 	await page.getByRole('switch', { name: 'Safe mode' }).click();
 	await expect(page.getByRole('main').getByRole('img')).toHaveCount(5);
 	await page.getByRole('link', { name: 'hu-tao.png' }).click();
