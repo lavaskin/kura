@@ -4,6 +4,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Search by file name with `file:`, matching part of a name (`file:hu_tao`) or a whole one with `*` (`file:*.png`) (#90).
+
 ## [0.7.0] - 2026-12-22
 
 ### Added

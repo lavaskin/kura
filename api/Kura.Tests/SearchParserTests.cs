@@ -53,6 +53,10 @@ public sealed class SearchParserTests
 		{ "folder:\"./minah/Nov26 Tsun\"", new FolderCondition("minah/Nov26 Tsun") },
 		{ "folder:\"say \\\"hi\\\" \\\\ bye\"", new FolderCondition("say \"hi\" \\ bye") },
 		{ "set:any", new SetCondition(true) },
+		{ "file:hu_tao", new FileCondition("hu_tao") },
+		{ "File:*.PNG", new FileCondition("*.PNG") },
+		{ "file:\"hu tao 01\"", new FileCondition("hu tao 01") },
+		{ "\"file:img_*\"", new FileCondition("img_*") },
 		{ "Set:None", new SetCondition(false) },
 	};
 
@@ -72,7 +76,7 @@ public sealed class SearchParserTests
 	[Fact]
 	public void Terms_split_on_spaces_outside_quotes_and_each_can_be_excluded_or_one_of_either()
 	{
-		var search = SearchParser.Parse("  hu_tao -swimsuit ~raiden_shogun\t~yae_miko -rating:e ~type:video ~inbox -\"folder:a b\"  ");
+		var search = SearchParser.Parse("  hu_tao -swimsuit ~raiden_shogun\t~yae_miko -rating:e ~type:video ~inbox -\"folder:a b\" ~file:*.gif  ");
 
 		Assert.Equal(
 			[
@@ -84,9 +88,10 @@ public sealed class SearchParserTests
 				("~type:video", TermMode.Either),
 				("~inbox", TermMode.Either),
 				("-\"folder:a b\"", TermMode.Excluded),
+				("~file:*.gif", TermMode.Either),
 			],
 			search.Terms.Select(t => (t.Text, t.Mode)));
-		Assert.Equivalent(new FolderCondition("a b"), search.Terms[^1].Condition, strict: true);
+		Assert.Equivalent(new FolderCondition("a b"), search.Terms[^2].Condition, strict: true);
 		Assert.Empty(SearchParser.Parse(null).Terms);
 		Assert.Empty(SearchParser.Parse("   ").Terms);
 	}
@@ -124,6 +129,10 @@ public sealed class SearchParserTests
 	[InlineData("set:", "set:")]
 	[InlineData("set:other", "set:other")]
 	[InlineData("set:any,none", "set:any,none")]
+	[InlineData("file:", "file:")]
+	[InlineData("file:\"\"", "file:\"\"")]
+	[InlineData("file:\" \"", "file:\" \"")]
+	[InlineData("-file:genshin/a.png", "-file:genshin/a.png")]
 	[InlineData("hu_tao -", "-")]
 	[InlineData("~", "~")]
 	[InlineData("\"\"", "\"\"")]

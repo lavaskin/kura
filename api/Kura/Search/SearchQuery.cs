@@ -36,6 +36,8 @@ public sealed record NumberCondition(NumberField Field, long? Min, long? Max) : 
 
 public sealed record FolderCondition(string Folder) : Condition;
 
+public sealed record FileCondition(string Pattern) : Condition;
+
 public sealed record SetCondition(bool InSet) : Condition;
 
 public sealed record SearchTerm(string Text, TermMode Mode, Condition Condition)

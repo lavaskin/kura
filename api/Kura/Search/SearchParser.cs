@@ -85,6 +85,7 @@ public static partial class SearchParser
 		["size"] = (raw, value) => Number(raw, value, NumberField.Size, "size:>5mb, size:<=500kb or size:1mb..2mb"),
 		["tagcount"] = (raw, value) => Number(raw, value, NumberField.TagCount, "tagcount:<3, tagcount:>=10 or tagcount:5..10"),
 		["folder"] = Folder,
+		["file"] = FileName,
 		["set"] = (raw, value) => new SetCondition(Listed(
 			raw,
 			value,
@@ -251,6 +252,14 @@ public static partial class SearchParser
 		}
 
 		return folder is "" or "." ? throw SearchRefused.Because($"{raw} needs a folder, like folder:\"genshin/hu tao\".") : new FolderCondition(folder);
+	}
+
+	private static FileCondition FileName(string raw, string value)
+	{
+		string name = value.Trim();
+		return name.Length == 0 ? throw SearchRefused.Because($"{raw} needs a file name, like file:hu_tao or file:*.png.")
+			: name.Contains('/') ? throw SearchRefused.Because($"{raw} has a / in it. Use folder: to search by folder, and file: for the file's name.")
+			: new FileCondition(name);
 	}
 
 	private static IEnumerable<(string Raw, string Unquoted)> Split(string text)

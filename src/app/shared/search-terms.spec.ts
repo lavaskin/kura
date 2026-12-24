@@ -14,6 +14,8 @@ describe('termCompletions', () => {
 		expect(termCompletions('set:', true).map((term) => term.term)).toEqual(['set:any', 'set:none']);
 		expect(termCompletions('set:a', true).map((term) => term.term)).toEqual(['set:any']);
 		expect(termCompletions('width:', true)).toEqual([]);
+		expect(termCompletions('fi', true).map((term) => term.term)).toEqual(['file:']);
+		expect(termCompletions('file:', true)).toEqual([]);
 	});
 
 	it("knows only kura's own terms (regression: constructor: threw reading the object's prototype)", () => {

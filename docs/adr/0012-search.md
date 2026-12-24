@@ -1,6 +1,6 @@
 # 0012: Search
 
-A library is searched with Danbooru-style queries typed into the box above its grid: tags, `-` to exclude, `~` for either-or, `*` wildcards, and kura's own terms (`rating:`, `inbox`, `duplicates`, `type:`, `width:`, `size:`, `tagcount:`, `folder:`, `order:`). The search is the `q` in the library's address, and the API reads it. How it's laid out is in [architecture.md](../architecture.md#search).
+A library is searched with Danbooru-style queries typed into the box above its grid: tags, `-` to exclude, `~` for either-or, `*` wildcards, and kura's own terms (`rating:`, `inbox`, `duplicates`, `type:`, `width:`, `size:`, `tagcount:`, `folder:`, `file:`, `order:`). The search is the `q` in the library's address, and the API reads it. How it's laid out is in [architecture.md](../architecture.md#search).
 
 ## The API reads the search, and the site only splits it into words
 
@@ -8,7 +8,7 @@ The site sends the search as typed (`GET …/images?q=`) and the API parses it, 
 
 ## A term kura can't read, or that names nothing, is refused rather than matching nothing
 
-A search that matches nothing because of a typo looks the same as one that matched nothing, so the API refuses a search with a term it can't read (`rating:x`, `width:abc`, an unclosed `"`, a second `order:`), one naming a tag, wildcard or folder the library doesn't have (`hu_taoo`, `nothing_*`, `folder:"blue arch"`), an exact size no file can be (`size:1.1kb`, which isn't a whole number of bytes), and a number below 0 (`tagcount:<0`), with a 400 whose message names the term as it was typed. The site shows it under the box, and the grid says it couldn't search with a way to clear it, rather than a load error with Try again, which would only fail the same way. A rating term in a library with ratings off is refused too, since the ratings it would match are hidden. `api/Kura/Search/SearchRefused.cs`, `src/app/pages/library/image-list.ts` (`searchError`)
+A search that matches nothing because of a typo looks the same as one that matched nothing, so the API refuses a search with a term it can't read (`rating:x`, `width:abc`, an unclosed `"`, a second `order:`), one naming a tag, wildcard or folder the library doesn't have (`hu_taoo`, `nothing_*`, `folder:"blue arch"`, though not a file name, [below](#a-file-is-matched-by-its-name-alone-and-one-that-names-nothing-matches-nothing)), an exact size no file can be (`size:1.1kb`, which isn't a whole number of bytes), and a number below 0 (`tagcount:<0`), with a 400 whose message names the term as it was typed. The site shows it under the box, and the grid says it couldn't search with a way to clear it, rather than a load error with Try again, which would only fail the same way. A rating term in a library with ratings off is refused too, since the ratings it would match are hidden. `api/Kura/Search/SearchRefused.cs`, `src/app/pages/library/image-list.ts` (`searchError`)
 
 ## A tag is found by name or alias, and a prefix narrows only a wildcard
 
@@ -21,6 +21,10 @@ A tag can't be called `inbox`, `archived` or `duplicates`, or start with one of 
 ## A folder is matched by the start of its files' paths, in any case
 
 `folder:` finds images with a file on disk at that folder or below it, by the start of the file's path relative to the library, in any case, so `folder:"blue archive"` finds `Blue Archive/asuna/…` and `folder:ébauches` finds `Ébauches/…`. SQLite's `LIKE` and `lower()` ignore case only for ASCII letters, so both sides are lowercased first by `kura_lower`, a function kura gives SQLite as it does the random order's. Quotes keep the spaces folders often have, and slashes either side are dropped. `api/Kura/Search/SearchFilter.cs` (`FolderAsync`), `api/Kura/Data/LibraryDb.cs` (`Lower`)
+
+## A file is matched by its name alone, and one that names nothing matches nothing
+
+`file:` finds images with a file on disk whose name has the text in it, so `file:G1oMN` finds a Twitter media id and `file:.png` a type of file, and with a `*` it's the whole name, `*` standing for any letters, so `file:*.png` finds names ending in `.png` but not `a.png.webp`, and `file:img_*` those starting with `img_`. Only the name counts, never its folders, which are `folder:`'s, so a `/` in it is refused, pointing there. It ignores case beyond ASCII the way `folder:` does, through `kura_file_name`, which kura gives SQLite beside `kura_lower` to take a path's name, and `_` and `%` in it are only themselves. An image with several files matches if any of them on disk does. Unlike a tag or a folder, a name that matches nothing isn't refused: a file name isn't something the library has a list of, and asking whether a file is in the library is a reason to search for it, so no images is the answer rather than a typo. `api/Kura/Search/SearchParser.cs` (`FileName`), `api/Kura/Search/SearchFilter.cs` (`Named`), `api/Kura/Data/LibraryDb.cs` (`FileName`)
 
 ## `order:` replaces the sort menu, which shows the order in effect
 
