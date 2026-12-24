@@ -6,19 +6,13 @@ import { Zoom } from '@app/shared/keys';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronLeft, lucideChevronRight } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { dragged, Neighbours, Pair, pinched, Swipe, swiped, tappedEdge } from './gestures';
+import { DOUBLE_TAP_MS, Neighbours, Swipe, TouchAction, TouchGestures } from './gestures';
 import { FIT, panned, Point, View, zoomedAt } from './zoom';
 
 const ZOOM_STEP = 1.25;
 const CENTRE: Point = { x: 0, y: 0 };
-const SWIPE_SLOP = 10;
-const DOUBLE_TAP_MS = 300;
-const DOUBLE_TAP_DISTANCE = 30;
-const TAP_ZOOM = 2;
 const SLIDE_MS = 200;
 const SLIDE_GAP = 16;
-
-type Gesture = 'none' | 'tap' | 'swipe' | 'pan' | 'pinch';
 
 function pointOf(event: MouseEvent): Point {
 	return { x: event.clientX, y: event.clientY };
@@ -37,7 +31,7 @@ function pointOf(event: MouseEvent): Point {
 		'(pointerdown)': 'pointerDown($event)',
 		'(pointermove)': 'pointerMove($event)',
 		'(pointerup)': 'pointerUp($event)',
-		'(pointercancel)': 'pointerCancel($event)',
+		'(pointercancel)': 'pointerUp($event, true)',
 	},
 	templateUrl: './image-stage.html',
 })
@@ -73,10 +67,12 @@ export class ImageStage {
 	private sliding = false;
 	private slideTimer: ReturnType<typeof setTimeout> | undefined;
 	private lastPointer: Point | null = null;
-	private readonly pointers = new Map<number, Point>();
-	private gesture: Gesture = 'none';
-	private gestureStart: Point = CENTRE;
-	private lastTap: { at: Point; time: number } | null = null;
+	private readonly touches = new TouchGestures(() => ({
+		view: this.view(),
+		width: this.host.clientWidth,
+		neighbours: this.neighbours(),
+		zoomable: this.zoomable() && !!this.image(),
+	}));
 	private tapTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor() {
@@ -130,7 +126,7 @@ export class ImageStage {
 		const target = event.target as HTMLElement;
 		if (event.button !== 0 || target.closest('button')) return;
 		if (this.gestures()) {
-			if (!target.closest('video')) this.gestureDown(event);
+			if (!target.closest('video')) this.touchDown(event);
 			return;
 		}
 		if (this.view().scale === 1) return;
@@ -141,8 +137,8 @@ export class ImageStage {
 	}
 
 	protected pointerMove(event: PointerEvent): void {
-		if (this.pointers.has(event.pointerId)) {
-			this.gestureMove(event);
+		if (this.touches.tracks(event.pointerId)) {
+			this.apply(this.touches.move(event.pointerId, this.fromCentre(pointOf(event))));
 			return;
 		}
 		const last = this.lastPointer;
@@ -151,89 +147,54 @@ export class ImageStage {
 		this.view.update((view) => panned(view, { x: event.clientX - last.x, y: event.clientY - last.y }));
 	}
 
-	protected pointerUp(event: PointerEvent): void {
-		if (this.pointers.has(event.pointerId)) {
-			this.gestureUp(event, false);
+	protected pointerUp(event: PointerEvent, cancelled = false): void {
+		if (this.touches.tracks(event.pointerId)) {
+			this.apply(this.touches.up(event.pointerId, this.fromCentre(pointOf(event)), event.timeStamp, cancelled));
 			return;
 		}
 		this.lastPointer = null;
 		this.dragging.set(false);
 	}
 
-	protected pointerCancel(event: PointerEvent): void {
-		if (this.pointers.has(event.pointerId)) {
-			this.gestureUp(event, true);
-			return;
-		}
-		this.lastPointer = null;
-		this.dragging.set(false);
-	}
-
-	private gestureDown(event: PointerEvent): void {
+	private touchDown(event: PointerEvent): void {
 		event.preventDefault();
 		if (this.sliding) return;
 		this.host.setPointerCapture(event.pointerId);
-		this.pointers.set(event.pointerId, pointOf(event));
 		this.springing.set(false);
-		if (this.pointers.size === 1) {
-			this.gesture = 'tap';
-			this.gestureStart = pointOf(event);
-		} else {
-			this.springBack();
-			this.lastTap = null;
-			clearTimeout(this.tapTimer);
-			this.gesture = this.pointers.size === 2 && this.zoomable() && this.image() ? 'pinch' : 'none';
-		}
+		this.apply(this.touches.down(event.pointerId, this.fromCentre(pointOf(event))));
 	}
 
-	private gestureMove(event: PointerEvent): void {
-		const now = pointOf(event);
-		if (this.gesture === 'pinch') {
-			const before = this.touching();
-			this.pointers.set(event.pointerId, now);
-			const after = this.touching();
-			if (before && after) this.view.update((view) => pinched(view, before, after));
-			return;
+	private apply(action: TouchAction): void {
+		this.dragging.set(this.touches.panning);
+		switch (action.kind) {
+			case 'view':
+				this.view.set(action.view);
+				return;
+			case 'offset':
+				this.offset.set(action.offset);
+				return;
+			case 'springBack':
+				this.springBack();
+				return;
+			case 'cancel':
+				clearTimeout(this.tapTimer);
+				this.springBack();
+				return;
+			case 'step':
+				clearTimeout(this.tapTimer);
+				if (!this.slideTo(action.to)) this.springBack();
+				return;
+			case 'zoom':
+				clearTimeout(this.tapTimer);
+				this.view.set(action.view);
+				return;
+			case 'tap':
+				clearTimeout(this.tapTimer);
+				this.tapTimer = setTimeout(() => this.tapped.emit(), DOUBLE_TAP_MS);
+				return;
+			case 'none':
+				return;
 		}
-		const last = this.pointers.get(event.pointerId) ?? now;
-		this.pointers.set(event.pointerId, now);
-		if (this.pointers.size !== 1) return;
-		const start = this.gestureStart;
-		if (this.gesture === 'tap') {
-			if (Math.hypot(now.x - start.x, now.y - start.y) < SWIPE_SLOP) return;
-			this.gesture = this.view().scale > 1 ? 'pan' : 'swipe';
-			this.dragging.set(this.gesture === 'pan');
-		}
-		if (this.gesture === 'pan') {
-			this.view.update((view) => panned(view, { x: now.x - last.x, y: now.y - last.y }));
-		} else if (this.gesture === 'swipe') {
-			this.offset.set(dragged(now.x - start.x, this.neighbours()));
-		}
-	}
-
-	private gestureUp(event: PointerEvent, cancelled: boolean): void {
-		this.pointers.delete(event.pointerId);
-		if (this.pointers.size > 0) {
-			if (this.gesture === 'pinch') this.gesture = this.view().scale > 1 ? 'pan' : 'none';
-			const [remaining] = this.pointers.values();
-			this.gestureStart = remaining;
-			return;
-		}
-		const gesture = this.gesture;
-		this.gesture = 'none';
-		this.dragging.set(false);
-		if (gesture === 'swipe' && !cancelled) {
-			this.release();
-		} else if (gesture === 'swipe') {
-			this.springBack();
-		} else if (gesture === 'tap' && !cancelled) {
-			this.tapAt(pointOf(event), event.timeStamp);
-		}
-	}
-
-	private release(): void {
-		const swipe = swiped(this.offset(), this.host.clientWidth, this.neighbours(), this.view());
-		if (!swipe || !this.slideTo(swipe)) this.springBack();
 	}
 
 	private slideTo(swipe: Swipe): boolean {
@@ -251,41 +212,6 @@ export class ImageStage {
 		if (this.offset() === 0) return;
 		this.springing.set(true);
 		this.offset.set(0);
-	}
-
-	private tapAt(at: Point, time: number): void {
-		const area = this.host.getBoundingClientRect();
-		const edge = tappedEdge(at.x - area.left, area.width);
-		if (!edge) {
-			this.tap(at, time);
-			return;
-		}
-		this.lastTap = null;
-		clearTimeout(this.tapTimer);
-		this.slideTo(edge);
-	}
-
-	private tap(at: Point, time: number): void {
-		const last = this.lastTap;
-		clearTimeout(this.tapTimer);
-		if (last && time - last.time < DOUBLE_TAP_MS && Math.hypot(at.x - last.at.x, at.y - last.at.y) < DOUBLE_TAP_DISTANCE) {
-			this.lastTap = null;
-			if (this.zoomable() && this.image()) {
-				this.view.update((view) => (view.scale > 1 ? FIT : zoomedAt(view, TAP_ZOOM, this.fromCentre(at))));
-			}
-			return;
-		}
-		this.lastTap = { at, time };
-		this.tapTimer = setTimeout(() => {
-			this.lastTap = null;
-			this.tapped.emit();
-		}, DOUBLE_TAP_MS);
-	}
-
-	private touching(): Pair | null {
-		if (this.pointers.size !== 2) return null;
-		const [a, b] = [...this.pointers.values()].map((point) => this.fromCentre(point));
-		return [a, b];
 	}
 
 	private fromCentre(point: Point): Point {
