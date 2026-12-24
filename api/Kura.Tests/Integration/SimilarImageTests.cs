@@ -98,8 +98,11 @@ public sealed class SimilarImageTests : LibraryFolderTest
 
 		Assert.Equal([delete], (await KuraApp.Eventually(() => kura.Similar(library.Id), s => s.Count == 1, "the pair found again")).Select(s => s.Images[1].Id));
 		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([delete], null, Rating.General)));
+		await kura.SetSource(library.Id, delete, "https://example.com/ignored");
 		await KuraApp.Succeeded<KeptSimilarResponse>(await kura.KeepSimilar(library.Id, keep, delete));
-		Assert.Equal(Rating.Explicit, (await kura.Details(library.Id, keep)).Image.Rating);
+		var after = await kura.Details(library.Id, keep);
+		Assert.Equal(Rating.Explicit, after.Image.Rating);
+		Assert.Equal("https://example.com/other", after.Source);
 		Assert.Contains("choose the image to keep", await KuraApp.Refused(await kura.KeepSimilar(library.Id, keep, null), HttpStatusCode.BadRequest));
 		Assert.Contains("the same image", await KuraApp.Refused(await kura.KeepSimilar(library.Id, keep, keep), HttpStatusCode.BadRequest));
 		Assert.Contains("the other image isn't", await KuraApp.Refused(await kura.KeepSimilar(library.Id, keep, 999), HttpStatusCode.NotFound));

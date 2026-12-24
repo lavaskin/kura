@@ -150,9 +150,12 @@ public sealed class SimilarService(LibraryService libraries, DeletionService del
 		await merging.Images
 			.Where(i => i.ImageId == keep && i.Rating < rating)
 			.ExecuteUpdateAsync(set => set.SetProperty(i => i.Rating, rating), CancellationToken.None);
-		await merging.Images
-			.Where(i => i.ImageId == keep && i.Source == null)
-			.ExecuteUpdateAsync(set => set.SetProperty(i => i.Source, otherSource), CancellationToken.None);
+		if (otherSource is not null)
+		{
+			await merging.Images
+				.Where(i => i.ImageId == keep && i.Source == null)
+				.ExecuteUpdateAsync(set => set.SetProperty(i => i.Source, otherSource), CancellationToken.None);
+		}
 		await transaction.CommitAsync(CancellationToken.None);
 		await library.RefreshAsync(merging, CancellationToken.None);
 		library.ImagesChanged([keep]);

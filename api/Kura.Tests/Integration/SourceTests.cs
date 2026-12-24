@@ -15,26 +15,34 @@ public sealed class SourceTests : LibraryFolderTest
 	public async Task A_lookup_saves_each_posts_link_as_the_source_of_an_image_with_none_and_one_cleared_stays_cleared()
 	{
 		await using var danbooru = await StandInDanbooru.StartAsync();
-		var (kura, library, images) = await StartAsync(danbooru, "a.png", "b.png", "c.png");
+		var (kura, library, images) = await StartAsync(danbooru, "a.png", "b.png", "c.png", "d.png");
+		string tooLong = $"https://example.com/{new string('a', ImageSource.Longest)}";
 		danbooru.Post(1, images["a.png"].Md5, "g", source: " https://twitter.com/someone/status/1 ");
 		danbooru.Post(2, images["b.png"].Md5, "g");
 		danbooru.Post(3, images["c.png"].Md5, "g", source: "File provided by artist");
+		danbooru.Post(4, images["d.png"].Md5, "g", source: tooLong);
 		int a = images["a.png"].Id;
 		int b = images["b.png"].Id;
 		await kura.SetSource(library, b, "https://example.com/mine");
 
-		await LookUpAsync(kura, library);
+		await kura.LookUp(library);
 
 		Assert.Equal("https://twitter.com/someone/status/1", await SourceOf(kura, library, a));
 		Assert.Equal("https://example.com/mine", await SourceOf(kura, library, b));
 		Assert.Null(await SourceOf(kura, library, images["c.png"].Id));
+		Assert.Null(await SourceOf(kura, library, images["d.png"].Id));
+
+		Assert.Equal("https://example.com/changed", await kura.SetSource(library, b, "https://example.com/changed"));
+		Assert.Equal("https://example.com/changed", await SourceOf(kura, library, b));
+		Assert.Contains("2,000", await KuraApp.Refused(await kura.PutSource(library, b, tooLong), HttpStatusCode.BadRequest));
+		Assert.Equal("https://example.com/changed", await SourceOf(kura, library, b));
 
 		await kura.DeleteImages(library, [a]);
 		await kura.RestoreImages(library, [a]);
 		Assert.Equal("https://twitter.com/someone/status/1", await SourceOf(kura, library, a));
 
 		Assert.Null(await kura.SetSource(library, a, null));
-		await LookUpAsync(kura, library);
+		await kura.LookUp(library, new LastLookUpResponse(0, 0));
 		Assert.Null(await SourceOf(kura, library, a));
 	}
 
@@ -63,7 +71,7 @@ public sealed class SourceTests : LibraryFolderTest
 		var (kura, library, images) = await StartAsync(danbooru, "a.png", "b.png");
 		danbooru.Post(1, images["a.png"].Md5, "g");
 		danbooru.Post(2, images["b.png"].Md5, "g");
-		await LookUpAsync(kura, library);
+		await kura.LookUp(library);
 		await StopAsync(kura);
 		string database = Path.Combine(LibraryFolder, Library.KuraFolderName, "library.db");
 		using (var db = LibraryDb.Open(database))
@@ -96,10 +104,4 @@ public sealed class SourceTests : LibraryFolderTest
 	}
 
 	private static async Task<string?> SourceOf(KuraApp kura, string library, int imageId) => (await kura.Details(library, imageId)).Source;
-
-	private static async Task LookUpAsync(KuraApp kura, string library)
-	{
-		await kura.Client.PostAsync($"/api/libraries/{library}/suggestions/look-up", null);
-		await KuraApp.Eventually(() => kura.Library(library), l => l.LookingUp is null && l.LastLookUp is not null, "the lookup to finish");
-	}
 }

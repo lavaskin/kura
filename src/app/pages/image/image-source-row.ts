@@ -19,13 +19,14 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePencil } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 
 @Component({
 	selector: 'div[kura-image-source]',
-	imports: [NgIcon, HlmButtonImports, HlmInputImports],
+	imports: [NgIcon, HlmButtonImports, HlmInputImports, HlmTooltipImports],
 	providers: [provideIcons({ lucidePencil })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { class: 'flex flex-col gap-2' },
+	host: { '[class]': 'editing() ? "flex flex-col gap-2" : "flex min-h-7 items-center justify-between gap-4"' },
 	templateUrl: './image-source-row.html',
 })
 export class ImageSourceRow {
@@ -34,14 +35,13 @@ export class ImageSourceRow {
 	readonly edits = input.required<ImageEdits>();
 
 	protected readonly thisPc = inject(SessionService).thisPc;
-	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
+	private readonly phoneWidth = inject(PhoneWidth);
+	protected readonly phone = this.phoneWidth.phone;
+	protected readonly buttonSize = this.phoneWidth.buttonSize;
 	protected readonly editing = linkedSignal<number, boolean>({ source: this.imageId, computation: () => false });
 	protected readonly typed = linkedSignal<number, string>({ source: this.imageId, computation: () => '' });
 	protected readonly error = linkedSignal<number, string | null>({ source: this.imageId, computation: () => null });
-	protected readonly link = computed(() => {
-		const source = this.source();
-		return source === null ? null : sourceLink(source);
-	});
+	protected readonly link = computed(() => sourceLink(this.source()));
 	protected readonly shortLink = computed(() => this.link()?.replace(/^https?:\/\/(www\.)?/i, '') ?? '');
 
 	private readonly injector = inject(Injector);
