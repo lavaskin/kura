@@ -1,5 +1,5 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { DecimalPipe, DOCUMENT, Location } from '@angular/common';
+import { DecimalPipe, DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
@@ -63,6 +63,7 @@ const INFO_KEY = 'kura.viewerInfo';
 	imports: [
 		DecimalPipe,
 		NgIcon,
+		NgTemplateOutlet,
 		RouterLink,
 		EmptyState,
 		LoadError,
@@ -131,6 +132,8 @@ export class ImagePage {
 	protected readonly setBusy = signal(false);
 	protected readonly showInfo = signal(localStorage.getItem(INFO_KEY) !== 'hidden');
 	protected readonly revealed = signal<ReadonlySet<number>>(new Set());
+	protected readonly isHidden = (image: LibraryImage): boolean =>
+		this.query().safe && safeModeHides(image.rating) && !this.revealed().has(image.id);
 	protected readonly image = computed(() => this.details()?.image ?? null);
 	protected readonly setImages = computed(() => this.details()?.set?.images ?? []);
 	protected readonly hidden = computed(() => {
@@ -146,7 +149,6 @@ export class ImagePage {
 		const neighbours = next?.id === previous?.id ? [next] : [next, previous];
 		return neighbours.filter((neighbour): neighbour is LibraryImage => neighbour !== undefined && !this.isHidden(neighbour));
 	});
-	protected readonly hidesImage = (image: LibraryImage): boolean => this.isHidden(image);
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
 	protected readonly thisPc = inject(SessionService).thisPc;
@@ -154,6 +156,7 @@ export class ImagePage {
 	protected readonly phone = this.phoneWidth.phone;
 	protected readonly buttonSize = this.phoneWidth.buttonSize;
 	protected readonly barsShown = signal(true);
+	protected readonly stripImage = computed(() => (this.setImages().length > 0 && (this.barsShown() || !this.phone()) ? this.image() : null));
 	protected readonly position = computed(() => {
 		const image = this.image();
 		if (!image || this.list.more()) return null;
@@ -226,10 +229,6 @@ export class ImagePage {
 
 	protected hiddenReason(rating: Rating): string {
 		return rating === 'unrated' ? "This image isn't rated yet." : `This image is rated ${RATING_LABELS[rating].toLowerCase()}.`;
-	}
-
-	private isHidden(image: LibraryImage): boolean {
-		return this.query().safe && safeModeHides(image.rating) && !this.revealed().has(image.id);
 	}
 
 	private setNeighbour(delta: -1 | 1): LibraryImage | undefined {

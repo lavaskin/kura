@@ -76,7 +76,7 @@
 				[next]="details()?.next ?? null"
 				[preload]="setNeighbours()"
 				[gestures]="phone()"
-				[hides]="hidesImage"
+				[hides]="isHidden"
 				(stepped)="step($event)"
 				(tapped)="barsShown.set(!barsShown())"
 			>
@@ -105,7 +105,7 @@
 					<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
 				}
 			</kura-image-stage>
-			@if (setImages().length > 0 && (barsShown() || !phone()) ? image() : null; as current) {
+			@if (stripImage(); as current) {
 				<kura-set-strip
 					[class.absolute]="phone()"
 					[class.inset-x-0]="phone()"
@@ -124,28 +124,7 @@
 		</div>
 		@if (!phone() && showInfo() && details(); as details) {
 			<aside class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l bg-card p-4" aria-label="Tags and info">
-				<kura-tag-editor
-					[libraryId]="id()"
-					[browsing]="query()"
-					[tags]="details.tags"
-					[rating]="details.image.rating"
-					[ratings]="ratings()"
-					[error]="edits.error()"
-					(added)="edits.tag($event)"
-					(removed)="edits.untag($event)"
-					(removeLast)="edits.untagLast()"
-					(undo)="undo()"
-					(left)="host.focus()"
-					(rated)="edits.rate($event)"
-				/>
-				<kura-image-info
-					[details]="details"
-					[ratings]="ratings()"
-					[setBusy]="setBusy()"
-					(showInFolder)="showInFolder($event)"
-					(makeBase)="makeBase()"
-					(removeFromSet)="removeFromSet()"
-				/>
+				<ng-container *ngTemplateOutlet="info; context: { $implicit: details, inSheet: false }" />
 			</aside>
 		}
 	</div>
@@ -160,28 +139,32 @@
 				</button>
 			</div>
 			<div class="info-sheet flex flex-col gap-6 overflow-y-auto px-4 pb-4">
-				<kura-tag-editor
-					[libraryId]="id()"
-					[browsing]="query()"
-					[tags]="details.tags"
-					[rating]="details.image.rating"
-					[ratings]="ratings()"
-					[error]="edits.error()"
-					(added)="edits.tag($event)"
-					(removed)="edits.untag($event)"
-					(removeLast)="edits.untagLast()"
-					(undo)="undo()"
-					(rated)="edits.rate($event)"
-				/>
-				<kura-image-info
-					[details]="details"
-					[ratings]="ratings()"
-					[setBusy]="setBusy()"
-					(showInFolder)="showInFolder($event)"
-					(makeBase)="makeBase()"
-					(removeFromSet)="removeFromSet()"
-				/>
+				<ng-container *ngTemplateOutlet="info; context: { $implicit: details, inSheet: true }" />
 			</div>
 		}
 	</hlm-sheet-content>
 </hlm-sheet>
+<ng-template #info let-details let-inSheet="inSheet">
+	<kura-tag-editor
+		[libraryId]="id()"
+		[browsing]="query()"
+		[tags]="details.tags"
+		[rating]="details.image.rating"
+		[ratings]="ratings()"
+		[error]="edits.error()"
+		(added)="edits.tag($event)"
+		(removed)="edits.untag($event)"
+		(removeLast)="edits.untagLast()"
+		(undo)="undo()"
+		(left)="inSheet || host.focus()"
+		(rated)="edits.rate($event)"
+	/>
+	<kura-image-info
+		[details]="details"
+		[ratings]="ratings()"
+		[setBusy]="setBusy()"
+		(showInFolder)="showInFolder($event)"
+		(makeBase)="makeBase()"
+		(removeFromSet)="removeFromSet()"
+	/>
+</ng-template>

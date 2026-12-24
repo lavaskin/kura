@@ -16,30 +16,7 @@ const ACTIONS = { indexing: 'Try again', import: 'Import from folders', tidy: 'T
 	imports: [Removable, HlmButtonImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-w-0 items-center gap-3' },
-	template: `
-		@let current = failure();
-		<span class="max-w-sm min-w-0 text-xs text-destructive" [class.max-md:truncate]="short()">
-			@if (named()) {
-				<span class="font-semibold">{{ current.library.name }}:</span>
-			}
-			{{ retryError() ?? current.error }}
-		</span>
-		@if (thisPc()) {
-			<button
-				#button
-				hlmBtn
-				kuraRemovable
-				class="shrink-0"
-				[class.max-md:hidden]="short()"
-				variant="outline"
-				[size]="buttonSize('sm')"
-				type="button"
-				(click)="retry()"
-			>
-				{{ action() }}
-			</button>
-		}
-	`,
+	templateUrl: './background-failure.html',
 })
 export class BackgroundFailure {
 	readonly failure = input.required<Failure>();
