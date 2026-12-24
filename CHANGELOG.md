@@ -10,6 +10,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Compare a pair of similar images side by side or overlaid, keep one (which takes the other's tags and rating, and sends its files to the trash), or mark them not duplicates for good (#17).
 - Similar images in the viewer, for an image that looks like others, and `similar:` in a search (#17).
 - Choose how alike two images must be to count as similar, with a slider on the Duplicates page (#17).
+- The library's settings count the pairs of similar images in the Duplicates row, and open Duplicates while there are any (#17).
 
 ### Fixed
 
