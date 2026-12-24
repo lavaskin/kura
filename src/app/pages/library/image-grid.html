@@ -5,7 +5,7 @@
 } @else if (list.error()) {
 	<kura-load-error title="Couldn't load the images" [error]="list.error()" [level]="2" (retry)="list.reload()" />
 } @else if (!list.loaded()) {
-	<ul class="grid grid-cols-6 gap-2 xl:grid-cols-8 2xl:grid-cols-10">
+	<ul class="grid grid-cols-6 gap-2 xl:grid-cols-8 2xl:grid-cols-10" [style.grid-template-columns]="phone() ? columnTemplate() : null">
 		@for (tile of placeholders; track tile) {
 			<li><hlm-skeleton class="aspect-square w-full" /></li>
 		}
@@ -36,7 +36,7 @@
 } @else {
 	@if (newerWaiting() && !atTop()) {
 		<div class="absolute top-2 left-1/2 z-10 -translate-x-1/2">
-			<button hlmBtn size="sm" type="button" (click)="showNewer()">
+			<button hlmBtn [size]="phone() ? 'lg' : 'sm'" type="button" (click)="showNewer()">
 				<ng-icon name="lucideArrowUp" aria-hidden="true" />
 				{{ list.newerMore() ? 'Show new images' : 'Show ' + (newerCount() | count: 'new image') }}
 			</button>
@@ -64,7 +64,7 @@
 				<a
 					class="group relative overflow-hidden rounded-md bg-card outline-none"
 					[id]="'image-' + image.id"
-					[attr.draggable]="selected ? 'true' : 'false'"
+					[attr.draggable]="selected && !phone() ? 'true' : 'false'"
 					[routerLink]="['images', image.id]"
 					queryParamsHandling="preserve"
 					[state]="closeGoesBack"

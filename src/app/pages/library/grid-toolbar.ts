@@ -5,6 +5,7 @@ import { MediaType } from '@app/models/library-image';
 import { SessionService } from '@app/services/session.service';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryParams, changeQuery, ImageSort, MEDIA_LABELS, MEDIA_TYPES, newSeed, orderOf, Shown, SHOWN, SORT_LABELS } from '@app/shared/browse-query';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { withoutOrder } from '@app/shared/search';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -13,9 +14,11 @@ import {
 	lucideGrid2x2,
 	lucideGrid3x3,
 	lucideListChecks,
+	lucideListFilter,
 	lucideShuffle,
 	lucideSquare,
 } from '@ng-icons/lucide';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
@@ -33,7 +36,7 @@ const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 
 @Component({
 	selector: 'kura-grid-toolbar',
-	imports: [NgIcon, RouterLink, HlmButtonImports, HlmDropdownMenuImports, HlmToggleGroupImports],
+	imports: [NgIcon, RouterLink, HlmBadgeImports, HlmButtonImports, HlmDropdownMenuImports, HlmToggleGroupImports],
 	providers: [
 		provideIcons({
 			lucideArrowDownUp,
@@ -41,6 +44,7 @@ const SIZE_OPTIONS: Record<ThumbnailSize, { icon: string; label: string }> = {
 			lucideGrid2x2,
 			lucideGrid3x3,
 			lucideListChecks,
+			lucideListFilter,
 			lucideShuffle,
 			lucideSquare,
 		}),
@@ -53,6 +57,7 @@ export class GridToolbar {
 	protected readonly list = inject(ImageList);
 	protected readonly sizes = inject(ThumbnailSizes);
 	protected readonly thisPc = inject(SessionService).thisPc;
+	protected readonly phone = inject(PhoneWidth).phone;
 	private readonly router = inject(Router);
 	private readonly route = inject(ActivatedRoute);
 	private readonly bucketsDialog = injectBucketsDialog();
@@ -65,6 +70,7 @@ export class GridToolbar {
 	protected readonly thumbnailSizes = THUMBNAIL_SIZES.map((value) => ({ value, ...SIZE_OPTIONS[value] }));
 	protected readonly order = computed(() => orderOf(this.query()));
 	protected readonly sortLabel = computed(() => SORT_LABELS[this.order()]);
+	protected readonly filters = computed(() => this.query().media.length + (this.query().show === 'all' ? 0 : 1));
 
 	protected sortBy(sort: ImageSort): void {
 		this.change({ sort, search: withoutOrder(this.query().search) });
@@ -76,6 +82,11 @@ export class GridToolbar {
 
 	protected showMedia(media: Toggled<MediaType>): void {
 		this.change({ media: MEDIA_TYPES.filter((type) => (Array.isArray(media) ? media.includes(type) : media === type)) });
+	}
+
+	protected toggleMedia(type: MediaType): void {
+		const media = this.query().media;
+		this.showMedia(media.includes(type) ? media.filter((shown) => shown !== type) : [...media, type]);
 	}
 
 	protected show(shown: Toggled<Shown>): void {

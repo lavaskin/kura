@@ -26,6 +26,7 @@ import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { CountPipe } from '@app/shared/count-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
 import { repeatDropped } from '@app/shared/keys';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { onShortcut } from '@app/shared/shortcuts';
 import { tileIds } from '@app/shared/tiles';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -54,6 +55,8 @@ const GAP = 8;
 const PLACEHOLDER_ROWS = 2;
 const DRAG_START = 6;
 const SCROLL_EDGE = 40;
+const PHONE_COLUMNS = 3;
+const WIDE_PHONE_COLUMNS = 4;
 
 interface Drag {
 	pointerId: number;
@@ -100,6 +103,8 @@ export class ImageGrid {
 	private readonly service = inject(ImagesService);
 	protected readonly thisPc = inject(SessionService).thisPc;
 	private readonly sizes = inject(ThumbnailSizes);
+	private readonly phoneWidth = inject(PhoneWidth);
+	protected readonly phone = this.phoneWidth.phone;
 	private readonly document = inject(DOCUMENT);
 	private readonly injector = inject(Injector);
 	private readonly viewport = viewChild(CdkVirtualScrollViewport);
@@ -117,9 +122,10 @@ export class ImageGrid {
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
 
 	protected readonly placeholders = Array.from({ length: 30 }, (_, i) => i);
-	protected readonly columns = computed(() =>
-		Math.max(1, Math.floor((this.width() + GAP) / (THUMBNAIL_PIXELS[this.sizes.size()] + GAP))),
-	);
+	protected readonly columns = computed(() => {
+		if (this.phone()) return this.phoneWidth.wide() ? WIDE_PHONE_COLUMNS : PHONE_COLUMNS;
+		return Math.max(1, Math.floor((this.width() + GAP) / (THUMBNAIL_PIXELS[this.sizes.size()] + GAP)));
+	});
 	protected readonly rowHeight = computed(() =>
 		this.width() > 0 ? (this.width() - GAP * (this.columns() - 1)) / this.columns() + GAP : THUMBNAIL_PIXELS[this.sizes.size()] + GAP,
 	);
@@ -255,7 +261,7 @@ export class ImageGrid {
 	}
 
 	private shortcut(event: KeyboardEvent): boolean {
-		const action = this.list.viewerOpen() || !this.thisPc() ? null : gridAction(event);
+		const action = this.list.viewerOpen() || !this.thisPc() || this.phone() ? null : gridAction(event);
 		if (!action || !this.applies(action)) return false;
 		if (repeatDropped(event, action)) return true;
 		switch (action.kind) {
@@ -291,7 +297,7 @@ export class ImageGrid {
 	}
 
 	protected clicked(event: MouseEvent, image: LibraryImage): void {
-		if (!this.thisPc()) return;
+		if (!this.thisPc() || this.phone()) return;
 		if (event.ctrlKey || event.metaKey) {
 			event.preventDefault();
 			this.list.toggleSelected(image.id);
@@ -319,7 +325,9 @@ export class ImageGrid {
 	protected pointerdown(event: PointerEvent): void {
 		const element = this.viewport()?.elementRef.nativeElement;
 		this.swallowClick = false;
-		if (!element || !this.thisPc() || event.button !== 0 || this.drag || this.onSelectedTile(event)) return;
+		if (!element || !this.thisPc() || this.phone() || event.pointerType === 'touch' || event.button !== 0 || this.drag || this.onSelectedTile(event)) {
+			return;
+		}
 		const rect = element.getBoundingClientRect();
 		if (event.clientX - rect.left >= element.clientWidth) return;
 		this.drag = {
