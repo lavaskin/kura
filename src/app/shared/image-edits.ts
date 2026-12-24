@@ -185,7 +185,8 @@ export class ImageEdits {
 		await this.run(async () => {
 			const waiting = waitingSuggestions(this.shown(at));
 			if (!choice && !anySuggestions(waiting)) return;
-			this.history.push({ kind: 'accepted', imageId: at.image.id, edits: await this.accepted(at, choice ?? everySuggestion(waiting)) });
+			const edits = await this.accepted(at, choice ?? everySuggestion(waiting));
+			if (edits.length > 0) this.history.push({ kind: 'accepted', imageId: at.image.id, edits });
 		});
 	}
 

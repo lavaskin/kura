@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, LOCALE_ID, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, LOCALE_ID, signal, WritableSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Library, LibraryChange, LookUpFrom } from '@app/models/library';
+import { Library, LibraryChange } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
 import { SuggestionsService } from '@app/services/suggestions.service';
 import { apiErrorMessage } from '@app/shared/api';
@@ -38,29 +38,26 @@ export class SuggestionSettings {
 		return `Looked up ${count(lastLookUp.images, this.locale, 'image')}, and found ${count(lastLookUp.found, this.locale, 'image')} with something to suggest.`;
 	});
 
-	protected async setFrom(value: unknown): Promise<void> {
-		if (value !== 'inbox' && value !== 'all') return;
-		const from: LookUpFrom = value;
-		this.from.set(from);
-		if (!(await this.change({ lookUpFrom: from }))) this.from.set(this.library().lookUpFrom);
+	protected setFrom(value: unknown): Promise<void> {
+		if (value !== 'inbox' && value !== 'all') return Promise.resolve();
+		return this.save(this.from, value, { lookUpFrom: value }, () => this.library().lookUpFrom);
 	}
 
-	protected async setAutomatically(automatically: boolean): Promise<void> {
-		this.automatically.set(automatically);
-		if (!(await this.change({ lookUpAutomatically: automatically }))) this.automatically.set(this.library().lookUpAutomatically);
+	protected setAutomatically(automatically: boolean): Promise<void> {
+		return this.save(this.automatically, automatically, { lookUpAutomatically: automatically }, () => this.library().lookUpAutomatically);
 	}
 
-	protected async setExistingOnly(existingOnly: boolean): Promise<void> {
-		this.existingOnly.set(existingOnly);
-		if (!(await this.change({ suggestExistingOnly: existingOnly }))) this.existingOnly.set(this.library().suggestExistingOnly);
+	protected setExistingOnly(existingOnly: boolean): Promise<void> {
+		return this.save(this.existingOnly, existingOnly, { suggestExistingOnly: existingOnly }, () => this.library().suggestExistingOnly);
 	}
 
 	protected lookUp(): Promise<boolean> {
 		return this.attempt(() => this.suggestions.lookUp(this.library().id));
 	}
 
-	private change(change: LibraryChange): Promise<boolean> {
-		return this.attempt(() => this.libraries.change(this.library().id, change));
+	private async save<T>(field: WritableSignal<T>, value: T, change: LibraryChange, current: () => T): Promise<void> {
+		field.set(value);
+		if (!(await this.attempt(() => this.libraries.change(this.library().id, change)))) field.set(current());
 	}
 
 	private async attempt(task: () => Promise<void>): Promise<boolean> {

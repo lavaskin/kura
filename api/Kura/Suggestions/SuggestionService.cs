@@ -28,7 +28,7 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var image = await FindAsync(db, imageId, cancellation);
 		var tags = new LibraryTags(db, time);
-		var rows = await ChosenAsync(db, imageId, request.Suggestions, cancellation);
+		var rows = await ChosenAsync(db, imageId, request.Suggestions, includeDismissed: false, cancellation);
 		var names = await tags.NamesAsync(cancellation);
 		var accepted = new List<Tag>();
 		foreach (var suggested in rows.Select(row => row.SuggestedTag!))
@@ -53,7 +53,10 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 
 		if (request.Rating && image.Rating == Rating.Unrated && await db.RatingsOnAsync(cancellation))
 		{
-			image.Rating = await db.DanbooruLookups.Where(l => l.ImageId == imageId).Select(l => l.Rating).SingleOrDefaultAsync(cancellation);
+			image.Rating = await db.DanbooruLookups
+				.Where(l => l.ImageId == imageId && !l.RatingDismissed)
+				.Select(l => l.Rating)
+				.SingleOrDefaultAsync(cancellation);
 			await db.SaveChangesAsync(cancellation);
 		}
 
@@ -72,7 +75,7 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		await FindAsync(db, imageId, cancellation);
-		foreach (var row in await SameTagAsync(db, imageId, await ChosenAsync(db, imageId, request.Suggestions, cancellation), cancellation))
+		foreach (var row in await SameTagAsync(db, imageId, await ChosenAsync(db, imageId, request.Suggestions, includeDismissed: true, cancellation), cancellation))
 		{
 			row.Dismissed = request.Dismissed;
 		}
@@ -116,12 +119,12 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 	private static async Task<Image> FindAsync(LibraryDb db, int imageId, CancellationToken cancellation) =>
 		await db.Images.SingleOrDefaultAsync(i => i.ImageId == imageId, cancellation) ?? throw RefusedException.NotFound("Couldn't find that image.");
 
-	private static async Task<List<Suggestion>> ChosenAsync(LibraryDb db, int imageId, IReadOnlyList<int>? chosen, CancellationToken cancellation)
+	private static async Task<List<Suggestion>> ChosenAsync(LibraryDb db, int imageId, IReadOnlyList<int>? chosen, bool includeDismissed, CancellationToken cancellation)
 	{
 		var ids = (chosen ?? []).ToList();
 		var rows = await db.Suggestions
 			.Include(s => s.SuggestedTag)
-			.Where(s => s.ImageId == imageId && ids.Contains(s.SuggestedTagId))
+			.Where(s => s.ImageId == imageId && ids.Contains(s.SuggestedTagId) && (includeDismissed || !s.Dismissed))
 			.ToListAsync(cancellation);
 		return ids.Count > 0 && rows.Count == 0 ? throw RefusedException.NotFound("Couldn't find those suggestions.") : rows;
 	}

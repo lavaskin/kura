@@ -49,6 +49,7 @@ test("looking up suggestions from the settings, then adding, aliasing, dismissin
 	await existing.click();
 	await expect(triage.getByRole('link', { name: 'smile', exact: true })).toBeVisible();
 	await expect(suggestions.getByRole('button', { name: 'Add genshin_impact' })).toBeVisible();
+	await expect(triage.getByRole('button', { name: 'Sensitive', exact: true, pressed: false })).toBeVisible();
 	await expect(existing).toBeDisabled();
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(existing).toBeEnabled();

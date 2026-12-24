@@ -163,6 +163,10 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 
 		var tagIds = trashed.Tags.Select(t => t.TagId).ToList();
 		var stillTags = await db.Tags.Where(t => tagIds.Contains(t.TagId)).Select(t => t.TagId).ToListAsync(cancellation);
+		var suggestedTagIds = (trashed.Suggestions ?? []).Select(s => s.SuggestedTagId).ToList();
+		HashSet<int> stillSuggestedTags = suggestedTagIds.Count == 0
+			? []
+			: await db.SuggestedTags.Where(s => suggestedTagIds.Contains(s.SuggestedTagId)).Select(s => s.SuggestedTagId).ToHashSetAsync(cancellation);
 		var deletedBefore = await db.DeletedImages.SingleOrDefaultAsync(d => d.Sha256 == trashed.Image.Sha256, cancellation);
 		var graph = await new LibraryTags(db, time).GraphAsync(cancellation);
 		var paths = trashed.Files.Select(f => f.Path).ToList();
@@ -206,7 +210,9 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 			if (trashed.Lookup is { } lookup)
 			{
 				db.DanbooruLookups.Add((DanbooruLookup)db.Entry(lookup).CurrentValues.ToObject());
-				db.Suggestions.AddRange((trashed.Suggestions ?? []).Select(s => new Suggestion { ImageId = s.ImageId, SuggestedTagId = s.SuggestedTagId, Dismissed = s.Dismissed }));
+				db.Suggestions.AddRange((trashed.Suggestions ?? [])
+					.Where(s => stillSuggestedTags.Contains(s.SuggestedTagId))
+					.Select(s => new Suggestion { ImageId = s.ImageId, SuggestedTagId = s.SuggestedTagId, Dismissed = s.Dismissed }));
 			}
 
 			if (deletedBefore is not null && trashed.DeletedBeforeAt is { } before)

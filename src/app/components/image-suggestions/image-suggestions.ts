@@ -54,10 +54,8 @@ export class ImageSuggestionsPanel {
 	protected readonly open = signal(localStorage.getItem(OPEN_KEY) === 'yes');
 	protected readonly everything = computed(() => everySuggestion(this.waiting()));
 	protected readonly known = computed<SuggestionChoice | null>(() => {
-		const { tags } = this.waiting();
-		const known = tags.filter((tag) => tag.tagId !== null);
-		if (known.length === 0) return null;
-		return { ...this.everything(), suggestions: known.map((tag) => tag.id) };
+		const known = this.waiting().tags.filter((tag) => tag.tagId !== null);
+		return known.length === 0 ? null : { suggestions: known.map((tag) => tag.id), rating: false };
 	});
 	protected readonly source = computed(() => {
 		const source = this.waiting().source;
@@ -67,8 +65,15 @@ export class ImageSuggestionsPanel {
 		const categories = this.categories.of(this.libraryId());
 		return tagGroups(this.waiting().tags, (categoryId) => categories.label(categoryId));
 	});
-	private readonly imageId = computed(() => this.details().image.id);
-	protected readonly aliasing = linkedSignal<number, SuggestedTag | null>({ source: this.imageId, computation: () => null });
+	private readonly aliasingContext = computed(() => ({ imageId: this.details().image.id, tags: this.waiting().tags }));
+	protected readonly aliasing = linkedSignal<{ imageId: number; tags: SuggestedTag[] }, SuggestedTag | null>({
+		source: this.aliasingContext,
+		computation: (current, previous) => {
+			const chosen = previous?.value;
+			if (!chosen || previous?.source.imageId !== current.imageId) return null;
+			return current.tags.find((tag) => tag.id === chosen.id && tag.tagId === null) ?? null;
+		},
+	});
 
 	constructor() {
 		effect(() => localStorage.setItem(OPEN_KEY, this.open() ? 'yes' : 'no'));

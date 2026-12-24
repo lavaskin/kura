@@ -120,6 +120,11 @@ public sealed class LibraryService(
 			await library.SetSimilarAlikeAsync(alike, cancellation);
 		}
 
+		if (request.LookUpFrom is { } from && !Enum.IsDefined(from))
+		{
+			throw RefusedException.BadRequest("Couldn't change which images to look up: choose inbox or all.");
+		}
+
 		if (request.LookUpFrom is not null || request.LookUpAutomatically is not null)
 		{
 			await library.SetLookUpAsync(request.LookUpFrom, request.LookUpAutomatically, cancellation);

@@ -46,12 +46,13 @@
 					<ul class="flex flex-wrap gap-1">
 						@for (tag of group.tags; track tag.id) {
 							<li kura-removable-chip [removeLabel]="'Dismiss ' + tag.name" (removed)="dismiss({ suggestions: [tag.id], rating: false })">
-								<button hlmBtn kuraRemovable class="h-auto min-h-6 min-w-0 shrink whitespace-normal max-md:min-h-10" variant="ghost" [size]="buttonSize('xs')" type="button" [attr.aria-label]="'Add ' + tag.name" (click)="accept({ suggestions: [tag.id], rating: false })">
+								<button hlmBtn kuraRemovable wrap variant="ghost" [size]="buttonSize('xs')" type="button" [attr.aria-label]="'Add ' + tag.name" (click)="accept({ suggestions: [tag.id], rating: false })">
 									<ng-icon name="lucidePlus" aria-hidden="true" />
 									<kura-typed-tag-name [libraryId]="libraryId()" [tag]="{ id: tag.tagId, name: tag.name, categoryId: tag.categoryId }" />
 								</button>
 								@if (tag.tagId === null) {
-									<button hlmBtn kuraRemovable variant="ghost" [size]="buttonSize('icon-xs')" type="button" [attr.aria-label]="'Use another tag for ' + tag.name" hlmTooltip="Use another tag" [tooltipDisabled]="phone()" (click)="startAliasing(tag)">
+									@let aliasLabel = 'Use another tag for ' + tag.name;
+									<button hlmBtn kuraRemovable variant="ghost" [size]="buttonSize('icon-xs')" type="button" [attr.aria-label]="aliasLabel" [hlmTooltip]="aliasLabel" [tooltipDisabled]="phone()" (click)="startAliasing(tag)">
 										<ng-icon name="lucideTags" aria-hidden="true" />
 									</button>
 								}
