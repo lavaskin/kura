@@ -6,7 +6,7 @@ import { Zoom } from '@app/shared/keys';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronLeft, lucideChevronRight } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { dragged, Neighbours, Pair, pinched, swiped } from './gestures';
+import { dragged, Neighbours, Pair, pinched, Swipe, swiped, tappedEdge } from './gestures';
 import { FIT, panned, Point, View, zoomedAt } from './zoom';
 
 const ZOOM_STEP = 1.25;
@@ -227,29 +227,42 @@ export class ImageStage {
 		} else if (gesture === 'swipe') {
 			this.springBack();
 		} else if (gesture === 'tap' && !cancelled) {
-			this.tap(pointOf(event), event.timeStamp);
+			this.tapAt(pointOf(event), event.timeStamp);
 		}
 	}
 
 	private release(): void {
-		const width = this.host.clientWidth;
-		const swipe = swiped(this.offset(), width, this.neighbours(), this.view());
-		const slide = width + SLIDE_GAP;
-		const to = swipe === 'next' ? this.next() : swipe === 'previous' ? this.previous() : null;
-		if (!to) {
-			this.springBack();
-			return;
-		}
+		const swipe = swiped(this.offset(), this.host.clientWidth, this.neighbours(), this.view());
+		if (!swipe || !this.slideTo(swipe)) this.springBack();
+	}
+
+	private slideTo(swipe: Swipe): boolean {
+		const to = swipe === 'next' ? this.next() : this.previous();
+		if (!to) return false;
+		const slide = this.host.clientWidth + SLIDE_GAP;
 		this.sliding = true;
 		this.springing.set(true);
 		this.offset.set(swipe === 'next' ? -slide : slide);
 		this.slideTimer = setTimeout(() => this.stepped.emit(to), SLIDE_MS);
+		return true;
 	}
 
 	private springBack(): void {
 		if (this.offset() === 0) return;
 		this.springing.set(true);
 		this.offset.set(0);
+	}
+
+	private tapAt(at: Point, time: number): void {
+		const area = this.host.getBoundingClientRect();
+		const edge = tappedEdge(at.x - area.left, area.width);
+		if (!edge) {
+			this.tap(at, time);
+			return;
+		}
+		this.lastTap = null;
+		clearTimeout(this.tapTimer);
+		this.slideTo(edge);
 	}
 
 	private tap(at: Point, time: number): void {

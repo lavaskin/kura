@@ -45,7 +45,7 @@ async function namesIn(page: Page, url: string): Promise<{ names: string[]; next
 	return { names: listed.images.map((image) => image.fileName), next: listed.next };
 }
 
-test('someone on a phone opens a library, scrolls its grid to the next page, searches it, swipes and pinches through its images, searches a tag from the info and plays a video', async ({ page, kura }) => {
+test('someone on a phone opens a library, scrolls its grid to the next page, searches it, swipes, pinches and taps through its images, searches a tag from the info and plays a video', async ({ page, kura }) => {
 	const folder = await kura.folder('teyvat');
 	await kura.images(folder, 'frame-%03d.png', 130);
 	await kura.video(folder, 'clip.webm', 2);
@@ -104,6 +104,12 @@ test('someone on a phone opens a library, scrolls its grid to the next page, sea
 	await swipe(cdp, stage, 250);
 	await expect(page.getByRole('dialog', { name: found[0] })).toBeVisible();
 	expect(await scaleOf(image)).toBeGreaterThan(4);
+	const area = await stage.boundingBox();
+	if (!area) throw new Error('The stage has no box.');
+	await stage.tap({ position: { x: area.width - 30, y: area.height / 2 } });
+	await expect(page.getByRole('dialog', { name: found[1] })).toBeVisible();
+	await stage.tap({ position: { x: 30, y: area.height / 2 } });
+	await expect(page.getByRole('dialog', { name: found[0] })).toBeVisible();
 
 	await viewer.getByRole('button', { name: 'Info' }).tap();
 	const info = page.getByRole('dialog', { name: found[0] }).last();

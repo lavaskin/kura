@@ -1,4 +1,4 @@
-import { dragged, pinched, swiped } from './gestures';
+import { dragged, pinched, swiped, tappedEdge } from './gestures';
 import { FIT, zoomedAt } from './zoom';
 
 const BOTH = { previous: true, next: true };
@@ -57,5 +57,18 @@ describe('dragged', () => {
 	it('pulls a third as far towards an end of the grid', () => {
 		expect(dragged(-90, { previous: true, next: false })).toBe(-30);
 		expect(dragged(90, { previous: false, next: true })).toBe(30);
+	});
+});
+
+describe('tappedEdge', () => {
+	it('steps back from the left quarter and forward from the right quarter', () => {
+		expect(tappedEdge(99, 400)).toBe('previous');
+		expect(tappedEdge(301, 400)).toBe('next');
+	});
+
+	it('leaves a tap between them to the bars and zooming', () => {
+		expect(tappedEdge(100, 400)).toBeNull();
+		expect(tappedEdge(200, 400)).toBeNull();
+		expect(tappedEdge(300, 400)).toBeNull();
 	});
 });

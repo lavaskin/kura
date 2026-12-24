@@ -9,6 +9,14 @@ export interface Neighbours {
 
 const STEP_SHARE = 1 / 3;
 const END_PULL = 1 / 3;
+const EDGE_SHARE = 1 / 4;
+
+export function tappedEdge(x: number, width: number): Swipe | null {
+	if (width <= 0) return null;
+	if (x < width * EDGE_SHARE) return 'previous';
+	if (x > width * (1 - EDGE_SHARE)) return 'next';
+	return null;
+}
 
 export function dragged(moved: number, neighbours: Neighbours): number {
 	return neighbours[moved < 0 ? 'next' : 'previous'] ? moved : moved * END_PULL;
