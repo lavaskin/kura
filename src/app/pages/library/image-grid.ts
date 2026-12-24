@@ -55,7 +55,6 @@ const GAP = 8;
 const PLACEHOLDER_ROWS = 2;
 const DRAG_START = 6;
 const SCROLL_EDGE = 40;
-const ROOM_FOR_THE_HEADER = 240;
 
 interface Drag {
 	pointerId: number;
@@ -71,13 +70,6 @@ interface GridRow {
 	index: number;
 	images: LibraryImage[];
 	placeholders: number[];
-}
-
-function scrolledDown(was: boolean, element: HTMLElement, rowHeight: number): boolean {
-	const top = element.scrollTop;
-	if (top < rowHeight / 2) return false;
-	if (was) return true;
-	return top > rowHeight && element.scrollHeight - element.clientHeight > rowHeight + ROOM_FOR_THE_HEADER;
 }
 
 @Component({
@@ -100,7 +92,7 @@ function scrolledDown(was: boolean, element: HTMLElement, rowHeight: number): bo
 		provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucideInbox, lucidePlay, lucideSearchX }),
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { class: 'relative flex min-h-0 flex-1 flex-col' },
+	host: { class: 'relative flex min-h-0 flex-1 flex-col max-md:flex-none' },
 	templateUrl: './image-grid.html',
 })
 export class ImageGrid {
@@ -118,8 +110,6 @@ export class ImageGrid {
 	private readonly width = signal(0);
 	private readonly height = signal(0);
 	private readonly offset = signal(0);
-	private readonly scrolled = signal(false);
-	readonly scrolledDown = this.scrolled.asReadonly();
 	private readonly renderedRange = signal<ListRange | null>(null);
 	private readonly focusing = signal<number | null>(null);
 	protected readonly box = signal<Box | null>(null);
@@ -152,6 +142,7 @@ export class ImageGrid {
 		return rows;
 	});
 	protected readonly atTop = computed(() => this.offset() < this.rowHeight() / 2);
+	readonly scrolledDown = computed(() => !this.atTop());
 	protected readonly newerCount = computed(() => this.list.newer().length);
 	protected readonly newerWaiting = computed(() => this.newerCount() > 0 || this.list.newerMore());
 	protected readonly filtered = computed(() => {
@@ -194,17 +185,17 @@ export class ImageGrid {
 			const viewport = this.viewport();
 			if (!viewport) return;
 			const element = viewport.elementRef.nativeElement;
+			const scroller = viewport.scrollable.getElementRef().nativeElement;
 			const measure = (): void => {
 				this.width.set(element.clientWidth);
-				this.height.set(element.clientHeight);
-				this.offset.set(element.scrollTop);
-				untracked(() => this.scrolled.set(scrolledDown(this.scrolled(), element, this.rowHeight())));
+				this.height.set(scroller.clientHeight);
+				this.offset.set(viewport.measureScrollOffset());
 			};
 			const observer = new ResizeObserver(measure);
 			observer.observe(element);
-			const scrolled = viewport.elementScrolled().subscribe(() => {
-				this.offset.set(element.scrollTop);
-				this.scrolled.set(scrolledDown(this.scrolled(), element, this.rowHeight()));
+			if (scroller !== element) observer.observe(scroller);
+			const scrolled = viewport.scrollable.elementScrolled().subscribe(() => {
+				this.offset.set(viewport.measureScrollOffset());
 				if (this.drag?.base) this.boxSelect();
 			});
 			const rendered = viewport.renderedRangeStream.subscribe((range) => this.renderedRange.set(range));
@@ -222,7 +213,6 @@ export class ImageGrid {
 				rendered.unsubscribe();
 				element.removeEventListener('click', swallow, true);
 				this.endDrag();
-				this.scrolled.set(false);
 			});
 		});
 		effect(() => {
@@ -428,7 +418,7 @@ export class ImageGrid {
 	}
 
 	toTop(): void {
-		this.viewport()?.scrollToOffset(0);
+		this.viewport()?.scrollToOffset(0, 'smooth');
 		const first = this.list.images()[0];
 		if (first) this.focusing.set(first.id);
 	}
@@ -451,7 +441,8 @@ export class ImageGrid {
 		const offset = viewport.measureScrollOffset();
 		const height = this.height();
 		if (top < offset || top + rowHeight > offset + height) {
-			viewport.scrollToOffset(Math.max(0, top - (height - rowHeight) / 2));
+			const start = viewport.scrollable === viewport ? 0 : viewport.measureViewportOffset();
+			viewport.scrollToOffset(start + Math.max(0, top - (height - rowHeight) / 2));
 		}
 		this.focusing.set(tile.id);
 	}

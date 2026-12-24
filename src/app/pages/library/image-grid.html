@@ -35,7 +35,9 @@
 	}
 } @else {
 	@if (newerWaiting() && !atTop()) {
-		<div class="absolute top-2 left-1/2 z-10 -translate-x-1/2">
+		<div
+			class="absolute top-2 left-1/2 z-10 -translate-x-1/2 max-md:sticky max-md:top-16 max-md:left-auto max-md:flex max-md:h-0 max-md:translate-x-0 max-md:justify-center"
+		>
 			<button hlmBtn [size]="phone() ? 'lg' : 'sm'" type="button" (click)="showNewer()">
 				<ng-icon name="lucideArrowUp" aria-hidden="true" />
 				{{ list.newerMore() ? 'Show new images' : 'Show ' + (newerCount() | count: 'new image') }}
@@ -43,7 +45,7 @@
 		</div>
 	}
 	<cdk-virtual-scroll-viewport
-		class="min-h-0 flex-1 select-none"
+		class="min-h-0 flex-1 select-none max-md:flex-none"
 		[itemSize]="rowHeight()"
 		[minBufferPx]="rowHeight() * 2"
 		[maxBufferPx]="rowHeight() * 4"

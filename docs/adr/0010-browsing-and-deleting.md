@@ -51,9 +51,11 @@ At phone width the viewer gives `ImageStage` its gestures (`gestures`), so triag
 
 `src/app/components/image-stage/image-stage.ts`, `src/app/components/image-stage/gestures.ts`
 
-## The phone's header folds away once the grid is a row down, and back at half a row
+## At phone width the page scrolls, not the grid
 
-At phone width a library's header and toolbar fold away once the grid is scrolled more than a row down, and come back once it's less than half a row from the top. Folding them makes the grid taller, which can bring its largest scroll below where it is, so the browser scrolls it back up: with one line for both, a grid only a little taller than the screen would fold and unfold over and over. The gap between the two lines, and folding only a grid with room to scroll a row and the header's height past it (`ROOM_FOR_THE_HEADER`), keep it still. `src/app/pages/library/image-grid.ts` (`scrolledDown`)
+On the desktop a library's grid is its own scroll (`cdk-virtual-scroll-viewport`), under a header that stays put. At phone width the header and the toolbar scroll away with the grid instead, under a search box that sticks (`sticky`), so the whole page is the scroll: the column around them is CDK's `cdkVirtualScrollingElement`, and the grid's viewport, which finds it by injection, reads its scroll from there and is as tall as its rows. Hiding the header once the grid was scrolled down made the grid jump up by the header's height mid-scroll, and moving the scroll back to hide the jump stops a fling, so it's scrolled away as a part of the page instead, which no code has to time.
+
+The desktop keeps its own scroll, so box selection and scrolling at its edges keep measuring the grid's own element. The page's template has a branch for each, around the same header (an `ng-template`), and moving between them builds the grid again. The grid's offsets come from the viewport (`measureScrollOffset`, which counts from the grid's top either way), and a scroll to a tile adds where the grid starts in the page (`measureViewportOffset`). `src/app/pages/library/library.page.html`, `src/app/pages/library/image-grid.ts`
 
 ## The viewer's position is the grid's tiles, once they're all loaded
 

@@ -76,17 +76,18 @@ test('someone on a phone opens a library, sizes its thumbnails, scrolls its grid
 	await page.getByRole('button', { name: 'Small thumbnails' }).tap();
 	await expect.poll(() => rowOf(tiles.nth(2))).toBe(await rowOf(tiles.nth(0)));
 
-	const grid = await main.locator('cdk-virtual-scroll-viewport').boundingBox();
-	if (!grid) throw new Error('The grid has no box.');
+	const screen = page.viewportSize();
+	if (!screen) throw new Error('The page has no size.');
 	const lastOfAll = main.getByRole('img', { name: secondPage.names.at(-1) });
 	for (let drags = 0; drags < 40 && !(await lastOfAll.isVisible()); drags++) {
-		await gesture(cdp, [{ x: grid.x + grid.width / 2, y: grid.y + grid.height - 20 }], [{ x: grid.x + grid.width / 2, y: grid.y + 20 }]);
+		await gesture(cdp, [{ x: screen.width / 2, y: screen.height - 40 }], [{ x: screen.width / 2, y: screen.height / 3 }]);
 	}
 	await expect(lastOfAll).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Filter' })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Filter' })).not.toBeInViewport();
+	await expect(page.getByRole('combobox', { name: 'Search' })).toBeInViewport();
 	await page.getByRole('button', { name: 'Back to the top' }).tap();
-	await expect(main.getByRole('img', { name: firstPage.names[0] })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Filter' })).toBeVisible();
+	await expect(main.getByRole('img', { name: firstPage.names[0] })).toBeInViewport();
+	await expect(page.getByRole('button', { name: 'Filter' })).toBeInViewport();
 	await expect(page.getByRole('button', { name: 'Back to the top' })).toBeHidden();
 
 	await page.getByRole('combobox', { name: 'Search' }).fill('hu_tao');

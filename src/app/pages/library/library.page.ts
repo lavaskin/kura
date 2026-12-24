@@ -1,4 +1,5 @@
-import { DecimalPipe } from '@angular/common';
+import { CdkVirtualScrollableElement } from '@angular/cdk/scrolling';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, viewChild } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
@@ -28,8 +29,10 @@ import { SelectionSummary } from './selection-summary';
 @Component({
 	selector: 'kura-library-page',
 	imports: [
+		CdkVirtualScrollableElement,
 		CountPipe,
 		DecimalPipe,
+		NgTemplateOutlet,
 		RouterLink,
 		RouterOutlet,
 		NgIcon,
@@ -64,7 +67,7 @@ export class LibraryPage {
 	protected readonly thisPc = inject(SessionService).thisPc;
 	protected readonly phone = inject(PhoneWidth).phone;
 	protected readonly grid = viewChild(ImageGrid);
-	protected readonly collapsed = computed(() => this.phone() && !!this.grid()?.scrolledDown());
+	protected readonly scrolledDown = computed(() => !!this.grid()?.scrolledDown());
 	private readonly addFiles = injectAddFilesDialog();
 
 	constructor() {
