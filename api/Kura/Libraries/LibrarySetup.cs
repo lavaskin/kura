@@ -2,6 +2,7 @@ using Kura.Adding;
 using Kura.Desktop;
 using Kura.Folders;
 using Kura.Indexing;
+using Kura.Suggestions;
 using Kura.Tags;
 
 namespace Kura.Libraries;
@@ -19,6 +20,8 @@ public static class LibrarySetup
 		services.AddSingleton<MediaReader>();
 		services.AddSingleton<LibraryService>();
 		services.AddHostedService(provider => provider.GetRequiredService<LibraryService>());
+		services.AddSingleton<Danbooru>();
+		services.AddSingleton<SuggestionService>();
 		services.AddSingleton<Trash>();
 		services.AddSingleton<LibraryTrash>();
 		services.AddSingleton<FileManager>();
@@ -27,6 +30,7 @@ public static class LibrarySetup
 		services.AddSingleton<SetService>();
 		services.AddSingleton<DeletionService>();
 		services.AddSingleton<DuplicateService>();
+		services.AddSingleton<SimilarService>();
 		services.AddSingleton<UnreadableFileService>();
 		services.AddSingleton<TagService>();
 		services.AddSingleton<ImageTagService>();

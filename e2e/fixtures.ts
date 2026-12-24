@@ -1,21 +1,36 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import path from 'node:path';
 
 export { expect };
 
 const APP = path.resolve('artifacts/kura');
-const LISTENING = /Now listening on: (http:\/\/127\.0\.0\.1:\d+)/;
+const LISTENING = /Now listening on: http:\/\/(?:127\.0\.0\.1|0\.0\.0\.0):(\d+)/;
+
+export interface DanbooruPost {
+	id: number;
+	rating: string;
+	source?: string;
+	tag_string_artist?: string;
+	tag_string_copyright?: string;
+	tag_string_character?: string;
+	tag_string_general?: string;
+}
 
 export interface Kura {
+	readonly danbooru: Map<string, DanbooruPost>;
 	readonly url: string;
+	readonly onTheNetwork: string;
 	readonly trash: string;
 	folder(relativePath: string): Promise<string>;
 	image(folder: string, relativePath: string, colour: string, size?: string): Promise<string>;
 	images(folder: string, pattern: string, count: number): Promise<string>;
+	picture(folder: string, relativePath: string, source: 'testsrc2' | 'mandelbrot', size?: string): Promise<string>;
+	resized(folder: string, original: string, relativePath: string, size: string, flipped?: boolean): Promise<string>;
 	animation(folder: string, relativePath: string): Promise<string>;
 	video(folder: string, relativePath: string, seconds: number): Promise<string>;
 	stop(): Promise<void>;
@@ -24,14 +39,38 @@ export interface Kura {
 	resume(): Promise<void>;
 }
 
+function isUp(name: string): boolean {
+	try {
+		return readFileSync(`/sys/class/net/${name}/operstate`, 'utf8').trim() === 'up';
+	} catch {
+		return false;
+	}
+}
+
+function lanAddress(): string {
+	const address = Object.entries(networkInterfaces())
+		.filter(([name]) => isUp(name))
+		.flatMap(([, addresses]) => addresses ?? [])
+		.find((candidate) => candidate.family === 'IPv4' && !candidate.internal)?.address;
+	if (!address) throw new Error("This machine has no IPv4 address on a network, so kura can't be opened from another device.");
+	return address;
+}
+
 class KuraProcess implements Kura {
 	url = '';
+	onTheNetwork = '';
 	private app: ChildProcess | undefined;
+
+	readonly danbooru = new Map<string, DanbooruPost>();
+	private standIn: Server | undefined;
 
 	readonly trash: string;
 	private readonly paused: string;
 
-	constructor(readonly work: string) {
+	constructor(
+		readonly work: string,
+		private readonly network: boolean,
+	) {
 		this.trash = path.join(work, 'trash');
 		this.paused = path.join(work, 'paused');
 	}
@@ -39,6 +78,10 @@ class KuraProcess implements Kura {
 	async start(): Promise<void> {
 		const port = this.url ? new URL(this.url).port : '0';
 		const settings = [
+			'--Kura:DanbooruUrl',
+			await this.danbooruUrl(),
+			'--Kura:DanbooruEvery',
+			'00:00:00.01',
 			'--Kura:ConfigFolder',
 			path.join(this.work, 'config'),
 			'--Kura:TrashFolder',
@@ -47,6 +90,8 @@ class KuraProcess implements Kura {
 			`test -e '${this.paused}'`,
 			'--Kura:PauseCheckEvery',
 			'00:00:00.1',
+			'--Kura:Network',
+			String(this.network),
 		];
 		const app = spawn('./Kura', ['--urls', `http://127.0.0.1:${port}`, ...settings], {
 			cwd: APP,
@@ -62,12 +107,34 @@ class KuraProcess implements Kura {
 				if (!listening) return;
 				app.stdout?.off('data', read).resume();
 				app.off('exit', exited);
-				resolve(listening[1]);
+				resolve(`http://127.0.0.1:${listening[1]}`);
 			};
 			const exited = (code: number | null): void => reject(new Error(`kura exited with ${code} before it was listening:\n${output}`));
 			app.stdout?.on('data', read);
 			app.on('exit', exited);
 		});
+		if (this.network) this.onTheNetwork = `http://${lanAddress()}:${new URL(this.url).port}`;
+	}
+
+	async close(): Promise<void> {
+		await this.stop();
+		await new Promise((resolve) => (this.standIn ? this.standIn.close(resolve) : resolve(undefined)));
+	}
+
+	private async danbooruUrl(): Promise<string> {
+		if (!this.standIn) {
+			const server = createServer((request, response) => {
+				const tags = new URL(request.url ?? '/', 'http://danbooru').searchParams.get('tags') ?? '';
+				const md5s = (/^md5:(\S*)/.exec(tags)?.[1] ?? '').split(',');
+				response.setHeader('Content-Type', 'application/json');
+				response.end(JSON.stringify(md5s.flatMap((md5) => (this.danbooru.has(md5) ? [{ md5, ...this.danbooru.get(md5) }] : []))));
+			});
+			await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+			this.standIn = server;
+		}
+		const address = this.standIn.address();
+		if (address === null || typeof address === 'string') throw new Error('The stand-in for Danbooru has no port.');
+		return `http://127.0.0.1:${address.port}`;
 	}
 
 	async stop(): Promise<void> {
@@ -100,6 +167,15 @@ class KuraProcess implements Kura {
 		return this.ffmpeg(folder, pattern, ['-f', 'lavfi', '-i', 'testsrc=size=96x64:rate=1', '-frames:v', String(count)]);
 	}
 
+	picture(folder: string, relativePath: string, source: 'testsrc2' | 'mandelbrot', size = '640x480'): Promise<string> {
+		return this.ffmpeg(folder, relativePath, ['-f', 'lavfi', '-i', `${source}=size=${size}`, '-frames:v', '1']);
+	}
+
+	resized(folder: string, original: string, relativePath: string, size: string, flipped = false): Promise<string> {
+		const scale = `scale=${size.replace('x', ':')}`;
+		return this.ffmpeg(folder, relativePath, ['-i', original, '-vf', flipped ? `${scale},vflip` : scale, '-frames:v', '1']);
+	}
+
 	animation(folder: string, relativePath: string): Promise<string> {
 		return this.ffmpeg(folder, relativePath, ['-f', 'lavfi', '-i', 'testsrc=duration=0.6:size=96x64:rate=5']);
 	}
@@ -119,21 +195,27 @@ class KuraProcess implements Kura {
 	}
 }
 
-export const test = base.extend<{ kura: Kura; pageErrors: void }>({
-	kura: async ({}, use) => {
+export const test = base.extend<{ kura: Kura; pageErrors: void; network: boolean }>({
+	network: [false, { option: true }],
+	kura: async ({ network }, use) => {
 		if (!existsSync(path.join(APP, 'Kura'))) {
 			throw new Error('There is no published app in artifacts/kura: run npm run build and npm run publish first.');
 		}
-		const kura = new KuraProcess(await mkdtemp(path.join(tmpdir(), 'kura-e2e-')));
+		const kura = new KuraProcess(await mkdtemp(path.join(tmpdir(), 'kura-e2e-')), network);
 		await kura.start();
 
 		await use(kura);
 
-		await kura.stop();
+		await kura.close();
 		await rm(kura.work, { recursive: true, force: true });
 	},
 	baseURL: async ({ kura }, use) => {
 		await use(kura.url);
+	},
+	storageState: async ({ kura }, use) => {
+		const safeModeOff = [{ name: 'kura.safeMode', value: 'off' }];
+		const origins = [kura.url, kura.onTheNetwork].filter(Boolean).map((origin) => ({ origin, localStorage: safeModeOff }));
+		await use({ cookies: [], origins });
 	},
 	pageErrors: [
 		async ({ page }, use) => {

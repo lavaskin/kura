@@ -16,3 +16,14 @@ export interface KeptFiles {
 	trashed: number[];
 	warning: string | null;
 }
+
+export interface SimilarPair {
+	images: LibraryImage[];
+	suggested: number;
+	alike: number;
+}
+
+export interface KeptSimilar {
+	kept: number;
+	deleted: number;
+}

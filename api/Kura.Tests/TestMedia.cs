@@ -14,6 +14,22 @@ public static class TestMedia
 		return path;
 	}
 
+	public static string Picture(string folder, string relativePath, int seed, int width = 320, int height = 240)
+	{
+		string path = Prepare(folder, relativePath);
+		var bands = Enumerable.Range(0, 3).Select(band => NetVips.Image.Gaussnoise(16, 12, sigma: 60, mean: 128, seed: (seed * 3) + band)).ToArray();
+		using var noise = bands[0].Bandjoin(bands[1..]);
+		using var sized = noise.Resize(width / 16.0, vscale: height / 12.0, kernel: Enums.Kernel.Cubic);
+		using var image = sized.Cast(Enums.BandFormat.Uchar);
+		image.WriteToFile(path);
+		foreach (var band in bands)
+		{
+			band.Dispose();
+		}
+
+		return path;
+	}
+
 	public static string AnimatedGif(string folder, string relativePath, int frames = 3) =>
 		Ffmpeg(folder, relativePath, "-f", "lavfi", "-i", $"testsrc=duration={frames / 5.0:0.0}:size=64x48:rate=5");
 

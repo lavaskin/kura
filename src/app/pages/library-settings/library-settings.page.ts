@@ -35,6 +35,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { CategorySettings } from './category-settings';
+import { SuggestionSettings } from './suggestion-settings';
 import { injectRestoreSnapshot } from './restore-snapshot-dialog';
 
 const SNAPSHOT_KINDS: Record<SnapshotKind, string> = {
@@ -56,6 +57,7 @@ const SNAPSHOT_KINDS: Record<SnapshotKind, string> = {
 		LoadError,
 		CategorySettings,
 		FolderLevels,
+		SuggestionSettings,
 		HlmButtonImports,
 		HlmSkeletonImports,
 		HlmSwitchImports,
@@ -103,10 +105,15 @@ export class LibrarySettingsPage {
 	});
 	protected readonly duplicateSummary = computed(() => {
 		const duplicates = this.library()?.duplicateCount ?? 0;
-		if (duplicates === 0) return 'Every image in this library has one file, or keeps all of its files.';
-		const are = duplicates === 1 ? 'is' : 'are';
-		return `${count(duplicates, this.locale, 'image')} in this library ${are} saved more than once, in different folders or under different names.`;
+		const similar = this.library()?.similarCount ?? 0;
+		if (duplicates === 0 && similar === 0) return 'Every image in this library has one file, or keeps all of its files, and none looks like another.';
+		const saved = `${count(duplicates, this.locale, 'image')} ${duplicates === 1 ? 'is' : 'are'} saved more than once`;
+		const alike = `${count(similar, this.locale, 'pair')} of images ${similar === 1 ? 'looks' : 'look'} alike`;
+		if (similar === 0) return `${saved}.`;
+		if (duplicates === 0) return `${alike}.`;
+		return `${saved}, and ${alike}.`;
 	});
+	protected readonly hasDuplicates = computed(() => (this.library()?.duplicateCount ?? 0) + (this.library()?.similarCount ?? 0) > 0);
 	protected readonly ratings = linkedSignal(() => this.library()?.ratings ?? true);
 	protected readonly ratingsError = signal<string | null>(null);
 	protected readonly keepSorted = linkedSignal(() => this.library()?.keepSorted ?? false);

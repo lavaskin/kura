@@ -30,6 +30,8 @@ public sealed record ArchivedCondition(bool Archived) : Condition;
 
 public sealed record DuplicatesCondition : Condition;
 
+public sealed record SuggestionsCondition : Condition;
+
 public sealed record MediaCondition(IReadOnlyList<MediaType> Types) : Condition;
 
 public sealed record NumberCondition(NumberField Field, long? Min, long? Max) : Condition;
@@ -39,6 +41,8 @@ public sealed record FolderCondition(string Folder) : Condition;
 public sealed record FileCondition(string Pattern) : Condition;
 
 public sealed record SetCondition(bool InSet) : Condition;
+
+public sealed record SimilarCondition(int ImageId) : Condition;
 
 public sealed record SearchTerm(string Text, TermMode Mode, Condition Condition)
 {

@@ -1,41 +1,37 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
 import { LibrariesService } from '@app/services/libraries.service';
+import { SuggestionsService } from '@app/services/suggestions.service';
+import { SessionService } from '@app/services/session.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BackgroundFailure as Failure } from '@app/shared/background-work';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { Removable, RemovalFocus } from '@app/shared/removal-focus';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 
-const ACTIONS = { indexing: 'Try again', import: 'Import from folders', tidy: 'Tidy' } as const;
+const ACTIONS = { indexing: 'Try again', import: 'Import from folders', tidy: 'Tidy', lookUp: 'Try again' } as const;
 
 @Component({
 	selector: 'kura-background-failure',
 	imports: [Removable, HlmButtonImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-w-0 items-center gap-3' },
-	template: `
-		@let current = failure();
-		<span class="max-w-sm min-w-0 text-xs text-destructive">
-			@if (named()) {
-				<span class="font-semibold">{{ current.library.name }}:</span>
-			}
-			{{ retryError() ?? current.error }}
-		</span>
-		<button #button hlmBtn kuraRemovable class="shrink-0" variant="outline" size="sm" type="button" (click)="retry()">
-			{{ action() }}
-		</button>
-	`,
+	templateUrl: './background-failure.html',
 })
 export class BackgroundFailure {
 	readonly failure = input.required<Failure>();
 	readonly named = input(false);
+	readonly short = input(false, { transform: booleanAttribute });
 
 	private readonly libraries = inject(LibrariesService);
+	private readonly suggestions = inject(SuggestionsService);
 	private readonly router = inject(Router);
 	private readonly openTidy = injectTidyDialog();
 	private readonly removals = inject(RemovalFocus, { optional: true });
-	private readonly button = viewChild.required<ElementRef<HTMLElement>>('button');
+	private readonly button = viewChild<ElementRef<HTMLElement>>('button');
+	protected readonly thisPc = inject(SessionService).thisPc;
+	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 
 	protected readonly action = computed(() => ACTIONS[this.failure().work]);
 	protected readonly pending = signal(false);
@@ -51,7 +47,7 @@ export class BackgroundFailure {
 			this.pending.set(true);
 			this.retryError.set(null);
 			try {
-				await this.libraries.retryIndexing(library.id);
+				await (work === 'lookUp' ? this.suggestions.lookUp(library.id) : this.libraries.retryIndexing(library.id));
 			} catch (error) {
 				this.retryError.set(apiErrorMessage(error));
 			} finally {
@@ -62,8 +58,9 @@ export class BackgroundFailure {
 
 	private restoreFocus(): (() => void) | undefined {
 		const removals = this.removals;
-		if (!removals) return undefined;
-		const refocus = removals.refocusFrom(this.button().nativeElement);
+		const button = this.button()?.nativeElement;
+		if (!removals || !button) return undefined;
+		const refocus = removals.refocusFrom(button);
 		return () => {
 			if (removals.focusLost()) refocus();
 		};

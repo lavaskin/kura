@@ -25,6 +25,8 @@ public sealed partial class TagNames(IReadOnlyDictionary<string, int> prefixes)
 	public static string? WhyNotPrefix(string prefix) =>
 		prefix.Length == 0 ? "a prefix can't be empty." : WhyNotPrefixed(prefix, "a prefix");
 
+	public int? CategoryOf(string prefix) => prefixes.TryGetValue(prefix, out int category) ? category : null;
+
 	public TypedTag Parse(string? typed)
 	{
 		string text = typed ?? "";

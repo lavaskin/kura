@@ -1,3 +1,5 @@
+using Kura.Data;
+
 namespace Kura.Models;
 
 public sealed record LibraryResponse(
@@ -10,6 +12,8 @@ public sealed record LibraryResponse(
 	int UnreadableCount,
 	int IgnoredCount,
 	int DuplicateCount,
+	int SimilarCount,
+	int SimilarAlike,
 	IndexingResponse? Indexing,
 	DateTime? IndexedAt,
 	int NewestImageId,
@@ -27,4 +31,10 @@ public sealed record LibraryResponse(
 	DateTime? RestoredAt,
 	string? ImportError,
 	string? IndexingError,
-	string? TidyError);
+	string? TidyError,
+	LookUpFrom LookUpFrom,
+	bool LookUpAutomatically,
+	bool SuggestExistingOnly,
+	LookUpProgressResponse? LookingUp,
+	LastLookUpResponse? LastLookUp,
+	string? LookUpError);

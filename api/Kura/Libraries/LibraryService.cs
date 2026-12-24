@@ -22,7 +22,9 @@ public sealed class LibraryService(
 	private readonly SemaphoreSlim _editing = new(1, 1);
 	private readonly Lock _restoresLock = new();
 	private readonly Dictionary<string, Task> _restores = [];
+	private readonly Lock _stopLock = new();
 	private ImmutableArray<Library> _open = [];
+	private Task? _stopped;
 
 	public Task StartAsync(CancellationToken cancellationToken)
 	{
@@ -36,7 +38,15 @@ public sealed class LibraryService(
 		return Task.CompletedTask;
 	}
 
-	public async Task StopAsync(CancellationToken cancellationToken)
+	public Task StopAsync(CancellationToken cancellationToken)
+	{
+		lock (_stopLock)
+		{
+			return _stopped ??= CloseAllAsync();
+		}
+	}
+
+	private async Task CloseAllAsync()
 	{
 		pause.Changed -= changes.Notify;
 		Task[] restoring;
@@ -97,7 +107,7 @@ public sealed class LibraryService(
 
 		if (request.KeepSorted is { } keepSorted)
 		{
-			if (keepSorted && library.Status.TidiedAt is null)
+			if (keepSorted && library.Status.Tidy.TidiedAt is null)
 			{
 				throw RefusedException.Conflict($"{KeepSortedRefusal}: tidy it first, to see what kura would move.");
 			}
@@ -108,6 +118,31 @@ public sealed class LibraryService(
 			}
 
 			await library.SetKeepSortedAsync(keepSorted, cancellation);
+		}
+
+		if (request.SimilarAlike is { } alike)
+		{
+			if (alike is < PerceptualHashes.LeastAlike or > 100)
+			{
+				throw RefusedException.BadRequest($"Couldn't change how alike similar images are: give a percentage from {PerceptualHashes.LeastAlike} to 100.");
+			}
+
+			await library.SetSimilarAlikeAsync(alike, cancellation);
+		}
+
+		if (request.LookUpFrom is { } from && !Enum.IsDefined(from))
+		{
+			throw RefusedException.BadRequest("Couldn't change which images to look up: choose inbox or all.");
+		}
+
+		if (request.LookUpFrom is not null || request.LookUpAutomatically is not null)
+		{
+			await library.SetLookUpAsync(request.LookUpFrom, request.LookUpAutomatically, cancellation);
+		}
+
+		if (request.SuggestExistingOnly is { } existingOnly)
+		{
+			await library.SetSuggestExistingOnlyAsync(existingOnly, cancellation);
 		}
 
 		return Respond(library);
@@ -317,28 +352,36 @@ public sealed class LibraryService(
 			library.Entry.Path,
 			status.State,
 			status.Error,
-			status.ImageCount,
-			status.UnreadableCount,
-			status.IgnoredCount,
-			status.DuplicateCount,
-			status.Indexing is { } progress ? new IndexingResponse(progress.Done, progress.Found, pause.Paused) : null,
-			status.IndexedAt,
-			status.NewestImageId,
+			status.Counts.Images,
+			status.Counts.Unreadable,
+			status.Counts.Ignored,
+			status.Counts.Duplicates,
+			status.Counts.Similar,
+			status.SimilarAlike,
+			status.Indexing.Progress is { } progress ? new IndexingResponse(progress.Done, progress.Found, pause.Paused) : null,
+			status.Indexing.IndexedAt,
+			status.Counts.NewestImageId,
 			status.Ratings,
-			status.Importing is { } importing ? new ImportingResponse(importing.Done, importing.Images) : null,
-			status.ImportedAt,
-			status.KeepSorted,
-			status.TidiedAt,
-			status.Tidying is { } tidying ? new TidyingResponse(tidying.Done, tidying.Files, tidying.Undoing) : null,
-			status.UnmovedCount,
-			status.Levels,
-			status.NestedLevels,
-			status.FallbackCategoryId,
-			status.MovedAt,
+			status.Import.Progress is { } importing ? new ImportingResponse(importing.Done, importing.Images) : null,
+			status.Import.ImportedAt,
+			status.Tidy.KeepSorted,
+			status.Tidy.TidiedAt,
+			status.Tidy.Progress is { } tidying ? new TidyingResponse(tidying.Done, tidying.Files, tidying.Undoing) : null,
+			status.Tidy.UnmovedCount,
+			status.Tidy.Levels,
+			status.Tidy.NestedLevels,
+			status.Tidy.FallbackCategoryId,
+			status.Tidy.MovedAt,
 			status.RestoredAt,
-			status.ImportError,
-			status.IndexingError,
-			status.TidyError);
+			status.Import.Error,
+			status.Indexing.Error,
+			status.Tidy.Error,
+			status.LookUp.From,
+			status.LookUp.Automatically,
+			status.LookUp.SuggestExistingOnly,
+			status.LookUp.Progress is { } lookingUp ? new LookUpProgressResponse(lookingUp.Done, lookingUp.Images) : null,
+			status.LookUp.Last is { } last ? new LastLookUpResponse(last.Images, last.Found) : null,
+			status.LookUp.Error);
 	}
 
 	private static string FolderFrom(string? path)

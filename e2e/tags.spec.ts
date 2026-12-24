@@ -60,6 +60,15 @@ test("tagging an image in the viewer: a new tag in a category, one completed as 
 
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
+	await page.keyboard.press('t');
+	await page.keyboard.type('hu');
+	await expect(page.getByText('No tags match')).toBeVisible();
+	await expect(page.getByRole('option', { name: /hu_tao/ })).toHaveCount(0);
+	await page.keyboard.type('_tao');
+	await expect(page.getByText('hu_tao is on this image already.')).toBeVisible();
+	await field.fill('');
+	await page.keyboard.press('Escape');
+	await expect(field).not.toBeFocused();
 	await page.keyboard.press('ArrowRight');
 	await expect(viewer.getByRole('heading', { name: 'raiden.png' })).toBeVisible();
 	await page.keyboard.press('t');
@@ -73,13 +82,58 @@ test("tagging an image in the viewer: a new tag in a category, one completed as 
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toHaveCount(0);
 });
 
+test("an image's source is added, refused when it isn't a web address, changed, undone and cleared in the viewer, and a pixiv file's opens its artwork's page", async ({ page, kura }) => {
+	const folder = await kura.folder('sources');
+	await kura.image(folder, 'a.png', 'red', '400x300');
+	await addLibrary(page, folder, 1);
+	await page.goto('/libraries/sources');
+	await page.getByRole('link', { name: /^a\.png/ }).click();
+	const viewer = page.getByRole('dialog', { name: 'a.png' });
+	const add = viewer.getByRole('button', { name: 'Add source' });
+	const edit = viewer.getByRole('button', { name: 'Edit source' });
+	const field = viewer.getByRole('textbox', { name: 'Source' });
+
+	await add.click();
+	await expect(field).toBeFocused();
+	await page.keyboard.type('example.com/1');
+	await page.keyboard.press('Enter');
+	await expect(viewer.getByText(/Couldn't save the source/)).toBeVisible();
+	await field.fill('https://example.com/1');
+	await page.keyboard.press('Enter');
+	await expect(viewer.getByRole('link', { name: 'example.com/1' })).toHaveAttribute('href', 'https://example.com/1');
+	await expect(edit).toBeFocused();
+
+	await page.keyboard.press('Enter');
+	await field.fill('https://example.com/2');
+	await page.keyboard.press('Escape');
+	await expect(viewer.getByRole('link', { name: 'example.com/1' })).toBeVisible();
+	await expect(edit).toBeFocused();
+
+	await edit.click();
+	await field.fill('https://i.pximg.net/img-original/img/2022/10/08/00/00/12/101752123_p0.png');
+	await viewer.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(viewer.getByRole('link', { name: 'pixiv.net/artworks/101752123' })).toHaveAttribute('href', 'https://www.pixiv.net/artworks/101752123');
+	await expect(edit).toBeFocused();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(viewer.getByRole('link', { name: 'example.com/1' })).toBeVisible();
+
+	await edit.click();
+	await field.fill('');
+	await page.keyboard.press('Enter');
+	await expect(add).toBeFocused();
+	await page.reload();
+	await expect(add).toBeVisible();
+});
+
 test('Enter adds the tag typed, not a suggestion the mouse is over, even with the text selected by Shift+Home, nor one arrowed to before typing on (regression: Enter added a suggestion highlighted earlier, even once typing on had left no tags matching)', async ({ page, kura }) => {
 	const folder = await kura.folder('genshin');
 	await kura.image(folder, 'hu-tao.png', 'maroon', '300x200');
 	await kura.image(folder, 'raiden.png', 'purple', '200x200');
 	const libraryId = await addLibrary(page, folder, 2);
 	const images = await imageIds(page, libraryId);
-	expect((await page.request.post(`/api/libraries/${libraryId}/images/${images['raiden.png']}/tags`, { data: { name: 'hu_tao' } })).status()).toBe(200);
+	for (const name of ['hu_tao', 'hu_hat']) {
+		expect((await page.request.post(`/api/libraries/${libraryId}/images/${images['raiden.png']}/tags`, { data: { name } })).status()).toBe(200);
+	}
 	await page.goto(`/libraries/genshin/images/${images['hu-tao.png']}`);
 	const viewer = page.getByRole('dialog');
 	const field = viewer.getByRole('combobox', { name: 'Add a tag' });
@@ -95,6 +149,7 @@ test('Enter adds the tag typed, not a suggestion the mouse is over, even with th
 	await expect(viewer.getByRole('link', { name: 'hu', exact: true })).toBeVisible();
 	await page.keyboard.type('hu');
 	await expect(suggestion).toBeVisible();
+	await expect(page.getByRole('option').first()).toContainText('hu_hat');
 	await page.getByRole('option').first().hover();
 	await page.keyboard.press('ArrowDown');
 	await expect(field).toHaveAttribute('aria-activedescendant', (await suggestion.getAttribute('id')) ?? '');
@@ -104,6 +159,7 @@ test('Enter adds the tag typed, not a suggestion the mouse is over, even with th
 
 	await expect(viewer.getByRole('link', { name: 'hux', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toHaveCount(0);
+	await expect(viewer.getByRole('link', { name: 'hu_hat', exact: true })).toHaveCount(0);
 });
 
 test("taking tags off with the keyboard in the viewer moves the focus to the next tag's ×, then the one before, then the tag field (regression: the focus fell to the page with the tag)", async ({ page, kura }) => {

@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import {
+	booleanAttribute,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
@@ -15,11 +16,16 @@ import {
 import { TagCompletion } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { injectTagCompletions } from '@app/shared/tag-completions';
-import { categoryWords } from '@app/shared/tags';
+import { categoryWords, normaliseName } from '@app/shared/tags';
 import { TypedEnter } from '@app/shared/typed-enter';
 import { BrnAutocomplete } from '@spartan-ng/brain/autocomplete';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+
+export interface LeftOutTag {
+	id: number;
+	name: string;
+}
 
 @Component({
 	selector: 'kura-tag-field',
@@ -33,6 +39,9 @@ export class TagField {
 	readonly placeholder = input('Add a tag…');
 	readonly parentOf = input<number>();
 	readonly childOf = input<number>();
+	readonly existingOnly = input(false, { transform: booleanAttribute });
+	readonly except = input<readonly LeftOutTag[]>([]);
+	readonly thereAlready = input<(tag: LeftOutTag) => string>();
 	readonly added = output<string>();
 	readonly removeLast = output<void>();
 	readonly undo = output<void>();
@@ -47,13 +56,36 @@ export class TagField {
 	private readonly completer = injectTagCompletions(() => {
 		const typed = this.text().trim();
 		return typed
-			? { libraryId: this.libraryId(), typed, wordStart: 0, parentOf: this.parentOf(), childOf: this.childOf() }
+			? {
+					libraryId: this.libraryId(),
+					typed,
+					wordStart: 0,
+					parentOf: this.parentOf(),
+					childOf: this.childOf(),
+					except: this.except().map((tag) => tag.id),
+				}
 			: null;
 	});
 	protected readonly completions = this.completer.tags;
 	protected readonly loading = this.completer.loading;
 	protected readonly nameOf = (completion: TagCompletion): string => completion.name;
+	private readonly typedLeftOut = computed(() => {
+		const typed = normaliseName(this.text());
+		const colon = typed.indexOf(':');
+		const prefix = colon > 0 ? typed.slice(0, colon) : null;
+		const prefixed =
+			prefix !== null &&
+			this.categories()
+				.list()
+				.some((category) => category.name === prefix || category.prefixes.includes(prefix));
+		const name = prefixed ? normaliseName(typed.slice(colon + 1)) : typed;
+		return this.except().find((tag) => tag.name === name);
+	});
 	protected readonly hint = computed(() => {
+		const leftOut = this.typedLeftOut();
+		const thereAlready = this.thereAlready();
+		if (leftOut && thereAlready) return thereAlready(leftOut);
+		if (this.existingOnly()) return 'No tags match.';
 		const categories = this.categories();
 		const chosen = categories.default();
 		if (!chosen) return 'No tags match. Enter makes a new tag.';

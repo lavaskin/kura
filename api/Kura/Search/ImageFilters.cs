@@ -5,7 +5,7 @@ namespace Kura.Search;
 
 public static class ImageFilters
 {
-	public static readonly Expression<Func<Image, bool>> Safe = i => i.Rating != Rating.Questionable && i.Rating != Rating.Explicit;
+	public static readonly Expression<Func<Image, bool>> Safe = i => i.Rating == Rating.General || i.Rating == Rating.Sensitive;
 
 	public static Expression<Func<Image, bool>> OfTypes(IEnumerable<MediaType> types)
 	{

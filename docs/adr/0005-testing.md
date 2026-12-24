@@ -18,9 +18,11 @@ The `kura` fixture starts the published app for each test, on a port the system 
 
 `WebApplicationFactory` runs the app in memory with a temporary web root and config folder, and tests add libraries from temporary folders, with images and videos made at test time (`TestMedia`: libvips for still images, ffmpeg for animations, BMPs and videos). No in-memory database or fake file system: the code under test is the code that runs, watcher included, so a test waits for what it expects (`KuraApp.Eventually`) rather than for a fixed time. A test that restarts kura starts a second app on the same config folder. Those tests are split into small classes by topic, since xUnit runs classes in parallel and a class's tests in turn. `api/Kura.Tests/Integration/KuraFactory.cs`, `api/Kura.Tests/Integration/KuraApp.cs`, `api/Kura.Tests/Integration/LibraryFolderTest.cs`, `api/Kura.Tests/TestMedia.cs`, `api/Kura.Tests/TempFolder.cs`
 
-## Desktop only
+Stopping a test's app stops kura twice at once: `WebApplicationFactory` stops the host, and so does `app.Run()` as it ends. So every stop of the libraries waits for the same closing, or the second would return with a library's database still open, and a test that then writes over the file would have SQLite read the old one back from its `-wal`. `api/Kura/Libraries/LibraryService.cs` (`StopAsync`)
 
-Playwright has one project, at 1,440×900. kura is a desktop tool until using it from other devices is built, which brings a phone project with it. `playwright.config.ts`
+## A desktop project, and a phone project that runs one file
+
+Playwright has two projects. `desktop` (Chromium at 1,440×900) runs every test file but `e2e/phone.spec.ts`, and `phone` (Chromium as a Pixel 7: 412 wide, touch, `isMobile`) runs only that one. Most of kura is desktop only and laid out the same at any width from 1,280px, so running every flow again as a phone would double the suite to test pages that have no phone layout. The phone's file holds the flows that do: someone on a phone going through the libraries page, a grid and the viewer by touch, and a touch on a touchscreen at desktop width, which is the phone project's touch with a desktop's window (`test.use`). Touches are sent through CDP's `Input.dispatchTouchEvent`, since Playwright's own `tap` has no drag or second finger, with a timestamp a frame apart for each move and the finger held still before it lifts: sent all at once they make a fling, and Chromium swallows the tap that stops one, as it does a person's. `playwright.config.ts`, `e2e/phone.spec.ts`
 
 ## A test fails on any error the page throws
 

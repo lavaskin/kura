@@ -2,12 +2,13 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { CategoryTagsImports } from '@app/components/category-tags/category-tags';
 import { RatingPicker } from '@app/components/rating-picker/rating-picker';
-import { TagField } from '@app/components/tag-field/tag-field';
+import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { Rating } from '@app/models/library-image';
 import { ImageTag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
+import { SessionService } from '@app/services/session.service';
 import { BrowseQuery } from '@app/shared/browse-query';
-import { tagGroups } from '@app/shared/tags';
+import { RATING_LABELS, tagGroups } from '@app/shared/tags';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 
 @Component({
@@ -31,15 +32,21 @@ export class TagEditor {
 	readonly left = output<void>();
 	readonly rated = output<Rating>();
 
-	private readonly field = viewChild.required(TagField);
+	private readonly field = viewChild(TagField);
 	private readonly categories = inject(CategoriesService);
+	protected readonly thisPc = inject(SessionService).thisPc;
 
 	protected readonly groups = computed(() => {
 		const categories = this.categories.of(this.libraryId());
 		return tagGroups(this.tags(), (categoryId) => categories.label(categoryId));
 	});
 
+	protected readonly ratingLabels = RATING_LABELS;
+	protected readonly fieldFocus = { focus: (): void => this.focus() };
+
+	protected readonly onThisImage = (tag: LeftOutTag): string => `${tag.name} is on this image already.`;
+
 	focus(): void {
-		this.field().focus();
+		this.field()?.focus();
 	}
 }

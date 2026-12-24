@@ -1,112 +1,203 @@
-<div class="flex min-h-0 flex-1 flex-col">
-	<header class="flex h-14 shrink-0 items-center gap-4 border-b px-4">
-		<button hlmBtn variant="ghost" size="icon" type="button" aria-label="Back to the grid" (click)="close()">
-			<ng-icon name="lucideArrowLeft" aria-hidden="true" />
-		</button>
-		<h2 id="viewer-title" class="min-w-0 truncate text-sm font-semibold">{{ image()?.fileName ?? 'Image' }}</h2>
-		@if (actionError()) {
-			<p class="min-w-0 truncate text-sm text-destructive" [title]="actionError()">{{ actionError() }}</p>
-		}
-		@if (image(); as image) {
-			<div class="ml-auto flex shrink-0 items-center gap-2">
-				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="acting()" (click)="toggleArchived()">
-					<ng-icon [name]="image.archived ? 'lucideInbox' : 'lucideArchive'" aria-hidden="true" />
-					{{ image.archived ? 'Move to inbox' : 'Archive' }}
+<div class="relative flex min-h-0 flex-1 flex-col">
+	@if (phone()) {
+		<h2 id="viewer-title" class="sr-only">{{ image()?.fileName ?? 'Image' }}</h2>
+		@if (barsShown()) {
+			<header class="absolute inset-x-0 top-0 z-10 flex h-14 items-center gap-2 bg-background/80 px-2">
+				<button hlmBtn variant="ghost" size="icon-lg" type="button" aria-label="Back to the grid" (click)="close()">
+					<ng-icon name="lucideArrowLeft" aria-hidden="true" />
 				</button>
-				<button hlmBtn variant="outline" size="sm" type="button" [disabled]="!firstFile()" (click)="showInFolder(firstFile())">
-					<ng-icon name="lucideFolderOpen" aria-hidden="true" />
-					Show in folder
-				</button>
-				<button hlmBtn variant="destructive" size="sm" type="button" (click)="delete()">
-					<ng-icon name="lucideTrash2" aria-hidden="true" />
-					Delete
-				</button>
-				<button
-					hlmBtn
-					variant="ghost"
-					size="icon"
-					type="button"
-					aria-label="Info"
-					[attr.aria-pressed]="showInfo()"
-					(click)="showInfo.set(!showInfo())"
-				>
-					<ng-icon name="lucideInfo" aria-hidden="true" />
-				</button>
-			</div>
-		}
-	</header>
-	<div class="flex min-h-0 flex-1">
-		<div class="flex min-h-0 min-w-0 flex-1 flex-col">
-			<kura-image-stage
-				[libraryId]="id()"
-				[image]="hidden() ? null : image()"
-				[previous]="details()?.previous ?? null"
-				[next]="details()?.next ?? null"
-				[preload]="setNeighbours()"
-				(stepped)="step($event)"
-			>
-				@if (error()) {
-					<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
-				} @else if (hidden() && image(); as hiddenImage) {
-					<div class="relative flex size-full items-center justify-center overflow-hidden">
-						<img
-							class="size-full scale-105 object-contain blur-xl select-none"
-							draggable="false"
-							[src]="thumbnail(hiddenImage)"
-							alt=""
-							aria-hidden="true"
-						/>
-						<kura-empty-state
-							class="absolute inset-0 bg-background/60"
-							icon="lucideEyeOff"
-							title="Hidden by safe mode"
-							[description]="'This image is rated ' + ratingLabels[hiddenImage.rating].toLowerCase() + '.'"
-							[level]="2"
-						>
-							<button hlmBtn variant="outline" type="button" (click)="reveal()">Show anyway</button>
-						</kura-empty-state>
-					</div>
-				} @else {
-					<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
+				@if (position(); as position) {
+					<p class="shrink-0 text-sm">{{ position.index | number }} of {{ position.total | number }}</p>
 				}
-			</kura-image-stage>
-			@if (setImages().length > 0 && image(); as current) {
+				@if (actionError()) {
+					<p class="min-w-0 truncate text-sm text-destructive">{{ actionError() }}</p>
+				}
+				@if (details()) {
+					<button hlmBtn class="ml-auto" variant="ghost" size="icon-lg" type="button" aria-label="Info" (click)="openInfo()">
+						<ng-icon name="lucideInfo" aria-hidden="true" />
+					</button>
+				}
+			</header>
+		}
+	} @else {
+		<header
+			class="flex h-14 shrink-0 items-center gap-4 border-b px-4 transition-opacity duration-200 motion-reduce:transition-none"
+			[class]="overlaid() ? 'relative z-10 bg-background/80' : ''"
+			[class.opacity-0]="controlsHidden()"
+			[class.pointer-events-none]="controlsHidden()"
+			data-control
+		>
+			<button hlmBtn variant="ghost" size="icon" type="button" aria-label="Back to the grid" (click)="close()">
+				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
+			</button>
+			<h2 id="viewer-title" class="min-w-0 truncate text-sm font-semibold">{{ image()?.fileName ?? 'Image' }}</h2>
+			@if (actionError()) {
+				<p class="min-w-0 truncate text-sm text-destructive" [title]="actionError()">{{ actionError() }}</p>
+			}
+			@if (image(); as image) {
+				<div class="ml-auto flex shrink-0 items-center gap-2">
+					@if (thisPc()) {
+						<button hlmBtn variant="outline" size="sm" type="button" [disabled]="acting()" (click)="toggleArchived()">
+							<ng-icon [name]="image.archived ? 'lucideInbox' : 'lucideArchive'" aria-hidden="true" />
+							{{ image.archived ? 'Move to inbox' : 'Archive' }}
+						</button>
+					}
+					@if (details()?.similarCount) {
+						<a hlmBtn variant="outline" size="sm" [routerLink]="['/libraries', id()]" [queryParams]="{ q: 'similar:' + image.id }">
+							<ng-icon name="lucideImages" aria-hidden="true" />
+							Similar images
+						</a>
+					}
+					@if (thisPc()) {
+						<button hlmBtn variant="outline" size="sm" type="button" [disabled]="!firstFile()" (click)="showInFolder(firstFile())">
+							<ng-icon name="lucideFolderOpen" aria-hidden="true" />
+							Show in folder
+						</button>
+						<button hlmBtn variant="destructive" size="sm" type="button" (click)="delete()">
+							<ng-icon name="lucideTrash2" aria-hidden="true" />
+							Delete
+						</button>
+					}
+					<button
+						hlmToggle
+						aria-label="Auto-hide controls"
+						hlmTooltip="Auto-hide controls"
+						[state]="autoHide() ? 'on' : 'off'"
+						(stateChange)="autoHide.set($event === 'on')"
+					>
+						<ng-icon name="lucideTimer" aria-hidden="true" />
+					</button>
+					<button
+						hlmToggle
+						aria-label="Info"
+						hlmTooltip="Info"
+						[state]="showInfo() ? 'on' : 'off'"
+						(stateChange)="showInfo.set($event === 'on')"
+					>
+						<ng-icon name="lucideInfo" aria-hidden="true" />
+					</button>
+				</div>
+			}
+		</header>
+	}
+	<div class="flex min-h-0 flex-1">
+		<div class="flex min-h-0 min-w-0 flex-1 flex-col" [class.justify-end]="overlaid()">
+			<div class="flex min-h-0 min-w-0 flex-1 flex-col" [class.absolute]="overlaid()" [class.inset-0]="overlaid()">
+				<kura-image-stage
+					[libraryId]="id()"
+					[image]="hidden() ? null : image()"
+					[previous]="details()?.previous ?? null"
+					[next]="details()?.next ?? null"
+					[preload]="setNeighbours()"
+					[gestures]="phone()"
+					[hides]="isHidden"
+					[controlsHidden]="controlsHidden()"
+					[panelOver]="overlaid() && panelShown()"
+					(stepped)="step($event)"
+					(tapped)="barsShown.set(!barsShown())"
+					(failed)="failedFile.set($event.id)"
+				>
+					@if (error()) {
+						<kura-load-error title="Couldn't load the image" [error]="error()" [level]="2" (retry)="reload()" />
+					} @else if (hidden() && image(); as hiddenImage) {
+						<div class="relative flex size-full items-center justify-center overflow-hidden">
+							<img
+								class="size-full scale-105 object-contain blur-xl select-none"
+								draggable="false"
+								[src]="thumbnail(hiddenImage)"
+								alt=""
+								aria-hidden="true"
+							/>
+							<kura-empty-state
+								class="absolute inset-0 bg-background/60"
+								icon="lucideEyeOff"
+								title="Hidden by safe mode"
+								[description]="hiddenReason(hiddenImage.rating)"
+								[level]="2"
+							>
+								<button hlmBtn variant="outline" [size]="buttonSize('default')" type="button" (click)="reveal()">Show anyway</button>
+							</kura-empty-state>
+						</div>
+					} @else {
+						<div class="absolute inset-8"><hlm-skeleton class="size-full" /></div>
+					}
+				</kura-image-stage>
+			</div>
+			@if (stripImage(); as current) {
 				<kura-set-strip
+					class="transition-opacity duration-200 motion-reduce:transition-none"
+					[class.absolute]="phone()"
+					[class.inset-x-0]="phone()"
+					[class.bottom-0]="phone()"
+					[class.relative]="overlaid()"
+					[class.z-10]="phone() || overlaid()"
+					[class.opacity-0]="controlsHidden()"
+					[class.pointer-events-none]="controlsHidden()"
+					data-control
 					[libraryId]="id()"
 					[images]="setImages()"
 					[currentId]="current.id"
 					[hiddenIds]="hiddenInSet()"
 					[busy]="setBusy()"
+					[reorderable]="thisPc() && !phone()"
 					(selected)="selectFromSet($event)"
 					(reordered)="reorderSet($event)"
 				/>
 			}
 		</div>
-		@if (showInfo() && details(); as details) {
-			<aside class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l bg-card p-4" aria-label="Tags and info">
-				<kura-tag-editor
-					[libraryId]="id()"
-					[browsing]="query()"
-					[tags]="details.tags"
-					[rating]="details.image.rating"
-					[ratings]="ratings()"
-					[error]="edits.error()"
-					(added)="edits.tag($event)"
-					(removed)="edits.untag($event)"
-					(removeLast)="edits.untagLast()"
-					(undo)="undo()"
-					(left)="host.focus()"
-					(rated)="edits.rate($event)"
-				/>
-				<kura-image-info
-					[details]="details"
-					[ratings]="ratings()"
-					[setBusy]="setBusy()"
-					(showInFolder)="showInFolder($event)"
-					(makeBase)="makeBase()"
-					(removeFromSet)="removeFromSet()"
-				/>
+		@if (panelShown() && details(); as details) {
+			<aside
+				class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l p-4 transition-opacity duration-200 motion-reduce:transition-none"
+				[class]="overlaid() ? 'relative z-10 bg-background/90' : 'bg-card'"
+				[class.opacity-0]="controlsHidden()"
+				[class.pointer-events-none]="controlsHidden()"
+				data-control
+				aria-label="Tags and info"
+			>
+				<ng-container *ngTemplateOutlet="info; context: { $implicit: details, inSheet: false }" />
 			</aside>
 		}
 	</div>
 </div>
+<hlm-sheet side="bottom">
+	<hlm-sheet-content *hlmSheetPortal="let ctx" [showCloseButton]="false">
+		@if (details(); as details) {
+			<div class="flex items-center gap-2 pt-2 pr-2 pl-4">
+				<h3 hlmSheetTitle class="min-w-0 flex-1 truncate">{{ details.image.fileName }}</h3>
+				<button hlmBtn hlmSheetClose variant="ghost" size="icon-lg" type="button" aria-label="Close">
+					<ng-icon name="lucideX" aria-hidden="true" />
+				</button>
+			</div>
+			<div class="info-sheet flex flex-col gap-6 overflow-y-auto px-4 pb-4">
+				<ng-container *ngTemplateOutlet="info; context: { $implicit: details, inSheet: true }" />
+			</div>
+		}
+	</hlm-sheet-content>
+</hlm-sheet>
+<ng-template #info let-details let-inSheet="inSheet">
+	<kura-tag-editor
+		[libraryId]="id()"
+		[browsing]="query()"
+		[tags]="details.tags"
+		[rating]="details.image.rating"
+		[ratings]="ratings()"
+		[error]="edits.error()"
+		(added)="edits.tag($event)"
+		(removed)="edits.untag($event)"
+		(removeLast)="edits.untagLast()"
+		(undo)="undo()"
+		(left)="inSheet || host.focus()"
+		(rated)="edits.rate($event)"
+	>
+		<kura-image-suggestions [libraryId]="id()" [details]="details" [edits]="edits" (left)="inSheet || host.focus()" />
+	</kura-tag-editor>
+	<kura-image-info
+		[details]="details"
+		[ratings]="ratings()"
+		[edits]="edits"
+		[setBusy]="setBusy()"
+		(showInFolder)="showInFolder($event)"
+		(makeBase)="makeBase()"
+		(removeFromSet)="removeFromSet()"
+	/>
+</ng-template>

@@ -1,22 +1,22 @@
 @if (list.searchError()) {
 	<kura-empty-state icon="lucideSearchX" title="Couldn't search" [level]="2" description="Change the search above, or clear it to see every image.">
-		<a hlmBtn variant="outline" [routerLink]="[]" [queryParams]="{ q: null }" queryParamsHandling="merge">Clear the search</a>
+		<a hlmBtn variant="outline" [size]="buttonSize('default')" [routerLink]="[]" [queryParams]="{ q: null }" queryParamsHandling="merge">Clear the search</a>
 	</kura-empty-state>
 } @else if (list.error()) {
 	<kura-load-error title="Couldn't load the images" [error]="list.error()" [level]="2" (retry)="list.reload()" />
 } @else if (!list.loaded()) {
-	<ul class="grid grid-cols-6 gap-2 xl:grid-cols-8 2xl:grid-cols-10">
+	<ul class="grid grid-cols-6 gap-2 xl:grid-cols-8 2xl:grid-cols-10" [style.grid-template-columns]="phone() ? columnTemplate() : null">
 		@for (tile of placeholders; track tile) {
 			<li><hlm-skeleton class="aspect-square w-full" /></li>
 		}
 	</ul>
 } @else if (list.images().length === 0) {
 	@if (inboxOnly()) {
-		<kura-empty-state icon="lucideInbox" title="The inbox is empty" [level]="2" [description]="emptyInbox()" />
+		<kura-empty-state icon="lucideInbox" [title]="emptyInbox().title" [level]="2" [description]="emptyInbox().description" />
 	} @else if (filtered()) {
 		<kura-empty-state icon="lucideImages" title="No images match" [level]="2" [description]="nothingMatches()">
 			@if (list.query().search) {
-				<a hlmBtn variant="outline" [routerLink]="[]" [queryParams]="{ q: null }" queryParamsHandling="merge">Clear the search</a>
+				<a hlmBtn variant="outline" [size]="buttonSize('default')" [routerLink]="[]" [queryParams]="{ q: null }" queryParamsHandling="merge">Clear the search</a>
 			}
 		</kura-empty-state>
 	} @else {
@@ -27,21 +27,25 @@
 			[description]="
 				list.library()?.indexing
 					? 'kura is indexing this library. Images show here as it finds them.'
-					: 'Add files, or drop them on this page. Files saved in ' + list.library()?.path + ' show here too.'
+					: thisPc()
+						? 'Add files, or drop them on this page. Files saved in ' + list.library()?.path + ' show here too.'
+						: 'Images added to it on the PC kura runs on show here.'
 			"
 		/>
 	}
 } @else {
 	@if (newerWaiting() && !atTop()) {
-		<div class="absolute top-2 left-1/2 z-10 -translate-x-1/2">
-			<button hlmBtn size="sm" type="button" (click)="showNewer()">
+		<div
+			class="absolute top-2 left-1/2 z-10 -translate-x-1/2 max-md:sticky max-md:top-16 max-md:left-auto max-md:flex max-md:h-0 max-md:translate-x-0 max-md:justify-center"
+		>
+			<button hlmBtn [size]="buttonSize('sm')" type="button" (click)="showNewer()">
 				<ng-icon name="lucideArrowUp" aria-hidden="true" />
 				{{ list.newerMore() ? 'Show new images' : 'Show ' + (newerCount() | count: 'new image') }}
 			</button>
 		</div>
 	}
 	<cdk-virtual-scroll-viewport
-		class="min-h-0 flex-1 select-none"
+		class="min-h-0 flex-1 select-none max-md:flex-none"
 		[itemSize]="rowHeight()"
 		[minBufferPx]="rowHeight() * 2"
 		[maxBufferPx]="rowHeight() * 4"
@@ -58,7 +62,7 @@
 			[style.height.px]="rowHeight()"
 		>
 			@for (image of row.images; track image.id) {
-				@let selected = list.isSelected(image.id);
+				@let selected = !phone() && list.isSelected(image.id);
 				<a
 					class="group relative overflow-hidden rounded-md bg-card outline-none"
 					[id]="'image-' + image.id"

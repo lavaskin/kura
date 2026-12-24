@@ -55,6 +55,7 @@
 				(left)="host.focus()"
 				(rated)="rate($event)"
 			>
+				<kura-image-suggestions [libraryId]="libraryId()" [details]="details" [edits]="queue().edits" [ready]="queue().ready()" (left)="host.focus()" />
 				@if (panel(); as panel) {
 					<ng-container [ngTemplateOutlet]="panel.template" />
 				}

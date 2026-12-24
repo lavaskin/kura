@@ -1,3 +1,5 @@
+using Kura.Indexing;
+
 namespace Kura.Data;
 
 public sealed class LibrarySettings
@@ -13,6 +15,14 @@ public sealed class LibrarySettings
 	public int? FallbackCategoryId { get; set; }
 
 	public bool KeepSorted { get; set; }
+
+	public int SimilarAlike { get; set; } = PerceptualHashes.DefaultAlike;
+
+	public LookUpFrom LookUpFrom { get; set; }
+
+	public bool LookUpAutomatically { get; set; }
+
+	public bool SuggestExistingOnly { get; set; }
 
 	public DateTime? LastTidyAt { get; set; }
 

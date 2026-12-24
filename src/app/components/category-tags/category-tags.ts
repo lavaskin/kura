@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { FolderMark } from '@app/components/folder-mark/folder-mark';
 import { ImpliedMark } from '@app/components/implied-mark/implied-mark';
 import { TagLink } from '@app/components/tag-link/tag-link';
 import { Tag } from '@app/models/tag';
+import { SessionService } from '@app/services/session.service';
 import { BrowseQuery } from '@app/shared/browse-query';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { RemovalFocus, Removable } from '@app/shared/removal-focus';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideX } from '@ng-icons/lucide';
@@ -43,17 +45,19 @@ export class CategoryTags {
 		}
 		<ng-content />
 		@if (removable()) {
-			<button
-				hlmBtn
-				kuraRemovable
-				variant="ghost"
-				size="icon-xs"
-				type="button"
-				[attr.aria-label]="'Remove ' + tag().name"
-				(click)="removed.emit()"
-			>
-				<ng-icon name="lucideX" aria-hidden="true" />
-			</button>
+			@if (thisPc()) {
+				<button
+					hlmBtn
+					kuraRemovable
+					variant="ghost"
+					[size]="buttonSize('icon-xs')"
+					type="button"
+					[attr.aria-label]="'Remove ' + tag().name"
+					(click)="removed.emit()"
+				>
+					<ng-icon name="lucideX" aria-hidden="true" />
+				</button>
+			}
 		} @else {
 			<kura-implied-mark [impliedBy]="tag().impliedBy" />
 		}
@@ -66,6 +70,9 @@ export class CategoryTag {
 	readonly removable = input.required<boolean>();
 	readonly fromFolder = input(false);
 	readonly removed = output();
+
+	protected readonly thisPc = inject(SessionService).thisPc;
+	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 }
 
 export const CategoryTagsImports = [CategoryTags, CategoryTag, RemovalFocus] as const;

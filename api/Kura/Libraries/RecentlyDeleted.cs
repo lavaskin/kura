@@ -14,7 +14,9 @@ public sealed record TrashedImage(
 	IReadOnlyList<GivenTag> Tags,
 	DateTime? DeletedBeforeAt,
 	byte[]? Thumbnail,
-	TrashedSet? Set = null);
+	TrashedSet? Set = null,
+	DanbooruLookup? Lookup = null,
+	IReadOnlyList<Suggestion>? Suggestions = null);
 
 public sealed class RecentlyDeleted
 {

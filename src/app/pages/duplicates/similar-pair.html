@@ -1,0 +1,108 @@
+@let images = pair().images;
+<div class="flex items-center justify-between gap-4">
+	<p class="text-sm text-muted-foreground">{{ pair().alike }}% alike</p>
+	<div class="flex items-center gap-2">
+		<hlm-toggle-group
+			type="single"
+			variant="outline"
+			size="sm"
+			aria-label="Compare them"
+			[nullable]="false"
+			[value]="comparing()"
+			(valueChange)="compare($event)"
+		>
+			<button hlmToggleGroupItem type="button" value="side">Side by side</button>
+			<button hlmToggleGroupItem type="button" value="overlay">Overlaid</button>
+		</hlm-toggle-group>
+		<button
+			hlmBtn
+			[id]="notDuplicatesId()"
+			variant="outline"
+			size="sm"
+			type="button"
+			[disabled]="acting()"
+			(click)="notDuplicates.emit()"
+		>
+			Not duplicates
+		</button>
+	</div>
+</div>
+@if (comparing() === 'overlay') {
+	<div class="relative h-96 overflow-hidden rounded-md bg-muted">
+		<img
+			class="absolute inset-0 size-full object-contain"
+			[class.blur-xl]="hides(images[0])"
+			decoding="async"
+			[src]="shown(images[0])"
+			[alt]="alt(images[0])"
+		/>
+		<img
+			class="absolute inset-0 size-full object-contain"
+			[class.blur-xl]="hides(images[1])"
+			decoding="async"
+			[style.opacity]="blend()[0] / 100"
+			[src]="shown(images[1])"
+			[alt]="alt(images[1])"
+		/>
+		@if (hides(images[0]) || hides(images[1])) {
+			<kura-safe-mode-cover />
+		}
+	</div>
+	<div class="flex items-center gap-4 text-sm">
+		<span class="min-w-0 truncate">{{ images[0].fileName }}</span>
+		<hlm-slider
+			class="min-w-32 flex-1"
+			aria-label="Blend between them"
+			[value]="blend()"
+			(valueChange)="blend.set($event)"
+		/>
+		<span class="min-w-0 truncate">{{ images[1].fileName }}</span>
+	</div>
+}
+<ul class="grid grid-cols-2 gap-4">
+	@for (image of images; track image.id) {
+		<li class="flex min-w-0 flex-col gap-3 rounded-md border p-3 text-sm">
+			@if (comparing() === 'side') {
+				<a
+					class="relative h-64 overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+					[routerLink]="['/libraries', libraryId(), 'images', image.id]"
+					[queryParams]="viewerQuery(image)"
+					[state]="closeGoesBack"
+				>
+					<kura-safe-thumbnail [src]="thumbnail(image)" [name]="image.fileName" [hidden]="hides(image)" />
+				</a>
+			}
+			<div class="flex min-w-0 flex-col gap-1">
+				<div class="flex items-start justify-between gap-2">
+					<span class="min-w-0 font-medium break-all" [id]="nameId(image)">{{
+						image.fileName
+					}}</span>
+					@if (image.id === pair().suggested) {
+						<span hlmBadge variant="secondary">Suggested</span>
+					}
+				</div>
+				<span class="text-muted-foreground">
+					{{ image.width | number }} × {{ image.height | number }},
+					{{ image.size | bytes }}, {{ formatOf(image) }}
+				</span>
+				<span class="text-xs text-muted-foreground">{{
+					image.tagCount | count: 'tag'
+				}}</span>
+			</div>
+			<div class="mt-auto flex items-center gap-2">
+				<button
+					hlmBtn
+					[id]="keepId(image)"
+					variant="destructive"
+					size="sm"
+					type="button"
+					[attr.aria-describedby]="nameId(image)"
+					[disabled]="acting()"
+					(click)="kept.emit(image)"
+				>
+					Keep this, delete the other
+				</button>
+			</div>
+		</li>
+	}
+</ul>

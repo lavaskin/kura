@@ -1,5 +1,7 @@
 using System.Linq.Expressions;
 using Kura.Data;
+using Kura.Indexing;
+using Kura.Suggestions;
 using Kura.Tags;
 using Microsoft.EntityFrameworkCore;
 
@@ -65,6 +67,8 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 				return ImageFilters.Archived(status.Archived);
 			case DuplicatesCondition:
 				return ImageFilters.Duplicated;
+			case SuggestionsCondition:
+				return Predicates.Any(ImageSuggestions.Waiting(db, await RatingsOnAsync(cancellation), await db.SuggestExistingOnlyAsync(cancellation)));
 			case MediaCondition media:
 				return ImageFilters.OfTypes(media.Types);
 			case NumberCondition number:
@@ -75,6 +79,8 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 				return Named(file.Pattern);
 			case SetCondition set:
 				return ImageFilters.InSet(set.InSet);
+			case SimilarCondition similar:
+				return await SimilarAsync(similar.ImageId, term, cancellation);
 			default:
 				throw new ArgumentOutOfRangeException(nameof(term), term.Condition, "A search term kura has no filter for.");
 		}
@@ -125,6 +131,18 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 		}
 
 		return i => i.Files.Any(f => !f.Missing && EF.Functions.Like(LibraryDb.Lower(f.Path), like, Escape));
+	}
+
+	private async Task<Expression<Func<Image, bool>>> SimilarAsync(int id, SearchTerm term, CancellationToken cancellation)
+	{
+		if (!await db.Images.AnyAsync(i => i.ImageId == id && i.Files.Any(f => !f.Missing), cancellation))
+		{
+			throw SearchRefused.Because($"there's no image {id} in this library, so nothing matches {term.WithoutOperator}.");
+		}
+
+		int alike = await db.Settings.Select(s => s.SimilarAlike).SingleAsync(cancellation);
+		var pairs = db.SimilarPairs.Where(SimilarImages.Shown(alike));
+		return i => i.ImageId == id || pairs.Any(p => (p.ImageId == id && p.OtherImageId == i.ImageId) || (p.OtherImageId == id && p.ImageId == i.ImageId));
 	}
 
 	private static Expression<Func<Image, bool>> Named(string pattern)

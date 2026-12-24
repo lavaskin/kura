@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
-import { TagField } from '@app/components/tag-field/tag-field';
+import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { TypedTagName } from '@app/components/typed-tag-name/typed-tag-name';
 import { FolderGives, ImportFolder, ImportName } from '@app/models/folder';
 import { Rating } from '@app/models/library-image';
@@ -76,6 +76,10 @@ export class FolderDialog {
 	protected readonly words = wordsFor(this.context.target);
 	private readonly gives = givesOf(this.context.target);
 	protected readonly tags = signal<TypedTag[]>([...this.gives.tags]);
+	protected readonly existing = computed(() =>
+		this.tags().flatMap((tag): LeftOutTag[] => (tag.id === null ? [] : [{ id: tag.id, name: tag.name }])),
+	);
+	protected readonly oneOfItsTags = (tag: LeftOutTag): string => `${tag.name} is one of its tags already.`;
 	protected readonly ratings = signal<Rating[]>([...this.gives.ratings]);
 	protected readonly inbox = signal(this.gives.inbox);
 	protected readonly error = signal<string | null>(null);

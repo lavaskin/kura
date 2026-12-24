@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using Kura.Desktop;
 using Kura.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -24,16 +25,23 @@ public sealed class KuraApp : IAsyncDisposable
 
 	private readonly KuraFactory _factory = new();
 	private readonly WebApplicationFactory<Program> _app;
+	private readonly List<HttpClient> _otherDevices = [];
 
 	public KuraApp(
 		string? configFolder = null,
 		string? pauseCommand = null,
 		TimeProvider? time = null,
 		string? sessionBus = null,
-		Action<IServiceCollection>? services = null)
+		Action<IServiceCollection>? services = null,
+		bool network = false)
 	{
 		_app = _factory.WithWebHostBuilder(builder =>
 		{
+			if (network)
+			{
+				builder.UseSetting("Kura:Network", "true");
+			}
+
 			if (configFolder is not null)
 			{
 				builder.UseSetting("Kura:ConfigFolder", configFolder);
@@ -63,6 +71,13 @@ public sealed class KuraApp : IAsyncDisposable
 	}
 
 	public HttpClient Client { get; }
+
+	public HttpClient OtherDevice(string address = Integration.OtherDevice.Address, CookieContainer? cookies = null)
+	{
+		var client = _app.CreateDefaultClient(new CookieContainerHandler(cookies ?? new CookieContainer()), new Integration.OtherDevice.FromAddress(address));
+		_otherDevices.Add(client);
+		return client;
+	}
 
 	public T Service<T>()
 		where T : notnull => _app.Services.GetRequiredService<T>();
@@ -105,6 +120,24 @@ public sealed class KuraApp : IAsyncDisposable
 
 	public Task<HttpResponseMessage> ChangeImages(string libraryId, ChangeImagesRequest change) =>
 		Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/images", change, Json);
+
+	public Task<HttpResponseMessage> PutSource(string libraryId, int imageId, string? source) =>
+		Client.PutAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/source", new SetImageSourceRequest(source), Json);
+
+	public async Task<string?> SetSource(string libraryId, int imageId, string? source) =>
+		(await Succeeded<ImageSourceResponse>(await PutSource(libraryId, imageId, source))).Source;
+
+	public async Task PostLookUp(string libraryId) =>
+		Assert.Equal(HttpStatusCode.Accepted, (await Client.PostAsync($"/api/libraries/{libraryId}/suggestions/look-up", null)).StatusCode);
+
+	public async Task<LastLookUpResponse> LookUp(string libraryId, LastLookUpResponse? expected = null)
+	{
+		await PostLookUp(libraryId);
+		return (await Eventually(
+			() => Library(libraryId),
+			l => l.LookingUp is null && l.LastLookUp is not null && (expected is null || l.LastLookUp == expected),
+			"the lookup to finish")).LastLookUp!;
+	}
 
 	public Task<HttpResponseMessage> PostSet(string libraryId, MakeSetRequest request) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/sets", request, Json);
@@ -157,6 +190,15 @@ public sealed class KuraApp : IAsyncDisposable
 
 	public Task<HttpResponseMessage> KeepAll(string libraryId, IReadOnlyList<int>? fileIds) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/duplicates/keep-all", new KeepAllFilesRequest(fileIds), Json);
+
+	public async Task<List<SimilarResponse>> Similar(string libraryId) =>
+		(await Client.GetFromJsonAsync<List<SimilarResponse>>($"/api/libraries/{libraryId}/similar", Json))!;
+
+	public Task<HttpResponseMessage> KeepSimilar(string libraryId, int? keep, int? delete) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/similar/keep", new KeepSimilarRequest(keep, delete), Json);
+
+	public Task<HttpResponseMessage> NotDuplicates(string libraryId, IReadOnlyList<int>? images) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/similar/not-duplicates", new NotDuplicatesRequest(images), Json);
 
 	public Task<HttpResponseMessage> AddTag(string libraryId, int imageId, string name) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/tags", new AddImageTagRequest(name), Json);
@@ -264,6 +306,11 @@ public sealed class KuraApp : IAsyncDisposable
 	public async ValueTask DisposeAsync()
 	{
 		Client.Dispose();
+		foreach (var client in _otherDevices)
+		{
+			client.Dispose();
+		}
+
 		await _factory.DisposeAsync();
 	}
 }

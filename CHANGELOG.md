@@ -4,6 +4,38 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-24
+
+### Added
+
+- Duplicates lists similar images too, in pairs: the same picture at another size, in another format or cropped, with how alike they are and the larger one suggested (#17).
+- Compare a pair of similar images side by side or overlaid, keep one (which takes the other's tags and rating, and sends its files to the trash), or mark them not duplicates for good (#17).
+- Similar images in the viewer, for an image that looks like others, and `similar:` in a search (#17).
+- Choose how alike two images must be to count as similar, with a slider on the Duplicates page (#17).
+- Open kura from a phone or another computer on the home network with `KURA_NETWORK=on`: other devices sign in with a password set in Other devices on the libraries page, and can view libraries but not change them (#19).
+- The library's settings count the pairs of similar images in the Duplicates row, and open Duplicates while there are any (#17).
+- A phone layout for the libraries page, a library's grid and the viewer, below 768px wide: the header's buttons in a More menu, the filters in a Filter menu, three or four columns of tiles, a choice of small or large thumbnails, and a viewer that fills the screen. Scrolled down, the search box stays at the top with Back to the top beside it (#97).
+- Swipe between images in the viewer on a phone, or tap the left or right of the screen (zoomed in too), pinch or double-tap to zoom, tap the middle to hide its bar, and open an image's tags and info from the bottom with Info (#97).
+- Auto-hide controls in the viewer: with it on, the bar, the info panel and the pointer fade away after 3 seconds without touching anything, leaving just the image, and come back when the mouse moves (#29).
+- Tag and rating suggestions from Danbooru, looked up by each image's MD5 hash from the library's settings, by hand or automatically, for the inbox or every image (#15).
+- Suggestions from the file names Danbooru gives its downloads, for images it doesn't know (#15).
+- Add or dismiss an image's suggestions in the viewer, triage and buckets, or press Y to add them all, and make a new name an alias of a tag you have (#15).
+- Add only the suggested tags the library already has with Add existing tags, or have it suggest no others with Suggest only existing tags in its settings (#15).
+- Search for `suggestions` to find the images with some waiting (#15).
+- Each image has a source, the web address it came from: looking it up on Danbooru saves it, and the viewer's info panel shows it and can add, change or clear it (#102).
+
+### Changed
+
+- Safe mode shows only general and sensitive images, hiding unrated ones too, so turn it off to triage new images (#79).
+- Tag fields no longer suggest a tag that's there already (on the image, on every image selected, on a preset's key or a bucket), and say so when it's typed in full (#81).
+- The viewer's Info button shows a background while the info panel is open (#29).
+
+### Fixed
+
+- In safe mode, the Duplicates page blurs questionable and explicit images rather than showing them (#17).
+- Another website open in the same browser can no longer start a Tidy, or undo one, in a library (#83).
+- A finger dragged across the grid on a touchscreen scrolls it rather than selecting the images it passes (#97).
+
 ## [0.8.0] - 2026-12-23
 
 ### Added
@@ -171,7 +203,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.8.0...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.9.0...dev
+[0.9.0]: https://github.com/lavaskin/kura/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/lavaskin/kura/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/lavaskin/kura/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/lavaskin/kura/compare/v0.6.0...v0.6.1

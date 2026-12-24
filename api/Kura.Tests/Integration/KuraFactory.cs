@@ -1,5 +1,6 @@
 using Kura.Desktop;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Kura.Tests.Integration;
@@ -29,7 +30,9 @@ public sealed class KuraFactory : WebApplicationFactory<Program>
 		builder.UseWebRoot(_webRoot.Path);
 		builder.UseSetting("Kura:ConfigFolder", _config.Path);
 		builder.UseSetting("Kura:TrashFolder", _trash.Path);
+		builder.UseSetting("Kura:DanbooruUrl", "http://127.0.0.1:1");
 		builder.UseSetting(DesktopSession.BusSetting, "");
+		builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, OtherDevice.RemoteAddressFromHeader>());
 	}
 
 	protected override void Dispose(bool disposing)

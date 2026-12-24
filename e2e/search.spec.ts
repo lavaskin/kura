@@ -5,7 +5,7 @@ function imageTiles(page: Page): Locator {
 	return page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
 }
 
-test('searching with suggestions, excluding a tag, stepping through the results, a tag in the viewer searching for it in the same sort, Back, safe mode, a term kura refuses and a recent search', async ({ page, kura }) => {
+test('searching with suggestions, excluding a tag, stepping through the results, a tag in the viewer searching for it in the same sort, Back, safe mode hiding unrated and explicit images, a term kura refuses and a recent search', async ({ page, kura }) => {
 	const folder = await kura.folder('teyvat');
 	await kura.image(folder, 'hu-tao.png', 'maroon', '400x200');
 	await kura.image(folder, 'hu-tao-swimsuit.png', 'red', '300x200');
@@ -31,10 +31,16 @@ test('searching with suggestions, excluding a tag, stepping through the results,
 	}
 	const rated = await page.request.patch(`/api/libraries/${libraryId}/images`, { data: { ids: [images['raiden-lewd.png']], rating: 'explicit' } });
 	expect(rated.status()).toBe(200);
+	const general = await page.request.patch(`/api/libraries/${libraryId}/images`, { data: { ids: [images['hu-tao.png'], images['raiden.png']], rating: 'general' } });
+	expect(general.status()).toBe(200);
 	await page.goto('/libraries/teyvat?sort=resolution');
 	const tiles = imageTiles(page);
 	const search = page.getByRole('combobox', { name: 'Search' });
-	await expect(tiles).toHaveCount(3);
+	await expect(tiles).toHaveCount(4);
+	await page.getByRole('switch', { name: 'Safe mode' }).click();
+	await expect(tiles).toHaveCount(2);
+	await expect(page.getByRole('link', { name: /^hu-tao-swimsuit\.png/ })).toBeHidden();
+	await expect(page.getByRole('link', { name: /^raiden-lewd\.png/ })).toBeHidden();
 
 	await search.click();
 	await page.keyboard.type('genshin');

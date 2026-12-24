@@ -22,8 +22,13 @@ function sameRequest(a: TagCompletionRequest | null, b: TagCompletionRequest | n
 		a?.typed === b?.typed &&
 		a?.wordStart === b?.wordStart &&
 		a?.parentOf === b?.parentOf &&
-		a?.childOf === b?.childOf
+		a?.childOf === b?.childOf &&
+		sameIds(a?.except, b?.except)
 	);
+}
+
+function sameIds(a: readonly number[] = [], b: readonly number[] = []): boolean {
+	return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
 export function injectTagCompletions(request: () => TagCompletionRequest | null): TagCompletions {

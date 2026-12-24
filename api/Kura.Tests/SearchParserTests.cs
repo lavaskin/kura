@@ -29,6 +29,7 @@ public sealed class SearchParserTests
 		{ "inbox", new ArchivedCondition(false) },
 		{ "archived", new ArchivedCondition(true) },
 		{ "Duplicates", new DuplicatesCondition() },
+		{ "suggestions", new SuggestionsCondition() },
 		{ "type:image", new MediaCondition([MediaType.Image]) },
 		{ "type:animation,video", new MediaCondition([MediaType.Animation, MediaType.Video]) },
 		{ "type:picture", new MediaCondition([MediaType.Image]) },

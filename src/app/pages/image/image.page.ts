@@ -1,10 +1,11 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { DOCUMENT, Location } from '@angular/common';
+import { DecimalPipe, DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	DestroyRef,
 	effect,
 	ElementRef,
 	inject,
@@ -15,22 +16,26 @@ import {
 	untracked,
 	viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { injectDeleteImages } from '@app/components/delete-images-dialog/delete-images-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { ImageStage } from '@app/components/image-stage/image-stage';
 import { LoadError } from '@app/components/load-error/load-error';
+import { ImageSuggestionsPanel } from '@app/components/image-suggestions/image-suggestions';
 import { TagEditor } from '@app/components/tag-editor/tag-editor';
-import { ImageDetails, ImageFile, ImageSet, LibraryImage } from '@app/models/library-image';
+import { ImageDetails, ImageFile, ImageSet, LibraryImage, Rating } from '@app/models/library-image';
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
+import { SessionService } from '@app/services/session.service';
 import { SetsService } from '@app/services/sets.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
+import { injectDialogOpen } from '@app/shared/dialog-open';
 import { changed, injectImageEdits } from '@app/shared/image-edits';
 import { repeatDropped } from '@app/shared/keys';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { safeModeHides } from '@app/shared/safe-mode';
 import { onShortcut } from '@app/shared/shortcuts';
 import { RATING_LABELS } from '@app/shared/tags';
@@ -40,30 +45,59 @@ import {
 	lucideArrowLeft,
 	lucideEyeOff,
 	lucideFolderOpen,
+	lucideImages,
 	lucideInbox,
 	lucideInfo,
+	lucideTimer,
 	lucideTrash2,
+	lucideX,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmSheet, HlmSheetImports } from '@spartan-ng/helm/sheet';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmToggleImports } from '@spartan-ng/helm/toggle';
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
+import { injectIdle } from './idle';
 import { ImageInfo, SetControl } from './image-info';
 import { SetMove, SetStrip } from './set-strip';
-import { viewerAction } from './viewer-keys';
+import { changesImage, showsControls, viewerAction } from './viewer-keys';
 
 const INFO_KEY = 'kura.viewerInfo';
+const AUTO_HIDE_KEY = 'kura.viewerAutoHide';
+const CONTROLS = '[data-control]';
 
 @Component({
 	selector: 'kura-image-page',
-	imports: [NgIcon, EmptyState, LoadError, ImageInfo, ImageStage, SetStrip, TagEditor, HlmButtonImports, HlmSkeletonImports],
+	imports: [
+		DecimalPipe,
+		NgIcon,
+		NgTemplateOutlet,
+		RouterLink,
+		EmptyState,
+		LoadError,
+		ImageInfo,
+		ImageStage,
+		SetStrip,
+		ImageSuggestionsPanel,
+		TagEditor,
+		HlmButtonImports,
+		HlmSheetImports,
+		HlmSkeletonImports,
+		HlmToggleImports,
+		HlmTooltipImports,
+	],
 	providers: [
 		provideIcons({
 			lucideArchive,
 			lucideArrowLeft,
 			lucideEyeOff,
 			lucideFolderOpen,
+			lucideImages,
 			lucideInbox,
 			lucideInfo,
+			lucideTimer,
 			lucideTrash2,
+			lucideX,
 		}),
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -74,8 +108,20 @@ const INFO_KEY = 'kura.viewerInfo';
 		'aria-modal': 'true',
 		'aria-labelledby': 'viewer-title',
 		tabindex: '-1',
+		'(pointermove)': 'pointed($event)',
+		'(pointerdown)': 'pointed($event)',
+		'(pointerleave)': 'overControls.set(false)',
+		'(wheel)': 'idle.wake()',
+		'(focusin)': 'focused($event)',
+		'(focusout)': 'focusInControls.set(false)',
 	},
 	templateUrl: './image.page.html',
+	styles: `
+		/* Not Tailwind: a share of the window's height needs a bracket value */
+		.info-sheet {
+			max-height: 75dvh;
+		}
+	`,
 })
 export class ImagePage {
 	readonly id = input.required<string>();
@@ -93,6 +139,7 @@ export class ImagePage {
 	private readonly tagEditor = viewChild(TagEditor);
 	private readonly stage = viewChild.required(ImageStage);
 	private readonly info = viewChild(ImageInfo);
+	private readonly infoSheet = viewChild(HlmSheet);
 
 	protected readonly details = signal<ImageDetails | null>(null);
 	protected readonly edits = injectImageEdits(this.id, this.details);
@@ -103,7 +150,8 @@ export class ImagePage {
 	protected readonly setBusy = signal(false);
 	protected readonly showInfo = signal(localStorage.getItem(INFO_KEY) !== 'hidden');
 	protected readonly revealed = signal<ReadonlySet<number>>(new Set());
-	protected readonly ratingLabels = RATING_LABELS;
+	protected readonly isHidden = (image: LibraryImage): boolean =>
+		this.query().safe && safeModeHides(image.rating) && !this.revealed().has(image.id);
 	protected readonly image = computed(() => this.details()?.image ?? null);
 	protected readonly setImages = computed(() => this.details()?.set?.images ?? []);
 	protected readonly hidden = computed(() => {
@@ -121,6 +169,40 @@ export class ImagePage {
 	});
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
+	protected readonly thisPc = inject(SessionService).thisPc;
+	private readonly phoneWidth = inject(PhoneWidth);
+	protected readonly phone = this.phoneWidth.phone;
+	protected readonly buttonSize = this.phoneWidth.buttonSize;
+	protected readonly barsShown = signal(true);
+	protected readonly stripImage = computed(() => (this.setImages().length > 0 && (this.barsShown() || !this.phone()) ? this.image() : null));
+	protected readonly autoHide = signal(localStorage.getItem(AUTO_HIDE_KEY) === 'on');
+	protected readonly overlaid = computed(() => this.autoHide() && !this.phone());
+	protected readonly overControls = signal(false);
+	protected readonly focusInControls = signal(false);
+	protected readonly failedFile = signal<number | null>(null);
+	private readonly dialogOpen = injectDialogOpen();
+	private readonly controlsHeld = computed(
+		() =>
+			this.overControls() ||
+			this.focusInControls() ||
+			this.dialogOpen() ||
+			this.actionError() !== null ||
+			this.edits.error() !== null ||
+			this.error() !== null ||
+			this.image() === null ||
+			this.failedFile() === this.image()?.id,
+	);
+	protected readonly idle = injectIdle(computed(() => this.overlaid() && !this.controlsHeld()));
+	protected readonly controlsHidden = this.idle.idle;
+	protected readonly panelShown = computed(() => !this.phone() && this.showInfo() && this.details() !== null);
+	protected readonly position = computed(() => {
+		const image = this.image();
+		if (!image || this.list.more()) return null;
+		const tiles = this.list.images();
+		const tile = this.list.tileFor(image.id);
+		const index = tile ? tiles.indexOf(tile) : -1;
+		return index < 0 ? null : { index: index + 1, total: tiles.length };
+	});
 
 	private readonly injector = inject(Injector);
 	private readonly movedAt = computed(() => this.library()?.movedAt ?? null);
@@ -138,6 +220,7 @@ export class ImagePage {
 			untracked(() => void this.load(id, imageId, query));
 		});
 		effect(() => localStorage.setItem(INFO_KEY, this.showInfo() ? 'shown' : 'hidden'));
+		effect(() => localStorage.setItem(AUTO_HIDE_KEY, this.autoHide() ? 'on' : 'off'));
 		effect(() => {
 			if (!this.query().safe) this.revealed.set(new Set());
 		});
@@ -148,7 +231,26 @@ export class ImagePage {
 				this.seenMovedAt = movedAt;
 			});
 		});
+		effect(() => {
+			const sheet = this.infoSheet();
+			if (!this.phone()) untracked(() => sheet?.close());
+		});
+		inject(DestroyRef).onDestroy(() => this.infoSheet()?.close());
 		onShortcut((event) => this.shortcut(event));
+	}
+
+	protected pointed(event: PointerEvent): void {
+		this.overControls.set(event.target instanceof Element && event.target.closest(CONTROLS) !== null);
+		this.idle.wake();
+	}
+
+	protected focused(event: FocusEvent): void {
+		const target = event.target;
+		this.focusInControls.set(target instanceof Element && target.closest(CONTROLS) !== null && target.matches(':focus-visible'));
+	}
+
+	protected openInfo(): void {
+		if (this.details()) this.infoSheet()?.open();
 	}
 
 	protected reload(): void {
@@ -174,8 +276,8 @@ export class ImagePage {
 		afterNextRender(() => this.host.focus(), { injector: this.injector });
 	}
 
-	private isHidden(image: LibraryImage): boolean {
-		return this.query().safe && safeModeHides(image.rating) && !this.revealed().has(image.id);
+	protected hiddenReason(rating: Rating): string {
+		return rating === 'unrated' ? "This image isn't rated yet." : `This image is rated ${RATING_LABELS[rating].toLowerCase()}.`;
 	}
 
 	private setNeighbour(delta: -1 | 1): LibraryImage | undefined {
@@ -299,6 +401,10 @@ export class ImagePage {
 	}
 
 	private focusTagField(): void {
+		if (this.phone()) {
+			this.openInfo();
+			return;
+		}
 		const editor = this.tagEditor();
 		if (editor) {
 			editor.focus();
@@ -356,8 +462,10 @@ export class ImagePage {
 
 	private shortcut(event: KeyboardEvent): boolean {
 		const action = viewerAction(event);
-		if (!action) return false;
+		if (!action || (!this.thisPc() && changesImage(action))) return false;
 		if (repeatDropped(event, action)) return true;
+		const wasHidden = this.controlsHidden();
+		if (showsControls(action) && (action.kind !== 'rate' || this.ratings())) this.idle.wake();
 		const details = this.details();
 		switch (action.kind) {
 			case 'previous':
@@ -384,6 +492,9 @@ export class ImagePage {
 			case 'rate':
 				if (this.ratings()) void this.edits.rate(action.rating, true);
 				return true;
+			case 'accept':
+				void this.edits.accept();
+				return true;
 			case 'undo':
 				void this.undo();
 				return true;
@@ -391,7 +502,11 @@ export class ImagePage {
 				void this.toggleArchived();
 				return true;
 			case 'info':
-				this.showInfo.update((shown) => !shown);
+				if (this.phone()) {
+					this.openInfo();
+				} else {
+					this.showInfo.update((shown) => wasHidden || !shown);
+				}
 				return true;
 			case 'delete':
 				void this.delete();

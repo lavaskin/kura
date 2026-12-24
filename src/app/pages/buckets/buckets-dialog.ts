@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, inject, Injector, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
-import { TagField } from '@app/components/tag-field/tag-field';
+import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { BucketsService } from '@app/services/buckets.service';
 import { CategoriesService } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
@@ -43,6 +43,11 @@ export class BucketsDialog {
 		const error = this.buckets.failed();
 		return error ? apiErrorMessage(error) : '';
 	});
+	protected readonly bucketTags = computed(() => this.buckets.list().map((bucket) => bucket.tag));
+	protected readonly inABucket = (tag: LeftOutTag): string => {
+		const key = this.buckets.list().find((bucket) => bucket.tag.id === tag.id)?.key;
+		return `${tag.name} is on ${key} already.`;
+	};
 	protected readonly error = signal<string | null>(null);
 
 	constructor() {

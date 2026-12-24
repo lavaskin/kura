@@ -1,0 +1,23 @@
+<form class="flex w-full max-w-sm flex-col gap-6" (submit)="signIn($event)">
+	<div class="flex flex-col gap-2">
+		<h1 class="text-title font-semibold">Sign in</h1>
+		<p class="text-sm text-muted-foreground">Sign in with kura's password to view its libraries. It's set on the PC kura runs on.</p>
+	</div>
+	<div class="flex flex-col gap-2">
+		<label hlmLabel for="sign-in-password">Password</label>
+		<input
+			hlmInput
+			id="sign-in-password"
+			type="password"
+			autocomplete="current-password"
+			[value]="password()"
+			[forceInvalid]="!!error()"
+			[attr.aria-describedby]="error() ? 'sign-in-error' : null"
+			(input)="edit($event)"
+		/>
+		@if (error()) {
+			<p id="sign-in-error" class="text-sm text-destructive">{{ error() }}</p>
+		}
+	</div>
+	<button hlmBtn type="submit" [disabled]="signingIn() || password() === ''">Sign in</button>
+</form>

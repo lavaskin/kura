@@ -18,12 +18,15 @@ Settings are in `api/Kura/appsettings.json` (the published app's address in `app
 
 | Setting | What it does | Default |
 |---|---|---|
-| `Urls` | Where the app listens. Keep it on `127.0.0.1`: kura has no sign-in (ADR 0002). | `http://127.0.0.1:5080`, or `5081` under `npm run api` |
-| `AllowedHosts` | The host names a request may be addressed to. Keep it to the machine's own: it's what stops a web page reaching kura by DNS rebinding (ADR 0002). | `localhost;127.0.0.1` |
-| `Kura:ConfigFolder` | The folder kura keeps its list of libraries in (`libraries.json`); it can start with `~/`. The tests point it at a temporary folder. | `$XDG_CONFIG_HOME/kura`, or `~/.config/kura`; `~/.config/kura-development` under `npm run api` (`appsettings.Development.json`) |
+| `Urls` | Where the app listens. Keep it on `127.0.0.1`, and use `Kura:Network` to put kura on the network: the machine itself never signs in (ADR 0002). | `http://127.0.0.1:5080`, or `5081` under `npm run api` |
+| `AllowedHosts` | The host names a request may be addressed to. Keep it to the machine's own: it's what stops a web page reaching kura by DNS rebinding (ADR 0002). With `Kura:Network` on, `<hostname>.local` and the machine's own IPv4 addresses are allowed too. | `localhost;127.0.0.1` |
+| `Kura:Network` | `true` puts kura on the home network: it listens on every IPv4 address on the `Urls` port, and other devices sign in with its password to view its libraries ([Opening it from other devices](#opening-it-from-other-devices)). The installed service gets it from `KURA_NETWORK` ([Deploy settings](#deploy-settings)). | `false` |
+| `Kura:ConfigFolder` | The folder kura keeps its list of libraries in (`libraries.json`), and its password (`sign-in.json`) and the keys that sign other devices' cookies (`keys/`); it can start with `~/`. The tests point it at a temporary folder. | `$XDG_CONFIG_HOME/kura`, or `~/.config/kura`; `~/.config/kura-development` under `npm run api` (`appsettings.Development.json`) |
 | `Kura:TrashFolder` | The trash deleting sends files to when they're on the same mount (`files/` and `info/` inside, as file managers use them); it can start with `~/`. Files on other mounts go to that mount's own trash. The tests point it at a temporary folder. | `$XDG_DATA_HOME/Trash`, or `~/.local/share/Trash` |
 | `Kura:PauseCommand` | A command run (with `sh -c`) before indexing each file, at most every `Kura:PauseCheckEvery`: while it exits 0, indexing waits. The installed service gets it from `KURA_PAUSE_COMMAND` ([Deploy settings](#deploy-settings)). | None: indexing never waits |
 | `Kura:PauseCheckEvery` | How long kura keeps the pause command's answer, and waits between asking while it says to wait (`hh:mm:ss`). The end-to-end tests make it short, so a pause is seen at once. | `00:00:02` |
+| `Kura:DanbooruUrl` | Where kura looks up suggestions. The tests point it at a stand-in, so they never reach Danbooru. | `https://danbooru.donmai.us` |
+| `Kura:DanbooruEvery` | The least time between two requests to Danbooru (`hh:mm:ss`). | `00:00:01` |
 
 ## What kura needs on the machine
 
@@ -65,9 +68,19 @@ The units are in `~/.local/share/systemd/user/`, written from the release by eve
 | `KURA_PAUSE_COMMAND` | A command run before each deploy, and again before switching to what it built: while it exits 0, deploys wait, so a build never competes with something that needs the CPU (a game). kura gets it too, as `Kura:PauseCommand`, so its indexing waits as well | None |
 | `KURA_BRANCH` | The branch to deploy | `main` |
 | `KURA_PORT` | The port kura listens on, on `127.0.0.1` | `5080` |
+| `KURA_NETWORK` | `on` puts kura on the home network too, as `Kura:Network` ([Opening it from other devices](#opening-it-from-other-devices)) | `off` |
 | `KURA_DATA` | Where `install` puts the clone, releases and logs. It can't change once installed: to move kura, uninstall it and install it again | `~/.local/share/kura` |
 | `KURA_REPO` | Where `install` clones from | `https://github.com/lavaskin/kura.git` |
 | `KURA_START_TIMEOUT` | How many seconds a new release has to answer `/api/status` before it's rolled back | `60` |
+
+### Opening it from other devices
+
+A phone or another computer on the home network can view kura's libraries (the grid, a search and the viewer) once it signs in with kura's password. Everything that changes a library stays on the machine kura runs on.
+
+1. Put `KURA_NETWORK=on` in `~/.config/kura/deploy.env`. The next check restarts kura listening on the network, or run `~/.local/share/kura/current/deploy/deploy.sh` to do it now.
+2. Let the home network reach the port, and nothing else: with `ufw`, `sudo ufw allow from 192.168.1.0/24 to any port 5080 proto tcp`, with the home network's own range and kura's port. Never allow it from anywhere: kura is plain HTTP.
+3. Set a password in Other devices on the libraries page, which also shows the address to open, `http://<hostname>.local:5080`. The name needs mDNS on the machine (Avahi, or systemd-resolved with `MulticastDNS=yes`); without it, open its address on the network instead (`http://192.168.1.20:5080`, say).
+4. Open that address on the other device and sign in. It stays signed in for 180 days. Sign out every device, in Other devices, signs every other device out, and so does changing the password.
 
 ### Checking it
 
@@ -113,4 +126,4 @@ The deploy timer is stopped too, so a deploy can't start kura partway through. T
 rm -rf ~/.local/share/kura ~/.config/kura
 ```
 
-The first stops any deploy that's running and removes the units; the second removes the releases, logs and clone, and the list of libraries. Libraries keep their own `.kura/` folders either way: adding one again picks up its tags as they were.
+The first stops any deploy that's running and removes the units; the second removes the releases, logs and clone, the list of libraries and the password. Close the port in the firewall again if it was opened for other devices. Libraries keep their own `.kura/` folders either way: adding one again picks up its tags as they were.

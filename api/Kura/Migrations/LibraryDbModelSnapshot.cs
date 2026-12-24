@@ -151,6 +151,28 @@ namespace Kura.Migrations
                     b.ToTable("category_prefix", (string)null);
                 });
 
+            modelBuilder.Entity("Kura.Data.DanbooruLookup", b =>
+                {
+                    b.Property<int>("ImageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("DateLookedUp")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PostId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("RatingDismissed")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ImageId");
+
+                    b.ToTable("danbooru_lookup", (string)null);
+                });
+
             modelBuilder.Entity("Kura.Data.DeletedImage", b =>
                 {
                     b.Property<string>("Sha256")
@@ -200,6 +222,10 @@ namespace Kura.Migrations
                     b.Property<int>("MediaType")
                         .HasColumnType("INTEGER");
 
+                    b.Property<byte[]>("PerceptualHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("BLOB");
+
                     b.Property<int>("Rating")
                         .HasColumnType("INTEGER");
 
@@ -211,8 +237,15 @@ namespace Kura.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("SimilarChecked")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("Size")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("Width")
                         .HasColumnType("INTEGER");
@@ -364,10 +397,22 @@ namespace Kura.Migrations
                     b.Property<DateTime?>("LastTidyAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("LookUpAutomatically")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("LookUpFrom")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("NestedLevels")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("Ratings")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SimilarAlike")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("SuggestExistingOnly")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("LibrarySettingsId");
@@ -377,6 +422,78 @@ namespace Kura.Migrations
                     b.HasIndex("FallbackCategoryId");
 
                     b.ToTable("library_settings", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.NotDuplicate", b =>
+                {
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OtherSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Sha256", "OtherSha256");
+
+                    b.ToTable("not_duplicate", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.SimilarPair", b =>
+                {
+                    b.Property<int>("ImageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OtherImageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Distance")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ImageId", "OtherImageId");
+
+                    b.HasIndex("OtherImageId");
+
+                    b.ToTable("similar_pair", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.SuggestedTag", b =>
+                {
+                    b.Property<int>("SuggestedTagId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("SuggestedTagId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("suggested_tag", (string)null);
+                });
+
+            modelBuilder.Entity("Kura.Data.Suggestion", b =>
+                {
+                    b.Property<int>("ImageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SuggestedTagId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Dismissed")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ImageId", "SuggestedTagId");
+
+                    b.HasIndex("SuggestedTagId");
+
+                    b.ToTable("suggestion", (string)null);
                 });
 
             modelBuilder.Entity("Kura.Data.Tag", b =>
@@ -557,6 +674,17 @@ namespace Kura.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("Kura.Data.DanbooruLookup", b =>
+                {
+                    b.HasOne("Kura.Data.Image", "Image")
+                        .WithOne("Lookup")
+                        .HasForeignKey("Kura.Data.DanbooruLookup", "ImageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Image");
+                });
+
             modelBuilder.Entity("Kura.Data.Image", b =>
                 {
                     b.HasOne("Kura.Data.ImageSet", "Set")
@@ -631,6 +759,44 @@ namespace Kura.Migrations
                     b.Navigation("DefaultCategory");
 
                     b.Navigation("FallbackCategory");
+                });
+
+            modelBuilder.Entity("Kura.Data.SimilarPair", b =>
+                {
+                    b.HasOne("Kura.Data.Image", "Image")
+                        .WithMany()
+                        .HasForeignKey("ImageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Kura.Data.Image", "Other")
+                        .WithMany()
+                        .HasForeignKey("OtherImageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Image");
+
+                    b.Navigation("Other");
+                });
+
+            modelBuilder.Entity("Kura.Data.Suggestion", b =>
+                {
+                    b.HasOne("Kura.Data.Image", "Image")
+                        .WithMany("Suggestions")
+                        .HasForeignKey("ImageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Kura.Data.SuggestedTag", "SuggestedTag")
+                        .WithMany()
+                        .HasForeignKey("SuggestedTagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Image");
+
+                    b.Navigation("SuggestedTag");
                 });
 
             modelBuilder.Entity("Kura.Data.Tag", b =>
@@ -709,6 +875,10 @@ namespace Kura.Migrations
             modelBuilder.Entity("Kura.Data.Image", b =>
                 {
                     b.Navigation("Files");
+
+                    b.Navigation("Lookup");
+
+                    b.Navigation("Suggestions");
 
                     b.Navigation("Tags");
                 });

@@ -14,7 +14,14 @@
 				}
 			</ul>
 		}
-		<kura-tag-field inputId="folder-dialog-tag" [libraryId]="context.libraryId" (added)="add($event)" (removeLast)="removeLast()" />
+		<kura-tag-field
+			inputId="folder-dialog-tag"
+			[libraryId]="context.libraryId"
+			[except]="existing()"
+			[thereAlready]="oneOfItsTags"
+			(added)="add($event)"
+			(removeLast)="removeLast()"
+		/>
 	</div>
 	@if (context.ratingsOn) {
 		<div class="flex flex-col gap-2">

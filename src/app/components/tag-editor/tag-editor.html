@@ -1,20 +1,24 @@
-<section class="flex flex-col gap-4" aria-labelledby="tag-editor-tags-heading" [kuraRemovalFocus]="tagField">
+<section class="flex flex-col gap-4" aria-labelledby="tag-editor-tags-heading" [kuraRemovalFocus]="fieldFocus">
 	<div class="flex flex-col gap-2">
 		<h3 id="tag-editor-tags-heading" class="text-xs font-semibold text-muted-foreground">Tags</h3>
-		<label hlmLabel class="sr-only" for="tag-editor-field">Add a tag</label>
-		<kura-tag-field
-			#tagField
-			inputId="tag-editor-field"
-			[libraryId]="libraryId()"
-			(added)="added.emit($event)"
-			(removeLast)="removeLast.emit()"
-			(undo)="undo.emit()"
-			(left)="left.emit()"
-		/>
-		@if (error()) {
-			<p class="text-sm text-destructive">{{ error() }}</p>
+		@if (thisPc()) {
+			<label hlmLabel class="sr-only" for="tag-editor-field">Add a tag</label>
+			<kura-tag-field
+				#tagField
+				inputId="tag-editor-field"
+				[libraryId]="libraryId()"
+				[except]="tags()"
+				[thereAlready]="onThisImage"
+				(added)="added.emit($event)"
+				(removeLast)="removeLast.emit()"
+				(undo)="undo.emit()"
+				(left)="left.emit()"
+			/>
+			@if (error()) {
+				<p class="text-sm text-destructive">{{ error() }}</p>
+			}
+			<ng-content />
 		}
-		<ng-content />
 	</div>
 	@for (group of groups(); track group.categoryId) {
 		<kura-category-tags [label]="group.label">
@@ -34,6 +38,14 @@
 		</kura-category-tags>
 	}
 </section>
+<ng-content select="kura-image-suggestions" />
 @if (ratings()) {
-	<kura-rating-picker [rating]="rating()" (rated)="rated.emit($event)" />
+	@if (!thisPc()) {
+		<section class="flex flex-col gap-2" aria-labelledby="tag-editor-rating-heading">
+			<h3 id="tag-editor-rating-heading" class="text-xs font-semibold text-muted-foreground">Rating</h3>
+			<p class="text-sm">{{ ratingLabels[rating()] }}</p>
+		</section>
+	} @else {
+		<kura-rating-picker [rating]="rating()" (rated)="rated.emit($event)" />
+	}
 }

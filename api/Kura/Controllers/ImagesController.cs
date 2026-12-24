@@ -45,6 +45,10 @@ public sealed class ImagesController(ImageService images, DeletionService deleti
 	public Task<ChangedImagesResponse> Change(string libraryId, ChangeImagesRequest request, CancellationToken cancellation) =>
 		images.ChangeAsync(libraryId, request, cancellation);
 
+	[HttpPut("images/{imageId:int}/source")]
+	public Task<ImageSourceResponse> SetSource(string libraryId, int imageId, SetImageSourceRequest request, CancellationToken cancellation) =>
+		images.SetSourceAsync(libraryId, imageId, request, cancellation);
+
 	[HttpPost("images/delete")]
 	public Task<DeletedImagesResponse> Delete(string libraryId, DeleteImagesRequest request, CancellationToken cancellation) =>
 		deletion.DeleteAsync(libraryId, request, cancellation);

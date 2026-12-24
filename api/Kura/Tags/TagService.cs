@@ -396,13 +396,13 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 
 	private async Task<List<int>?> LeftOutAsync(LibraryDb db, TagCompletionRequest request, CancellationToken cancellation)
 	{
+		var leftOut = new HashSet<int>(request.Except ?? []);
 		if (request.ParentOf is null && request.ChildOf is null)
 		{
-			return null;
+			return leftOut.Count == 0 ? null : [.. leftOut];
 		}
 
 		var graph = await new LibraryTags(db, time).GraphAsync(cancellation);
-		var leftOut = new HashSet<int>();
 		if (request.ParentOf is int child)
 		{
 			leftOut.UnionWith(graph.CantBecomeParentsOf(child));

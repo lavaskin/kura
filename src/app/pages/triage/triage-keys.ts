@@ -1,4 +1,4 @@
-import { BACK_HINT, IMAGE_KEYS, ImageAction, keyAction, KeyHint, PressedKey, pressedNumber, RATING_HINT, ZOOM_HINT } from '@app/shared/keys';
+import { ACCEPT_HINT, BACK_HINT, IMAGE_KEYS, ImageAction, keyAction, KeyHint, PressedKey, pressedNumber, RATING_HINT, ZOOM_HINT } from '@app/shared/keys';
 
 export type TriageAction = ImageAction | { kind: 'archive' | 'copy' } | { kind: 'preset'; key: number };
 
@@ -14,6 +14,7 @@ export const TRIAGE_KEYS: readonly KeyHint[] = [
 	{ keys: '← →', does: 'Previous and next, without archiving' },
 	{ keys: 'Delete', does: 'Delete and go to the next' },
 	{ keys: 'T /', does: 'Add a tag' },
+	ACCEPT_HINT,
 	{ keys: '1–9', does: "Put a preset's tag on or take it off" },
 	RATING_HINT,
 	{ keys: 'C', does: "Copy the previous image's tags and rating" },

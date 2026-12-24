@@ -11,6 +11,7 @@ public static partial class SearchParser
 {
 	private const string OrderKey = "order";
 	private const string DuplicatesWord = "duplicates";
+	private const string SuggestionsWord = "suggestions";
 
 	private static readonly Dictionary<string, bool> Statuses = new()
 	{
@@ -93,11 +94,12 @@ public static partial class SearchParser
 			"a set filter",
 			"Use set:any for images in a set or set:none for images not in one",
 			single: true)[0]),
+		["similar"] = Similar,
 	};
 
 	public static readonly IReadOnlyList<string> Keys = [.. Readers.Keys, OrderKey];
 
-	public static readonly IReadOnlyList<string> Words = [.. Statuses.Keys, DuplicatesWord];
+	public static readonly IReadOnlyList<string> Words = [.. Statuses.Keys, DuplicatesWord, SuggestionsWord];
 
 	public static SearchQuery Parse(string? text)
 	{
@@ -159,6 +161,7 @@ public static partial class SearchParser
 
 		return Statuses.TryGetValue(name, out bool archived) ? new ArchivedCondition(archived)
 			: name == DuplicatesWord ? new DuplicatesCondition()
+			: name == SuggestionsWord ? new SuggestionsCondition()
 			: name.Contains('*') ? new WildcardCondition(name)
 			: new TagCondition(name);
 	}
@@ -261,6 +264,11 @@ public static partial class SearchParser
 			: name.Contains('/') ? throw SearchRefused.Because($"{raw} has a / in it. Use folder: to search by folder, and file: for the file's name.")
 			: new FileCondition(name);
 	}
+
+	private static SimilarCondition Similar(string raw, string value) =>
+		int.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int id) && id > 0
+			? new SimilarCondition(id)
+			: throw SearchRefused.Because($"{raw} needs an image's number, like similar:1234. The viewer's Similar images searches for one.");
 
 	private static IEnumerable<(string Raw, string Unquoted)> Split(string text)
 	{

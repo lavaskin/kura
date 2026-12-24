@@ -14,7 +14,15 @@
 				</ul>
 			} @else {
 				<label hlmLabel class="sr-only" [for]="'preset-field-' + key">Tag on {{ key }}</label>
-				<kura-tag-field class="min-w-0 flex-1" placeholder="Add a tag…" [inputId]="'preset-field-' + key" [libraryId]="libraryId" (added)="set(key, $event)" />
+				<kura-tag-field
+					class="min-w-0 flex-1"
+					placeholder="Add a tag…"
+					[inputId]="'preset-field-' + key"
+					[libraryId]="libraryId"
+					[except]="presetTags()"
+					[thereAlready]="onAKey"
+					(added)="set(key, $event)"
+				/>
 			}
 		</li>
 	}

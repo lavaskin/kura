@@ -72,6 +72,12 @@
       ],
       "@spartan-ng/helm/collapsible": [
         "./src/app/ui/collapsible/src/index.ts"
+      ],
+      "@spartan-ng/helm/slider": [
+        "./src/app/ui/slider/src/index.ts"
+      ],
+      "@spartan-ng/helm/sheet": [
+        "./src/app/ui/sheet/src/index.ts"
       ]
     }
   },

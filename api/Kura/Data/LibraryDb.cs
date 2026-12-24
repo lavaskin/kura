@@ -29,6 +29,10 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public DbSet<DeletedImage> DeletedImages => Set<DeletedImage>();
 
+	public DbSet<SimilarPair> SimilarPairs => Set<SimilarPair>();
+
+	public DbSet<NotDuplicate> NotDuplicates => Set<NotDuplicate>();
+
 	public DbSet<Tag> Tags => Set<Tag>();
 
 	public DbSet<TagAlias> TagAliases => Set<TagAlias>();
@@ -59,11 +63,20 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public DbSet<AddedFile> AddedFiles => Set<AddedFile>();
 
+	public DbSet<SuggestedTag> SuggestedTags => Set<SuggestedTag>();
+
+	public DbSet<Suggestion> Suggestions => Set<Suggestion>();
+
+	public DbSet<DanbooruLookup> DanbooruLookups => Set<DanbooruLookup>();
+
 	public Task<int> DefaultCategoryIdAsync(CancellationToken cancellation) =>
 		Settings.Select(s => s.DefaultCategoryId).SingleAsync(cancellation);
 
 	public Task<bool> RatingsOnAsync(CancellationToken cancellation) =>
 		Settings.Select(s => s.Ratings).SingleAsync(cancellation);
+
+	public Task<bool> SuggestExistingOnlyAsync(CancellationToken cancellation) =>
+		Settings.Select(s => s.SuggestExistingOnly).SingleAsync(cancellation);
 
 	public static LibraryDb Open(string databasePath, Action? closed = null) => new(new DbContextOptionsBuilder<LibraryDb>()
 		.UseSqlite(ConnectionString(databasePath), sqlite => sqlite.UseParameterizedCollectionMode(ParameterTranslationMode.Parameter))

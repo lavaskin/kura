@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, inject, Injector, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, Injector, signal } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
-import { TagField } from '@app/components/tag-field/tag-field';
+import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { CategoriesService } from '@app/services/categories.service';
 import { PresetsService } from '@app/services/presets.service';
 import { apiErrorMessage } from '@app/shared/api';
@@ -33,6 +33,11 @@ export class PresetsDialog {
 	protected readonly keys = NUMBER_KEYS;
 	private readonly presets = inject(PresetsService).of(this.libraryId);
 	protected readonly byKey = this.presets.byKey;
+	protected readonly presetTags = computed(() => this.presets.list().map((preset) => preset.tag));
+	protected readonly onAKey = (tag: LeftOutTag): string => {
+		const key = this.presets.list().find((preset) => preset.tag.id === tag.id)?.key;
+		return `${tag.name} is on ${key} already. Enter moves it here.`;
+	};
 	protected readonly error = signal<string | null>(null);
 
 	protected async set(key: number, name: string): Promise<void> {

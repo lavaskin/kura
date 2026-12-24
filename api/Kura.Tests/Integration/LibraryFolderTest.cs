@@ -29,9 +29,10 @@ public abstract class LibraryFolderTest : IAsyncLifetime
 		string? pauseCommand = null,
 		TimeProvider? time = null,
 		string? sessionBus = null,
-		Action<IServiceCollection>? services = null)
+		Action<IServiceCollection>? services = null,
+		bool network = false)
 	{
-		var app = new KuraApp(_config.Path, pauseCommand, time, sessionBus, services);
+		var app = new KuraApp(_config.Path, pauseCommand, time, sessionBus, services, network);
 		_apps.Add(app);
 		return app;
 	}
