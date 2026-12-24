@@ -2,6 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { KeyList } from '@app/components/key-list/key-list';
 import { ImageDetails, ImageFile, MediaType } from '@app/models/library-image';
+import { SessionService } from '@app/services/session.service';
 import { AspectRatioPipe } from '@app/shared/aspect-ratio-pipe';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { DurationPipe } from '@app/shared/duration-pipe';
@@ -28,12 +29,12 @@ export class ImageInfo {
 	readonly details = input.required<ImageDetails>();
 	readonly ratings = input.required<boolean>();
 	readonly setBusy = input(false);
-	readonly viewOnly = input(false);
 	readonly showInFolder = output<ImageFile>();
 	readonly makeBase = output<void>();
 	readonly removeFromSet = output<void>();
 
 	protected readonly mediaTypes = MEDIA_TYPE_LABELS;
+	protected readonly thisPc = inject(SessionService).thisPc;
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	private readonly makeBaseButton = viewChild<ElementRef<HTMLButtonElement>>('makeBaseButton');
 	private readonly removeButton = viewChild<ElementRef<HTMLButtonElement>>('removeButton');
@@ -42,7 +43,7 @@ export class ImageInfo {
 		return set ? set.images.findIndex((image) => image.id === this.details().image.id) : -1;
 	});
 	protected readonly keys = computed(() => {
-		const base = this.viewOnly() ? VIEW_ONLY_KEYS : keysWith(VIEWER_KEYS, this.ratings());
+		const base = this.thisPc() ? keysWith(VIEWER_KEYS, this.ratings()) : VIEW_ONLY_KEYS;
 		return this.details().set ? base : base.filter((hint) => hint !== SET_HINT);
 	});
 

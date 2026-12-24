@@ -7,7 +7,7 @@
 				<span class="text-xs text-muted-foreground">{{ setIndex() + 1 | number }} of {{ set.images.length | number }}</span>
 			}
 		</div>
-		@if (!viewOnly()) {
+		@if (thisPc()) {
 			<div class="flex flex-wrap gap-2">
 				<button #makeBaseButton hlmBtn variant="outline" size="sm" type="button" [disabled]="setBusy() || setIndex() === 0" (click)="makeBase.emit()">
 					Make base
@@ -65,7 +65,7 @@
 				<span class="min-w-0 flex-1 break-all" [class.text-muted-foreground]="file.missing">{{ file.path }}</span>
 				@if (file.missing) {
 					<span hlmBadge variant="outline">Missing</span>
-				} @else if (!viewOnly()) {
+				} @else if (thisPc()) {
 					<button
 						hlmBtn
 						variant="ghost"

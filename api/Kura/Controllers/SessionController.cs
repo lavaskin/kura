@@ -7,7 +7,7 @@ namespace Kura.Controllers;
 
 [ApiController]
 [Route("api/session")]
-public sealed class SessionController(SessionService sessions) : ControllerBase
+public sealed class SessionController(SessionService sessions, Passwords passwords) : ControllerBase
 {
 	[HttpGet]
 	[OpenToOtherDevices]
@@ -32,21 +32,21 @@ public sealed class SessionController(SessionService sessions) : ControllerBase
 	[HttpPut("password")]
 	public IActionResult SetPassword(PasswordRequest request)
 	{
-		sessions.SetPassword(request.Password);
+		passwords.Set(request.Password);
 		return NoContent();
 	}
 
 	[HttpDelete("password")]
 	public IActionResult RemovePassword()
 	{
-		sessions.RemovePassword();
+		passwords.Remove();
 		return NoContent();
 	}
 
 	[HttpPost("sign-out-everywhere")]
 	public IActionResult SignOutEverywhere()
 	{
-		sessions.SignOutEverywhere();
+		passwords.SignOutEverywhere();
 		return NoContent();
 	}
 }

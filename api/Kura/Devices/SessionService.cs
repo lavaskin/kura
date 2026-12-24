@@ -45,12 +45,6 @@ public sealed class SessionService(Passwords passwords, SignInAttempts attempts,
 
 	public Task SignOutAsync(HttpContext context) => context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
 
-	public void SetPassword(string? password) => passwords.Set(password);
-
-	public void RemovePassword() => passwords.Remove();
-
-	public void SignOutEverywhere() => passwords.SignOutEverywhere();
-
 	private string? Address()
 	{
 		if (!options.Value.Network)

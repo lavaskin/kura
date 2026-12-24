@@ -6,6 +6,7 @@ import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { Rating } from '@app/models/library-image';
 import { ImageTag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
+import { SessionService } from '@app/services/session.service';
 import { BrowseQuery } from '@app/shared/browse-query';
 import { RATING_LABELS, tagGroups } from '@app/shared/tags';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -24,7 +25,6 @@ export class TagEditor {
 	readonly rating = input.required<Rating>();
 	readonly ratings = input.required<boolean>();
 	readonly error = input<string | null>(null);
-	readonly viewOnly = input(false);
 	readonly added = output<string>();
 	readonly removed = output<ImageTag>();
 	readonly removeLast = output<void>();
@@ -34,6 +34,7 @@ export class TagEditor {
 
 	private readonly field = viewChild(TagField);
 	private readonly categories = inject(CategoriesService);
+	protected readonly thisPc = inject(SessionService).thisPc;
 
 	protected readonly groups = computed(() => {
 		const categories = this.categories.of(this.libraryId());
