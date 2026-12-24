@@ -1,6 +1,6 @@
 @if (list.searchError()) {
 	<kura-empty-state icon="lucideSearchX" title="Couldn't search" [level]="2" description="Change the search above, or clear it to see every image.">
-		<a hlmBtn variant="outline" [routerLink]="[]" [queryParams]="{ q: null }" queryParamsHandling="merge">Clear the search</a>
+		<a hlmBtn variant="outline" [size]="buttonSize('default')" [routerLink]="[]" [queryParams]="{ q: null }" queryParamsHandling="merge">Clear the search</a>
 	</kura-empty-state>
 } @else if (list.error()) {
 	<kura-load-error title="Couldn't load the images" [error]="list.error()" [level]="2" (retry)="list.reload()" />
@@ -16,7 +16,7 @@
 	} @else if (filtered()) {
 		<kura-empty-state icon="lucideImages" title="No images match" [level]="2" [description]="nothingMatches()">
 			@if (list.query().search) {
-				<a hlmBtn variant="outline" [routerLink]="[]" [queryParams]="{ q: null }" queryParamsHandling="merge">Clear the search</a>
+				<a hlmBtn variant="outline" [size]="buttonSize('default')" [routerLink]="[]" [queryParams]="{ q: null }" queryParamsHandling="merge">Clear the search</a>
 			}
 		</kura-empty-state>
 	} @else {
@@ -62,11 +62,11 @@
 			[style.height.px]="rowHeight()"
 		>
 			@for (image of row.images; track image.id) {
-				@let selected = list.isSelected(image.id);
+				@let selected = !phone() && list.isSelected(image.id);
 				<a
 					class="group relative overflow-hidden rounded-md bg-card outline-none"
 					[id]="'image-' + image.id"
-					[attr.draggable]="selected && !phone() ? 'true' : 'false'"
+					[attr.draggable]="selected ? 'true' : 'false'"
 					[routerLink]="['images', image.id]"
 					queryParamsHandling="preserve"
 					[state]="closeGoesBack"

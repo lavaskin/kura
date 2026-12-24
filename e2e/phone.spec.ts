@@ -45,11 +45,12 @@ async function namesIn(page: Page, url: string): Promise<{ names: string[]; next
 	return { names: listed.images.map((image) => image.fileName), next: listed.next };
 }
 
-test('someone on a phone opens a library, sizes its thumbnails, scrolls its grid to the next page and back to the top, searches it, swipes, pinches and taps through its images, searches a tag from the info and plays a video', async ({ page, kura }) => {
+test('someone on a phone opens a library, sizes its thumbnails, scrolls its grid to the next page and back to the top, searches it, swipes, pinches and taps through its images, searches a tag from the info, and plays a video, which a swipe beside it steps past', async ({ page, kura }) => {
 	const folder = await kura.folder('teyvat');
 	await kura.images(folder, 'frame-%03d.png', 130);
 	await kura.video(folder, 'clip.webm', 2);
-	const libraryId = await addLibrary(page, folder, 131);
+	await kura.video(folder, 'clip-2.webm', 2);
+	const libraryId = await addLibrary(page, folder, 132);
 	const all = (await (await page.request.get(`/api/libraries/${libraryId}/images?limit=500`)).json()) as { images: { id: number; fileName: string }[] };
 	const ids = Object.fromEntries(all.images.map((image) => [image.fileName, image.id]));
 	const ownTags: Record<string, string> = { 'frame-007.png': 'smile', 'frame-042.png': 'swimsuit' };
@@ -136,11 +137,14 @@ test('someone on a phone opens a library, sizes its thumbnails, scrolls its grid
 	await page.getByRole('button', { name: 'Filter' }).tap();
 	await page.getByRole('menuitemcheckbox', { name: 'Videos' }).tap();
 	await page.keyboard.press('Escape');
-	await expect(tiles).toHaveCount(1);
+	await expect(tiles).toHaveCount(2);
+	const videos = (await namesIn(page, `/api/libraries/${libraryId}/images?media=video`)).names;
 	await tiles.first().tap();
-	const video = page.getByRole('dialog', { name: 'clip.webm' }).getByLabel('clip.webm', { exact: true });
+	const video = page.getByRole('dialog', { name: videos[0] }).getByLabel(videos[0], { exact: true });
 	await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0);
 	expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+	await swipe(cdp, stage, -250);
+	await expect(page.getByRole('dialog', { name: videos[1] })).toBeVisible();
 });
 
 test.describe('on a touchscreen at desktop width', () => {
