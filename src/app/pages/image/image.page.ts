@@ -53,6 +53,7 @@ import {
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSheet, HlmSheetImports } from '@spartan-ng/helm/sheet';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmToggleImports } from '@spartan-ng/helm/toggle';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { injectIdle } from './idle';
 import { ImageInfo, SetControl } from './image-info';
@@ -79,6 +80,7 @@ const CONTROLS = 'header, aside, kura-set-strip, kura-image-stage button';
 		HlmButtonImports,
 		HlmSheetImports,
 		HlmSkeletonImports,
+		HlmToggleImports,
 		HlmTooltipImports,
 	],
 	providers: [

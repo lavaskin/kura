@@ -57,26 +57,15 @@
 						</button>
 					}
 					<button
-						hlmBtn
-						variant="ghost"
-						size="icon"
-						type="button"
+						hlmToggle
 						aria-label="Auto-hide controls"
 						hlmTooltip="Auto-hide controls"
-						[attr.aria-pressed]="autoHide()"
-						(click)="autoHide.set(!autoHide())"
+						[state]="autoHide() ? 'on' : 'off'"
+						(stateChange)="autoHide.set($event === 'on')"
 					>
 						<ng-icon name="lucideTimer" aria-hidden="true" />
 					</button>
-					<button
-						hlmBtn
-						variant="ghost"
-						size="icon"
-						type="button"
-						aria-label="Info"
-						[attr.aria-pressed]="showInfo()"
-						(click)="showInfo.set(!showInfo())"
-					>
+					<button hlmToggle aria-label="Info" [state]="showInfo() ? 'on' : 'off'" (stateChange)="showInfo.set($event === 'on')">
 						<ng-icon name="lucideInfo" aria-hidden="true" />
 					</button>
 				</div>
