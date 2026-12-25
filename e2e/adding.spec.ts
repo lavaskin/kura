@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { type Page } from '@playwright/test';
-import { addLibrary, expect, test } from './fixtures';
+import { addLibrary, expect, holdNext, imageTiles, importFolders, test } from './fixtures';
 
 test("files dropped on a library's page are tagged and archived as they're added, the summary lists the one already in the library, and Keep sorted moves the rest into their character's folder", async ({ page, kura }) => {
 	const folder = await kura.folder('anime');
@@ -66,8 +66,10 @@ test("Triage them waits until kura has read the files added, saying so while ind
 	const title = page.getByRole('heading', { name: 'anime', level: 1 });
 	await title.dispatchEvent('drop', { dataTransfer: await dataTransfer(page, [file]) });
 	const dialog = page.getByRole('dialog', { name: 'Add files' });
+	const add = dialog.getByRole('button', { name: 'Add 1 file' });
+	await expect(add).toBeVisible();
 	await expect(dialog.getByRole('switch', { name: 'Make a set' })).toBeHidden();
-	await dialog.getByRole('button', { name: 'Add 1 file' }).click();
+	await add.click();
 	await expect(dialog).toContainText('Added 1 file to the inbox.');
 	const triage = dialog.getByRole('button', { name: 'Triage them' });
 	expect(await triage.isDisabled()).toBe(true);
@@ -104,7 +106,7 @@ test('dropping three files with Make a set on folds them into one set ordered by
 	await expect(dialog.getByRole('button', { name: 'Triage them' })).toBeEnabled({ timeout: 15_000 });
 	await dialog.getByRole('button', { name: 'Close' }).first().click();
 
-	const tiles = page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
+	const tiles = imageTiles(page);
 	await expect(tiles).toHaveCount(1);
 	await expect(tiles.first().getByLabel('Set of 3 images')).toHaveText('3');
 	await expect(tiles.first().getByRole('img')).toHaveAttribute('alt', '1.png');
@@ -124,7 +126,7 @@ test("the drop overlay goes when files are dragged away after the image under th
 	const id = await addLibrary(page, folder, 30);
 	const dropped = await kura.image(await kura.folder('picked'), 'new.png', 'navy');
 	await page.goto(`/libraries/${id}`);
-	const tiles = page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
+	const tiles = imageTiles(page);
 	await expect(tiles.first()).toBeVisible();
 	const places = await tiles.evaluateAll((all) =>
 		all.map((tile, index) => {
@@ -173,12 +175,7 @@ test("the choices can't be changed while a batch starts, and Triage them opens o
 			data: (await readFile(await kura.image(picked, `${colour}.png`, colour, '200x300'))).toString('base64'),
 		})),
 	);
-	let start = (): void => {};
-	const held = new Promise<void>((resolve) => (start = resolve));
-	await page.route('**/additions', async (route) => {
-		await held;
-		await route.continue();
-	});
+	const adding = await holdNext(page, 'POST', (url) => url.pathname.endsWith('/additions'));
 
 	await page.goto(`/libraries/${id}`);
 	await page.getByRole('heading', { name: 'anime', level: 1 }).dispatchEvent('drop', { dataTransfer: await dataTransfer(page, files) });
@@ -188,15 +185,14 @@ test("the choices can't be changed while a batch starts, and Triage them opens o
 	await tags.press('Enter');
 	const remove = dialog.getByRole('button', { name: 'Remove hutao' });
 	await expect(remove).toBeEnabled();
-	const sent = page.waitForRequest('**/additions');
 	await dialog.getByRole('button', { name: 'Add 2 files' }).click();
-	expect((await sent).postDataJSON()).toEqual({ tags: ['character:hutao'], archive: false, makeSet: false });
+	expect((await adding.sent).postDataJSON()).toEqual({ tags: ['character:hutao'], archive: false, makeSet: false });
 	await expect(tags).toBeDisabled();
 	await expect(remove).toBeDisabled();
 	await expect(dialog.getByRole('switch', { name: 'Archive them' })).toBeDisabled();
 	await expect(dialog.getByRole('switch', { name: 'Make a set' })).toBeDisabled();
 
-	start();
+	adding.release();
 
 	await expect(dialog).toContainText('Added 2 files to the inbox.');
 	const triage = dialog.getByRole('button', { name: 'Triage them' });
@@ -240,13 +236,7 @@ test('a batch that fails to start says why and gives the focus back to Add, so E
 });
 
 async function importWithInbox(page: Page, id: string, inbox = '_tosort'): Promise<void> {
-	const imported = await page.request.post(`/api/libraries/${id}/import`, {
-		data: { levels: null, nested: null, names: [], folders: [{ path: inbox, gives: { tags: [], ratings: [], inbox: true } }], implications: true },
-	});
-	expect(imported.status()).toBe(202);
-	await expect
-		.poll(async () => ((await (await page.request.get(`/api/libraries/${id}`)).json()) as { importedAt: string | null }).importedAt)
-		.not.toBeNull();
+	await importFolders(page, id, { folders: [{ path: inbox, gives: { tags: [], ratings: [], inbox: true } }], implications: true });
 }
 
 function dataTransfer(page: Page, files: { name: string; data: string }[]) {

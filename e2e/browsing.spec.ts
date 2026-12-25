@@ -2,11 +2,7 @@ import { type Locator, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
 import path from 'node:path';
-import { addLibrary, expect, test } from './fixtures';
-
-function imageTiles(page: Page): Locator {
-	return page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
-}
+import { addLibrary, expect, imageTiles, test } from './fixtures';
 
 test('sorting and filtering the grid keeps the choice in its address', async ({ page, kura }) => {
 	const folder = await kura.folder('mixed');

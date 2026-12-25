@@ -1,9 +1,5 @@
 import { type Locator, type Page } from '@playwright/test';
-import { addLibrary, expect, test } from './fixtures';
-
-function imageTiles(page: Page): Locator {
-	return page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
-}
+import { addLibrary, expect, imageTiles, test } from './fixtures';
 
 async function centre(tile: Locator): Promise<{ x: number; y: number }> {
 	const box = await tile.boundingBox();

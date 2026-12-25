@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page, type Request } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
@@ -29,7 +29,7 @@ export interface Kura {
 	folder(relativePath: string): Promise<string>;
 	image(folder: string, relativePath: string, colour: string, size?: string): Promise<string>;
 	images(folder: string, pattern: string, count: number): Promise<string>;
-	picture(folder: string, relativePath: string, source: 'testsrc2' | 'mandelbrot', size?: string): Promise<string>;
+	picture(folder: string, relativePath: string, source: 'testsrc2' | 'mandelbrot'): Promise<string>;
 	resized(folder: string, original: string, relativePath: string, size: string, flipped?: boolean): Promise<string>;
 	animation(folder: string, relativePath: string): Promise<string>;
 	video(folder: string, relativePath: string, seconds: number): Promise<string>;
@@ -167,8 +167,8 @@ class KuraProcess implements Kura {
 		return this.ffmpeg(folder, pattern, ['-f', 'lavfi', '-i', 'testsrc=size=96x64:rate=1', '-frames:v', String(count)]);
 	}
 
-	picture(folder: string, relativePath: string, source: 'testsrc2' | 'mandelbrot', size = '640x480'): Promise<string> {
-		return this.ffmpeg(folder, relativePath, ['-f', 'lavfi', '-i', `${source}=size=${size}`, '-frames:v', '1']);
+	picture(folder: string, relativePath: string, source: 'testsrc2' | 'mandelbrot'): Promise<string> {
+		return this.ffmpeg(folder, relativePath, ['-f', 'lavfi', '-i', `${source}=size=640x480`, '-frames:v', '1']);
 	}
 
 	resized(folder: string, original: string, relativePath: string, size: string, flipped = false): Promise<string> {
@@ -244,6 +244,53 @@ export async function addLibrary(page: Page, folder: string, images: number): Pr
 }
 
 export async function imageIds(page: Page, libraryId: string): Promise<Record<string, number>> {
-	const listed = (await (await page.request.get(`/api/libraries/${libraryId}/images`)).json()) as { images: { id: number; fileName: string }[] };
+	const listed = (await (await page.request.get(`/api/libraries/${libraryId}/images?limit=500`)).json()) as { images: { id: number; fileName: string }[] };
 	return Object.fromEntries(listed.images.map((image) => [image.fileName, image.id]));
+}
+
+interface FolderGives {
+	tags: { name: string; categoryId: number | null }[];
+	ratings: string[];
+	inbox: boolean;
+}
+
+interface ImportChoices {
+	names?: { name: string; same: boolean; gives: FolderGives }[];
+	folders?: { path: string; gives: FolderGives }[];
+	implications?: boolean;
+}
+
+export async function importFolders(page: Page, libraryId: string, choices: ImportChoices = {}): Promise<void> {
+	const imported = await page.request.post(`/api/libraries/${libraryId}/import`, {
+		data: { levels: null, nested: null, names: null, folders: null, implications: false, ...choices },
+	});
+	expect(imported.status()).toBe(202);
+	await expect
+		.poll(async () => ((await (await page.request.get(`/api/libraries/${libraryId}`)).json()) as { importedAt: string | null }).importedAt)
+		.not.toBeNull();
+}
+
+export function imageTiles(page: Page): Locator {
+	return page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
+}
+
+export async function expectTiles(page: Page, fileNames: string[]): Promise<void> {
+	await expect(imageTiles(page)).toHaveCount(fileNames.length);
+	for (const fileName of fileNames) await expect(page.getByRole('link', { name: new RegExp(`^${fileName}`) })).toBeVisible();
+}
+
+export async function holdNext(page: Page, method: string, matches: (url: URL) => boolean): Promise<{ sent: Promise<Request>; release: () => void }> {
+	let release = (): void => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	let send = (_: Request): void => {};
+	const sent = new Promise<Request>((resolve) => (send = resolve));
+	let held = false;
+	await page.route(matches, async (route) => {
+		if (held || route.request().method() !== method) return route.fallback();
+		held = true;
+		send(route.request());
+		await released;
+		await route.continue();
+	});
+	return { sent, release };
 }

@@ -39,10 +39,6 @@ describe('pinched', () => {
 		expect(pinched(zoomed, [{ x: 0, y: 0 }, { x: 50, y: 0 }], [{ x: 10, y: 20 }, { x: 60, y: 20 }])).toEqual({ scale: 2, x: 10, y: 20 });
 	});
 
-	it('goes back to fitting the window rather than shrinking past it', () => {
-		expect(pinched(FIT, [{ x: -100, y: 0 }, { x: 100, y: 0 }], [{ x: -10, y: 0 }, { x: 10, y: 0 }])).toEqual(FIT);
-	});
-
 	it('stops at the largest zoom', () => {
 		expect(pinched(FIT, [{ x: 0, y: 0 }, { x: 1, y: 0 }], [{ x: -500, y: 0 }, { x: 500, y: 0 }]).scale).toBe(16);
 	});

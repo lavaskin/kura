@@ -1,10 +1,4 @@
-import { type Page } from '@playwright/test';
-import { addLibrary, expect, test } from './fixtures';
-
-async function expectTiles(page: Page, fileNames: string[]): Promise<void> {
-	await expect(page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') })).toHaveCount(fileNames.length);
-	for (const fileName of fileNames) await expect(page.getByRole('link', { name: new RegExp(`^${fileName}`) })).toBeVisible();
-}
+import { addLibrary, expect, expectTiles, test } from './fixtures';
 
 test("sorting an inbox into buckets: choosing them from the grid, one image in two and rated, skipping, undoing, one left in the inbox with archiving off, skipping the last to the end, and the tags in the grid (regression: holding a bucket's key sorted every image after it, and Shift+Tab left the screen for the top bar behind it)", async ({ page, kura }) => {
 	const folder = await kura.folder('tosort');
