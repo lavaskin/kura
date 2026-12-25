@@ -78,7 +78,7 @@
 	}
 	<hlm-dialog-footer>
 		<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
-		<button hlmBtn type="button" [disabled]="files.length === 0 || starting()" (click)="start()">
+		<button #add hlmBtn type="button" [disabled]="files.length === 0 || starting()" (click)="start()">
 			Add {{ files.length | count: 'file' }}
 		</button>
 	</hlm-dialog-footer>

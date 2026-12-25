@@ -127,9 +127,9 @@ test("the drop overlay goes when files are dragged away after the image under th
 	const tiles = page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
 	await expect(tiles.first()).toBeVisible();
 	const places = await tiles.evaluateAll((all) =>
-		all.map((tile) => {
+		all.map((tile, index) => {
 			const { x, y, width, height } = tile.getBoundingClientRect();
-			return { id: tile.id, x: x + width / 2, y: y + height / 2 };
+			return { index, x: x + width / 2, y: y + height / 2 };
 		}),
 	);
 	const lastInRow = places.filter((place) => place.y === places[0].y).at(-1);
@@ -138,7 +138,7 @@ test("the drop overlay goes when files are dragged away after the image under th
 	const browser = await page.context().newCDPSession(page);
 	const drag = (type: 'dragEnter' | 'dragOver', { x, y }: { x: number; y: number }) =>
 		browser.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: [dropped], dragOperationsMask: 1 } });
-	const under = await page.locator(`#${lastInRow.id}`).elementHandle();
+	const under = await tiles.nth(lastInRow.index).elementHandle();
 	const replaced = async (name: string): Promise<void> => {
 		await kura.image(folder, name, name.replace('.png', ''), '200x200');
 		await expect(page.getByRole('img', { name })).toBeVisible({ timeout: 15_000 });
@@ -205,6 +205,38 @@ test("the choices can't be changed while a batch starts, and Triage them opens o
 	await expect(page).toHaveURL(/\/triage\?.*q=folder/);
 	await expect(page.getByRole('img', { name: /^(navy|teal)\.png$/ })).toBeVisible();
 	await expect(page.getByText("Couldn't search")).toHaveCount(0);
+});
+
+test('a batch that fails to start says why and gives the focus back to Add, so Enter tries again (regression: the focus was lost)', async ({ page, kura }) => {
+	const folder = await kura.folder('anime');
+	await kura.image(folder, 'first.png', 'olive', '100x100');
+	const id = await addLibrary(page, folder, 1);
+	const picked = await kura.image(await kura.folder('picked'), 'navy.png', 'navy', '200x300');
+	const files = [{ name: 'navy.png', data: (await readFile(picked)).toString('base64') }];
+	let fail = (): void => {};
+	const held = new Promise<void>((resolve) => (fail = resolve));
+	await page.route(
+		'**/additions',
+		async (route) => {
+			await held;
+			await route.fulfill({ status: 503, json: { error: 'The library is busy.' } });
+		},
+		{ times: 1 },
+	);
+
+	await page.goto(`/libraries/${id}`);
+	await page.getByRole('heading', { name: 'anime', level: 1 }).dispatchEvent('drop', { dataTransfer: await dataTransfer(page, files) });
+	const dialog = page.getByRole('dialog', { name: 'Add files' });
+	const add = dialog.getByRole('button', { name: 'Add 1 file' });
+	await add.press('Enter');
+	await expect(add).toBeDisabled();
+	await expect(add).not.toBeFocused();
+	fail();
+
+	await expect(dialog).toContainText('The library is busy.');
+	await expect(add).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(dialog).toContainText('Added 1 file to the inbox.');
 });
 
 async function importWithInbox(page: Page, id: string, inbox = '_tosort'): Promise<void> {

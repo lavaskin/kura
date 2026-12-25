@@ -53,6 +53,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - The overlay for dropping files no longer stays over the grid when new images arrive during the drag (#112).
 - Tags, Archive them and Make a set can't be changed once the files are being added, rather than being ignored (#112).
 - Triage them works when the inbox folder's name has a quote in it (#112).
+- When adding files fails to start, the keyboard focus goes back to the Add button (#112).
 
 ## [0.9.1] - 2026-12-24
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, LOCALE_ID, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, LOCALE_ID, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
@@ -16,6 +16,7 @@ import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BackgroundWork } from '@app/shared/background-work';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
+import { injectRefocusIfLost } from '@app/shared/focus-lost';
 import { RemovalFocus } from '@app/shared/removal-focus';
 import { quoted } from '@app/shared/search';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -85,6 +86,8 @@ export class AddFilesDialog {
 	private readonly libraries = inject(LibrariesService);
 	private readonly router = inject(Router);
 	private readonly locale = inject(LOCALE_ID);
+	private readonly refocusIfLost = injectRefocusIfLost();
+	private readonly addButton = viewChild<ElementRef<HTMLButtonElement>>('add');
 
 	protected readonly tagFieldId = TAG_FIELD_ID;
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
@@ -186,7 +189,7 @@ export class AddFilesDialog {
 		await this.resolving;
 		if (this.destroyed) return;
 		if (this.error()) {
-			this.stage.set('choosing');
+			this.chooseAgain();
 			return;
 		}
 		const archive = this.archive();
@@ -199,8 +202,9 @@ export class AddFilesDialog {
 				makeSet,
 			});
 		} catch (error) {
+			if (this.destroyed) return;
 			this.error.set(apiErrorMessage(error));
-			this.stage.set('choosing');
+			this.chooseAgain();
 			return;
 		}
 		if (this.destroyed) return;
@@ -225,6 +229,11 @@ export class AddFilesDialog {
 				next: (result) => this.results.update((results) => [...results, result]),
 				complete: () => this.stage.set('done'),
 			});
+	}
+
+	private chooseAgain(): void {
+		this.stage.set('choosing');
+		this.refocusIfLost(() => this.addButton()?.nativeElement.focus());
 	}
 
 	protected stop(): void {
