@@ -111,9 +111,12 @@ export class GridEdits {
 
 	removeTag(tag: SelectedTag): Promise<void> {
 		return this.act(async ({ libraryId, choice, selected }) => {
-			const confirmed = await this.confirmed(tagIn(selected, tag.id)?.given ?? 0, (images) => ({
-				title: `Remove ${tag.name} from ${images}?`,
-				description: 'Ctrl+Z puts it back.',
+			const now = tagIn(selected, tag.id);
+			if (!now?.removable) return;
+			const kept = now.count - now.removable;
+			const confirmed = await this.confirmed(now.given, () => ({
+				title: `Remove ${tag.name} from ${count(now.removable, this.locale, 'image')}?`,
+				description: `${kept > 0 ? `It stays on ${count(kept, this.locale, 'image')} where another tag implies it. ` : ''}Ctrl+Z puts it back.`,
 				confirm: 'Remove',
 			}));
 			if (!confirmed) return;
@@ -122,7 +125,8 @@ export class GridEdits {
 		});
 	}
 
-	rate(rating: Rating): Promise<void> {
+	toggleRating(pressed: Rating): Promise<void> {
+		const rating = pressed === this.rating() ? 'unrated' : pressed;
 		this.pendingRating.set(rating);
 		return this.act(async ({ libraryId, choice, selected }) => {
 			this.pendingRating.set(rating);
@@ -239,7 +243,7 @@ export class GridEdits {
 					if (here && before.rating !== null) this.list.rated(before.ids, before.rating);
 				}
 				const query = this.list.query();
-				const filtered = edit.before.some((before) => before.archived !== null) && query.show !== 'all';
+				const filtered = edit.before.some((before) => before.archived !== null) && (query.show !== 'all' || query.search !== '');
 				const searched = edit.before.some((before) => before.rating !== null) && (query.search !== '' || query.safe);
 				if (here && (filtered || searched)) await this.searchedAgain(changedIds(edit.before));
 				return;

@@ -7,7 +7,7 @@
 </div>
 @if (categories().ready()) {
 	@let list = categories().list();
-	<ul class="flex flex-col divide-y">
+	<ul class="flex flex-col divide-y" [kuraRemovalFocus]="newCategoryName">
 		@for (category of list; track category.id; let index = $index, last = $last) {
 			<li
 				kura-category-row
@@ -15,7 +15,8 @@
 				[category]="category"
 				[index]="index"
 				[last]="last"
-				[fallback]="category.id === fallback()"
+				[fallback]="hasLevels() && category.id === fallback()"
+				[deleteDisabled]="tidying() && (category.folderLevel !== null || category.id === fallback())"
 			></li>
 		}
 	</ul>
@@ -23,6 +24,7 @@
 		<label hlmLabel for="new-category-name">New category</label>
 		<div class="flex items-center gap-4">
 			<input
+				#newCategoryName
 				hlmInput
 				class="w-48"
 				id="new-category-name"

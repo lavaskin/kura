@@ -1,6 +1,6 @@
 import { inject, signal, WritableSignal } from '@angular/core';
 import { ImageDetails, Rating } from '@app/models/library-image';
-import { ImageSuggestions, SuggestionChoice } from '@app/models/suggestion';
+import { ImageSuggestions, SuggestionChoice, UndoSuggestions } from '@app/models/suggestion';
 import { ImageTag } from '@app/models/tag';
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
@@ -8,16 +8,20 @@ import { SuggestionsService } from '@app/services/suggestions.service';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage, isNotFound } from '@app/shared/api';
 import { anySuggestions, everySuggestion, waitingSuggestions } from '@app/shared/suggestions';
+import { comesOff } from '@app/shared/tags';
+
+type AcceptedEdit = { kind: 'accepted'; imageId: number; undo: UndoSuggestions };
 
 type Edit =
 	| { kind: 'tagged'; imageId: number; tagId: number }
-	| { kind: 'untagged'; imageId: number; tagId: number }
+	| { kind: 'untagged'; imageId: number; tagId: number; addedIndex: number }
 	| { kind: 'rated'; imageId: number; rating: Rating }
 	| { kind: 'archived'; imageId: number; archived: boolean }
 	| { kind: 'deleted'; imageId: number }
 	| { kind: 'sourced'; imageId: number; source: string | null }
-	| { kind: 'copied' | 'accepted'; imageId: number; edits: Edit[] }
-	| { kind: 'aliased'; imageId: number; tagId: number; alias: string; edits: Edit[] }
+	| { kind: 'copied'; imageId: number; edits: Edit[] }
+	| AcceptedEdit
+	| { kind: 'aliased'; imageId: number; tagId: number; alias: string; accepted: AcceptedEdit | null }
 	| { kind: 'dismissed'; imageId: number; choice: SuggestionChoice }
 	| { kind: 'bucketed'; imageId: number; tagId: number; edits: Edit[] };
 
@@ -51,6 +55,7 @@ export function changed(details: ImageDetails, change: ImageChange): ImageDetail
 export class ImageEdits {
 	private readonly history: Edit[] = [];
 	private readonly added = new Map<number, number[]>();
+	private readonly landed = new Map<number, ImageChange>();
 	private queue: Promise<unknown> = Promise.resolve();
 
 	readonly error = signal<string | null>(null);
@@ -77,11 +82,14 @@ export class ImageEdits {
 
 	async untagLast(): Promise<void> {
 		const at = this.details();
-		const added = at ? (this.added.get(at.image.id) ?? []) : [];
-		for (let i = added.length - 1; i >= 0; i--) {
-			const tag = at?.tags.find((candidate) => candidate.id === added[i] && candidate.source !== null);
-			if (tag) return this.untag(tag);
-		}
+		if (!at) return;
+		await this.run(async () => {
+			const { tags } = this.shown(at);
+			for (const tagId of [...(this.added.get(at.image.id) ?? [])].reverse()) {
+				const tag = tags.find((candidate) => candidate.id === tagId && comesOff(candidate));
+				if (tag) return this.untagged(at.image.id, tag);
+			}
+		});
 	}
 
 	async toggle(tagId: number): Promise<void> {
@@ -94,13 +102,12 @@ export class ImageEdits {
 		});
 	}
 
-	async rate(rating: Rating, toggles = false): Promise<void> {
+	async toggleRating(rating: Rating): Promise<void> {
 		const at = this.details();
 		if (!at) return;
 		await this.run(async () => {
 			const previous = this.shown(at).image.rating;
-			const next = toggles && rating === previous ? 'unrated' : rating;
-			if (next === previous) return;
+			const next = rating === previous ? 'unrated' : rating;
 			await this.rated(at.image.id, next);
 			this.history.push({ kind: 'rated', imageId: at.image.id, rating: previous });
 			this.apply(at.image.id, { rating: next });
@@ -206,8 +213,8 @@ export class ImageEdits {
 		await this.run(async () => {
 			const waiting = waitingSuggestions(this.shown(at));
 			if (!choice && !anySuggestions(waiting)) return;
-			const edits = await this.accepted(at, choice ?? everySuggestion(waiting));
-			if (edits.length > 0) this.history.push({ kind: 'accepted', imageId: at.image.id, edits });
+			const edit = await this.accepted(at, choice ?? everySuggestion(waiting));
+			if (edit) this.history.push(edit);
 		});
 	}
 
@@ -222,9 +229,9 @@ export class ImageEdits {
 				return false;
 			}
 			await this.tags.addAlias(this.libraryId(), tag.id, alias);
-			const aliased: Edit = { kind: 'aliased', imageId, tagId: tag.id, alias, edits: [] };
+			const aliased: Edit = { kind: 'aliased', imageId, tagId: tag.id, alias, accepted: null };
 			this.history.push(aliased);
-			aliased.edits.push(...(await this.accepted(at, { suggestions: [suggestionId], rating: false })));
+			aliased.accepted = await this.accepted(at, { suggestions: [suggestionId], rating: false });
 			return true;
 		});
 		return accepted ?? false;
@@ -238,6 +245,10 @@ export class ImageEdits {
 			this.apply(imageId, { suggestions: await this.suggestions.dismiss(this.libraryId(), imageId, choice, true) });
 			this.history.push({ kind: 'dismissed', imageId, choice });
 		});
+	}
+
+	landedOn(imageId: number): ImageChange | undefined {
+		return this.landed.get(imageId);
 	}
 
 	settled(): Promise<void> {
@@ -266,6 +277,7 @@ export class ImageEdits {
 				return undefined;
 			case 'untagged':
 				this.apply(edit.imageId, { tags: (await this.service.addTag(this.libraryId(), edit.imageId, edit.tagId)).tags });
+				if (edit.addedIndex >= 0) this.readd(edit.imageId, edit.tagId, edit.addedIndex);
 				return undefined;
 			case 'rated':
 				await this.rated(edit.imageId, edit.rating);
@@ -283,33 +295,38 @@ export class ImageEdits {
 			case 'dismissed':
 				this.apply(edit.imageId, { suggestions: await this.suggestions.dismiss(this.libraryId(), edit.imageId, edit.choice, false) });
 				return undefined;
+			case 'accepted': {
+				const result = await this.suggestions.undo(this.libraryId(), edit.imageId, edit.undo);
+				for (const tagId of edit.undo.given) this.forget(edit.imageId, tagId);
+				if (edit.undo.rating !== null) this.list?.changedInViewer([edit.imageId], { rating: result.rating });
+				this.apply(edit.imageId, { tags: result.tags, rating: result.rating, suggestions: result.suggestions });
+				return undefined;
+			}
 			case 'aliased':
-				for (const part of [...edit.edits].reverse()) await this.revert(part);
+				if (edit.accepted) await this.revert(edit.accepted);
 				await this.tags.removeAlias(this.libraryId(), edit.tagId, edit.alias);
 				this.apply(edit.imageId, {
 					suggestions: await this.suggestions.ofImage(this.libraryId(), edit.imageId),
 				});
 				return undefined;
 			case 'copied':
-			case 'accepted':
 			case 'bucketed':
 				for (const part of [...edit.edits].reverse()) await this.revert(part);
 				return undefined;
 		}
 	}
 
-	private async accepted(at: ImageDetails, choice: SuggestionChoice): Promise<Edit[]> {
+	private async accepted(at: ImageDetails, choice: SuggestionChoice): Promise<AcceptedEdit | null> {
 		const imageId = at.image.id;
-		const rating = this.shown(at).image.rating;
+		const previous = this.shown(at).image.rating;
 		const result = await this.suggestions.accept(this.libraryId(), imageId, choice);
-		const edits: Edit[] = result.given.map((tagId) => ({ kind: 'tagged', imageId, tagId }));
 		this.added.set(imageId, [...(this.added.get(imageId) ?? []), ...result.given]);
-		if (result.rating !== rating) {
-			edits.push({ kind: 'rated', imageId, rating });
-			this.list?.rated([imageId], result.rating);
-		}
+		const rating = result.rating !== previous ? previous : null;
+		if (rating !== null) this.list?.changedInViewer([imageId], { rating: result.rating });
 		this.apply(imageId, { tags: result.tags, rating: result.rating, suggestions: result.suggestions });
-		return edits;
+		return result.given.length > 0 || rating !== null
+			? { kind: 'accepted', imageId, undo: { given: result.given, created: result.created, rating } }
+			: null;
 	}
 
 	private async archiving(at: ImageDetails): Promise<Edit> {
@@ -330,7 +347,8 @@ export class ImageEdits {
 
 	private async untagged(imageId: number, tag: ImageTag): Promise<void> {
 		const result = await this.service.removeTag(this.libraryId(), imageId, tag.id);
-		if (tag.source !== null) this.history.push({ kind: 'untagged', imageId, tagId: tag.id });
+		const addedIndex = this.added.get(imageId)?.indexOf(tag.id) ?? -1;
+		if (tag.source !== null) this.history.push({ kind: 'untagged', imageId, tagId: tag.id, addedIndex });
 		this.forget(imageId, tag.id);
 		this.apply(imageId, { tags: result.tags });
 	}
@@ -352,10 +370,11 @@ export class ImageEdits {
 
 	private shown(at: ImageDetails): ImageDetails {
 		const details = this.details();
-		return details?.image.id === at.image.id ? details : at;
+		return details?.image.id === at.image.id ? details : changed(at, this.landed.get(at.image.id) ?? {});
 	}
 
 	private apply(imageId: number, change: ImageChange): void {
+		this.landed.set(imageId, { ...this.landed.get(imageId), ...change });
 		this.details.update((details) => (details?.image.id === imageId ? changed(details, change) : details));
 	}
 
@@ -365,6 +384,11 @@ export class ImageEdits {
 
 	private archived(imageId: number, archived: boolean): Promise<void> {
 		return this.list ? this.list.archive([imageId], archived) : this.service.archive(this.libraryId(), [imageId], archived);
+	}
+
+	private readd(imageId: number, tagId: number, index: number): void {
+		const added = this.added.get(imageId) ?? [];
+		this.added.set(imageId, [...added.slice(0, index), tagId, ...added.slice(index)]);
 	}
 
 	private forget(imageId: number, tagId: number): void {

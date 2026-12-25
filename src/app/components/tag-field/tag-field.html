@@ -1,9 +1,11 @@
-<hlm-autocomplete [(search)]="text" [itemToString]="nameOf" (valueChange)="pick($event)" (typedEnter)="addTyped()">
+<hlm-autocomplete [(search)]="text" [disabled]="disabled()" [itemToString]="nameOf" (valueChange)="pick($event)" (typedEnter)="addTyped()">
 	<hlm-autocomplete-input [inputId]="inputId()" [placeholder]="placeholder()" [showSearch]="false" (keydown)="keydown($event)" />
 	<hlm-autocomplete-content *hlmAutocompletePortal>
 		<hlm-autocomplete-empty>
 			@if (loading()) {
 				<hlm-skeleton class="mx-2 h-5 w-full" />
+			} @else if (failure()) {
+				<p class="px-2 text-destructive">{{ failure() }}</p>
 			} @else {
 				{{ hint() }}
 			}

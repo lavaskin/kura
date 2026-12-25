@@ -82,60 +82,63 @@ public sealed class CategoryService(LibraryService libraries)
 	public async Task<IReadOnlyList<CategoryResponse>> DeleteAsync(string libraryId, int categoryId, int? moveTagsTo, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		await using var db = library.OpenDb();
-		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-		var category = await FindAsync(db, categoryId, cancellation);
-		string refusal = $"Couldn't delete {category.Name}";
-		if (await db.Categories.CountAsync(cancellation) == 1)
+		string refusal = $"Couldn't delete {await NameAsync(library, categoryId, cancellation)}";
+		return await library.Gate.ChangeCategoriesAsync(library, refusal, () => GivesPlacesAsync(library, categoryId, cancellation), async () =>
 		{
-			throw RefusedException.Conflict($"{refusal}: it's the library's only category.");
-		}
+			await using var db = library.OpenDb();
+			await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+			var category = await FindAsync(db, categoryId, cancellation);
+			if (await db.Categories.CountAsync(cancellation) == 1)
+			{
+				throw RefusedException.Conflict($"{refusal}: it's the library's only category.");
+			}
 
-		int defaultId = await db.DefaultCategoryIdAsync(cancellation);
-		if (defaultId == categoryId)
-		{
-			throw RefusedException.Conflict($"{refusal}: it's the default category. Make another category the default first.");
-		}
+			var settings = await db.Settings.SingleAsync(cancellation);
+			int defaultId = settings.DefaultCategoryId;
+			if (defaultId == categoryId)
+			{
+				throw RefusedException.Conflict($"{refusal}: it's the default category. Make another category the default first.");
+			}
 
-		int to = moveTagsTo ?? defaultId;
-		if (to == categoryId)
-		{
-			throw RefusedException.BadRequest($"{refusal}: choose another category for its tags.");
-		}
+			bool wasFallback = settings.FallbackCategoryId == categoryId;
+			int to = moveTagsTo ?? defaultId;
+			if (to == categoryId)
+			{
+				throw RefusedException.BadRequest($"{refusal}: choose another category for its tags.");
+			}
 
-		if (!await db.Categories.AnyAsync(c => c.CategoryId == to, cancellation))
-		{
-			throw RefusedException.BadRequest($"{refusal}: there's no such category to move its tags to.");
-		}
+			if (!await db.Categories.AnyAsync(c => c.CategoryId == to, cancellation))
+			{
+				throw RefusedException.BadRequest($"{refusal}: there's no such category to move its tags to.");
+			}
 
-		var changed = await db.ImageTags.Where(t => t.Tag!.CategoryId == categoryId).Select(t => t.ImageId).Distinct().ToListAsync(cancellation);
-		await db.Tags
-			.Where(t => t.CategoryId == categoryId)
-			.ExecuteUpdateAsync(set => set.SetProperty(t => t.CategoryId, to), cancellation);
-		db.Categories.Remove(category);
-		var others = await db.Categories.Where(c => c.CategoryId != categoryId).OrderBy(c => c.Position).ToListAsync(cancellation);
-		Renumber(others);
-		var settings = await db.Settings.SingleAsync(cancellation);
-		bool wasFallback = settings.FallbackCategoryId == categoryId;
-		FolderLevels.Apply(
-			others,
-			settings,
-			[.. others.Where(c => c.FolderLevel != null).OrderBy(c => c.FolderLevel).Select(c => c.CategoryId)],
-			settings.NestedLevels,
-			wasFallback ? null : settings.FallbackCategoryId);
-		await db.SaveChangesAsync(cancellation);
-		await transaction.CommitAsync(cancellation);
-		if (category.FolderLevel is not null || wasFallback)
-		{
-			await library.SetKeepSortedAsync(false, cancellation);
-			await library.RefreshLevelsAsync(db, cancellation);
-		}
-		else
-		{
-			library.ImagesChanged(changed);
-		}
+			var changed = await db.ImageTags.Where(t => t.Tag!.CategoryId == categoryId).Select(t => t.ImageId).Distinct().ToListAsync(cancellation);
+			await db.Tags
+				.Where(t => t.CategoryId == categoryId)
+				.ExecuteUpdateAsync(set => set.SetProperty(t => t.CategoryId, to), cancellation);
+			db.Categories.Remove(category);
+			var others = await db.Categories.Where(c => c.CategoryId != categoryId).OrderBy(c => c.Position).ToListAsync(cancellation);
+			Renumber(others);
+			FolderLevels.Apply(
+				others,
+				settings,
+				[.. others.Where(c => c.FolderLevel != null).OrderBy(c => c.FolderLevel).Select(c => c.CategoryId)],
+				settings.NestedLevels,
+				wasFallback ? null : settings.FallbackCategoryId);
+			await db.SaveChangesAsync(cancellation);
+			await transaction.CommitAsync(cancellation);
+			if (category.FolderLevel is not null || wasFallback)
+			{
+				await library.SetKeepSortedAsync(false, cancellation);
+				await library.RefreshLevelsAsync(db, cancellation);
+			}
+			else
+			{
+				library.ImagesChanged(changed);
+			}
 
-		return await ListAsync(db, cancellation);
+			return await ListAsync(db, cancellation);
+		}, cancellation);
 	}
 
 	public async Task<IReadOnlyList<CategoryResponse>> SaveFolderLevelsAsync(
@@ -152,34 +155,32 @@ public sealed class CategoryService(LibraryService libraries)
 		}
 
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		if (library.Tidying)
+		return await library.Gate.ChangeCategoriesAsync(library, Refusal, () => Task.FromResult(true), async () =>
 		{
-			throw TidyService.Tidying(Refusal);
-		}
+			await using var db = library.OpenDb();
+			await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+			var categories = await db.Categories.ToDictionaryAsync(c => c.CategoryId, cancellation);
+			if (!levels.All(categories.ContainsKey) || (request.Fallback is { } chosen && !categories.ContainsKey(chosen)))
+			{
+				throw LibraryTags.NoSuchCategory(Refusal);
+			}
 
-		await using var db = library.OpenDb();
-		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-		var categories = await db.Categories.ToDictionaryAsync(c => c.CategoryId, cancellation);
-		if (!levels.All(categories.ContainsKey) || (request.Fallback is { } chosen && !categories.ContainsKey(chosen)))
-		{
-			throw LibraryTags.NoSuchCategory(Refusal);
-		}
+			if (request.Fallback is { } fallback && levels.Contains(fallback))
+			{
+				throw RefusedException.BadRequest($"{Refusal}: {categories[fallback].Name} is a folder level, so it can't be the fallback category too.");
+			}
 
-		if (request.Fallback is { } fallback && levels.Contains(fallback))
-		{
-			throw RefusedException.BadRequest($"{Refusal}: {categories[fallback].Name} is a folder level, so it can't be the fallback category too.");
-		}
+			bool changed = FolderLevels.Apply(categories.Values, await db.Settings.SingleAsync(cancellation), levels, nested, request.Fallback);
+			await db.SaveChangesAsync(cancellation);
+			await transaction.CommitAsync(cancellation);
+			if (changed)
+			{
+				await library.SetKeepSortedAsync(false, cancellation);
+			}
 
-		bool changed = FolderLevels.Apply(categories.Values, await db.Settings.SingleAsync(cancellation), levels, nested, request.Fallback);
-		await db.SaveChangesAsync(cancellation);
-		await transaction.CommitAsync(cancellation);
-		if (changed)
-		{
-			await library.SetKeepSortedAsync(false, cancellation);
-		}
-
-		await library.RefreshLevelsAsync(db, cancellation);
-		return await ListAsync(db, cancellation);
+			await library.RefreshLevelsAsync(db, cancellation);
+			return await ListAsync(db, cancellation);
+		}, cancellation);
 	}
 
 	public async Task<IReadOnlyList<CategoryResponse>> AddPrefixAsync(
@@ -225,6 +226,19 @@ public sealed class CategoryService(LibraryService libraries)
 		string prefix = TagNames.Normalise(name);
 		await db.CategoryPrefixes.Where(p => p.CategoryId == categoryId && p.Name == prefix).ExecuteDeleteAsync(cancellation);
 		return await ListAsync(db, cancellation);
+	}
+
+	private static async Task<string> NameAsync(Library library, int categoryId, CancellationToken cancellation)
+	{
+		await using var db = library.OpenDb();
+		return (await FindAsync(db, categoryId, cancellation)).Name;
+	}
+
+	private static async Task<bool> GivesPlacesAsync(Library library, int categoryId, CancellationToken cancellation)
+	{
+		await using var db = library.OpenDb();
+		return await db.Categories.AnyAsync(c => c.CategoryId == categoryId && c.FolderLevel != null, cancellation)
+			|| await db.Settings.AnyAsync(s => s.FallbackCategoryId == categoryId, cancellation);
 	}
 
 	private static async Task RenameAsync(LibraryDb db, Category category, string name, CancellationToken cancellation)

@@ -1,5 +1,6 @@
-import { CategoryColour } from '@app/models/category';
+import { Category, CategoryColour } from '@app/models/category';
 import { Rating } from '@app/models/library-image';
+import { ImageTag } from '@app/models/tag';
 
 export const TAG_COLOURS = [
 	'orange',
@@ -57,6 +58,13 @@ export function normaliseName(typed: string): string {
 	return typed.trim().toLowerCase().replace(/\s+/g, '_');
 }
 
+export function nameWithoutPrefix(typed: string, categories: readonly Pick<Category, 'name' | 'prefixes'>[]): string {
+	const colon = typed.indexOf(':');
+	const prefix = normaliseName(typed.slice(0, Math.max(colon, 0)));
+	const prefixed = categories.some((category) => category.name === prefix || category.prefixes.includes(prefix));
+	return normaliseName(prefixed ? typed.slice(colon + 1) : typed);
+}
+
 export function categoryWords(name: string): string {
 	return name.replaceAll('_', ' ');
 }
@@ -64,6 +72,10 @@ export function categoryWords(name: string): string {
 export function categoryLabel(name: string): string {
 	const words = categoryWords(name);
 	return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+export function comesOff(tag: ImageTag): boolean {
+	return tag.source !== null && tag.impliedBy.length === 0;
 }
 
 export interface TagGroup<T> {

@@ -32,6 +32,18 @@ public sealed class LibraryTests : IAsyncLifetime
 	}
 
 	[Fact]
+	public async Task Adding_a_folder_whose_name_ends_in_a_space_succeeds_regression_trimming_dropped_the_trailing_space()
+	{
+		string folder = Folder("My Pictures ");
+		TestMedia.Image(folder, "a.png", 1);
+
+		var added = await _kura.AddLibrary(folder);
+
+		Assert.Equal(("my-pictures", "My Pictures ", folder), (added.Id, added.Name, added.Path));
+		await _kura.Indexed(added.Id, 1);
+	}
+
+	[Fact]
 	public async Task Two_folders_with_the_same_name_get_their_own_ids()
 	{
 		var first = await _kura.AddLibrary(Folder("one/anime"));

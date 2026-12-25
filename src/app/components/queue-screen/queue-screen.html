@@ -53,7 +53,7 @@
 				(removeLast)="removeLastTag()"
 				(undo)="undo()"
 				(left)="host.focus()"
-				(rated)="rate($event)"
+				(ratingPressed)="toggleRating($event)"
 			>
 				<kura-image-suggestions [libraryId]="libraryId()" [details]="details" [edits]="queue().edits" [ready]="queue().ready()" (left)="host.focus()" />
 				@if (panel(); as panel) {

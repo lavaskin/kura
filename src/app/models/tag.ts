@@ -1,5 +1,5 @@
 export type TagSource = 'hand' | 'folder' | 'suggestion';
-export type TagSort = 'count' | 'name';
+export type TagSort = 'count' | 'least' | 'name';
 
 export interface Tag {
 	id: number;
@@ -59,7 +59,7 @@ export interface SelectedTag {
 	categoryId: number;
 	count: number;
 	given: number;
-	fromFolders: number;
+	removable: number;
 	impliedBy: string[];
 }
 

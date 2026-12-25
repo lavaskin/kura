@@ -1,4 +1,6 @@
+using System.Linq.Expressions;
 using Kura.Data;
+using Kura.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Libraries;
@@ -51,27 +53,33 @@ public static class SetMembers
 	public static IQueryable<Image> InSets(this IQueryable<Image> images, IReadOnlyCollection<int> setIds) =>
 		images.Where(i => i.ImageSetId != null && setIds.Contains(i.ImageSetId.Value));
 
-	public static async Task<ILookup<int, int>> IdsBySetAsync(
+	public static Task<ILookup<int, int>> IdsBySetAsync(
 		this IQueryable<Image> images,
 		IReadOnlyCollection<int> setIds,
 		CancellationToken cancellation) =>
-		setIds.Count == 0
-			? Array.Empty<int>().ToLookup(id => id)
-			: (await images.InSets(setIds)
-				.InSetOrder()
-				.Select(i => new { SetId = i.ImageSetId!.Value, i.ImageId })
-				.ToListAsync(cancellation))
-				.ToLookup(i => i.SetId, i => i.ImageId);
+		images.BySetAsync(setIds, i => new { i.ImageSetId, i.ImageId }, i => i.ImageSetId, i => i.ImageId, cancellation);
 
-	public static async Task<ILookup<int, PlacedImage>> PlacedBySetAsync(
+	public static Task<ILookup<int, FoldedImageResponse>> FoldedBySetAsync(
 		this IQueryable<Image> images,
 		IReadOnlyCollection<int> setIds,
 		CancellationToken cancellation) =>
-		setIds.Count == 0
-			? Array.Empty<PlacedImage>().ToLookup(i => i.SetId!.Value)
-			: (await images.InSets(setIds)
-				.InSetOrder()
-				.Select(ImageQuery.Placed)
-				.ToListAsync(cancellation))
-				.ToLookup(i => i.SetId!.Value);
+		images.BySetAsync(setIds, ImageQuery.FoldedMember, i => i.SetId, i => i.Image, cancellation);
+
+	public static Task<ILookup<int, PlacedImage>> PlacedBySetAsync(
+		this IQueryable<Image> images,
+		IReadOnlyCollection<int> setIds,
+		CancellationToken cancellation) =>
+		images.BySetAsync(setIds, ImageQuery.Placed, i => i.SetId, i => i, cancellation);
+
+	private static async Task<ILookup<int, TMember>> BySetAsync<TRow, TMember>(
+		this IQueryable<Image> images,
+		IReadOnlyCollection<int> setIds,
+		Expression<Func<Image, TRow>> row,
+		Func<TRow, int?> setId,
+		Func<TRow, TMember> member,
+		CancellationToken cancellation)
+	{
+		List<TRow> rows = setIds.Count == 0 ? [] : await images.InSets(setIds).InSetOrder().Select(row).ToListAsync(cancellation);
+		return rows.ToLookup(r => setId(r)!.Value, member);
+	}
 }

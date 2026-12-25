@@ -3,7 +3,7 @@ import { computed, inject, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Params } from '@angular/router';
 import { Library } from '@app/models/library';
-import { ImageFilter, MediaType } from '@app/models/library-image';
+import { ImageFilter, LibraryImage, MediaType } from '@app/models/library-image';
 import { SafeMode } from '@app/shared/safe-mode';
 import { searchOrder, withoutOrder } from '@app/shared/search';
 
@@ -109,6 +109,10 @@ export function browseFilter(query: BrowseQuery): ImageFilter {
 		search: query.search === '' ? null : query.search,
 		safe: query.safe,
 	};
+}
+
+export function filterLeavesOut({ media, show }: Pick<BrowseQuery, 'media' | 'show'>, image: Pick<LibraryImage, 'mediaType' | 'archived'>): boolean {
+	return (media.length > 0 && !media.includes(image.mediaType)) || (show !== 'all' && image.archived !== (show === 'archived'));
 }
 
 export function browseFilterKey(query: BrowseQuery): string {

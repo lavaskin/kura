@@ -61,3 +61,42 @@ test("a library's categories changed to make, model and general, an image tagged
 	await expect(viewer.getByRole('list', { name: 'General' }).getByRole('link', { name: 'photo', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('button', { name: 'Explicit' })).toHaveCount(0);
 });
+
+test('removing category prefixes and deleting categories with the keyboard moves focus to the next control or the add input (regression: focus fell to the page)', async ({ page, kura }) => {
+	const folder = await kura.folder('cars');
+	await kura.image(folder, 'gr86.png', 'red');
+	const libraryId = await addLibrary(page, folder, 1);
+	const listed = await page.request.get(`/api/libraries/${libraryId}/categories`);
+	const artist = ((await listed.json()) as { id: number; name: string }[]).find((category) => category.name === 'artist')!;
+	for (const name of ['art', 'draw']) {
+		expect((await page.request.post(`/api/libraries/${libraryId}/categories/${artist.id}/prefixes`, { data: { name } })).status()).toBe(200);
+	}
+	await page.goto('/libraries/cars/settings');
+	const categories = page.getByRole('region', { name: 'Categories' });
+	const alert = page.getByRole('alertdialog');
+
+	await categories.getByRole('button', { name: 'Remove the prefix art' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(categories.getByRole('button', { name: 'Remove the prefix draw' })).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(categories.getByRole('textbox', { name: 'Add a prefix to Artist' })).toBeFocused();
+
+	const confirmDelete = async (name: string): Promise<void> => {
+		await categories.getByRole('button', { name }).focus();
+		await page.keyboard.press('Enter');
+		await alert.getByRole('button', { name: 'Delete' }).focus();
+		await page.keyboard.press('Enter');
+		await expect(alert).toBeHidden();
+	};
+	await confirmDelete('Delete Artist');
+	await expect(categories.getByRole('button', { name: 'Delete Series' })).toBeFocused();
+
+	await confirmDelete('Delete Meta');
+	await expect(categories.getByRole('button', { name: 'Delete Character' })).toBeFocused();
+
+	await confirmDelete('Delete Character');
+	await expect(categories.getByRole('button', { name: 'Delete Series' })).toBeFocused();
+
+	await confirmDelete('Delete Series');
+	await expect(categories.getByRole('textbox', { name: 'New category' })).toBeFocused();
+});

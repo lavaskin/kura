@@ -42,6 +42,8 @@ public sealed record UnfoldedPosition(long Key, int TileId, int SetPosition)
 
 public sealed record PlacedImage(ImageResponse Image, int? SetId, int? SetPosition);
 
+public sealed record FoldedMember(FoldedImageResponse Image, int? SetId);
+
 public sealed class ImageQuery
 {
 	public static readonly Expression<Func<Image, ImageResponse>> Response = i => new ImageResponse(
@@ -69,6 +71,17 @@ public sealed class ImageQuery
 			Response.Body,
 			Expression.Property(Response.Parameters[0], nameof(Image.ImageSetId)),
 			Expression.Property(Response.Parameters[0], nameof(Image.SetPosition))),
+		Response.Parameters[0]);
+
+	public static readonly Expression<Func<Image, FoldedMember>> FoldedMember = Expression.Lambda<Func<Image, FoldedMember>>(
+		Expression.New(
+			typeof(FoldedMember).GetConstructors().Single(),
+			Expression.New(
+				typeof(FoldedImageResponse).GetConstructors().Single(),
+				ResponseValue(nameof(ImageResponse.Id)),
+				ResponseValue(nameof(ImageResponse.Sha256)),
+				ResponseValue(nameof(ImageResponse.FileName))),
+			Expression.Property(Response.Parameters[0], nameof(Image.ImageSetId))),
 		Response.Parameters[0]);
 
 	private readonly MediaType[] _media;
@@ -200,5 +213,11 @@ public sealed class ImageQuery
 				return false;
 			}
 		}
+	}
+
+	private static Expression ResponseValue(string name)
+	{
+		var response = (NewExpression)Response.Body;
+		return response.Arguments[response.Constructor!.GetParameters().Single(p => p.Name == name).Position];
 	}
 }

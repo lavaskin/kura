@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, LOCALE_ID, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, LOCALE_ID, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
@@ -16,6 +16,9 @@ import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BackgroundWork } from '@app/shared/background-work';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
+import { injectRefocusIfLost } from '@app/shared/focus-lost';
+import { RemovalFocus } from '@app/shared/removal-focus';
+import { quoted } from '@app/shared/search';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideHistory } from '@ng-icons/lucide';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
@@ -59,6 +62,7 @@ type Stage = 'choosing' | 'starting' | 'adding' | 'done';
 		NgIcon,
 		BackgroundProgress,
 		RemovableChip,
+		RemovalFocus,
 		TagField,
 		TypedTagName,
 		HlmBadgeImports,
@@ -82,6 +86,8 @@ export class AddFilesDialog {
 	private readonly libraries = inject(LibrariesService);
 	private readonly router = inject(Router);
 	private readonly locale = inject(LOCALE_ID);
+	private readonly refocusIfLost = injectRefocusIfLost();
+	private readonly addButton = viewChild<ElementRef<HTMLButtonElement>>('add');
 
 	protected readonly tagFieldId = TAG_FIELD_ID;
 	protected readonly closeGoesBack = CLOSE_GOES_BACK;
@@ -99,6 +105,7 @@ export class AddFilesDialog {
 	protected readonly archive = signal(false);
 	protected readonly makeSet = signal(false);
 	protected readonly stage = signal<Stage>('choosing');
+	protected readonly starting = computed(() => this.stage() === 'starting');
 	protected readonly error = signal<string | null>(null);
 	protected readonly results = signal<FileResult[]>([]);
 	protected readonly stopped = signal(false);
@@ -182,25 +189,27 @@ export class AddFilesDialog {
 		await this.resolving;
 		if (this.destroyed) return;
 		if (this.error()) {
-			this.stage.set('choosing');
+			this.chooseAgain();
 			return;
 		}
+		const archive = this.archive();
 		const makeSet = this.canMakeSet && this.makeSet();
 		let addition: Addition;
 		try {
 			addition = await this.additions.start(this.context.libraryId, {
 				tags: this.tags().map((chosen) => chosen.typed),
-				archive: this.archive(),
+				archive,
 				makeSet,
 			});
 		} catch (error) {
+			if (this.destroyed) return;
 			this.error.set(apiErrorMessage(error));
-			this.stage.set('choosing');
+			this.chooseAgain();
 			return;
 		}
 		if (this.destroyed) return;
 		this.addition.set(addition);
-		this.archived.set(this.archive());
+		this.archived.set(archive);
 		this.madeSet.set(makeSet);
 		this.stage.set('adding');
 		const unaddable = this.files.filter((file) => !isAddable(file.name));
@@ -220,6 +229,11 @@ export class AddFilesDialog {
 				next: (result) => this.results.update((results) => [...results, result]),
 				complete: () => this.stage.set('done'),
 			});
+	}
+
+	private chooseAgain(): void {
+		this.stage.set('choosing');
+		this.refocusIfLost(() => this.addButton()?.nativeElement.focus());
 	}
 
 	protected stop(): void {
@@ -247,7 +261,7 @@ export class AddFilesDialog {
 
 	protected triage(): void {
 		const folder = this.addition()?.folder ?? '';
-		const q = folder === '' ? 'inbox' : `folder:"${folder}" inbox`;
+		const q = folder === '' ? 'inbox' : `folder:${quoted(folder)} inbox`;
 		this.dialog.close();
 		void this.router.navigate(['/libraries', this.context.libraryId, 'triage'], { queryParams: { q }, state: CLOSE_GOES_BACK });
 	}

@@ -14,13 +14,15 @@ import {
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { CategoryPicker } from '@app/components/category-picker/category-picker';
+import { injectDeleteTag } from '@app/components/delete-tag-dialog/delete-tag-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { SetBadge } from '@app/components/set-badge/set-badge';
 import { TagField } from '@app/components/tag-field/tag-field';
-import { TagLink } from '@app/components/tag-link/tag-link';
+import { TagImagesLink } from '@app/components/tag-images-link/tag-images-link';
+import { TagPageLink } from '@app/components/tag-page-link/tag-page-link';
 import { Tag, TagDetails } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { ImagesService } from '@app/services/images.service';
@@ -29,8 +31,10 @@ import { apiErrorMessage, isNotFound } from '@app/shared/api';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
+import { RemovalFocusImports } from '@app/shared/removal-focus';
 import { SafeMode } from '@app/shared/safe-mode';
 import { searchTermFor } from '@app/shared/search';
+import { tileImages } from '@app/shared/tiles';
 import { pageTitle } from '@app/shared/title-strategy';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft, lucideImages, lucideSearch, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
@@ -39,7 +43,6 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
-import { injectDeleteTag } from './delete-tag-dialog';
 import { injectMergeTags } from './merge-tags-dialog';
 
 const PREVIEW = 24;
@@ -55,9 +58,11 @@ const PREVIEW = 24;
 		LibraryFallback,
 		LoadError,
 		RemovableChip,
+		RemovalFocusImports,
 		SetBadge,
 		TagField,
-		TagLink,
+		TagImagesLink,
+		TagPageLink,
 		HlmButtonImports,
 		HlmInputImports,
 		HlmLabelImports,
@@ -108,7 +113,7 @@ export class TagPage {
 	protected readonly previewShown = computed(() => {
 		const count = this.current()?.tag.count ?? 0;
 		const tiles = this.preview.hasValue() ? this.preview.value().images : [];
-		const shown = tiles.reduce((sum, image) => sum + (image.set?.ids.length ?? 1), 0);
+		const shown = tiles.reduce((sum, image) => sum + tileImages(image).length, 0);
 		if (shown === 0 || shown >= count) return null;
 		return { shown, hidden: this.safe() && tiles.length < PREVIEW ? count - shown : null };
 	});

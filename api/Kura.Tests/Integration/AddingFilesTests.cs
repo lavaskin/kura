@@ -151,4 +151,24 @@ public sealed class AddingFilesTests : LibraryFolderTest
 		var after = await kura.ImagesWhen(library.Id, images => images.Count == 2 && images.Any(i => i.FileName == "gone.png"), "the file deleted before indexed");
 		Assert.True(after.Single(i => i.FileName == "gone.png").DeletedBefore);
 	}
+
+	[Fact]
+	public async Task Adding_a_file_whose_only_indexed_copy_was_removed_from_disk_before_indexing_noticed_adds_it_regression_it_answered_already()
+	{
+		string game = Path.Combine(ConfigFolder, "game-running");
+		string original = TestMedia.Image(LibraryFolder, "kept.png", 1);
+		byte[] bytes = await File.ReadAllBytesAsync(original);
+		var kura = Start($"test -e '{game}'");
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+
+		await File.WriteAllTextAsync(game, "");
+		File.Delete(original);
+
+		var batch = await StartAsync(kura, library.Id);
+		var added = await AddAsync(kura, library.Id, batch.Id, "readded.png", bytes);
+
+		Assert.Equal(new AddedFileResponse(AddedOutcome.Added, "readded.png", null), added);
+		Assert.True(File.Exists(Path.Combine(LibraryFolder, added.Path)));
+	}
 }

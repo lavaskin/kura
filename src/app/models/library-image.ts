@@ -4,9 +4,15 @@ import { ImageTag, SelectedTag } from '@app/models/tag';
 export type MediaType = 'image' | 'animation' | 'video';
 export type Rating = 'unrated' | 'general' | 'sensitive' | 'questionable' | 'explicit';
 
+export interface FoldedImage {
+	id: number;
+	sha256: string;
+	fileName: string;
+}
+
 export interface FoldedSet {
 	id: number;
-	ids: number[];
+	images: FoldedImage[];
 	hiddenIds: number[];
 }
 
@@ -20,9 +26,7 @@ export interface RemovedFromSet {
 	endedSets: number[];
 }
 
-export interface LibraryImage {
-	id: number;
-	sha256: string;
+export interface LibraryImage extends FoldedImage {
 	md5: string;
 	size: number;
 	width: number;
@@ -34,7 +38,6 @@ export interface LibraryImage {
 	rating: Rating;
 	dateAdded: string;
 	modified: string;
-	fileName: string;
 	fileCount: number;
 	tagCount: number;
 	set: FoldedSet | null;

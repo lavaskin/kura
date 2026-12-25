@@ -25,8 +25,13 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		t.CategoryId,
 		db.ImageTags.Count(shown => shown.TagId == t.TagId && shown.Image!.Files.Any(f => !f.Missing))));
 
-	public IQueryable<TagResponse> MostUsed(IQueryable<Tag> tags, int skip, int take)
+	public IQueryable<TagResponse> Page(IQueryable<Tag> tags, TagSort sort, int skip, int take)
 	{
+		if (sort == TagSort.Name)
+		{
+			return Responses(tags.OrderBy(t => t.Name).Skip(skip).Take(take));
+		}
+
 		var shown = db.Files.Where(f => !f.Missing && f.ImageId != null).Select(f => f.ImageId!.Value);
 		var counts = db.ImageTags
 			.Where(t => shown.Contains(t.ImageId))
@@ -37,8 +42,8 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 			join count in counts on tag.TagId equals count.TagId into matched
 			from count in matched.DefaultIfEmpty()
 			select new { tag.TagId, tag.Name, tag.CategoryId, Count = (int?)count.Count ?? 0 };
-		return counted
-			.OrderByDescending(t => t.Count)
+		var ordered = sort == TagSort.Least ? counted.OrderBy(t => t.Count) : counted.OrderByDescending(t => t.Count);
+		return ordered
 			.ThenBy(t => t.Name)
 			.Skip(skip)
 			.Take(take)
@@ -117,6 +122,64 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		{
 			await RecomputeImpliedAsync(await GraphAsync(cancellation), tagged, cancellation);
 		}
+	}
+
+	public async Task TakeGivenAsync(int imageId, IReadOnlyCollection<int> tagIds, CancellationToken cancellation)
+	{
+		var ids = tagIds.Distinct().ToList();
+		if (ids.Count == 0)
+		{
+			return;
+		}
+
+		var rows = await db.ImageTags
+			.Where(t => t.ImageId == imageId && t.Source != null && ids.Contains(t.TagId))
+			.ToListAsync(cancellation);
+		await TakeGivenAsync(rows, cancellation);
+	}
+
+	public Task TakeGivenAsync(IReadOnlyCollection<ImageTag> rows, CancellationToken cancellation) =>
+		TakeGivenAsync(rows, null, cancellation);
+
+	public async Task TakeGivenAsync(IReadOnlyCollection<ImageTag> rows, TagGraph? graph, CancellationToken cancellation)
+	{
+		if (rows.Count == 0)
+		{
+			return;
+		}
+
+		foreach (var row in rows)
+		{
+			row.Source = null;
+			if (!row.Implied)
+			{
+				db.ImageTags.Remove(row);
+			}
+		}
+
+		await db.SaveChangesAsync(cancellation);
+		await RecomputeImpliedAsync(graph ?? await GraphAsync(cancellation), [.. rows.Select(r => r.ImageId).Distinct()], cancellation);
+	}
+
+	public async Task DeleteUnusedAsync(IReadOnlyCollection<int> tagIds, CancellationToken cancellation)
+	{
+		var ids = tagIds.Distinct().ToList();
+		if (ids.Count == 0)
+		{
+			return;
+		}
+
+		await db.Tags
+			.Where(t => ids.Contains(t.TagId)
+				&& t.Description == ""
+				&& !db.ImageTags.Any(it => it.TagId == t.TagId)
+				&& !db.TagAliases.Any(a => a.TagId == t.TagId)
+				&& !db.TagImplications.Any(i => i.TagId == t.TagId || i.ImpliedTagId == t.TagId)
+				&& !db.TriagePresets.Any(p => p.TagId == t.TagId)
+				&& !db.Buckets.Any(b => b.TagId == t.TagId)
+				&& !db.ImportChoiceTags.Any(c => c.TagId == t.TagId)
+				&& !db.AdditionTags.Any(a => a.TagId == t.TagId))
+			.ExecuteDeleteAsync(cancellation);
 	}
 
 	public Task<TagGraph> GraphAsync(CancellationToken cancellation) => TagGraph.OfLibraryAsync(db, cancellation);

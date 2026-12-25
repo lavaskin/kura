@@ -1,5 +1,8 @@
+import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Directive, ElementRef, inject, input } from '@angular/core';
+import { afterEveryRender, afterNextRender, AfterRenderRef, DestroyRef, Directive, ElementRef, inject, Injector, input } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { focusLost } from '@app/shared/focus-lost';
 
 function inOrder(elements: Iterable<HTMLElement>): HTMLElement[] {
 	return [...elements].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
@@ -10,7 +13,26 @@ export class RemovalFocus {
 	readonly fallback = input.required<{ focus(): void } | undefined>({ alias: 'kuraRemovalFocus' });
 
 	private readonly document = inject(DOCUMENT);
+	private readonly dialogs = inject(Dialog);
+	private readonly enclosingDialog = inject(DialogRef, { optional: true });
+	private readonly injector = inject(Injector);
 	private readonly controls = new Set<HTMLElement>();
+	private pending: (() => void) | null = null;
+	private waiting: AfterRenderRef | null = null;
+
+	constructor() {
+		this.dialogs.afterAllClosed.pipe(takeUntilDestroyed()).subscribe(() => {
+			const refocus = this.pending;
+			this.pending = null;
+			if (!refocus) return;
+			afterNextRender(
+				() => {
+					if (this.dialogs.openDialogs.length === 0 && focusLost(this.document)) refocus();
+				},
+				{ injector: this.injector },
+			);
+		});
+	}
 
 	register(control: HTMLElement): () => void {
 		this.controls.add(control);
@@ -21,27 +43,51 @@ export class RemovalFocus {
 		return element instanceof HTMLElement && this.controls.has(element);
 	}
 
-	focusLost(): boolean {
-		const active = this.document.activeElement;
-		return active === null || active === this.document.body;
-	}
-
-	refocusFrom(control: HTMLElement): () => void {
-		const index = inOrder(new Set([...this.controls, control])).indexOf(control);
-		return () => {
-			if (control.isConnected) return control.focus();
-			const left = inOrder([...this.controls].filter((other) => other.isConnected));
-			(left[index] ?? left[index - 1] ?? this.fallback())?.focus();
-		};
-	}
-
 	left(event: FocusEvent): void {
 		const control = event.target;
-		if (!(control instanceof HTMLElement) || event.relatedTarget !== null) return;
+		if (!(control instanceof HTMLElement)) return;
+		const top = this.dialogs.openDialogs.at(-1);
+		const toDialog =
+			top !== undefined &&
+			top !== this.enclosingDialog &&
+			event.relatedTarget instanceof Node &&
+			top.overlayRef.overlayElement.contains(event.relatedTarget);
+		if (event.relatedTarget !== null && !toDialog) return;
 		const refocus = this.refocusFrom(control);
+		if (toDialog) {
+			this.pending = refocus;
+			return;
+		}
 		queueMicrotask(() => {
-			if (!control.isConnected && this.focusLost()) refocus();
+			if (!focusLost(this.document)) return;
+			if (!control.isConnected) refocus();
+			else if (control.matches(':disabled')) this.refocusOnceSettled(control, refocus);
 		});
+	}
+
+	private refocusOnceSettled(control: HTMLElement, refocus: () => void): void {
+		this.waiting?.destroy();
+		const waiting = afterEveryRender(
+			() => {
+				const lost = focusLost(this.document);
+				if (lost && control.isConnected && control.matches(':disabled')) return;
+				waiting.destroy();
+				if (lost) refocus();
+			},
+			{ injector: this.injector },
+		);
+		this.waiting = waiting;
+	}
+
+	private refocusFrom(control: HTMLElement): () => void {
+		const before = inOrder(new Set([...this.controls, control]));
+		const index = before.indexOf(control);
+		const nearest = [...before.slice(index + 1), ...before.slice(0, index).reverse()];
+		return () => {
+			if (control.isConnected && !control.matches(':disabled')) return control.focus();
+			const next = nearest.find((other) => this.controls.has(other) && other.isConnected && !other.matches(':disabled'));
+			(next ?? this.fallback())?.focus();
+		};
 	}
 }
 

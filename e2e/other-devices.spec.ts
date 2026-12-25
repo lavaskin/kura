@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { addLibrary, expect, imageIds, test } from './fixtures';
+import { addLibrary, expect, imageIds, imageTiles, test } from './fixtures';
 
 test.use({ network: true });
 
@@ -32,7 +32,7 @@ test('another device on the network signs in with the password set on this PC, v
 	await page.getByRole('button', { name: 'Sign in' }).click();
 
 	await expect(page).toHaveURL(`${kura.onTheNetwork}/libraries/${libraryId}`);
-	const tiles = page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
+	const tiles = imageTiles(page);
 	await expect(tiles).toHaveCount(2);
 	for (const management of ['Add files', 'Tags', 'Settings', 'Triage', 'Buckets']) {
 		await expect(page.getByRole('main').getByText(management, { exact: true })).toHaveCount(0);

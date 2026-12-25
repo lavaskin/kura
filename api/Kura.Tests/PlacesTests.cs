@@ -1,4 +1,8 @@
+using System.Data.Common;
+using Kura.Data;
 using Kura.Folders;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Kura.Tests;
 
@@ -322,6 +326,56 @@ public sealed class PlacesTests
 		Assert.Equal(
 			[("_tosort/a.png", "genshin/raiden"), ("genshin/raiden/_lewd/a.png", "genshin/raiden")],
 			moves.Select(move => (move.From, move.To)));
+	}
+
+	[Fact]
+	public async Task Loading_places_reads_all_queries_inside_one_transaction_regression_wal_queries_saw_different_snapshots()
+	{
+		using var folder = new TempFolder();
+		string database = Path.Combine(folder.Path, "library.db");
+		await using (var setup = LibraryDb.Open(database))
+		{
+			await setup.Database.MigrateAsync();
+		}
+
+		var recorded = new RecordingCommands();
+		var options = new DbContextOptionsBuilder<LibraryDb>()
+			.UseSqlite(LibraryDb.ConnectionString(database))
+			.AddInterceptors(recorded)
+			.Options;
+		await using var db = new LibraryDb(options);
+
+		var loaded = await Places.LoadAsync(db, CancellationToken.None);
+
+		Assert.NotNull(loaded);
+		Assert.True(recorded.Transactions.Count > 1);
+		Assert.All(recorded.Transactions, transaction => Assert.NotNull(transaction));
+		Assert.Single(recorded.Transactions.Distinct());
+
+		recorded.Transactions.Clear();
+		await using (await db.BeginReadTransactionAsync(CancellationToken.None))
+		{
+			Assert.NotNull(await Places.LoadAsync(db, CancellationToken.None));
+		}
+
+		Assert.True(recorded.Transactions.Count > 1);
+		Assert.All(recorded.Transactions, transaction => Assert.NotNull(transaction));
+		Assert.Single(recorded.Transactions.Distinct());
+	}
+
+	private sealed class RecordingCommands : DbCommandInterceptor
+	{
+		public List<DbTransaction?> Transactions { get; } = [];
+
+		public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+			DbCommand command,
+			CommandEventData eventData,
+			InterceptionResult<DbDataReader> result,
+			CancellationToken cancellationToken = default)
+		{
+			Transactions.Add(command.Transaction);
+			return ValueTask.FromResult(result);
+		}
 	}
 
 	private static Places Make(

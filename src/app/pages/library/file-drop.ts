@@ -12,7 +12,6 @@ export interface DroppedFiles {
 	host: {
 		'(dragenter)': 'entered($event)',
 		'(dragover)': 'over($event)',
-		'(dragleave)': 'left($event)',
 		'(drop)': 'dropped($event)',
 	},
 })
@@ -21,7 +20,7 @@ export class FileDrop {
 	readonly enabled = input(true, { alias: 'kuraFileDropEnabled' });
 	readonly dragging = signal(false);
 
-	private depth = 0;
+	private hovered: EventTarget | null = null;
 	private ownDrag = false;
 
 	constructor() {
@@ -43,6 +42,7 @@ export class FileDrop {
 		document.addEventListener('drop', elsewhere);
 		document.addEventListener('drop', ended);
 		inject(DestroyRef).onDestroy(() => {
+			this.hover(null);
 			document.removeEventListener('dragstart', started, true);
 			document.removeEventListener('dragend', ended, true);
 			document.removeEventListener('dragover', elsewhere);
@@ -54,8 +54,7 @@ export class FileDrop {
 	protected entered(event: DragEvent): void {
 		if (!this.carriesFiles(event)) return;
 		event.preventDefault();
-		this.depth++;
-		this.dragging.set(true);
+		this.hover(event.target);
 	}
 
 	protected over(event: DragEvent): void {
@@ -64,17 +63,21 @@ export class FileDrop {
 		event.dataTransfer.dropEffect = 'copy';
 	}
 
-	protected left(event: DragEvent): void {
-		if (!this.carriesFiles(event)) return;
-		this.depth = Math.max(0, this.depth - 1);
-		if (this.depth === 0) this.dragging.set(false);
+	private readonly left = (event: Event): void => {
+		if (event.target === this.hovered) this.hover(null);
+	};
+
+	private hover(target: EventTarget | null): void {
+		this.hovered?.removeEventListener('dragleave', this.left);
+		this.hovered = target;
+		this.hovered?.addEventListener('dragleave', this.left);
+		this.dragging.set(target !== null);
 	}
 
 	protected dropped(event: DragEvent): void {
 		if (!this.carriesFiles(event) || !event.dataTransfer) return;
 		event.preventDefault();
-		this.depth = 0;
-		this.dragging.set(false);
+		this.hover(null);
 		const files: File[] = [];
 		let folders = 0;
 		for (const item of event.dataTransfer.items) {

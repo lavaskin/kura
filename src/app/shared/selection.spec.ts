@@ -39,18 +39,14 @@ describe('Selection', () => {
 
 		selection.toggle(1);
 		expect([...selection.ids()].sort((a, b) => a - b)).toEqual([1, 2, 3]);
-		expect(selection.ids().size).toBe(3);
 
 		selection.extendTo(5);
 		expect([...selection.ids()].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
-		expect(selection.ids().size).toBe(6);
 
 		selection.toggle(1);
 		expect([...selection.ids()].sort((a, b) => a - b)).toEqual([4, 5, 6]);
-		expect(selection.ids().size).toBe(3);
 
 		selection.selectAll();
 		expect([...selection.ids()].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-		expect(selection.ids().size).toBe(7);
 	});
 });

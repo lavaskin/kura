@@ -150,13 +150,9 @@ export class TidyDialog {
 	}
 }
 
-export function injectTidyDialog(): (libraryId: string, restoreFocus?: string | (() => void)) => void {
+export function injectTidyDialog(): (libraryId: string, restoreFocus?: string) => void {
 	const dialogs = inject(HlmDialogService);
 	return (libraryId, restoreFocus) => {
-		if (typeof restoreFocus === 'function') {
-			dialogs.open<void, TidyContext>(TidyDialog, { context: { libraryId }, restoreFocus: false }).closed$.subscribe(restoreFocus);
-		} else {
-			dialogs.open<void, TidyContext>(TidyDialog, { context: { libraryId }, restoreFocus: restoreFocus ?? true });
-		}
+		dialogs.open<void, TidyContext>(TidyDialog, { context: { libraryId }, restoreFocus: restoreFocus ?? true });
 	};
 }

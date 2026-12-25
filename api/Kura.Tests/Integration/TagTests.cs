@@ -44,6 +44,21 @@ public sealed class TagTests : LibraryFolderTest
 		Assert.Equal(["long_hair"], page.Tags.Select(t => t.Name));
 		Assert.Equal(3, page.Total);
 
+		foreach (string unused in new[] { "zebra", "artist:apple" })
+		{
+			var made = await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags", new CreateTagRequest(unused, null), KuraApp.Json);
+			Assert.True(made.IsSuccessStatusCode);
+		}
+
+		Assert.Equal(
+			[("apple", 0), ("zebra", 0), ("minah", 1), ("long_hair", 2), ("hu_tao", 3)],
+			(await kura.Tags(library.Id, "sort=least")).Tags.Select(t => (t.Name, t.Count)));
+		Assert.Equal(["apple", "minah"], (await kura.Tags(library.Id, $"sort=least&category={categories["artist"]}")).Tags.Select(t => t.Name));
+		Assert.Equal(["zebra", "minah", "long_hair", "hu_tao"], (await kura.Tags(library.Id, "sort=least&search=a&offset=1")).Tags.Select(t => t.Name));
+		var leastPage = await kura.Tags(library.Id, "sort=least&offset=1&limit=2");
+		Assert.Equal(["zebra", "minah"], leastPage.Tags.Select(t => t.Name));
+		Assert.Equal(5, leastPage.Total);
+
 		Assert.Equal(
 			[("hu_tao", (string?)null)],
 			await Completions(kura, library.Id, "hu"));
@@ -206,11 +221,21 @@ public sealed class TagTests : LibraryFolderTest
 		await kura.Imply(library.Id, huTao, "genshin_impact");
 		await kura.Tag(library.Id, image, "smile");
 
+		Assert.Equal(
+			"Couldn't delete hu_tao: an image has it now.",
+			await KuraApp.Refused(await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/tags/{huTao}?unused=true"), HttpStatusCode.Conflict));
+		Assert.Equal(["genshin_impact", "hu_tao", "smile"], (await kura.Details(library.Id, image)).Tags.Select(t => t.Name).Order());
+
 		var deleted = await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/tags/{huTao}");
 
 		Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 		Assert.Equal(["smile"], (await kura.Details(library.Id, image)).Tags.Select(t => t.Name));
 		Assert.Equal([("genshin_impact", 0), ("smile", 1)], (await kura.Tags(library.Id, "sort=name")).Tags.Select(t => (t.Name, t.Count)));
+		int genshinImpact = (await kura.FindTag(library.Id, "genshin_impact")).Id;
+		Assert.Equal(
+			HttpStatusCode.NoContent,
+			(await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/tags/{genshinImpact}?unused=true")).StatusCode);
+		Assert.Equal(["smile"], (await kura.Tags(library.Id)).Tags.Select(t => t.Name));
 	}
 
 	[Fact]
@@ -283,6 +308,35 @@ public sealed class TagTests : LibraryFolderTest
 		Assert.Equal(
 			[.. others],
 			(await Completions(kura, library.Id, "hu", $"&except={huTao}&except=9999")).Select(c => c.Item1));
+	}
+
+	[Fact]
+	public async Task Autocomplete_returns_ten_distinct_tags_even_when_early_tags_have_many_matching_aliases_regression_aliases_filled_the_limit_before_deduplicating()
+	{
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		string tags = $"/api/libraries/{library.Id}/tags";
+		int first = (await kura.Tag(library.Id, (await kura.Images(library.Id)).Single().Id, "alpha_01")).TagId;
+		for (int i = 1; i <= 25; i++)
+		{
+			Assert.Equal(
+				HttpStatusCode.NoContent,
+				(await kura.Client.PostAsJsonAsync($"{tags}/{first}/aliases", new AddAliasRequest($"alpha_01_a{i:00}"), KuraApp.Json)).StatusCode);
+		}
+
+		for (int i = 2; i <= 12; i++)
+		{
+			await KuraApp.Succeeded<TagResponse>(await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest($"alpha_{i:00}", null), KuraApp.Json));
+		}
+
+		var completed = await Completions(kura, library.Id, "alpha");
+
+		Assert.Equal(10, completed.Count);
+		Assert.Equal(
+			Enumerable.Range(1, 10).Select(i => $"alpha_{i:00}"),
+			completed.Select(c => c.Item1));
 	}
 
 	private static async Task<List<(string, string?)>> Completions(KuraApp kura, string libraryId, string typed, string also = "") =>

@@ -1,8 +1,9 @@
-import { DatePipe, DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Library, RestoredSnapshot, Snapshot } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { injectHoldEscapeWhile } from '@app/shared/hold-escape';
 import { BRN_ALERT_DIALOG_DEFAULT_OPTIONS } from '@spartan-ng/brain/alert-dialog';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -32,12 +33,7 @@ export class RestoreSnapshotDialog {
 	protected readonly error = signal<string | null>(null);
 
 	constructor() {
-		const document = inject(DOCUMENT);
-		const holdWhileRestoring = (event: KeyboardEvent): void => {
-			if (event.key === 'Escape' && this.restoring()) event.preventDefault();
-		};
-		document.addEventListener('keydown', holdWhileRestoring, true);
-		inject(DestroyRef).onDestroy(() => document.removeEventListener('keydown', holdWhileRestoring, true));
+		injectHoldEscapeWhile(this.restoring);
 	}
 
 	protected async restore(): Promise<void> {

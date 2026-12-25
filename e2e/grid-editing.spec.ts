@@ -1,9 +1,5 @@
 import { type Locator, type Page } from '@playwright/test';
-import { addLibrary, expect, test } from './fixtures';
-
-function imageTiles(page: Page): Locator {
-	return page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
-}
+import { addLibrary, expect, imageTiles, test } from './fixtures';
 
 async function centre(tile: Locator): Promise<{ x: number; y: number }> {
 	const box = await tile.boundingBox();
@@ -15,7 +11,7 @@ async function rendered(page: Page): Promise<void> {
 	await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
 
-test('tagging many images from the grid: a box and a range selected, a tag added to some, completed and removed from all, then everything the search matches archived after asking, and undone, and everything a search matches given a tag that takes them out of it, and undone (regression: the panel opening on the first image selected moved the grid, so the next click landed on another image; regression: a change that took the images Select all chose out of its search left every tile marked selected while the panel said none were)', async ({ page, kura }) => {
+test('tagging many images from the grid: a box and a range selected, a tag added to some, completed and removed from all, then everything the search matches archived after asking, and undone, and everything a search matches given a tag that takes them out of it, and undone, and a tag some also have implied taken off, asking about only those that lose it (regression: the panel opening on the first image selected moved the grid, so the next click landed on another image; regression: a change that took the images Select all chose out of its search left every tile marked selected while the panel said none were)', async ({ page, kura }) => {
 	const folder = await kura.folder('many');
 	await kura.images(folder, 'frame-%03d.png', 130);
 	await addLibrary(page, folder, 130);
@@ -105,11 +101,29 @@ test('tagging many images from the grid: a box and a range selected, a tag added
 
 	await expect(page.getByRole('heading', { name: 'No images match' })).toBeVisible();
 	await expect(nothingSelected).toBeVisible();
+	await expect(panel.getByText('All 0 selected')).toHaveCount(0);
 
 	await page.keyboard.press('ControlOrMeta+z');
 
 	await expect(panel.getByRole('heading', { name: '126 images selected' })).toBeVisible();
 	await expect(tiles.first()).toBeVisible();
+
+	const longHair = (await (await page.request.get('/api/libraries/many/tags/find?name=long_hair')).json()) as { id: number };
+	expect((await page.request.post(`/api/libraries/many/tags/${longHair.id}/parents`, { data: { name: 'hair' } })).ok()).toBe(true);
+	await page.goto('/libraries/many');
+	await expect(tiles.first()).toBeVisible();
+	await panel.getByRole('button', { name: 'Select all 130' }).click();
+	await expect(tag('hair')).toContainText('4/130');
+	await panel.getByLabel('Add a tag to them all').fill('hair');
+	await page.keyboard.press('Enter');
+	await asking.getByRole('button', { name: 'Add' }).click();
+	await expect(tag('hair')).toContainText('130/130');
+	await tag('hair').getByRole('button', { name: 'Remove hair' }).click();
+	await expect(asking).toContainText('Remove hair from 126 images?');
+	await expect(asking).toContainText('4 images');
+	await asking.getByRole('button', { name: 'Remove' }).click();
+	await expect(tag('hair')).toContainText('4/130');
+	await expect(tag('hair').getByRole('img', { name: 'Implied by long_hair' })).toBeVisible();
 });
 
 test("choosing images and leaving the grid: a double-click on Select all, Esc in a big change's question, a new sort, dragging selected images out, and Ctrl+Z after going through triage (regression: the second click of a double-click on Select all landed on Archive, which moved up into its place, and archived every image without asking when there were 100 or fewer; regression: the grid's undo was forgotten once triage opened; regression: undoing a tag taken off left the images it put back out of the search on screen)", async ({ page, kura }) => {
@@ -214,6 +228,36 @@ test("choosing images and leaving the grid: a double-click on Select all, Esc in
 	await expect.poll(async () => (await (await page.request.get('/api/libraries/many/images?q=kept')).json()).images.length).toBe(0);
 });
 
+test('letting go of the mouse just outside the grid before a box has started leaves no box to draw (regression: moving back over the grid drew one with no button held)', async ({ page, kura }) => {
+	const folder = await kura.folder('few');
+	await kura.images(folder, 'frame-%03d.png', 3);
+	await addLibrary(page, folder, 3);
+	await page.goto('/libraries/few');
+	const tiles = imageTiles(page);
+	await expect(tiles).toHaveCount(3);
+	const nothingSelected = page.getByRole('heading', { name: 'No images selected' });
+	const first = await tiles.nth(0).boundingBox();
+	if (!first) throw new Error('The tile is not on the page.');
+	const inside = await centre(tiles.nth(1));
+
+	await page.mouse.move(first.x + 1, first.y + 40);
+	await page.mouse.down();
+	await page.mouse.move(first.x - 3, first.y + 40);
+	await page.mouse.up();
+	await page.mouse.move(inside.x, inside.y, { steps: 5 });
+	await rendered(page);
+	await expect(nothingSelected).toBeVisible();
+
+	await page.mouse.move(first.x + 1, first.y + 40);
+	await page.mouse.down();
+	await page.mouse.move(inside.x, inside.y, { steps: 5 });
+	await page.mouse.move(first.x - 10, first.y + 40);
+	await page.mouse.move(inside.x, inside.y, { steps: 5 });
+	await expect(page.getByRole('heading', { name: '2 images selected' })).toBeVisible();
+	await page.mouse.up();
+	await expect(page.getByRole('heading', { name: '2 images selected' })).toBeVisible();
+});
+
 test('Shift+click with every image selected and nothing to extend from keeps the image clicked, after Ctrl+A and after Select all (regression: Shift+click with no Ctrl+clicked image to start from took the image clicked off when every image was selected)', async ({ page, kura }) => {
 	const folder = await kura.folder('many');
 	await kura.images(folder, 'frame-%03d.png', 130);
@@ -240,4 +284,34 @@ test('Shift+click with every image selected and nothing to extend from keeps the
 	await tiles.nth(8).click({ modifiers: ['Shift'] });
 	await expect(tiles.nth(8).getByText('Selected')).toBeAttached();
 	await expect(heading('100 images selected')).toBeVisible();
+});
+
+test('archiving some of the inbox counts the rest again for Select all, and undoing an archive under a search for the inbox puts the images back (regression: Select all kept offering the count from before the archive; regression: the undone images stayed out of the grid until it was reloaded)', async ({ page, kura }) => {
+	const folder = await kura.folder('many');
+	await kura.images(folder, 'frame-%03d.png', 130);
+	await addLibrary(page, folder, 130);
+	await page.goto('/libraries/many?show=inbox');
+	const tiles = imageTiles(page);
+	const panel = page.getByRole('complementary', { name: 'Selected images' });
+	const selectAll = (count: number) => panel.getByRole('button', { name: `Select all ${count}` });
+	await expect(selectAll(130)).toBeVisible();
+
+	await tiles.nth(0).click({ modifiers: ['ControlOrMeta'] });
+	await tiles.nth(1).click({ modifiers: ['ControlOrMeta'] });
+	await panel.getByRole('button', { name: 'Archive', exact: true }).click();
+	await expect(selectAll(128)).toBeVisible();
+
+	await page.locator('#library-search').fill('inbox');
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/q=inbox/);
+	await page.getByRole('button', { name: 'All', exact: true }).click();
+	await expect(page).toHaveURL('/libraries/many?q=inbox');
+	await expect(selectAll(128)).toBeVisible();
+
+	await page.keyboard.press('ControlOrMeta+z');
+
+	await expect(selectAll(130)).toBeVisible();
+	await expect(tiles.first()).toHaveAccessibleName(/^frame-/);
+	const { images } = (await (await page.request.get('/api/libraries/many/images')).json()) as { images: { fileName: string }[] };
+	for (const { fileName } of images.slice(0, 2)) await expect(page.getByRole('link', { name: fileName })).toBeVisible();
 });

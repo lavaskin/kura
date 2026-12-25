@@ -16,7 +16,17 @@ public static class FolderPaths
 
 	public static string? FromTyped(string typed)
 	{
-		string path = ExpandHome(typed.Trim(), Home);
+		if (Resolve(typed.TrimStart()) is { } untrimmed && Path.Exists(untrimmed))
+		{
+			return untrimmed;
+		}
+
+		return Resolve(typed.Trim());
+	}
+
+	private static string? Resolve(string raw)
+	{
+		string path = ExpandHome(raw, Home);
 		return Path.IsPathFullyQualified(path) ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)) : null;
 	}
 

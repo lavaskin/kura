@@ -4,6 +4,70 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-25
+
+### Added
+
+- Sort the tags page by Least images, to find tags nothing uses (#130).
+- Delete tags from the tags page, without being asked for one no image has (#130).
+
+### Changed
+
+- On the tags page and in a tag's parents and children, a tag's name opens its page and its image count opens its images (#130).
+- The tags page lists each tag's name, category, image count and Delete, in that order (#130).
+- An image's rating is above its tags in the viewer, triage, buckets and the grid's selection panel (#131).
+- A tag another of an image's tags implies shows what implies it in place of its ×, even when it was added too, and Backspace passes over it (#131).
+- Tags an image got from its folders are no longer marked with a folder icon (#131).
+- Removing a tag from more than 100 images says how many lose it, and how many keep it because another tag implies it (#131).
+
+### Fixed
+
+- Closing the viewer on an image that no longer matches the grid's filter, such as one just archived out of the inbox, no longer loads the rest of the library (#111).
+- An image archived and moved back, or rated out of safe mode and back, in the viewer is in the grid again (#111).
+- An image archived, moved back or rated in the viewer so that it matches the grid's search is added to the grid (#111).
+- An image deleted or archived while the grid is loading no longer comes back into it (#111).
+- Undoing an archive while searching for `inbox` or `archived` puts the images back in the grid (#111).
+- Select all counts the images again after some are archived, and the panel no longer says "All 0 selected" (#111).
+- New images no longer go missing from the grid when they arrive while it's reloading (#111).
+- Undoing accepted tag suggestions deletes the new tags they created when nothing else uses them, and shows them as new suggestions again (#128).
+- Keyboard focus moves to the next control, not the top of the page, when the focused one goes (#110).
+- A "same everywhere" folder choice is kept when only one folder with that name is left (#109).
+- Importing from folders no longer makes a character in a crossover folder imply every series in its name (#109).
+- Undoing a Tidy that stopped partway removes the folders it made (#109).
+- Tidy's summary no longer lists a folder as removed when its files can't be moved (#109).
+- A file whose only copy was just removed from disk can be added again (#109).
+- Files with very long names can be deleted and brought back (#109).
+- A folder whose name ends in a space can be added as a library (#109).
+- Tag suggestions still show up to ten tags when some have many matching aliases (#109).
+- A quoted search with a space after its category (`"character: hu tao"`) finds its tag (#109).
+- New files in a folder with emoji in its name no longer take tags from its subfolders (#109).
+- A failed snapshot restore no longer forgets the last Tidy or turns Keep sorted off (#108).
+- Reopening a library whose folder was replaced on disk reads the replacement database instead of keeping a stale connection (#108).
+- Tidy, Undo the last Tidy, turning Keep sorted on and restoring a snapshot are refused as soon as an import from folders starts, and deleting a folder-level or fallback category is refused while a Tidy runs (#108).
+- Listing duplicates or similar images during a delete, and deleting an image while kura indexes another copy of it, no longer fail (#108).
+- Taking off a tag with the keyboard no longer moves the focus to a × that has just come back (#147).
+- Acting on unreadable files or duplicates leaves the focus where you've moved it meanwhile (#147).
+- A delete that can't be saved puts back every file it moved to the trash (#147).
+- A library that's busy, or being removed, no longer holds up the others (#148).
+- Changing categories just as a snapshot restore starts is refused, rather than lost to the restore (#148).
+- Dragging a selected set out of the grid copies all of its images, not only the first (#112).
+- A selection box no longer starts with no mouse button held, after letting go just outside the grid (#112).
+- The overlay for dropping files no longer stays over the grid when new images arrive during the drag (#112).
+- Tags, Archive them and Make a set can't be changed once the files are being added, rather than being ignored (#112).
+- Triage them works when the inbox folder's name has a quote in it (#112).
+- When adding files fails to start, the keyboard focus goes back to the Add button (#112).
+- A delete that's refused in the viewer says why (#113).
+- `Ctrl+Z` pressed in the viewer while the next image loads goes back to the image it changes (#113).
+- Deleting an image in the viewer straight after `→` no longer leaves the next image's `←` going to the deleted one (#113).
+- A rating that couldn't be saved no longer stays pressed, on that image or the next (#113).
+- Backspace in the tag field after undoing one takes the same tag off again, not the one before it (#113).
+- The tag field recognises a tag that's there already with a space beside its category's colon (`character: hu tao`) (#113).
+- Tags that couldn't be loaded while typing say so, rather than "No tags match" (#113).
+- Editing triage's presets before they've loaded no longer shows every key as empty (#113).
+- A rating pressed twice in the viewer just before `→` is cleared, rather than saved twice (#113).
+- `Ctrl+Z` pressed twice in the viewer while an image loads shows both changes undone (#113).
+- When Try again fails in the buckets dialog, the keyboard focus stays on it (#113).
+
 ## [0.9.1] - 2026-12-24
 
 ### Changed
@@ -213,7 +277,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.9.1...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.10.0...dev
+[0.10.0]: https://github.com/lavaskin/kura/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/lavaskin/kura/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/lavaskin/kura/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/lavaskin/kura/compare/v0.7.0...v0.8.0

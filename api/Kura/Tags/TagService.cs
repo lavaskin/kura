@@ -32,9 +32,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 
 		int skip = Math.Max(0, request.Offset ?? 0);
 		int take = Math.Clamp(request.Limit ?? PageSize, 1, LargestPage);
-		var page = request.Sort == TagSort.Name
-			? tags.Responses(matching.OrderBy(t => t.Name).Skip(skip).Take(take))
-			: tags.MostUsed(matching, skip, take);
+		var page = tags.Page(matching, request.Sort ?? TagSort.Count, skip, take);
 		return new TagListResponse(await page.ToListAsync(cancellation), await matching.CountAsync(cancellation));
 	}
 
@@ -68,15 +66,31 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		var matches = tagsMatching
 			.Select(t => new { Match = t.Name, t.TagId, Alias = (string?)null })
 			.Concat(aliasesMatching.Select(a => new { Match = a.Name, a.TagId, Alias = (string?)a.Name }));
-		var ranked = await matches
+		var ordered = matches
 			.OrderByDescending(m => m.Match == start)
 			.ThenByDescending(m => m.Match.StartsWith(start))
 			.ThenBy(m => m.Alias != null)
 			.ThenByDescending(m => db.ImageTags.Count(t => t.TagId == m.TagId))
-			.ThenBy(m => m.Match)
-			.Take(Completions * 2)
-			.ToListAsync(cancellation);
-		var chosen = ranked.DistinctBy(m => m.TagId).Take(Completions).ToList();
+			.ThenBy(m => m.Match);
+		var chosen = new List<(int TagId, string? Alias)>(Completions);
+		var seen = new HashSet<int>();
+		await foreach (var match in ordered.AsAsyncEnumerable().WithCancellation(cancellation))
+		{
+			if (seen.Add(match.TagId))
+			{
+				chosen.Add((match.TagId, match.Alias));
+				if (chosen.Count == Completions)
+				{
+					break;
+				}
+			}
+		}
+
+		if (chosen.Count == 0)
+		{
+			return [];
+		}
+
 		var ids = chosen.Select(m => m.TagId).ToList();
 		var tags = await new LibraryTags(db, time).Responses(db.Tags.Where(t => ids.Contains(t.TagId))).ToDictionaryAsync(t => t.Id, cancellation);
 		return [.. chosen.Select(m => new TagCompletionResponse(m.TagId, tags[m.TagId].Name, tags[m.TagId].CategoryId, tags[m.TagId].Count, m.Alias))];
@@ -158,15 +172,16 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		return await DetailsAsync(db, result.TagId, cancellation);
 	}
 
-	public async Task DeleteAsync(string libraryId, int tagId, CancellationToken cancellation)
+	public async Task DeleteAsync(string libraryId, int tagId, bool unused, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tags = new LibraryTags(db, time);
-		if (!await db.Tags.AnyAsync(t => t.TagId == tagId, cancellation))
+		var tag = await tags.Responses(db.Tags.Where(t => t.TagId == tagId)).SingleOrDefaultAsync(cancellation) ?? throw NotFound();
+		if (unused && tag.Count > 0)
 		{
-			throw NotFound();
+			throw RefusedException.Conflict($"Couldn't delete {tag.Name}: {(tag.Count == 1 ? "an image has" : "images have")} it now.");
 		}
 
 		var graph = await tags.GraphAsync(cancellation);

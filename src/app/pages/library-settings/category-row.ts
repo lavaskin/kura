@@ -5,6 +5,7 @@ import { LibraryCategories } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
 import { folderLevelLabel } from '@app/shared/folder-levels';
+import { RemovalFocusImports } from '@app/shared/removal-focus';
 import { categoryLabel, COLOUR_TEXT, normaliseName } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowDown, lucideArrowUp, lucideTrash2 } from '@ng-icons/lucide';
@@ -16,7 +17,7 @@ import { injectDeleteCategory } from './delete-category-dialog';
 
 @Component({
 	selector: 'li[kura-category-row]',
-	imports: [CountPipe, NgIcon, ColourPicker, RemovableChip, HlmBadgeImports, HlmButtonImports, HlmInputImports],
+	imports: [CountPipe, NgIcon, ColourPicker, RemovableChip, RemovalFocusImports, HlmBadgeImports, HlmButtonImports, HlmInputImports],
 	providers: [provideIcons({ lucideArrowDown, lucideArrowUp, lucideTrash2 })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-3 py-4' },
@@ -28,6 +29,7 @@ export class CategoryRow {
 	readonly index = input.required<number>();
 	readonly last = input.required<boolean>();
 	readonly fallback = input(false);
+	readonly deleteDisabled = input(false);
 
 	private readonly deleteCategory = injectDeleteCategory();
 

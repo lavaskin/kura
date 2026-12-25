@@ -43,7 +43,12 @@ public sealed class SearchTests : LibraryFolderTest
 
 		Assert.Equal(["a.png", "d.png"], await Found(kura, library.Id, "hu_tao"));
 		Assert.Equal(["a.png", "d.png"], await Found(kura, library.Id, "HuTao"));
+		Assert.Equal(["a.png", "b.png"], await Found(kura, library.Id, "\"long hair\""));
 		Assert.Equal(["a.png", "d.png"], await Found(kura, library.Id, "character:hu_tao"));
+		Assert.Equal(["a.png", "d.png"], await Found(kura, library.Id, "\"character: hu tao\""));
+		Assert.Equal(["a.png", "d.png"], await Found(kura, library.Id, "\"character : hu tao\""));
+		Assert.Equal(["a.png", "d.png"], await Found(kura, library.Id, "\"character: hu*\""));
+		Assert.Equal(["b.png", "c.png", "e.png"], await Found(kura, library.Id, "-\"character: hu*\""));
 		Assert.Equal(["a.png", "b.png", "d.png"], await Found(kura, library.Id, "genshin_impact"));
 		Assert.Equal(["a.png"], await Found(kura, library.Id, "genshin_impact -swimsuit"));
 		Assert.Equal(["b.png", "c.png"], await Found(kura, library.Id, "~raiden_shogun ~yae_miko"));

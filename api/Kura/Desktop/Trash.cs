@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text;
 using Microsoft.Extensions.Options;
 
 namespace Kura.Desktop;
@@ -11,6 +12,9 @@ public sealed class NoTrashException(string mountPoint, Exception inner)
 public class Trash(IOptions<KuraOptions> options, TimeProvider time)
 {
 	private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+	private const string InfoExtension = ".trashinfo";
+	private const int MaxFileNameBytes = 255;
+	private static readonly int MaxEntryBytes = MaxFileNameBytes - Encoding.UTF8.GetByteCount(InfoExtension);
 
 	public virtual string Send(string path)
 	{
@@ -80,7 +84,7 @@ public class Trash(IOptions<KuraOptions> options, TimeProvider time)
 
 		Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 		Renames.WithoutReplacing(trashed, path);
-		string infoFile = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(trashed)!)!, "info", $"{Path.GetFileName(trashed)}.trashinfo");
+		string infoFile = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(trashed)!)!, "info", $"{Path.GetFileName(trashed)}{InfoExtension}");
 		try
 		{
 			File.Delete(infoFile);
@@ -124,10 +128,8 @@ public class Trash(IOptions<KuraOptions> options, TimeProvider time)
 			""");
 		for (int copy = 1; ; copy++)
 		{
-			string name = copy == 1
-				? Path.GetFileName(file)
-				: $"{Path.GetFileNameWithoutExtension(file)}.{copy}{Path.GetExtension(file)}";
-			string infoFile = Path.Combine(info, $"{name}.trashinfo");
+			string name = EntryName(Path.GetFileName(file), copy);
+			string infoFile = Path.Combine(info, $"{name}{InfoExtension}");
 			if (File.Exists(Path.Combine(files, name)) || !TryCreate(infoFile, contents))
 			{
 				continue;
@@ -145,6 +147,55 @@ public class Trash(IOptions<KuraOptions> options, TimeProvider time)
 				throw;
 			}
 		}
+	}
+
+	internal static string EntryName(string fileName, int copy)
+	{
+		string stem = Path.GetFileNameWithoutExtension(fileName);
+		string extension = Path.GetExtension(fileName);
+		string suffix = copy == 1 ? "" : $".{copy}";
+		string candidate = copy == 1 ? fileName : $"{stem}{suffix}{extension}";
+		if (Encoding.UTF8.GetByteCount(candidate) <= MaxEntryBytes)
+		{
+			return candidate;
+		}
+
+		int budget = MaxEntryBytes - Encoding.UTF8.GetByteCount(suffix);
+		int extensionBytes = Encoding.UTF8.GetByteCount(extension);
+		if (stem.Length > 0 && extensionBytes < budget)
+		{
+			string shortened = TruncateUtf8(stem, budget - extensionBytes);
+			if (shortened.Length > 0)
+			{
+				return $"{shortened}{suffix}{extension}";
+			}
+		}
+
+		return $"{TruncateUtf8(fileName, budget)}{suffix}";
+	}
+
+	private static string TruncateUtf8(string text, int maxBytes)
+	{
+		if (Encoding.UTF8.GetByteCount(text) <= maxBytes)
+		{
+			return text;
+		}
+
+		int chars = 0;
+		int bytes = 0;
+		foreach (var rune in text.EnumerateRunes())
+		{
+			int size = rune.Utf8SequenceLength;
+			if (bytes + size > maxBytes)
+			{
+				break;
+			}
+
+			bytes += size;
+			chars += rune.Utf16SequenceLength;
+		}
+
+		return text[..chars];
 	}
 
 	private static bool TryCreate(string path, string contents)

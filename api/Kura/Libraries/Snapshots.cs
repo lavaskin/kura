@@ -129,13 +129,13 @@ public sealed partial class Snapshots(string folder, string databasePath, TimePr
 				{
 					replaced = Unique("library-replaced");
 					await MakeLockedAsync(replaced, SnapshotKind.BeforeRestore, BeforeRestoreKept, CancellationToken.None);
-					ClearPool();
+					LibraryDb.ClearPool(databasePath);
 				}
 				catch (Exception e)
 				{
 					logger.LogWarning(e, "Couldn't snapshot the database at {Path} before restoring a snapshot over it, so it's moved aside", databasePath);
 					replaced = null;
-					ClearPool();
+					LibraryDb.ClearPool(databasePath);
 					movedAside = MoveAside();
 				}
 			}
@@ -309,8 +309,6 @@ public sealed partial class Snapshots(string folder, string databasePath, TimePr
 
 		return aside;
 	}
-
-	private void ClearPool() => SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(databasePath)));
 
 	private async Task MakeDailyAsync(DateOnly day)
 	{

@@ -81,6 +81,10 @@ export function replaceWord(text: string, word: SearchWord, replacement: string,
 	return { text: before + inserted + after, caret: before.length + inserted.length + (spaced ? 1 : 0) };
 }
 
+export function quoted(text: string): string {
+	return `"${text.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
+}
+
 export function searchTermFor(name: string): string {
-	return name.includes('"') ? `"${name.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"` : name;
+	return name.includes('"') ? quoted(name) : name;
 }

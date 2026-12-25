@@ -252,4 +252,22 @@ public sealed class FolderReviewerTests
 		Assert.Equal($"new {General}:lewd", chosen["lewd"]);
 		Assert.Equal($"new {General}:lewd", chosen["toyota/_lewd"]);
 	}
+
+	[Fact]
+	public void A_saved_same_name_decision_still_applies_when_only_one_folder_still_has_that_name_regression_a_single_remaining_tosort_suggested_a_tag()
+	{
+		var toSort = new ChosenGives([], RatingSet.None, true);
+
+		var review = Review(
+			[Series, Character],
+			true,
+			["_tosort", "_tosort/batch", "genshin"],
+			new() { ["_tosort"] = new NameDecision(true, toSort) });
+		var folders = review.Folders.ToDictionary(f => f.Path);
+
+		var saved = Assert.Single(review.Names);
+		Assert.Equal(("_tosort", 1, true, true, true), (saved.Key, saved.Folders, saved.Same, saved.Decided, saved.Gives.Inbox));
+		Assert.Equal((FolderOrigin.Name, true, 0), (folders["_tosort"].Origin, folders["_tosort"].Gives.Inbox, folders["_tosort"].Gives.Tags.Count));
+		Assert.Equal((FolderOrigin.InInbox, 0), (folders["_tosort/batch"].Origin, folders["_tosort/batch"].Gives.Tags.Count));
+	}
 }

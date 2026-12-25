@@ -6,11 +6,12 @@ import { CategoryTagsImports } from '@app/components/category-tags/category-tags
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { KeyList } from '@app/components/key-list/key-list';
 import { LoadError } from '@app/components/load-error/load-error';
+import { LoadErrorLine } from '@app/components/load-error-line/load-error-line';
 import { RatingPicker } from '@app/components/rating-picker/rating-picker';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { CategoriesService } from '@app/services/categories.service';
-import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
+import { focusLost } from '@app/shared/focus-lost';
 import { RemovalFocus } from '@app/shared/removal-focus';
 import { tagGroups } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -47,6 +48,7 @@ const FOCUSABLE = 'button, a[href], input, [tabindex]:not([tabindex="-1"])';
 		EmptyState,
 		KeyList,
 		LoadError,
+		LoadErrorLine,
 		RatingPicker,
 		TagField,
 		HlmButtonImports,
@@ -95,7 +97,7 @@ export class SelectionPanel {
 	});
 	protected readonly countError = computed(() => {
 		const selectAll = this.selectAll();
-		return selectAll.kind === 'failed' ? apiErrorMessage(selectAll.error) : '';
+		return selectAll.kind === 'failed' ? selectAll.error : null;
 	});
 	protected readonly groups = computed(() => {
 		const categories = this.categories.of(this.libraryId());
@@ -138,8 +140,7 @@ export class SelectionPanel {
 	private restoreFocus(): void {
 		const lost = this.lost;
 		if (!lost || this.dialogs.openDialogs.length > 0) return;
-		const active = this.document.activeElement;
-		if (active !== null && active !== this.document.body) {
+		if (!focusLost(this.document)) {
 			this.lost = null;
 			return;
 		}

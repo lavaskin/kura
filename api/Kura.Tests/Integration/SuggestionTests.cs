@@ -256,6 +256,179 @@ public sealed class SuggestionTests : LibraryFolderTest
 		Assert.Contains("can't read", failed.LookUpError);
 	}
 
+	[Fact]
+	public async Task Accepting_returns_newly_created_tags_and_undoing_removes_them_restores_rating_and_refreshes_suggestions()
+	{
+		await using var danbooru = await StandInDanbooru.StartAsync();
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start(services: danbooru.Use);
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		var image = (await kura.Images(library.Id)).Single();
+		danbooru.Post(1, image.Md5, "q", series: "genshin_impact", general: "smile long_hair");
+		var smile = await KuraApp.Succeeded<TagResponse>(await kura.Client.PostAsJsonAsync(
+			$"/api/libraries/{library.Id}/tags",
+			new CreateTagRequest("smile", null),
+			KuraApp.Json));
+		await kura.LookUp(library.Id);
+
+		var suggestions = (await kura.Details(library.Id, image.Id)).Suggestions;
+		var accepted = await Accept(kura, library.Id, image.Id, new AcceptSuggestionsRequest([.. suggestions.Tags.Select(t => t.Id)], Rating: true));
+		int genshinId = accepted.Tags.Single(t => t.Name == "genshin_impact").Id;
+		int longHairId = accepted.Tags.Single(t => t.Name == "long_hair").Id;
+
+		Assert.Equal(((int[])[genshinId, longHairId, smile.Id]).Order(), accepted.Given.Order());
+		Assert.Equal(((int[])[genshinId, longHairId]).Order(), accepted.Created.Order());
+		Assert.Equal(Rating.Questionable, accepted.Rating);
+		Assert.All(accepted.Suggestions.Tags, tag => Assert.NotNull(tag.TagId));
+
+		var undone = await Undo(kura, library.Id, image.Id, new UndoSuggestionsRequest(accepted.Given, accepted.Created, Rating.Unrated));
+
+		Assert.Equal(Rating.Unrated, undone.Rating);
+		Assert.Empty(undone.Tags);
+		Assert.Equal(Rating.Questionable, undone.Suggestions.Rating);
+		Assert.Null(undone.Suggestions.Tags.Single(t => t.Name == "genshin_impact").TagId);
+		Assert.Null(undone.Suggestions.Tags.Single(t => t.Name == "long_hair").TagId);
+		Assert.Equal(smile.Id, undone.Suggestions.Tags.Single(t => t.Name == "smile").TagId);
+		Assert.Equal(["smile"], await TagNames(kura, library.Id));
+		Assert.Equal(["a.png"], await Found(kura, library.Id, "suggestions"));
+
+		var reaccepted = await Accept(kura, library.Id, image.Id, new AcceptSuggestionsRequest([suggestions.Tags.Single(t => t.Name == "genshin_impact").Id], Rating: true));
+		await Change(kura, library.Id, new ChangeLibraryRequest(false));
+		var undoneWithoutRatings = await Undo(kura, library.Id, image.Id, new UndoSuggestionsRequest(reaccepted.Given, reaccepted.Created, Rating.Unrated));
+		Assert.Equal(Rating.Questionable, undoneWithoutRatings.Rating);
+		Assert.Empty(undoneWithoutRatings.Tags);
+		Assert.Equal(["smile"], await TagNames(kura, library.Id));
+	}
+
+	[Fact]
+	public async Task Undoing_keeps_created_tags_used_elsewhere_or_edited_and_deletes_the_rest()
+	{
+		await using var danbooru = await StandInDanbooru.StartAsync();
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		TestMedia.Image(LibraryFolder, "b.png", 2);
+		TestMedia.Image(LibraryFolder, "sub/c.png", 3);
+		var kura = Start(services: danbooru.Use);
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 3);
+		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
+		var (a, b, c) = (images["a.png"], images["b.png"], images["c.png"]);
+		danbooru.Post(
+			1,
+			a.Md5,
+			"",
+			general: "used_on_other has_alias implies_other implied_by_other has_description on_preset on_bucket on_addition on_import truly_unused");
+		await kura.LookUp(library.Id);
+
+		var suggestions = (await kura.Details(library.Id, a.Id)).Suggestions;
+		var accepted = await Accept(kura, library.Id, a.Id, new AcceptSuggestionsRequest([.. suggestions.Tags.Select(t => t.Id)]));
+		Assert.Equal(10, accepted.Created.Count);
+		var tagIds = accepted.Tags.ToDictionary(t => t.Name, t => t.Id);
+
+		await kura.Tag(library.Id, b.Id, "used_on_other");
+		Assert.Equal(HttpStatusCode.NoContent, (await kura.Client.PostAsJsonAsync(
+			$"/api/libraries/{library.Id}/tags/{tagIds["has_alias"]}/aliases",
+			new AddAliasRequest("kept_alias"),
+			KuraApp.Json)).StatusCode);
+		Assert.Equal(HttpStatusCode.NoContent, (await kura.Client.PostAsJsonAsync(
+			$"/api/libraries/{library.Id}/tags/{tagIds["implies_other"]}/parents",
+			new AddImplicationRequest("implied_by_other"),
+			KuraApp.Json)).StatusCode);
+		await KuraApp.Succeeded<TagDetailsResponse>(await kura.Client.PatchAsJsonAsync(
+			$"/api/libraries/{library.Id}/tags/{tagIds["has_description"]}",
+			new ChangeTagRequest(null, null, "Keep me", null),
+			KuraApp.Json));
+		await KuraApp.Succeeded<List<PresetResponse>>(await kura.Client.PutAsJsonAsync(
+			$"/api/libraries/{library.Id}/presets/1",
+			new SetPresetRequest("on_preset"),
+			KuraApp.Json));
+		await KuraApp.Succeeded<List<BucketResponse>>(await kura.Client.PostAsJsonAsync(
+			$"/api/libraries/{library.Id}/buckets",
+			new AddBucketRequest("on_bucket"),
+			KuraApp.Json));
+		await KuraApp.Succeeded<AdditionResponse>(await kura.Client.PostAsJsonAsync(
+			$"/api/libraries/{library.Id}/additions",
+			new StartAdditionRequest(["on_addition"], false, false),
+			KuraApp.Json));
+		var importResponse = await kura.Client.PostAsJsonAsync(
+			$"/api/libraries/{library.Id}/import",
+			new ImportRequest(
+				[],
+				false,
+				[],
+				[new ImportFolderRequest("sub", new FolderGivesRequest([new TypedTagRequest("on_import", null)], [], false))],
+				false),
+			KuraApp.Json);
+		Assert.Equal(HttpStatusCode.Accepted, importResponse.StatusCode);
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.ImportedAt is not null && l.Importing is null, "import to finish");
+		await KuraApp.Succeeded<ImageTagsResponse>(await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/images/{c.Id}/tags/{tagIds["on_import"]}"));
+
+		var undone = await Undo(kura, library.Id, a.Id, new UndoSuggestionsRequest(accepted.Given, accepted.Created));
+
+		Assert.Empty(undone.Tags);
+		Assert.Null(undone.Suggestions.Tags.Single(t => t.Name == "truly_unused").TagId);
+		var remaining = await TagNames(kura, library.Id);
+		Assert.DoesNotContain("truly_unused", remaining);
+		foreach (string kept in new[]
+		{
+			"used_on_other",
+			"has_alias",
+			"implies_other",
+			"implied_by_other",
+			"has_description",
+			"on_preset",
+			"on_bucket",
+			"on_addition",
+			"on_import",
+		})
+		{
+			Assert.Contains(kept, remaining);
+			Assert.NotNull(undone.Suggestions.Tags.Single(t => t.Name == kept).TagId);
+		}
+	}
+
+	[Fact]
+	public async Task Undoing_ignores_missing_deleted_or_only_implied_tags_and_refuses_unknown_images()
+	{
+		await using var danbooru = await StandInDanbooru.StartAsync();
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start(services: danbooru.Use);
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		var image = (await kura.Images(library.Id)).Single();
+		danbooru.Post(1, image.Md5, "", general: "child parent removed_earlier deleted_earlier");
+		var child = await KuraApp.Succeeded<TagResponse>(await kura.Client.PostAsJsonAsync(
+			$"/api/libraries/{library.Id}/tags",
+			new CreateTagRequest("child", null),
+			KuraApp.Json));
+		Assert.Equal(HttpStatusCode.NoContent, (await kura.Client.PostAsJsonAsync(
+			$"/api/libraries/{library.Id}/tags/{child.Id}/parents",
+			new AddImplicationRequest("parent"),
+			KuraApp.Json)).StatusCode);
+		await kura.LookUp(library.Id);
+
+		var suggestions = (await kura.Details(library.Id, image.Id)).Suggestions;
+		var accepted = await Accept(kura, library.Id, image.Id, new AcceptSuggestionsRequest([.. suggestions.Tags.Select(t => t.Id)]));
+		var tagIds = accepted.Tags.ToDictionary(t => t.Name, t => t.Id);
+
+		await KuraApp.Succeeded<ImageTagsResponse>(await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/images/{image.Id}/tags/{tagIds["removed_earlier"]}"));
+		Assert.Equal(HttpStatusCode.NoContent, (await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/tags/{tagIds["deleted_earlier"]}")).StatusCode);
+		await KuraApp.Succeeded<ImageTagsResponse>(await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/images/{image.Id}/tags/{tagIds["parent"]}"));
+
+		var undone = await Undo(
+			kura,
+			library.Id,
+			image.Id,
+			new UndoSuggestionsRequest([tagIds["parent"], tagIds["removed_earlier"], tagIds["deleted_earlier"], 99999], [tagIds["removed_earlier"], tagIds["deleted_earlier"]]));
+
+		Assert.Equal(["child", "parent"], undone.Tags.Select(t => t.Name));
+		Assert.Null(undone.Tags.Single(t => t.Name == "parent").Source);
+		Assert.DoesNotContain("removed_earlier", await TagNames(kura, library.Id));
+
+		await KuraApp.Refused(await PostUndo(kura, library.Id, 99999, new UndoSuggestionsRequest([child.Id])), HttpStatusCode.NotFound);
+		await KuraApp.Refused(await PostUndo(kura, library.Id, image.Id, new UndoSuggestionsRequest(Rating: (Rating)99)), HttpStatusCode.BadRequest);
+	}
+
 	private static async Task Change(KuraApp kura, string libraryId, ChangeLibraryRequest change) =>
 		await KuraApp.Succeeded<LibraryResponse>(await kura.Client.PatchAsJsonAsync($"/api/libraries/{libraryId}", change, KuraApp.Json));
 
@@ -264,6 +437,15 @@ public sealed class SuggestionTests : LibraryFolderTest
 
 	private static async Task<AcceptedSuggestionsResponse> Accept(KuraApp kura, string libraryId, int imageId, AcceptSuggestionsRequest request) =>
 		await KuraApp.Succeeded<AcceptedSuggestionsResponse>(await PostAccept(kura, libraryId, imageId, request));
+
+	private static Task<HttpResponseMessage> PostUndo(KuraApp kura, string libraryId, int imageId, UndoSuggestionsRequest request) =>
+		kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/suggestions/undo", request, KuraApp.Json);
+
+	private static async Task<UndoneSuggestionsResponse> Undo(KuraApp kura, string libraryId, int imageId, UndoSuggestionsRequest request) =>
+		await KuraApp.Succeeded<UndoneSuggestionsResponse>(await PostUndo(kura, libraryId, imageId, request));
+
+	private static async Task<List<string>> TagNames(KuraApp kura, string libraryId) =>
+		[.. (await KuraApp.Succeeded<TagListResponse>(await kura.Client.GetAsync($"/api/libraries/{libraryId}/tags?limit=100"))).Tags.Select(t => t.Name)];
 
 	private static async Task<ImageSuggestionsResponse> Dismiss(KuraApp kura, string libraryId, int imageId, DismissSuggestionsRequest request) =>
 		await KuraApp.Succeeded<ImageSuggestionsResponse>(

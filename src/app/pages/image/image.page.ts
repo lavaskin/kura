@@ -1,5 +1,5 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { DecimalPipe, DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
+import { DecimalPipe, Location, NgTemplateOutlet } from '@angular/common';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
@@ -33,6 +33,7 @@ import { apiErrorMessage } from '@app/shared/api';
 import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { injectDialogOpen } from '@app/shared/dialog-open';
+import { injectRefocusIfLost } from '@app/shared/focus-lost';
 import { changed, injectImageEdits } from '@app/shared/image-edits';
 import { repeatDropped } from '@app/shared/keys';
 import { PhoneWidth } from '@app/shared/phone-width';
@@ -133,7 +134,6 @@ export class ImagePage {
 	private readonly list = inject(ImageList);
 	private readonly router = inject(Router);
 	private readonly location = inject(Location);
-	private readonly document = inject(DOCUMENT);
 	private readonly deleteImages = injectDeleteImages();
 	protected readonly query = this.list.query;
 	private readonly tagEditor = viewChild(TagEditor);
@@ -205,6 +205,7 @@ export class ImagePage {
 	});
 
 	private readonly injector = inject(Injector);
+	private readonly refocusIfLost = injectRefocusIfLost();
 	private readonly movedAt = computed(() => this.library()?.movedAt ?? null);
 	private seenMovedAt: string | null | undefined;
 	private generation = 0;
@@ -217,7 +218,11 @@ export class ImagePage {
 			const id = this.id();
 			const imageId = this.imageId();
 			const query = this.query();
-			untracked(() => void this.load(id, imageId, query));
+			untracked(() => {
+				this.actionError.set(null);
+				this.edits.error.set(null);
+				void this.load(id, imageId, query);
+			});
 		});
 		effect(() => localStorage.setItem(INFO_KEY, this.showInfo() ? 'shown' : 'hidden'));
 		effect(() => localStorage.setItem(AUTO_HIDE_KEY, this.autoHide() ? 'on' : 'off'));
@@ -259,10 +264,6 @@ export class ImagePage {
 
 	protected step(to: LibraryImage | null | undefined): void {
 		if (to) this.goTo(to.id);
-	}
-
-	protected selectFromSet(imageId: number): void {
-		if (imageId !== this.image()?.id) this.goTo(imageId);
 	}
 
 	protected thumbnail(image: LibraryImage): string {
@@ -322,16 +323,15 @@ export class ImagePage {
 			this.actionError.set(apiErrorMessage(error));
 		} finally {
 			this.setBusy.set(false);
-			afterNextRender(() => this.refocus(focus), { injector: this.injector });
+			this.refocusIfLost(() => this.refocus(focus));
 		}
 	}
 
 	private refocus(focus: SetControl | null): void {
-		if (this.document.activeElement !== this.document.body) return;
 		if (focus === null || !this.info()?.focusSetControl(focus)) this.host.focus();
 	}
 
-	private goTo(imageId: number): void {
+	protected goTo(imageId: number): void {
 		void this.router.navigate(['/libraries', this.id(), 'images', imageId], {
 			queryParamsHandling: 'preserve',
 			replaceUrl: true,
@@ -372,7 +372,11 @@ export class ImagePage {
 			this.reload();
 			return;
 		}
-		this.list.removed([details.image.id], result.deleted.endedSets);
+		this.list.removed([image.id], result.deleted.endedSets);
+		if (this.imageId() !== image.id) {
+			this.reload();
+			return;
+		}
 		if (setTarget) {
 			this.goTo(setTarget.id);
 		} else {
@@ -387,7 +391,7 @@ export class ImagePage {
 
 	protected async undo(): Promise<void> {
 		const undone = await this.edits.undo();
-		if (undone && undone.imageId !== this.image()?.id) this.goTo(undone.imageId);
+		if (undone) this.goTo(undone.imageId);
 	}
 
 	protected async showInFolder(file: ImageFile | null): Promise<void> {
@@ -417,14 +421,14 @@ export class ImagePage {
 	private async load(id: string, imageId: number, query: BrowseQuery): Promise<void> {
 		const generation = ++this.generation;
 		this.error.set(null);
-		this.actionError.set(null);
-		this.edits.error.set(null);
 		try {
+			const landed = this.edits.landedOn(imageId);
 			const details = await this.service.details(id, imageId, query);
 			if (generation !== this.generation) return;
+			if (this.edits.landedOn(imageId) !== landed) return await this.load(id, imageId, query);
 			this.details.set(details);
 			if (details.set) this.list.knowSet(details.set);
-			this.list.lastViewed.set({ id: details.image.id, query: browseQueryKey(query) });
+			this.list.lastViewed.set({ image: details.image, set: details.set?.images ?? [], query: browseQueryKey(query) });
 		} catch (error) {
 			if (generation !== this.generation) return;
 			this.details.set(null);
@@ -490,7 +494,7 @@ export class ImagePage {
 				this.focusTagField();
 				return true;
 			case 'rate':
-				if (this.ratings()) void this.edits.rate(action.rating, true);
+				if (this.ratings()) void this.edits.toggleRating(action.rating);
 				return true;
 			case 'accept':
 				void this.edits.accept();

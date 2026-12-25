@@ -42,17 +42,17 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 		var images = await query.InOrder(tiles).Take(take + 1).Select(ImageQuery.Placed).ToListAsync(cancellation);
 		var page = images.Take(take).ToList();
 		var setIds = SetMembers.SetIdsOf(page);
-		var folded = await shown.IdsBySetAsync(setIds, cancellation);
+		var folded = await shown.FoldedBySetAsync(setIds, cancellation);
 		var matching = list.Safe
 			? await (await ShownAsync(db, new ImageQuery(list with { Safe = false }), paging, cancellation)).IdsBySetAsync(setIds, cancellation)
-			: folded;
+			: null;
 		return new ImagePageResponse(
 			[.. page.Select(i => i.SetId is { } setId ? i.Image with { Set = FoldedSet(setId, folded, matching) } : i.Image)],
 			images.Count > take ? query.PositionOf(page[^1].Image).Token : null);
 	}
 
-	private static FoldedSetResponse FoldedSet(int setId, ILookup<int, int> folded, ILookup<int, int> matching) =>
-		new(setId, [.. folded[setId]], [.. matching[setId].Except(folded[setId])]);
+	private static FoldedSetResponse FoldedSet(int setId, ILookup<int, FoldedImageResponse> folded, ILookup<int, int>? matching) =>
+		new(setId, [.. folded[setId]], [.. matching?[setId].Except(folded[setId].Select(i => i.Id)) ?? []]);
 
 	private async Task<ImagePageResponse> UnfoldedPageAsync(
 		string libraryId,
@@ -186,7 +186,7 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 		var counts = await db.ImageTags
 			.Where(t => ids.Contains(t.ImageId))
 			.GroupBy(t => t.TagId)
-			.Select(g => new { TagId = g.Key, Count = g.Count(), Given = g.Count(t => t.Source != null), FromFolders = g.Count(t => t.Source == TagSource.Folder) })
+			.Select(g => new { TagId = g.Key, Count = g.Count(), Given = g.Count(t => t.Source != null), Removable = g.Count(t => t.Source != null && !t.Implied) })
 			.ToListAsync(cancellation);
 		var tagIds = counts.Select(c => c.TagId).ToList();
 		var found = await db.Tags
@@ -194,7 +194,7 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 			.Select(t => new { t.TagId, t.Name, t.CategoryId })
 			.ToDictionaryAsync(t => t.TagId, cancellation);
 		var positions = await db.Categories.ToDictionaryAsync(c => c.CategoryId, c => c.Position, cancellation);
-		var graph = counts.Any(c => c.Given < c.Count) ? await tags.GraphAsync(cancellation) : new TagGraph([]);
+		var graph = counts.Any(c => c.Removable < c.Count) ? await tags.GraphAsync(cancellation) : new TagGraph([]);
 		var implying = graph.Implying(counts.Where(c => c.Given > 0).Select(c => c.TagId));
 		int inSet = await chosen.CountAsync(i => i.ImageSetId != null, cancellation);
 		int sets = inSet == 0 ? 0 : await chosen.Where(i => i.ImageSetId != null).Select(i => i.ImageSetId!.Value).Distinct().CountAsync(cancellation);
@@ -215,8 +215,8 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 						t.Tag.CategoryId,
 						t.Counted.Count,
 						t.Counted.Given,
-						t.Counted.FromFolders,
-						t.Counted.Given < t.Counted.Count
+						t.Counted.Removable,
+						t.Counted.Removable < t.Counted.Count
 							? [.. implying[t.Tag.TagId].Select(id => found[id].Name).Order(StringComparer.Ordinal)]
 							: [])),
 			],

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { AcceptedSuggestions, ImageSuggestions, SuggestionChoice } from '@app/models/suggestion';
+import { AcceptedSuggestions, ImageSuggestions, SuggestionChoice, UndoneSuggestions, UndoSuggestions } from '@app/models/suggestion';
 import { libraryUrl } from '@app/shared/api';
 import { firstValueFrom } from 'rxjs';
 
@@ -18,6 +18,10 @@ export class SuggestionsService {
 
 	accept(libraryId: string, imageId: number, choice: SuggestionChoice): Promise<AcceptedSuggestions> {
 		return firstValueFrom(this.http.post<AcceptedSuggestions>(`${libraryUrl(libraryId)}/images/${imageId}/suggestions/accept`, choice));
+	}
+
+	undo(libraryId: string, imageId: number, undo: UndoSuggestions): Promise<UndoneSuggestions> {
+		return firstValueFrom(this.http.post<UndoneSuggestions>(`${libraryUrl(libraryId)}/images/${imageId}/suggestions/undo`, undo));
 	}
 
 	dismiss(libraryId: string, imageId: number, choice: SuggestionChoice, dismissed: boolean): Promise<ImageSuggestions> {
