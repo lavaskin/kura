@@ -89,8 +89,8 @@ export class RemovalFocus {
 		const nearest = [...before.slice(index + 1), ...before.slice(0, index).reverse()];
 		return () => {
 			if (control.isConnected && !control.matches(':disabled')) return control.focus();
-			const left = inOrder([...this.controls].filter((other) => other.isConnected && !other.matches(':disabled')));
-			(nearest.find((other) => left.includes(other)) ?? left[index] ?? left.at(-1) ?? this.fallback())?.focus();
+			const next = nearest.find((other) => this.controls.has(other) && other.isConnected && !other.matches(':disabled'));
+			(next ?? this.fallback())?.focus();
 		};
 	}
 }

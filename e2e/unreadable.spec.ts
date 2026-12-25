@@ -108,3 +108,29 @@ test('acting on unreadable files with the keyboard keeps focus off the page on r
 		await chmod(locked, 0o644).catch(() => {});
 	}
 });
+
+test('an action on unreadable files leaves the focus where it was moved while the action ran (regression: it jumped to Select every file)', async ({ page, kura }) => {
+	const folder = await kura.folder('downloads');
+	await kura.image(folder, 'fine.png', 'teal');
+	await writeFile(path.join(folder, 'empty.png'), '');
+	await addLibrary(page, folder, 1);
+	await page.goto('/libraries/downloads/unreadable');
+	const main = page.getByRole('main');
+	const back = main.getByRole('link', { name: 'downloads', exact: true });
+	let release = (): void => undefined;
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/api/libraries/downloads/unreadable', async (route) => {
+		if (route.request().method() !== 'GET') await held;
+		await route.continue();
+	});
+
+	await main.getByRole('checkbox', { name: 'Select empty.png' }).click();
+	await main.getByRole('button', { name: 'Ignore', exact: true }).click();
+	await expect(main.getByRole('button', { name: 'Delete' })).toBeDisabled();
+	await back.focus();
+	release();
+
+	await expect(main.getByRole('listitem')).toContainText('Ignored');
+	await expect(main.getByText('1 file selected')).toHaveCount(0);
+	await expect(back).toBeFocused();
+});

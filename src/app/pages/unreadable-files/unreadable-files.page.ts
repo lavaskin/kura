@@ -123,16 +123,16 @@ export class UnreadableFilesPage {
 		}
 	}
 
-	protected retry(control: HTMLButtonElement): Promise<void> {
-		return this.act(control, (id, ids) => this.service.retry(id, ids), (file) => file.retryable);
+	protected retry(): Promise<void> {
+		return this.act((id, ids) => this.service.retry(id, ids), (file) => file.retryable);
 	}
 
-	protected ignore(ignored: boolean, control: HTMLButtonElement): Promise<void> {
-		return this.act(control, (id, ids) => this.service.ignore(id, ids, ignored), (file) => file.ignored !== ignored);
+	protected ignore(ignored: boolean): Promise<void> {
+		return this.act((id, ids) => this.service.ignore(id, ids, ignored), (file) => file.ignored !== ignored);
 	}
 
-	protected delete(control: HTMLButtonElement): Promise<void> {
-		return this.act(control, (id, ids) => this.service.delete(id, ids), () => true, true);
+	protected delete(): Promise<void> {
+		return this.act((id, ids) => this.service.delete(id, ids), () => true, true);
 	}
 
 	protected focusLeft(event: FocusEvent): void {
@@ -156,10 +156,11 @@ export class UnreadableFilesPage {
 		}
 	}
 
-	private async act(control: HTMLButtonElement, action: FileAction, appliesTo: (file: UnreadableFile) => boolean, remove = false): Promise<void> {
+	private async act(action: FileAction, appliesTo: (file: UnreadableFile) => boolean, remove = false): Promise<void> {
 		const id = this.libraryId();
 		const ids = this.selected().filter(appliesTo).map((file) => file.id);
 		if (id === undefined || ids.length === 0 || this.acting()) return;
+		const pressed = this.document.activeElement;
 		this.actionError.set(null);
 		this.acting.set(true);
 		let succeeded = false;
@@ -177,15 +178,16 @@ export class UnreadableFilesPage {
 			this.acting.set(false);
 			this.files.reload();
 		}
-		afterNextRender(() => this.refocus(control, succeeded), { injector: this.injector });
+		afterNextRender(() => this.refocus(pressed, succeeded), { injector: this.injector });
 	}
 
-	private refocus(control: HTMLButtonElement, succeeded: boolean): void {
-		if (!succeeded && control.isConnected && !control.matches(':disabled')) {
-			control.focus();
-			return;
+	private refocus(pressed: Element | null, succeeded: boolean): void {
+		if (!focusLost(this.document)) return;
+		if (!succeeded && pressed instanceof HTMLElement && pressed.isConnected && !pressed.matches(':disabled')) {
+			pressed.focus();
+		} else {
+			this.focusFallback();
 		}
-		this.focusFallback();
 	}
 
 	private focusFallback(): void {

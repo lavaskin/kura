@@ -29,6 +29,7 @@ import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
+import { focusLost } from '@app/shared/removal-focus';
 import { SafeMode, safeModeHides } from '@app/shared/safe-mode';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft, lucideCopyCheck, lucideFiles, lucideFolderOpen, lucideListChecks } from '@ng-icons/lucide';
@@ -284,6 +285,7 @@ export class DuplicatesPage {
 	}
 
 	private refocus(acted: Acted, resolved: boolean): void {
+		if (!focusLost(this.document)) return;
 		let control = acted.control;
 		if (resolved && (acted.kind === 'keepSimilar' || acted.kind === 'notDuplicates')) {
 			control = this.similarImages()?.controlAt(acted.index, acted.kind) ?? control;
