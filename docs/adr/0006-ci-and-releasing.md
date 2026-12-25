@@ -2,11 +2,11 @@
 
 How the GitHub workflows check, release and link kura's work. The idea through all of them: `main` is what gets deployed, so everything reaching it is checked, a single run reports every failure at once, GitHub's hosted runners keep public pull requests off personal machines, and releasing is nothing more than merging a bumped version.
 
-## Two jobs side by side, and one check, CI, over them
+## Jobs side by side, and one check, CI, over them
 
-The site's job builds the site, runs its unit tests, publishes the app and runs the end-to-end tests against it. The API's job runs the API's tests and the deploy script's test, which need nothing the site's job makes. On one runner they'd take the sum of their times rather than the longer one's. The `CI` job needs both and fails unless both passed, so a pull request has one check that says whether everything did.
+The end-to-end tests take the longest, so they're split over two runners (`--shard`), each building and publishing the app for itself: that takes about a minute, no longer than waiting for another job to build it and hand it over. Everything else (the site's unit tests, the API's tests, the deploy script's test, the checks and the audits) runs in a job of its own beside them. On one runner they'd take the sum of their times. The `CI` job needs them all and fails unless every one passed, so a pull request has one check that says whether everything did.
 
-Within a job, each step runs whenever what it needs succeeded, so one run reports every failure rather than stopping at the first: publishing needs the site's build; the end-to-end tests need the published app, Chromium and the system packages (`ffmpeg` and `dbus`); the API's tests need those system packages too; the site's checks need Install; the deploy script's test, the design check, the API's comment check and both audits need nothing before them. A failed end-to-end run uploads its report and traces as the `playwright-report` artifact. `.github/workflows/ci.yml` (`needs`, each step's `if`)
+Within a job, each step runs whenever what it needs succeeded, so one run reports every failure rather than stopping at the first: publishing needs the site's build; the end-to-end tests need the published app, Chromium and the system packages (`ffmpeg` and `dbus`); the API's tests need those system packages too; the site's checks need Install; the deploy script's test, the design check, the API's comment check and both audits need nothing before them. A failed end-to-end run uploads its report and traces as a `playwright-report-<shard>` artifact. `.github/workflows/ci.yml` (`needs`, each step's `if`)
 
 ## CI runs on pushes to `main` too, and only cancels pull request runs
 

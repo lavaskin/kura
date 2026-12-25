@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  site:
-    name: Site and end-to-end tests
+  checks:
+    name: Checks, unit and API tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -34,9 +34,89 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-site-${{ hashFiles('api/**/*.csproj') }}
+          key: ${{ runner.os }}-nuget-checks-${{ hashFiles('api/**/*.csproj') }}
           restore-keys: |
-            ${{ runner.os }}-nuget-site-
+            ${{ runner.os }}-nuget-checks-
+
+      - name: Install
+        id: install
+        run: npm ci
+
+      - name: Install system dependencies
+        id: deps
+        if: ${{ !cancelled() }}
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg dbus
+
+      - name: Type-check the end-to-end tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npx tsc -p e2e
+
+      - name: Site unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test -- --watch=false
+
+      - name: API tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: dotnet test api -c Release
+
+      - name: Deploy script test
+        if: ${{ !cancelled() }}
+        run: bash deploy/test-deploy.sh
+
+      - name: Check the design system
+        if: ${{ !cancelled() }}
+        run: npm run check:css
+
+      - name: Check comments in the site
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run check:comments
+
+      - name: Check comments in the API
+        if: ${{ !cancelled() }}
+        uses: lavaskin/workflows/check-comments@main
+
+      - name: Audit the site's runtime dependencies
+        if: ${{ !cancelled() }}
+        run: |
+          for attempt in 1 2 3; do
+            status=0
+            timeout --kill-after=5 30 npm audit --omit=dev --audit-level=high || status=$?
+            [ $status -eq 124 ] || [ $status -eq 137 ] || exit $status
+            echo "npm audit got no answer in 30 seconds (attempt $attempt of 3)"
+          done
+          exit 1
+
+      - name: Audit the API's runtime dependencies
+        if: ${{ !cancelled() }}
+        run: dotnet restore api/Kura/Kura.csproj --force-evaluate -warnaserror:NU1903,NU1904
+
+  e2e:
+    name: End-to-end tests (${{ matrix.shard }} of 2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.1xx
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-e2e-${{ hashFiles('api/**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-e2e-
 
       - name: Install
         id: install
@@ -61,18 +141,10 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npx playwright install --with-deps chromium
 
-      - name: Type-check the end-to-end tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npx tsc -p e2e
-
       - name: Build the site
         id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run build
-
-      - name: Site unit tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npm test -- --watch=false
 
       - name: Publish the app
         id: publish
@@ -82,89 +154,26 @@ jobs:
       - name: End-to-end tests
         id: e2e
         if: ${{ !cancelled() && steps.publish.outcome == 'success' && steps.chromium.outcome == 'success' && steps.deps.outcome == 'success' }}
-        run: npm run e2e
+        run: npm run e2e -- --shard=${{ matrix.shard }}/2
 
       - name: Upload the end-to-end report
         if: ${{ !cancelled() && steps.e2e.outcome == 'failure' }}
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 14
 
-      - name: Check the design system
-        if: ${{ !cancelled() }}
-        run: npm run check:css
-
-      - name: Check comments in the site
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npm run check:comments
-
-      - name: Audit the site's runtime dependencies
-        if: ${{ !cancelled() }}
-        run: |
-          for attempt in 1 2 3; do
-            status=0
-            timeout --kill-after=5 30 npm audit --omit=dev --audit-level=high || status=$?
-            [ $status -eq 124 ] || [ $status -eq 137 ] || exit $status
-            echo "npm audit got no answer in 30 seconds (attempt $attempt of 3)"
-          done
-          exit 1
-
-  api:
-    name: API and deploy script
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.1xx
-
-      - name: Cache NuGet packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-api-${{ hashFiles('api/**/*.csproj') }}
-          restore-keys: |
-            ${{ runner.os }}-nuget-api-
-
-      - name: Install system dependencies
-        id: deps
-        if: ${{ !cancelled() }}
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg dbus
-
-      - name: API tests
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: dotnet test api -c Release
-
-      - name: Deploy script test
-        if: ${{ !cancelled() }}
-        run: bash deploy/test-deploy.sh
-
-      - name: Check comments in the API
-        if: ${{ !cancelled() }}
-        uses: lavaskin/workflows/check-comments@main
-
-      - name: Audit the API's runtime dependencies
-        if: ${{ !cancelled() }}
-        run: dotnet restore api/Kura/Kura.csproj --force-evaluate -warnaserror:NU1903,NU1904
-
   ci:
     name: CI
     if: ${{ always() }}
-    needs: [site, api]
+    needs: [checks, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every job passed
         env:
-          PASSED: ${{ needs.site.result == 'success' && needs.api.result == 'success' }}
+          PASSED: ${{ needs.checks.result == 'success' && needs.e2e.result == 'success' }}
         run: test "$PASSED" = true
