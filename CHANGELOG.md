@@ -4,6 +4,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- A file added through the API can be sent with the web address it came from (#155).
+
 ## [0.10.0] - 2026-12-25
 
 ### Added

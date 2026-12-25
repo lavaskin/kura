@@ -81,6 +81,7 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 		}
 
 		var modified = ModifiedOf(request.Modified);
+		string? source = ImageSource.Read(request.Source);
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		string folder;
 		await using (var db = library.OpenDb())
@@ -94,7 +95,7 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 		{
 			string sha256 = await ReceiveAsync(library, body, temporary, modified, refusal, cancellation);
 			return await library.OneMoveAtATimeAsync(
-				() => PlaceAsync(library, additionId, folder, name, temporary, sha256, refusal, cancellation),
+				() => PlaceAsync(library, additionId, folder, name, source, temporary, sha256, refusal, cancellation),
 				cancellation);
 		}
 		finally
@@ -184,6 +185,7 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 		int additionId,
 		string folder,
 		string name,
+		string? source,
 		string temporary,
 		string sha256,
 		string refusal,
@@ -196,6 +198,13 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 			.SingleOrDefaultAsync(cancellation);
 		if (known?.Paths.FirstOrDefault(path => library.FileOnDisk(path) is not null) is { } kept)
 		{
+			if (source is not null)
+			{
+				await db.Images
+					.Where(i => i.ImageId == known.ImageId && i.Source == null)
+					.ExecuteUpdateAsync(set => set.SetProperty(i => i.Source, source), cancellation);
+			}
+
 			return new AddedFileResponse(AddedOutcome.Already, kept, known.ImageId);
 		}
 
@@ -203,6 +212,8 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 		{
 			if (File.Exists(library.PathOf(waiting.Path)))
 			{
+				waiting.Source ??= source;
+				await db.SaveChangesAsync(cancellation);
 				return new AddedFileResponse(AddedOutcome.Waiting, waiting.Path, null);
 			}
 
@@ -212,7 +223,7 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 
 		bool deletedBefore = known is null && await db.DeletedImages.AnyAsync(d => d.Sha256 == sha256, cancellation);
 		Writing(() => FolderChain.Make(library, folder), refusal);
-		string path = await MoveInAsync(library, db, additionId, sha256, folder, name, temporary, refusal, cancellation);
+		string path = await MoveInAsync(library, db, additionId, sha256, folder, name, source, temporary, refusal, cancellation);
 		logger.LogInformation("Added {Path} to the library at {Root}", path, library.Root);
 		return new AddedFileResponse(deletedBefore ? AddedOutcome.DeletedBefore : AddedOutcome.Added, path, null);
 	}
@@ -224,6 +235,7 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 		string sha256,
 		string folder,
 		string name,
+		string? source,
 		string temporary,
 		string refusal,
 		CancellationToken cancellation)
@@ -236,7 +248,7 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 				continue;
 			}
 
-			var added = db.AddedFiles.Add(new AddedFile { Sha256 = sha256, AdditionId = additionId, Path = path }).Entity;
+			var added = db.AddedFiles.Add(new AddedFile { Sha256 = sha256, AdditionId = additionId, Path = path, Source = source }).Entity;
 			await db.SaveChangesAsync(cancellation);
 			try
 			{

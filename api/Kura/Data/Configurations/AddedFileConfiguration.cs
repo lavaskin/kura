@@ -1,3 +1,4 @@
+using Kura.Libraries;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,6 +12,7 @@ public sealed class AddedFileConfiguration : IEntityTypeConfiguration<AddedFile>
 		added.HasKey(f => f.Sha256);
 
 		added.Property(f => f.Sha256).HasMaxLength(64);
+		added.Property(f => f.Source).HasMaxLength(ImageSource.Longest);
 		added.HasOne(f => f.Addition)
 			.WithMany()
 			.HasForeignKey(f => f.AdditionId)
