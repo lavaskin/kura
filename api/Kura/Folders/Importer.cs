@@ -108,17 +108,6 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 					logger.LogWarning(e, "Importing the folders of the library at {Root} failed while it was stopping", library.Root);
 					return;
 				}
-				finally
-				{
-					lock (_requests)
-					{
-						if (_running)
-						{
-							_running = false;
-							library.EndImporting(null, null);
-						}
-					}
-				}
 			}
 		}
 		finally
