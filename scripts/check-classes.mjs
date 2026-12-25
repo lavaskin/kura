@@ -32,7 +32,7 @@ function utilityOf(token) {
 		else if (token[i] === ']') depth--;
 		else if (token[i] === ':' && depth === 0) start = i + 1;
 	}
-	return token.slice(start).replace(/^!/, '');
+	return token.slice(start).replace(/^!|!$/g, '');
 }
 
 function lineAt(source, index) {
