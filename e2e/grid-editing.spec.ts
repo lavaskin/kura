@@ -15,7 +15,7 @@ async function rendered(page: Page): Promise<void> {
 	await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
 
-test('tagging many images from the grid: a box and a range selected, a tag added to some, completed and removed from all, then everything the search matches archived after asking, and undone, and everything a search matches given a tag that takes them out of it, and undone (regression: the panel opening on the first image selected moved the grid, so the next click landed on another image; regression: a change that took the images Select all chose out of its search left every tile marked selected while the panel said none were)', async ({ page, kura }) => {
+test('tagging many images from the grid: a box and a range selected, a tag added to some, completed and removed from all, then everything the search matches archived after asking, and undone, and everything a search matches given a tag that takes them out of it, and undone, and a tag some also have implied taken off, asking about only those that lose it (regression: the panel opening on the first image selected moved the grid, so the next click landed on another image; regression: a change that took the images Select all chose out of its search left every tile marked selected while the panel said none were)', async ({ page, kura }) => {
 	const folder = await kura.folder('many');
 	await kura.images(folder, 'frame-%03d.png', 130);
 	await addLibrary(page, folder, 130);
@@ -110,6 +110,23 @@ test('tagging many images from the grid: a box and a range selected, a tag added
 
 	await expect(panel.getByRole('heading', { name: '126 images selected' })).toBeVisible();
 	await expect(tiles.first()).toBeVisible();
+
+	const longHair = (await (await page.request.get('/api/libraries/many/tags/find?name=long_hair')).json()) as { id: number };
+	expect((await page.request.post(`/api/libraries/many/tags/${longHair.id}/parents`, { data: { name: 'hair' } })).ok()).toBe(true);
+	await page.goto('/libraries/many');
+	await expect(tiles.first()).toBeVisible();
+	await panel.getByRole('button', { name: 'Select all 130' }).click();
+	await expect(tag('hair')).toContainText('4/130');
+	await panel.getByLabel('Add a tag to them all').fill('hair');
+	await page.keyboard.press('Enter');
+	await asking.getByRole('button', { name: 'Add' }).click();
+	await expect(tag('hair')).toContainText('130/130');
+	await tag('hair').getByRole('button', { name: 'Remove hair' }).click();
+	await expect(asking).toContainText('Remove hair from 126 images?');
+	await expect(asking).toContainText('4 images');
+	await asking.getByRole('button', { name: 'Remove' }).click();
+	await expect(tag('hair')).toContainText('4/130');
+	await expect(tag('hair').getByRole('img', { name: 'Implied by long_hair' })).toBeVisible();
 });
 
 test("choosing images and leaving the grid: a double-click on Select all, Esc in a big change's question, a new sort, dragging selected images out, and Ctrl+Z after going through triage (regression: the second click of a double-click on Select all landed on Archive, which moved up into its place, and archived every image without asking when there were 100 or fewer; regression: the grid's undo was forgotten once triage opened; regression: undoing a tag taken off left the images it put back out of the search on screen)", async ({ page, kura }) => {

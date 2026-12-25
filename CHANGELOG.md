@@ -16,6 +16,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - An image's rating is above its tags in the viewer, triage, buckets and the grid's selection panel (#131).
 - A tag another of an image's tags implies shows what implies it in place of its ×, even when it was added too, and Backspace passes over it (#131).
 - Tags an image got from its folders are no longer marked with a folder icon (#131).
+- Removing a tag from more than 100 images says how many lose it, and how many keep it because another tag implies it (#131).
 
 ### Fixed
 
