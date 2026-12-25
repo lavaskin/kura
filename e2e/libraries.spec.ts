@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
 import path from 'node:path';
-import { expect, test } from './fixtures';
+import { expect, expectStaysOpen, holdNext, test } from './fixtures';
 
 test('adding a folder as a library, typed or chosen in the folder picker, and skipping importing its folders, shows its images, and a file put in the folder while it is open appears', async ({ page, kura }) => {
 	const folder = await kura.folder('Holiday');
@@ -36,6 +36,47 @@ test('adding a folder as a library, typed or chosen in the folder picker, and sk
 
 	await expect(page.getByRole('img', { name: 'later.png' })).toBeVisible({ timeout: 15_000 });
 	await expect(page.getByRole('main').getByText('3 images')).toBeVisible();
+});
+
+test("a library being added can't be cancelled, and opens once it's added unless the page is left with Back (regression: the dialog closed, and the library's page opened anyway)", async ({ page, kura }) => {
+	const folder = await kura.folder('Holiday');
+	await kura.image(folder, 'beach.png', 'red');
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Add a library' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Add a library' });
+	await page.getByLabel('Folder').fill(folder);
+	const adding = await holdNext(page, 'POST', (url) => url.pathname === '/api/libraries');
+
+	await page.keyboard.press('Enter');
+	await adding.sent;
+
+	await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+	await page.keyboard.press('Escape');
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await page.mouse.click(5, 400);
+	await page.mouse.click(5, 400, { button: 'right' });
+	await expectStaysOpen(dialog);
+	adding.release();
+
+	await expect(page).toHaveURL('/libraries/holiday');
+	await expect(dialog).toBeHidden();
+
+	const second = await kura.folder('Winter');
+	await kura.image(second, 'snow.png', 'white');
+	await page.getByRole('banner').getByRole('button', { name: 'Holiday' }).click();
+	await page.getByRole('menuitem', { name: 'Add a library' }).click();
+	await page.getByLabel('Folder').fill(second);
+	const addingSecond = await holdNext(page, 'POST', (url) => url.pathname === '/api/libraries');
+	await page.keyboard.press('Enter');
+	await addingSecond.sent;
+	await page.goBack();
+	await expect(dialog).toBeHidden();
+	const offered = page.waitForResponse((response) => response.url().includes('/api/libraries/winter/'));
+	addingSecond.release();
+	await (await offered).finished();
+
+	await expect(page.getByRole('main').getByRole('link', { name: 'Winter' })).toBeVisible();
+	await expect(page).toHaveURL('/');
 });
 
 test('the top bar switches between libraries, and a library opens from its address', async ({ page, kura }) => {

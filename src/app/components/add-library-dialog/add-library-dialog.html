@@ -19,7 +19,7 @@
 				[attr.aria-describedby]="error() ? 'library-folder-error' : null"
 				(input)="edit($event)"
 			/>
-			<button hlmBtn variant="outline" type="button" [disabled]="choosing()" (click)="choose()">
+			<button hlmBtn variant="outline" type="button" [disabled]="choosing() || adding()" (click)="choose()">
 				<ng-icon name="lucideFolderOpen" aria-hidden="true" />
 				Choose…
 			</button>
@@ -29,7 +29,7 @@
 		}
 	</div>
 	<hlm-dialog-footer>
-		<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
+		<button hlmBtn variant="outline" type="button" [disabled]="adding()" (click)="dialog.close()">Cancel</button>
 		<button #addButton hlmBtn type="submit" [disabled]="adding()">Add library</button>
 	</hlm-dialog-footer>
 </form>

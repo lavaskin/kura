@@ -1,11 +1,12 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import { Router } from '@angular/router';
 import { LoadErrorLine } from '@app/components/load-error-line/load-error-line';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { BucketsService } from '@app/services/buckets.service';
 import { CategoriesService } from '@app/services/categories.service';
+import { injectAfterRender } from '@app/shared/after-render';
 import { apiErrorMessage } from '@app/shared/api';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { injectRefocusIfLost } from '@app/shared/focus-lost';
@@ -32,7 +33,7 @@ interface BucketsContext {
 export class BucketsDialog {
 	protected readonly dialog = inject(BrnDialogRef);
 	private readonly document = inject(DOCUMENT);
-	private readonly injector = inject(Injector);
+	private readonly afterRender = injectAfterRender();
 	private readonly router = inject(Router);
 	private readonly context = injectBrnDialogContext<BucketsContext>();
 
@@ -77,9 +78,8 @@ export class BucketsDialog {
 	}
 
 	private focusNext(): void {
-		afterNextRender(
-			() => (this.document.getElementById(FIELD_ID) ?? this.chips().at(-1) ?? this.closeButton()?.nativeElement)?.focus(),
-			{ injector: this.injector },
+		this.afterRender(() =>
+			(this.document.getElementById(FIELD_ID) ?? this.chips().at(-1) ?? this.closeButton()?.nativeElement)?.focus(),
 		);
 	}
 

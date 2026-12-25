@@ -29,6 +29,7 @@ import { count, CountPipe } from '@app/shared/count-pipe';
 import { folderLevelsOf } from '@app/shared/folder-levels';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { placeOf } from '@app/shared/place';
+import { injectReload } from '@app/shared/reload';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArchiveRestore, lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -88,6 +89,7 @@ export class LibrarySettingsPage {
 		params: () => this.libraryId(),
 		loader: ({ params }) => this.service.snapshots(params),
 	});
+	private readonly reloadSnapshots = injectReload(this.snapshots);
 	protected readonly place = computed(() => {
 		const library = this.library();
 		return library ? placeOf(library.levels, this.categories.of(library.id), library.fallbackCategoryId) : 'its place';
@@ -146,7 +148,7 @@ export class LibrarySettingsPage {
 		effect(() => {
 			const changed = this.snapshotsChanged();
 			if (changed === null) return;
-			if (seen?.id === changed.id) untracked(() => this.snapshots.reload());
+			if (seen?.id === changed.id) untracked(() => this.reloadSnapshots());
 			seen = changed;
 		});
 	}
@@ -201,7 +203,7 @@ export class LibrarySettingsPage {
 	protected async restore(library: Library, snapshot: Snapshot): Promise<void> {
 		this.restored.set(null);
 		const restored = await this.confirmRestore(library, snapshot);
-		if (restored) this.restored.set({ madeAt: snapshot.madeAt, movedAside: restored.movedAside });
+		if (restored && this.libraryId() === library.id) this.restored.set({ madeAt: snapshot.madeAt, movedAside: restored.movedAside });
 	}
 
 	protected async setKeepSorted(id: string, keepSorted: boolean): Promise<void> {
