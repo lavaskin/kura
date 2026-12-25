@@ -242,7 +242,7 @@ export class GridEdits {
 					if (here && before.rating !== null) this.list.rated(before.ids, before.rating);
 				}
 				const query = this.list.query();
-				const filtered = edit.before.some((before) => before.archived !== null) && query.show !== 'all';
+				const filtered = edit.before.some((before) => before.archived !== null) && (query.show !== 'all' || query.search !== '');
 				const searched = edit.before.some((before) => before.rating !== null) && (query.search !== '' || query.safe);
 				if (here && (filtered || searched)) await this.searchedAgain(changedIds(edit.before));
 				return;

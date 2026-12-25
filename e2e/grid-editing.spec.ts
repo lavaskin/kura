@@ -105,6 +105,7 @@ test('tagging many images from the grid: a box and a range selected, a tag added
 
 	await expect(page.getByRole('heading', { name: 'No images match' })).toBeVisible();
 	await expect(nothingSelected).toBeVisible();
+	await expect(panel.getByText('All 0 selected')).toHaveCount(0);
 
 	await page.keyboard.press('ControlOrMeta+z');
 
@@ -257,4 +258,34 @@ test('Shift+click with every image selected and nothing to extend from keeps the
 	await tiles.nth(8).click({ modifiers: ['Shift'] });
 	await expect(tiles.nth(8).getByText('Selected')).toBeAttached();
 	await expect(heading('100 images selected')).toBeVisible();
+});
+
+test('archiving some of the inbox counts the rest again for Select all, and undoing an archive under a search for the inbox puts the images back (regression: Select all kept offering the count from before the archive; regression: the undone images stayed out of the grid until it was reloaded)', async ({ page, kura }) => {
+	const folder = await kura.folder('many');
+	await kura.images(folder, 'frame-%03d.png', 130);
+	await addLibrary(page, folder, 130);
+	await page.goto('/libraries/many?show=inbox');
+	const tiles = imageTiles(page);
+	const panel = page.getByRole('complementary', { name: 'Selected images' });
+	const selectAll = (count: number) => panel.getByRole('button', { name: `Select all ${count}` });
+	await expect(selectAll(130)).toBeVisible();
+
+	await tiles.nth(0).click({ modifiers: ['ControlOrMeta'] });
+	await tiles.nth(1).click({ modifiers: ['ControlOrMeta'] });
+	await panel.getByRole('button', { name: 'Archive', exact: true }).click();
+	await expect(selectAll(128)).toBeVisible();
+
+	await page.locator('#library-search').fill('inbox');
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/q=inbox/);
+	await page.getByRole('button', { name: 'All', exact: true }).click();
+	await expect(page).toHaveURL('/libraries/many?q=inbox');
+	await expect(selectAll(128)).toBeVisible();
+
+	await page.keyboard.press('ControlOrMeta+z');
+
+	await expect(selectAll(130)).toBeVisible();
+	await expect(tiles.first()).toHaveAccessibleName(/^frame-/);
+	const { images } = (await (await page.request.get('/api/libraries/many/images')).json()) as { images: { fileName: string }[] };
+	for (const { fileName } of images.slice(0, 2)) await expect(page.getByRole('link', { name: fileName })).toBeVisible();
 });
