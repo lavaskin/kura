@@ -5,6 +5,7 @@ using Kura.Indexing;
 using Kura.Libraries;
 using Kura.Models;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Kura.Tests.Integration;
 
@@ -282,6 +283,44 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 		}
 
 		Assert.Contains("artist", (await kura.CategoryIds(library.Id)).Keys);
+	}
+
+	[Fact]
+	public async Task Removing_a_library_still_indexing_holds_up_only_adding_its_folder_again_regression_every_library_waited_for_it_to_close()
+	{
+		using var otherFolder = new TempFolder();
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		TestMedia.Image(otherFolder.Path, "b.png", 2);
+		var kura = Start(services: services => services.AddSingleton<MediaReader, WaitingMediaReader>());
+		var reader = (WaitingMediaReader)kura.Service<MediaReader>();
+		reader.HoldOn("a.png");
+		Task<HttpResponseMessage> removing;
+		Task<HttpResponseMessage> addingAgain;
+		try
+		{
+			var busy = await kura.AddLibrary(LibraryFolder);
+			await reader.Holding;
+			removing = kura.Client.DeleteAsync($"/api/libraries/{busy.Id}");
+			await KuraApp.Eventually(
+				async () => (await kura.Client.GetAsync($"/api/libraries/{busy.Id}")).StatusCode,
+				status => status == HttpStatusCode.NotFound,
+				"the library to leave the list");
+			addingAgain = kura.Add(LibraryFolder);
+			await Task.Delay(GetAhead);
+
+			var other = await kura.AddLibrary(otherFolder.Path).WaitAsync(TimeSpan.FromSeconds(15));
+			await kura.Indexed(other.Id, 1);
+			Assert.True((await kura.Client.DeleteAsync($"/api/libraries/{other.Id}").WaitAsync(TimeSpan.FromSeconds(15))).IsSuccessStatusCode);
+			Assert.False(removing.IsCompleted);
+			Assert.False(addingAgain.IsCompleted);
+		}
+		finally
+		{
+			reader.Release();
+		}
+
+		Assert.True((await removing).IsSuccessStatusCode);
+		await kura.Indexed((await KuraApp.Succeeded<LibraryResponse>(await addingAgain)).Id, 1);
 	}
 
 	private static async Task<Task> HoldTurnAsync(Library library, Task release)

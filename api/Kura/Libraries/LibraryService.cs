@@ -21,6 +21,7 @@ public sealed class LibraryService(
 	private readonly SemaphoreSlim _editing = new(1, 1);
 	private readonly Lock _stopLock = new();
 	private ImmutableArray<Library> _open = [];
+	private ImmutableArray<ClosingLibrary> _closing = [];
 	private Task? _stopped;
 
 	public Task StartAsync(CancellationToken cancellationToken)
@@ -53,6 +54,8 @@ public sealed class LibraryService(
 		{
 			await library.DisposeAsync();
 		}
+
+		await Task.WhenAll(_closing.Select(library => library.Closed));
 	}
 
 	public IReadOnlyList<LibraryResponse> List() => [.. _open.Select(Respond)];
@@ -143,7 +146,7 @@ public sealed class LibraryService(
 	public async Task<LibraryResponse> AddAsync(string? path, CancellationToken cancellation)
 	{
 		string folder = FolderFrom(path);
-		await _editing.WaitAsync(cancellation);
+		await EditOnceClosedAsync(folder, cancellation);
 		try
 		{
 			RefuseUnlessAddable(folder);
@@ -189,6 +192,7 @@ public sealed class LibraryService(
 
 	public async Task RemoveAsync(string id, CancellationToken cancellation)
 	{
+		Task closed;
 		await _editing.WaitAsync(cancellation);
 		try
 		{
@@ -207,12 +211,15 @@ public sealed class LibraryService(
 			}
 
 			changes.Notify();
-			await library.DisposeAsync();
+			closed = Task.Run(async () => await library.DisposeAsync(), CancellationToken.None);
+			_closing = [.. _closing.Where(closing => !closing.Closed.IsCompleted), new ClosingLibrary(library.Root, closed)];
 		}
 		finally
 		{
 			_editing.Release();
 		}
+
+		await closed;
 	}
 
 	public async Task<RestoredSnapshotResponse> RestoreAsync(string id, RestoreSnapshotRequest request, CancellationToken cancellation)
@@ -255,6 +262,28 @@ public sealed class LibraryService(
 		{
 			return false;
 		}
+	}
+
+	private async Task EditOnceClosedAsync(string folder, CancellationToken cancellation)
+	{
+		while (true)
+		{
+			await _editing.WaitAsync(cancellation);
+			if (_closing.FirstOrDefault(library => !library.Closed.IsCompleted && Overlap(library.Root, folder)) is not { } closing)
+			{
+				return;
+			}
+
+			_editing.Release();
+			await Task.WhenAny(closing.Closed).WaitAsync(cancellation);
+		}
+	}
+
+	private static bool Overlap(string folder, string other)
+	{
+		string real = FolderPaths.Real(folder);
+		string otherReal = FolderPaths.Real(other);
+		return FolderPaths.IsWithin(real, otherReal) || FolderPaths.IsWithin(otherReal, real);
 	}
 
 	private Library Create(LibraryEntry entry, LibraryGate gate)
@@ -415,4 +444,6 @@ public sealed class LibraryService(
 
 	private static RefusedException Refused(string reason, int status = StatusCodes.Status400BadRequest) =>
 		new(status, $"Couldn't add the library: {reason}");
+
+	private sealed record ClosingLibrary(string Root, Task Closed);
 }
