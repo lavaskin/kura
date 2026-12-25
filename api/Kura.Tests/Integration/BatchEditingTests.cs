@@ -22,7 +22,7 @@ public sealed class BatchEditingTests : LibraryFolderTest
 		await kura.Tag(library.Id, two, "hu_tao");
 		await kura.Imply(library.Id, huTao, "series:genshin_impact");
 		await kura.Tag(library.Id, three, "genshin_impact");
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([one], null, Rating.Explicit)));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([one], null, Rating.Explicit));
 		var genshin = new ImageListRequest(null, null, null, null, null, "genshin_impact");
 
 		var byIds = await Selection(kura, library.Id, new ImageChoiceRequest([one, two, three]));
@@ -41,29 +41,29 @@ public sealed class BatchEditingTests : LibraryFolderTest
 		Assert.Equal(3, (await Count(kura, library.Id, "q=genshin_impact")).Count);
 		Assert.Equal(1, (await Count(kura, library.Id, $"through={lowest}")).Count);
 
-		var archived = await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(
+		var archived = await kura.ChangeImages(
 			library.Id,
-			new ChangeImagesRequest(null, true, null, genshin with { Archived = false }, images.Values.Max())));
-		var rated = await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(
+			new ChangeImagesRequest(null, true, null, genshin with { Archived = false }, images.Values.Max()));
+		var rated = await kura.ChangeImages(
 			library.Id,
-			new ChangeImagesRequest(null, null, Rating.Explicit, genshin)));
+			new ChangeImagesRequest(null, null, Rating.Explicit, genshin));
 
 		Assert.Equal([(Listed(one, two, three), (bool?)false, (Rating?)null)], archived.Before.Select(b => (Listed([.. b.Ids]), b.Archived, b.Rating)));
 		Assert.Equal(["four.png"], (await kura.Images(library.Id, "&archived=false")).Select(i => i.FileName));
 		Assert.Equal([(Listed(two, three), (bool?)null, (Rating?)Rating.Unrated)], rated.Before.Select(b => (Listed([.. b.Ids]), b.Archived, b.Rating)));
 		Assert.Equal(3, (await kura.Images(library.Id, "&q=rating:e")).Count);
-		var throughLowest = await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(
+		var throughLowest = await kura.ChangeImages(
 			library.Id,
-			new ChangeImagesRequest(null, null, Rating.General, Everything, lowest)));
+			new ChangeImagesRequest(null, null, Rating.General, Everything, lowest));
 		Assert.Equal([lowest], throughLowest.Before.Single().Ids);
 
 		Assert.Contains(
 			"not both",
-			await KuraApp.Refused(await kura.ChangeImages(library.Id, new ChangeImagesRequest([one], true, null, genshin)), HttpStatusCode.BadRequest));
+			await KuraApp.Refused(await kura.PatchImages(library.Id, new ChangeImagesRequest([one], true, null, genshin)), HttpStatusCode.BadRequest));
 		Assert.Contains(
 			"hu_taoo",
 			await KuraApp.Refused(
-				await kura.ChangeImages(library.Id, new ChangeImagesRequest(null, true, null, genshin with { Search = "hu_taoo" })),
+				await kura.PatchImages(library.Id, new ChangeImagesRequest(null, true, null, genshin with { Search = "hu_taoo" })),
 				HttpStatusCode.BadRequest));
 		await KuraApp.Refused(
 			await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/selection", new ImageChoiceRequest([]), KuraApp.Json),
@@ -134,15 +134,14 @@ public sealed class BatchEditingTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "one.png", 1);
 		TestMedia.Image(LibraryFolder, "two.png", 2);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 		int[] there = [.. (await kura.Images(library.Id)).Select(i => i.Id).Order()];
 		int[] many = [.. there, .. Enumerable.Range(1_000_000, 40_000)];
 
 		var selection = await Selection(kura, library.Id, new ImageChoiceRequest(many));
 		var tagged = await AddTag(kura, library.Id, new TagImagesRequest(many, "twin_tails"));
 		var untagged = await RemoveTag(kura, library.Id, new UntagImagesRequest(many, tagged.TagId));
-		var rated = await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest(many, true, Rating.Explicit)));
+		var rated = await kura.ChangeImages(library.Id, new ChangeImagesRequest(many, true, Rating.Explicit));
 		var deleted = await kura.DeleteImages(library.Id, many);
 
 		Assert.Equal(2, selection.Count);
@@ -158,8 +157,7 @@ public sealed class BatchEditingTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "one.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		int one = (await kura.Images(library.Id)).Single().Id;
 
 		string refusal = await KuraApp.Refused(

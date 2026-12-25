@@ -1,7 +1,5 @@
-using System.Net.Http.Json;
 using Kura.Data;
 using Kura.Libraries;
-using Kura.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Tests.Integration;
@@ -9,9 +7,6 @@ namespace Kura.Tests.Integration;
 public abstract class SnapshotFolderTest : LibraryFolderTest
 {
 	protected string Backups => Path.Combine(LibraryFolder, Library.KuraFolderName, "backups");
-
-	protected static async Task<SnapshotListResponse> ListSnapshots(KuraApp kura, string libraryId) =>
-		(await kura.Client.GetFromJsonAsync<SnapshotListResponse>($"/api/libraries/{libraryId}/snapshots", KuraApp.Json))!;
 
 	protected string RollBackLastMigration()
 	{

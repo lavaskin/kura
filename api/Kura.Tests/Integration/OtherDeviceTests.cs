@@ -14,8 +14,7 @@ public sealed class OtherDeviceTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "hutao.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		string sha256 = (await kura.Images(library.Id)).Single().Sha256;
 		var phone = kura.OtherDevice();
 
@@ -47,8 +46,7 @@ public sealed class OtherDeviceTests : LibraryFolderTest
 	public async Task Another_device_cant_change_anything_signed_in_or_not_while_this_pc_can()
 	{
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 0);
+		var library = await kura.AddIndexed(LibraryFolder, 0);
 		await SetPassword(kura, Password);
 		var phone = kura.OtherDevice();
 
@@ -77,7 +75,7 @@ public sealed class OtherDeviceTests : LibraryFolderTest
 
 		Assert.True((await SessionOf(phone)).SignedIn);
 		Assert.True((await kura.Library(library.Id)).Ratings);
-		Assert.Equal(HttpStatusCode.OK, (await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false, null), KuraApp.Json)).StatusCode);
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(false, null));
 		Assert.False((await kura.Library(library.Id)).Ratings);
 	}
 

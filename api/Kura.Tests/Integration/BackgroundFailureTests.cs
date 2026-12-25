@@ -16,8 +16,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "genshin/hutao/hutao.png", 1);
 		TestMedia.Image(LibraryFolder, "genshin/raiden/raiden.png", 2);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 		Fail("BEFORE INSERT ON image_tag");
 
 		Assert.Equal(HttpStatusCode.Accepted, (await kura.PostImport(library.Id, Suggested)).StatusCode);
@@ -43,8 +42,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "first.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		Fail("BEFORE INSERT ON image");
 
 		TestMedia.Image(LibraryFolder, "second.png", 2);
@@ -74,8 +72,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/hutao.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await kura.Import(library.Id, Suggested);
 		Fail("BEFORE UPDATE OF Path ON file");
 
@@ -98,8 +95,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/hutao.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await kura.Import(library.Id, Suggested);
 		await kura.Tidy(library.Id);
 		Fail("BEFORE UPDATE OF Path ON file");
@@ -123,8 +119,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/hutao.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await kura.Import(library.Id, Suggested);
 		await kura.Tidy(library.Id);
 		int image = (await kura.Images(library.Id)).Single().Id;
@@ -150,8 +145,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/hutao.png", 1);
 		var logs = new RecordedLogs();
 		var kura = Start(services: services => services.AddSingleton<ILoggerProvider>(logs));
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await kura.Import(library.Id, Suggested);
 		Fail("BEFORE UPDATE OF Path ON file");
 		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);

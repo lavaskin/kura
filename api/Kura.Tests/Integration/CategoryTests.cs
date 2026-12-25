@@ -12,8 +12,7 @@ public sealed class CategoryTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		int image = (await kura.Images(library.Id)).Single().Id;
 
 		Assert.Equal(
@@ -69,8 +68,7 @@ public sealed class CategoryTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		int image = (await kura.Images(library.Id)).Single().Id;
 		var categories = await kura.CategoryIds(library.Id);
 		await kura.Tag(library.Id, image, "re:zero");
@@ -123,8 +121,7 @@ public sealed class CategoryTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		int image = (await kura.Images(library.Id)).Single().Id;
 		var categories = await kura.CategoryIds(library.Id);
 		await kura.Tag(library.Id, image, "meta:highres");
@@ -165,8 +162,7 @@ public sealed class CategoryTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var first = Start();
-		var library = await first.AddLibrary(LibraryFolder);
-		await first.Indexed(library.Id, 1);
+		var library = await first.AddIndexed(LibraryFolder, 1);
 		int image = (await first.Images(library.Id)).Single().Id;
 		foreach (string tag in new[] { "minah", "genshin_impact", "hu_tao", "long_hair", "highres" })
 		{

@@ -21,8 +21,7 @@ public sealed class DuplicateTests : LibraryFolderTest
 		Copy(d, "wallpapers/d.png", Earlier);
 		Modified(TestMedia.Image(LibraryFolder, "genshin/single.png", 4), Earlier);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 5);
+		var library = await kura.AddIndexed(LibraryFolder, 5);
 		var wallpapers = new FolderGivesRequest([new TypedTagRequest("general:wallpaper", null)], [], false);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, [new ImportFolderRequest("wallpapers", wallpapers)], false));
 		var raiden = await kura.FindTag(library.Id, "raiden");
@@ -53,8 +52,7 @@ public sealed class DuplicateTests : LibraryFolderTest
 		string b = Modified(TestMedia.Image(LibraryFolder, "x/b.png", 2), Earlier);
 		Copy(b, "y/b.png", Earlier);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 		var duplicates = (await kura.Duplicates(library.Id)).ToDictionary(d => d.Image.FileName);
 		var keep = duplicates["a.png"].Files.Single(f => f.Path == "x/a.png");
 		var trash = duplicates["a.png"].Files.Single(f => f.Path == "y/a.png");
@@ -105,8 +103,7 @@ public sealed class DuplicateTests : LibraryFolderTest
 		string b = Modified(TestMedia.Image(LibraryFolder, "x/b.png", 2), Earlier);
 		Copy(b, "y/b.png", Earlier);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 		var listed = (await kura.Duplicates(library.Id)).ToDictionary(d => d.Image.FileName, d => d.Files.ToDictionary(f => f.Path, f => f.Id));
 		string lateA = Copy(a, "z/a.png", Earlier);
 		Copy(b, "z/b.png", Earlier);
@@ -128,8 +125,7 @@ public sealed class DuplicateTests : LibraryFolderTest
 		string a = Modified(TestMedia.Image(LibraryFolder, "x/a.png", 1), Earlier);
 		string copy = Copy(a, "y/a.png", Earlier);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		var files = (await kura.Duplicates(library.Id)).Single().Files.ToDictionary(f => f.Path, f => f.Id);
 		File.Delete(a);
 
@@ -147,8 +143,7 @@ public sealed class DuplicateTests : LibraryFolderTest
 		Copy(a, "y/a.png", Earlier);
 		Copy(a, "z/a.png", Earlier);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		var files = (await kura.Duplicates(library.Id)).Single().Files.ToDictionary(f => f.Path, f => f.Id);
 		string changed = TestMedia.Image(LibraryFolder, "z/a.png", 2);
 
@@ -165,8 +160,7 @@ public sealed class DuplicateTests : LibraryFolderTest
 	{
 		string a = TestMedia.Image(LibraryFolder, "genshin/hutao/a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
 		await kura.Tidy(library.Id);
 		Copy(a, "downloads/a.png", Earlier);
@@ -188,8 +182,7 @@ public sealed class DuplicateTests : LibraryFolderTest
 		string a = Modified(TestMedia.Image(LibraryFolder, "x/a.png", 1), Earlier);
 		string copy = Copy(a, "y/a.png", Earlier);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		var files = (await kura.Duplicates(library.Id)).Single().Files.ToDictionary(f => f.Path, f => f.Id);
 		RunSql("CREATE TRIGGER failing BEFORE DELETE ON file BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
 

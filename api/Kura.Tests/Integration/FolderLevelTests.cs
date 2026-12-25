@@ -90,7 +90,7 @@ public sealed class FolderLevelTests : LibraryFolderTest
 
 		await KuraApp.Succeeded<List<CategoryResponse>>(
 			await SaveAsync(kura, library.Id, new FolderLevelsRequest([ids["series"], ids["character"]], true, ids["artist"])));
-		var summary = await kura.TidyOf(library.Id);
+		var summary = await kura.TidySummary(library.Id);
 
 		Assert.False((await kura.Library(library.Id)).KeepSorted);
 		Assert.Equal(2, summary.Plan.Files);
@@ -104,7 +104,7 @@ public sealed class FolderLevelTests : LibraryFolderTest
 		var deleted = await kura.Library(library.Id);
 
 		Assert.Equal((false, null), (deleted.KeepSorted, deleted.FallbackCategoryId));
-		Assert.Equal(2, (await kura.TidyOf(library.Id)).Plan.Files);
+		Assert.Equal(2, (await kura.TidySummary(library.Id)).Plan.Files);
 	}
 
 	private async Task<(KuraApp Kura, LibraryResponse Library)> AddedAsync()
@@ -112,8 +112,7 @@ public sealed class FolderLevelTests : LibraryFolderTest
 		MakeImages(Files);
 
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, Files.Length);
+		var library = await kura.AddIndexed(LibraryFolder, Files.Length);
 		return (kura, library);
 	}
 

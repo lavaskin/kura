@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Kura.Data;
 using Kura.Models;
 using Microsoft.EntityFrameworkCore;
@@ -44,18 +43,15 @@ public sealed class SimilarImageTests : LibraryFolderTest
 
 		int alike = (await kura.Similar(library.Id)).Single().Alike;
 		Assert.True(alike < 100, "the smaller copy is less than 100% alike, to be left out by a stricter cut-off");
-		var stricter = await KuraApp.Succeeded<LibraryResponse>(await ChangeAlike(kura, library.Id, alike + 1));
+		var stricter = await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(null, SimilarAlike: alike + 1));
 
 		Assert.Equal((alike + 1, 0), (stricter.SimilarAlike, stricter.SimilarCount));
 		Assert.Equal(["a.png"], await kura.Found(library.Id, $"similar:{ids["a.png"]}"));
 		Assert.Equal(0, (await kura.Details(library.Id, ids["a.png"])).SimilarCount);
 		Assert.Single(await kura.Similar(library.Id));
-		Assert.Equal(1, (await KuraApp.Succeeded<LibraryResponse>(await ChangeAlike(kura, library.Id, alike))).SimilarCount);
-		Assert.Contains("from 70 to 100", await KuraApp.Refused(await ChangeAlike(kura, library.Id, 69), HttpStatusCode.BadRequest));
+		Assert.Equal(1, (await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(null, SimilarAlike: alike))).SimilarCount);
+		Assert.Contains("from 70 to 100", await KuraApp.Refused(await kura.PatchLibrary(library.Id, new ChangeLibraryRequest(null, SimilarAlike: 69)), HttpStatusCode.BadRequest));
 	}
-
-	private static Task<HttpResponseMessage> ChangeAlike(KuraApp kura, string libraryId, int alike) =>
-		kura.Client.PatchAsJsonAsync($"/api/libraries/{libraryId}", new ChangeLibraryRequest(null, null, alike), KuraApp.Json);
 
 	[Fact]
 	public async Task Keeping_one_merges_the_others_tags_from_where_it_had_them_and_its_higher_rating_into_it_and_sends_the_others_files_to_the_trash_and_bringing_it_back_pairs_them_again()
@@ -63,8 +59,7 @@ public sealed class SimilarImageTests : LibraryFolderTest
 		TestMedia.Picture(LibraryFolder, "a.png", 1, 640, 480);
 		string copy = TestMedia.Picture(LibraryFolder, "genshin/hutao/a.jpg", 1, 320, 240);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, Implications: false));
 		var pair = (await KuraApp.Eventually(() => kura.Similar(library.Id), s => s.Count == 1, "the pair found")).Single();
 		int keep = pair.Suggested;
@@ -72,8 +67,8 @@ public sealed class SimilarImageTests : LibraryFolderTest
 		await kura.Tag(library.Id, keep, "twin_tails");
 		await kura.Tag(library.Id, delete, "character:raiden_shogun");
 		await kura.Tag(library.Id, delete, "twin_tails");
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([keep], null, Rating.General)));
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([delete], null, Rating.Explicit)));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([keep], null, Rating.General));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([delete], null, Rating.Explicit));
 		await kura.SetSource(library.Id, delete, "https://example.com/other");
 
 		var kept = await KuraApp.Succeeded<KeptSimilarResponse>(await kura.KeepSimilar(library.Id, keep, delete));
@@ -94,7 +89,7 @@ public sealed class SimilarImageTests : LibraryFolderTest
 		await kura.RestoreImages(library.Id, [delete]);
 
 		Assert.Equal([delete], (await KuraApp.Eventually(() => kura.Similar(library.Id), s => s.Count == 1, "the pair found again")).Select(s => s.Images[1].Id));
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([delete], null, Rating.General)));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([delete], null, Rating.General));
 		await kura.SetSource(library.Id, delete, "https://example.com/ignored");
 		await KuraApp.Succeeded<KeptSimilarResponse>(await kura.KeepSimilar(library.Id, keep, delete));
 		var after = await kura.Details(library.Id, keep);
@@ -114,8 +109,7 @@ public sealed class SimilarImageTests : LibraryFolderTest
 		TestMedia.Picture(LibraryFolder, "b.png", 2, 640, 480);
 		TestMedia.Picture(LibraryFolder, "b.jpg", 2, 320, 240);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 4);
+		var library = await kura.AddIndexed(LibraryFolder, 4);
 		var pairs = await KuraApp.Eventually(() => kura.Similar(library.Id), s => s.Count == 2, "both pairs found");
 		var dismissed = pairs.Single(p => p.Images[0].FileName == "a.png").Images.Select(i => i.Id).ToList();
 		int other = pairs.Single(p => p.Images[0].FileName == "b.png").Images[1].Id;

@@ -121,8 +121,7 @@ public sealed class TagTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		int huTao = (await kura.Tag(library.Id, (await kura.Images(library.Id)).Single().Id, "hu_tao")).TagId;
 		await kura.Imply(library.Id, huTao, "genshin_impact");
 		int genshinImpact = (await kura.FindTag(library.Id, "genshin_impact")).Id;
@@ -148,8 +147,7 @@ public sealed class TagTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		int huTao = (await kura.Tag(library.Id, (await kura.Images(library.Id)).Single().Id, "hu_tao")).TagId;
 		string aliases = $"/api/libraries/{library.Id}/tags/{huTao}/aliases";
 		await kura.Client.PostAsJsonAsync(aliases, new AddAliasRequest("walnut"), KuraApp.Json);
@@ -172,8 +170,7 @@ public sealed class TagTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		string tags = $"/api/libraries/{library.Id}/tags";
 		var categories = await kura.CategoryIds(library.Id);
 
@@ -208,8 +205,7 @@ public sealed class TagTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		int image = (await kura.Images(library.Id)).Single().Id;
 		int huTao = (await kura.Tag(library.Id, image, "hu_tao")).TagId;
 		await kura.Imply(library.Id, huTao, "genshin_impact");
@@ -272,8 +268,7 @@ public sealed class TagTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		string tags = $"/api/libraries/{library.Id}/tags";
 		string[] others = [.. Enumerable.Range(1, 10).Select(n => $"hu_{n:00}")];
 		var ids = new Dictionary<string, int>();
@@ -307,8 +302,7 @@ public sealed class TagTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		string tags = $"/api/libraries/{library.Id}/tags";
 		int first = (await kura.Tag(library.Id, (await kura.Images(library.Id)).Single().Id, "alpha_01")).TagId;
 		for (int i = 1; i <= 25; i++)

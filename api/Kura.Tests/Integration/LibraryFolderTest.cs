@@ -49,8 +49,7 @@ public abstract class LibraryFolderTest : IAsyncLifetime
 	protected async Task<(KuraApp Kura, LibraryResponse Library, Dictionary<string, int> Ids)> StartIndexedAsync(int images)
 	{
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, images);
+		var library = await kura.AddIndexed(LibraryFolder, images);
 		return (kura, library, (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id));
 	}
 

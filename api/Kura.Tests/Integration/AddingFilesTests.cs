@@ -15,8 +15,7 @@ public sealed class AddingFilesTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "_tosort/waiting.png", 1);
 		TestMedia.Image(LibraryFolder, "blue archive/_tosort/elf.png", 2);
 		var kura = Start(time: new TestClock(StartedAt));
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 		await kura.Import(library.Id, new ImportRequest(null, null, [Inbox], null, false));
 
 		var batch = await StartAsync(kura, library.Id);
@@ -47,8 +46,7 @@ public sealed class AddingFilesTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 
 		string badTag = await KuraApp.Refused(await PostStart(kura, library.Id, ["inbox"]), HttpStatusCode.BadRequest);
 		var batch = await StartAsync(kura, library.Id, ["character:hu_tao"]);
@@ -112,8 +110,7 @@ public sealed class AddingFilesTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "_tosort/waiting.png", 1);
 		var kura = Start(time: new TestClock(StartedAt));
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, [InboxFolder], false));
 		var batch = await StartAsync(kura, library.Id);
 		Assert.Equal(Batch, batch.Folder);
@@ -157,8 +154,7 @@ public sealed class AddingFilesTests : LibraryFolderTest
 		string original = TestMedia.Image(LibraryFolder, "kept.png", 1);
 		byte[] bytes = await File.ReadAllBytesAsync(original);
 		var kura = Start($"test -e '{game}'");
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 
 		await File.WriteAllTextAsync(game, "");
 		File.Delete(original);

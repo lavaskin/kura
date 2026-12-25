@@ -80,8 +80,7 @@ public sealed class SourceTests : LibraryFolderTest
 	{
 		MakeImages(names);
 		var kura = Start(services: danbooru is null ? null : danbooru.Use);
-		string library = (await kura.AddLibrary(LibraryFolder)).Id;
-		await kura.Indexed(library, names.Length);
+		string library = (await kura.AddIndexed(LibraryFolder, names.Length)).Id;
 		return (kura, library, (await kura.Images(library)).ToDictionary(i => i.FileName));
 	}
 

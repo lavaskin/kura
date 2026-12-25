@@ -10,8 +10,7 @@ public sealed class UnavailableLibraryTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		string elsewhere = $"{LibraryFolder}-elsewhere";
 
 		Directory.Move(LibraryFolder, elsewhere);
@@ -35,8 +34,7 @@ public sealed class UnavailableLibraryTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var first = Start();
-		var library = await first.AddLibrary(LibraryFolder);
-		await first.Indexed(library.Id, 1);
+		var library = await first.AddIndexed(LibraryFolder, 1);
 		await StopAsync(first);
 		string kuraFolder = Path.Combine(LibraryFolder, ".kura");
 		Directory.Delete(kuraFolder, recursive: true);

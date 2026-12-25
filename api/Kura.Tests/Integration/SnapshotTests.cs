@@ -23,7 +23,7 @@ public sealed class SnapshotTests : SnapshotFolderTest
 		var kura = Start(time: clock);
 		var library = await kura.AddLibrary(LibraryFolder);
 
-		var opened = await ListSnapshots(kura, library.Id);
+		var opened = await kura.Snapshots(library.Id);
 		Assert.Equal(Backups, opened.Folder);
 		Assert.Equal(14, opened.Snapshots.Count);
 		Assert.Contains(opened.Snapshots, s => s is { FileName: "library-2026-06-15.db", Kind: SnapshotKind.Daily } && s.Size > 0);
@@ -32,7 +32,7 @@ public sealed class SnapshotTests : SnapshotFolderTest
 		clock.Skip(TimeSpan.FromDays(1));
 
 		var nextDay = await KuraApp.Eventually(
-			() => ListSnapshots(kura, library.Id),
+			() => kura.Snapshots(library.Id),
 			list => list.Snapshots.Any(s => s.FileName == "library-2026-06-16.db") && list.Snapshots.Count == 14,
 			"the next day's snapshot in place of the oldest");
 		Assert.Equal(
@@ -51,14 +51,14 @@ public sealed class SnapshotTests : SnapshotFolderTest
 		var kura = Start(time: clock);
 		var library = await kura.AddLibrary(LibraryFolder);
 
-		var failed = await ListSnapshots(kura, library.Id);
+		var failed = await kura.Snapshots(library.Id);
 		Assert.Equal(new DateOnly(2026, 6, 15), failed.DailyFailure?.Day);
 		Assert.Empty(failed.Snapshots);
 
 		File.Delete(Backups);
 		clock.Skip(TimeSpan.FromDays(1));
 
-		var made = await KuraApp.Eventually(() => ListSnapshots(kura, library.Id), list => list.DailyFailure is null, "the failure to clear");
+		var made = await KuraApp.Eventually(() => kura.Snapshots(library.Id), list => list.DailyFailure is null, "the failure to clear");
 		Assert.Equal(["library-2026-06-16.db"], made.Snapshots.Select(s => s.FileName));
 	}
 
@@ -67,8 +67,7 @@ public sealed class SnapshotTests : SnapshotFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var first = Start();
-		var library = await first.AddLibrary(LibraryFolder);
-		await first.Indexed(library.Id, 1);
+		var library = await first.AddIndexed(LibraryFolder, 1);
 		await StopAsync(first);
 		string migration = RollBackLastMigration();
 		string[] older = ["00000000000001_First", "00000000000002_Second", "00000000000003_Third"];
@@ -80,7 +79,7 @@ public sealed class SnapshotTests : SnapshotFolderTest
 		var second = Start();
 		await second.Indexed(library.Id, 1);
 
-		var list = await ListSnapshots(second, library.Id);
+		var list = await second.Snapshots(library.Id);
 		Assert.Equal(
 			[Snapshots.BeforeMigrationName(older[1]), Snapshots.BeforeMigrationName(older[2]), Snapshots.BeforeMigrationName(migration)],
 			list.Snapshots.Where(s => s.Kind == SnapshotKind.BeforeMigration).Select(s => s.FileName).Order(StringComparer.Ordinal));
@@ -94,8 +93,7 @@ public sealed class SnapshotTests : SnapshotFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var first = Start();
-		var library = await first.AddLibrary(LibraryFolder);
-		await first.Indexed(library.Id, 1);
+		var library = await first.AddIndexed(LibraryFolder, 1);
 		await StopAsync(first);
 		string migration = RollBackLastMigration();
 		File.SetUnixFileMode(Backups, UnixFileMode.UserRead | UnixFileMode.UserExecute);
@@ -106,7 +104,7 @@ public sealed class SnapshotTests : SnapshotFolderTest
 
 			var unavailable = await KuraApp.Eventually(() => second.Library(library.Id), l => l.State == LibraryState.Unavailable, "the library to be unavailable");
 			Assert.Contains("snapshot", unavailable.Error);
-			var whileUnavailable = await ListSnapshots(second, library.Id);
+			var whileUnavailable = await second.Snapshots(library.Id);
 			Assert.Contains(whileUnavailable.Snapshots, s => s.Kind == SnapshotKind.Daily);
 			Assert.DoesNotContain(migration, AppliedMigrations(Database));
 		}
@@ -117,7 +115,7 @@ public sealed class SnapshotTests : SnapshotFolderTest
 
 		await second.ImagesWhen(library.Id, images => images.Count == 1, "the image once the library opens");
 		Assert.Contains(migration, AppliedMigrations(Database));
-		var list = await ListSnapshots(second, library.Id);
+		var list = await second.Snapshots(library.Id);
 		Assert.Contains(list.Snapshots, s => s.FileName == Snapshots.BeforeMigrationName(migration));
 	}
 

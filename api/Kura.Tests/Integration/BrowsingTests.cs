@@ -25,8 +25,7 @@ public sealed class BrowsingTests : LibraryFolderTest
 		}
 
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, made.Length);
+		var library = await kura.AddIndexed(LibraryFolder, made.Length);
 
 		var newest = await kura.Images(library.Id);
 		Assert.Equal(newest.Select(i => i.Id).OrderDescending(), newest.Select(i => i.Id));
@@ -57,12 +56,10 @@ public sealed class BrowsingTests : LibraryFolderTest
 		TestMedia.AnimatedGif(LibraryFolder, "moving.gif");
 		TestMedia.Video(LibraryFolder, "clip.mp4", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 4);
+		var library = await kura.AddIndexed(LibraryFolder, 4);
 		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
 
-		await KuraApp.Succeeded<ChangedImagesResponse>(
-			await kura.ChangeImages(library.Id, new ChangeImagesRequest([images["still.png"].Id, images["clip.mp4"].Id], Archived: true, Rating: null)));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([images["still.png"].Id, images["clip.mp4"].Id], Archived: true, Rating: null));
 
 		Assert.Equal(["clip.mp4"], Names(await kura.Images(library.Id, "&media=video")));
 		Assert.Equal(["moving.gif", "other.png", "still.png"], Names(await kura.Images(library.Id, "&media=image&media=animation")));
@@ -70,7 +67,7 @@ public sealed class BrowsingTests : LibraryFolderTest
 		Assert.Equal(["clip.mp4", "still.png"], Names(await kura.Images(library.Id, "&archived=true")));
 		Assert.Equal(["still.png"], Names(await kura.Images(library.Id, "&archived=true&media=image")));
 
-		await KuraApp.Refused(await kura.ChangeImages(library.Id, new ChangeImagesRequest([], Archived: true, Rating: null)), HttpStatusCode.BadRequest);
+		await KuraApp.Refused(await kura.PatchImages(library.Id, new ChangeImagesRequest([], Archived: true, Rating: null)), HttpStatusCode.BadRequest);
 		await KuraApp.Refused(await kura.Client.GetAsync($"/api/libraries/{library.Id}/images?sort=sideways"), HttpStatusCode.BadRequest);
 		await KuraApp.Refused(await kura.Client.GetAsync($"/api/libraries/{library.Id}/images?sort=modified&cursor=-1:1"), HttpStatusCode.BadRequest);
 	}
@@ -85,8 +82,7 @@ public sealed class BrowsingTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "c.png", 3, 100, 100);
 		TestMedia.Video(LibraryFolder, "d.mp4", 1, 250, 250);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 4);
+		var library = await kura.AddIndexed(LibraryFolder, 4);
 		File.Delete(copy);
 		var b = (await kura.ImagesWhen(library.Id, images => images.Any(i => i.FileName == "b.png" && i.FileCount == 1), "b.png's first copy marked missing"))
 			.Single(i => i.FileName == "b.png");

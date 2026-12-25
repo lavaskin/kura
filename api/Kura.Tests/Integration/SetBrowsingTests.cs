@@ -74,8 +74,8 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 
 		var (kura, library, byName) = await StartIndexedAsync(5);
 		var set = await kura.MakeSet(library.Id, [byName["set_1.png"], byName["set_2.png"], byName["set_3.png"]]);
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_2.png"]], Archived: null, Rating: Rating.Explicit)));
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_1.png"], byName["set_3.png"]], Archived: null, Rating: Rating.General)));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_2.png"]], Archived: null, Rating: Rating.Explicit));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_1.png"], byName["set_3.png"]], Archived: null, Rating: Rating.General));
 
 		var fromBase = await kura.Details(library.Id, byName["set_1.png"], "sort=resolution");
 		Assert.Equal(set.Id, fromBase.Set?.Id);
@@ -108,8 +108,8 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		{
 			await kura.Tag(library.Id, byName[name], "bikini");
 		}
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["1.png"], byName["3.png"]], Archived: null, Rating: Rating.Explicit)));
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["2.png"], byName["4.png"]], Archived: null, Rating: Rating.General)));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["1.png"], byName["3.png"]], Archived: null, Rating: Rating.Explicit));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["2.png"], byName["4.png"]], Archived: null, Rating: Rating.General));
 
 		var plain = (await kura.Images(library.Id, "&q=bikini")).Single();
 		Assert.Equal([byName["2.png"], byName["3.png"], byName["4.png"]], plain.Set?.Images.Select(i => i.Id));
@@ -201,7 +201,7 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 
 		var (kura, library, byName) = await StartIndexedAsync(4);
 		var set = await kura.MakeSet(library.Id, [byName["1.png"], byName["2.png"], byName["3.png"], byName["4.png"]]);
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["1.png"]], Archived: true, Rating: null)));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["1.png"]], Archived: true, Rating: null));
 
 		var inbox = Assert.Single(await kura.Images(library.Id, "&archived=false"));
 		Assert.Equal(byName["2.png"], inbox.Id);

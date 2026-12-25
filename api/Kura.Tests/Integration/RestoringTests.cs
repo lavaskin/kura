@@ -16,13 +16,12 @@ public sealed class RestoringTests : LibraryFolderTest
 		File.Copy(original, copy);
 		TestMedia.Image(LibraryFolder, "kept.png", 2);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 		var huTao = (await kura.Images(library.Id)).Single(i => i.FileName == "hu tao.png");
 		var tagged = await kura.Tag(library.Id, huTao.Id, "character:hu_tao");
 		await kura.Tag(library.Id, huTao.Id, "long_hair");
 		await kura.Imply(library.Id, tagged.TagId, "series:genshin_impact");
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([huTao.Id], true, Rating.Explicit)));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([huTao.Id], true, Rating.Explicit));
 		var before = await kura.Details(library.Id, huTao.Id);
 		await kura.DeleteImages(library.Id, [huTao.Id]);
 
@@ -60,8 +59,7 @@ public sealed class RestoringTests : LibraryFolderTest
 		byte[] bytes = await File.ReadAllBytesAsync(solo);
 		TestMedia.Image(LibraryFolder, "other.png", 2);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 		int id = (await kura.Images(library.Id)).Single(i => i.FileName == "solo.png").Id;
 		await kura.DeleteImages(library.Id, [id]);
 		TestMedia.Image(LibraryFolder, "solo.png", 3);
@@ -98,8 +96,7 @@ public sealed class RestoringTests : LibraryFolderTest
 		Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
 		File.Copy(original, copy);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		int id = (await kura.Images(library.Id)).Single().Id;
 		await kura.DeleteImages(library.Id, [id]);
 		TestMedia.Image(LibraryFolder, "copies/hu tao.png", 2);

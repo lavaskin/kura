@@ -12,8 +12,7 @@ public sealed class CrossSiteTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/hutao.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
 
 		(string? Site, string? Origin)[] fromOtherSites =
@@ -46,8 +45,7 @@ public sealed class CrossSiteTests : LibraryFolderTest
 	public async Task A_change_from_an_address_typed_or_from_kuras_own_page_in_a_browser_that_only_says_its_origin_reaches_the_controller(string? site, string? origin)
 	{
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 0);
+		var library = await kura.AddIndexed(LibraryFolder, 0);
 
 		Assert.Contains("haven't been imported", await KuraApp.Refused(await kura.Client.SendAsync(Tidy(library.Id, site, origin)), HttpStatusCode.Conflict));
 	}

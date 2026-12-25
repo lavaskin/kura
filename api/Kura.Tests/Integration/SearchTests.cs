@@ -75,14 +75,13 @@ public sealed class SearchTests : LibraryFolderTest
 		TestMedia.AnimatedGif(LibraryFolder, "moving.gif");
 		TestMedia.Video(LibraryFolder, "clip.mp4", 1, 80, 60);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 5);
+		var library = await kura.AddIndexed(LibraryFolder, 5);
 		var all = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([all["big.png"].Id], Archived: null, Rating.Explicit)));
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([all["small.png"].Id], Archived: null, Rating.General)));
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([all["square.png"].Id], Archived: null, Rating.Questionable)));
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([all["moving.gif"].Id], Archived: null, Rating.Sensitive)));
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([all["clip.mp4"].Id], Archived: true, Rating: null)));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([all["big.png"].Id], Archived: null, Rating.Explicit));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([all["small.png"].Id], Archived: null, Rating.General));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([all["square.png"].Id], Archived: null, Rating.Questionable));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([all["moving.gif"].Id], Archived: null, Rating.Sensitive));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([all["clip.mp4"].Id], Archived: true, Rating: null));
 		await kura.Tag(library.Id, all["big.png"].Id, "sky");
 		await kura.Tag(library.Id, all["big.png"].Id, "cloud");
 		await kura.Tag(library.Id, all["small.png"].Id, "asuna");
@@ -134,8 +133,7 @@ public sealed class SearchTests : LibraryFolderTest
 		int sky = (await kura.FindTag(library.Id, "sky")).Id;
 		Assert.Equal(["big.png"], Names(await kura.Images(library.Id, $"&tag={sky}")));
 		Assert.Empty(await kura.Images(library.Id, $"&tag={sky}&safe=true"));
-		await KuraApp.Succeeded<LibraryResponse>(
-			await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false), KuraApp.Json));
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(false));
 		Assert.Equal(5, (await kura.Images(library.Id, "&safe=true")).Count);
 		Assert.Contains("rating:e", await kura.SearchRefused(library.Id, "-rating:e"));
 	}
@@ -146,8 +144,7 @@ public sealed class SearchTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "Ébauches/Hu Tao/a.png", 1);
 		TestMedia.Image(LibraryFolder, "other/b.png", 2);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 
 		Assert.Equal(["a.png"], await kura.Found(library.Id, "folder:ébauches"));
 		Assert.Equal(["a.png"], await kura.Found(library.Id, "folder:\"ÉBAUCHES/hu tao\""));
@@ -169,8 +166,7 @@ public sealed class SearchTests : LibraryFolderTest
 		string gone = Path.Combine(LibraryFolder, "gone.png");
 		File.Copy(original, gone);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 6);
+		var library = await kura.AddIndexed(LibraryFolder, 6);
 		int copied = (await kura.ImagesWhen(library.Id, images => images.Any(i => i.FileCount == 3), "the image's three files")).Single(i => i.FileCount == 3).Id;
 
 		Assert.Equal(["Hu Tao 01.png"], await kura.Found(library.Id, "file:\"hu tao\""));

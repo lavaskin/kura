@@ -18,12 +18,11 @@ public sealed class SuggestionTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "archived.png", 3);
 		TestMedia.Image(LibraryFolder, "unknown.png", 4);
 		var kura = Start(services: danbooru.Use);
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 4);
+		var library = await kura.AddIndexed(LibraryFolder, 4);
 		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
 		var a = images["a.png"];
 		var archived = images["archived.png"];
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([archived.Id], true, null)));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([archived.Id], true, null));
 		danbooru.Post(1, a.Md5, "q", artist: "some_artist", series: "genshin_impact", character: "hu_tao_(genshin_impact)", general: "long_hair rating:x");
 		danbooru.Post(2, NamedMd5, "g", general: "smile");
 		danbooru.Post(3, archived.Md5, "g", general: "smile");
@@ -76,17 +75,16 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await using var danbooru = await StandInDanbooru.StartAsync();
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start(services: danbooru.Use);
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		var image = (await kura.Images(library.Id)).Single();
 		danbooru.Post(1, image.Md5, "s");
 		await kura.LookUp(library.Id);
 
 		Assert.Equal(["a.png"], await kura.Found(library.Id, "suggestions"));
-		await Change(kura, library.Id, new ChangeLibraryRequest(false));
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(false));
 		Assert.Empty(await kura.Found(library.Id, "suggestions"));
 		Assert.Null((await kura.Details(library.Id, image.Id)).Suggestions.Rating);
-		await Change(kura, library.Id, new ChangeLibraryRequest(true));
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(true));
 		await Dismiss(kura, library.Id, image.Id, new DismissSuggestionsRequest(null, Rating: true));
 		Assert.Empty(await kura.Found(library.Id, "suggestions"));
 		Assert.Equal(Rating.Unrated, (await Accept(kura, library.Id, image.Id, new AcceptSuggestionsRequest(null, Rating: true))).Rating);
@@ -99,8 +97,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		TestMedia.Image(LibraryFolder, "b.png", 2);
 		var kura = Start(services: danbooru.Use);
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
 		var (a, b) = (images["a.png"], images["b.png"]);
 		danbooru.Post(1, a.Md5, "", general: "smile hat");
@@ -109,7 +106,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await kura.LookUp(library.Id);
 		Assert.Equal(["a.png", "b.png"], await kura.Found(library.Id, "suggestions"));
 
-		await Change(kura, library.Id, new ChangeLibraryRequest(null, SuggestExistingOnly: true));
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(null, SuggestExistingOnly: true));
 		Assert.True((await kura.Library(library.Id)).SuggestExistingOnly);
 		Assert.Equal(["a.png"], await kura.Found(library.Id, "suggestions"));
 		Assert.Equal(["smile"], (await kura.Details(library.Id, a.Id)).Suggestions.Tags.Select(t => t.Name));
@@ -120,7 +117,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags/{smile}/aliases", new AddAliasRequest("headwear"), KuraApp.Json);
 		Assert.Equal(["b.png"], await kura.Found(library.Id, "suggestions"));
 
-		await Change(kura, library.Id, new ChangeLibraryRequest(null, SuggestExistingOnly: false));
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(null, SuggestExistingOnly: false));
 		Assert.Equal(["a.png", "b.png"], await kura.Found(library.Id, "suggestions"));
 	}
 
@@ -130,18 +127,17 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await using var danbooru = await StandInDanbooru.StartAsync();
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start(services: danbooru.Use);
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		var a = (await kura.Images(library.Id)).Single();
-		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([a.Id], true, null)));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([a.Id], true, null));
 
-		await Change(kura, library.Id, new ChangeLibraryRequest(null, LookUpAutomatically: true));
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(null, LookUpAutomatically: true));
 		TestMedia.Image(LibraryFolder, "b.png", 2);
 		var b = (await kura.ImagesWhen(library.Id, images => images.Count == 2, "b.png")).Single(i => i.FileName == "b.png");
 		await KuraApp.Eventually(() => Task.FromResult(danbooru.Asked.ToArray()), asked => asked.Contains(b.Md5), "b.png looked up");
 		Assert.DoesNotContain(a.Md5, danbooru.Asked);
 
-		await Change(kura, library.Id, new ChangeLibraryRequest(null, LookUpFrom: LookUpFrom.All));
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(null, LookUpFrom: LookUpFrom.All));
 		await KuraApp.Eventually(() => Task.FromResult(danbooru.Asked.ToArray()), asked => asked.Contains(a.Md5), "a.png looked up");
 	}
 
@@ -151,8 +147,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await using var danbooru = await StandInDanbooru.StartAsync();
 		TestMedia.Image(LibraryFolder, "__hu_tao_genshin_impact_drawn_by_some_artist__" + NamedMd5 + ".png", 1);
 		var kura = Start(services: danbooru.Use);
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		var image = (await kura.Images(library.Id)).Single();
 		await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags", new CreateTagRequest("series:genshin_impact", null), KuraApp.Json);
 
@@ -181,8 +176,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		}
 
 		var kura = Start(services: danbooru.Use);
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 51);
+		var library = await kura.AddIndexed(LibraryFolder, 51);
 
 		danbooru.StatusFor = request => request == 1 ? 200 : 503;
 		await kura.PostLookUp(library.Id);
@@ -204,8 +198,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		TestMedia.Image(LibraryFolder, "b.png", 2);
 		var kura = Start(services: danbooru.Use);
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
 		var (a, b) = (images["a.png"], images["b.png"]);
 		danbooru.Post(1, a.Md5, "", general: "long_hair very_long_hair");
@@ -237,7 +230,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		Assert.DoesNotContain("b.png", await kura.Found(library.Id, "suggestions"));
 
 		await KuraApp.Refused(
-			await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(null, LookUpFrom: (LookUpFrom)99), KuraApp.Json),
+			await kura.PatchLibrary(library.Id, new ChangeLibraryRequest(null, LookUpFrom: (LookUpFrom)99)),
 			HttpStatusCode.BadRequest);
 	}
 
@@ -247,8 +240,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await using var danbooru = await StandInDanbooru.StartAsync();
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start(services: danbooru.Use);
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 
 		danbooru.Html = "<html><body>busy</body></html>";
 		await kura.PostLookUp(library.Id);
@@ -262,8 +254,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await using var danbooru = await StandInDanbooru.StartAsync();
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start(services: danbooru.Use);
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		var image = (await kura.Images(library.Id)).Single();
 		danbooru.Post(1, image.Md5, "q", series: "genshin_impact", general: "smile long_hair");
 		var smile = await KuraApp.Succeeded<TagResponse>(await kura.Client.PostAsJsonAsync(
@@ -294,7 +285,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		Assert.Equal(["a.png"], await kura.Found(library.Id, "suggestions"));
 
 		var reaccepted = await Accept(kura, library.Id, image.Id, new AcceptSuggestionsRequest([suggestions.Tags.Single(t => t.Name == "genshin_impact").Id], Rating: true));
-		await Change(kura, library.Id, new ChangeLibraryRequest(false));
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(false));
 		var undoneWithoutRatings = await Undo(kura, library.Id, image.Id, new UndoSuggestionsRequest(reaccepted.Given, reaccepted.Created, Rating.Unrated));
 		Assert.Equal(Rating.Questionable, undoneWithoutRatings.Rating);
 		Assert.Empty(undoneWithoutRatings.Tags);
@@ -309,8 +300,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "b.png", 2);
 		TestMedia.Image(LibraryFolder, "sub/c.png", 3);
 		var kura = Start(services: danbooru.Use);
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 3);
+		var library = await kura.AddIndexed(LibraryFolder, 3);
 		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
 		var (a, b, c) = (images["a.png"], images["b.png"], images["c.png"]);
 		danbooru.Post(
@@ -393,8 +383,7 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await using var danbooru = await StandInDanbooru.StartAsync();
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start(services: danbooru.Use);
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		var image = (await kura.Images(library.Id)).Single();
 		danbooru.Post(1, image.Md5, "", general: "child parent removed_earlier deleted_earlier");
 		var child = await KuraApp.Succeeded<TagResponse>(await kura.Client.PostAsJsonAsync(
@@ -428,9 +417,6 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await KuraApp.Refused(await PostUndo(kura, library.Id, 99999, new UndoSuggestionsRequest([child.Id])), HttpStatusCode.NotFound);
 		await KuraApp.Refused(await PostUndo(kura, library.Id, image.Id, new UndoSuggestionsRequest(Rating: (Rating)99)), HttpStatusCode.BadRequest);
 	}
-
-	private static async Task Change(KuraApp kura, string libraryId, ChangeLibraryRequest change) =>
-		await KuraApp.Succeeded<LibraryResponse>(await kura.Client.PatchAsJsonAsync($"/api/libraries/{libraryId}", change, KuraApp.Json));
 
 	private static Task<HttpResponseMessage> PostAccept(KuraApp kura, string libraryId, int imageId, AcceptSuggestionsRequest request) =>
 		kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/suggestions/accept", request, KuraApp.Json);

@@ -20,8 +20,7 @@ public sealed class DeletingTests : LibraryFolderTest
 		File.Copy(original, Path.Combine(LibraryFolder, "copies", "my photo.png"));
 		TestMedia.Image(LibraryFolder, "kept.png", 2);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 		var photo = (await kura.Images(library.Id)).Single(i => i.FileName == "my photo.png");
 		byte[] bytes = await File.ReadAllBytesAsync(original);
 
@@ -62,8 +61,7 @@ public sealed class DeletingTests : LibraryFolderTest
 		string locked = TestMedia.Image(LibraryFolder, "locked/stuck.png", 1);
 		TestMedia.Image(LibraryFolder, "free.png", 2);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 		var images = await kura.Images(library.Id);
 		string folder = Path.GetDirectoryName(locked)!;
 		File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
@@ -125,8 +123,7 @@ public sealed class DeletingTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "raiden.png", 2);
 		TestMedia.Image(LibraryFolder, "kept.png", 3);
 		var kura = Start(services: services => services.AddSingleton<Trash, WaitingTrash>());
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 3);
+		var library = await kura.AddIndexed(LibraryFolder, 3);
 		var chosen = (await kura.Images(library.Id)).Where(i => i.FileName != "kept.png").OrderBy(i => i.Id).ToList();
 		int[] ids = [.. chosen.Select(i => i.Id)];
 		foreach (int id in ids)

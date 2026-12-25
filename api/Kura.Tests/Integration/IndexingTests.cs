@@ -25,8 +25,7 @@ public sealed class IndexingTests : LibraryFolderTest
 		Directory.CreateSymbolicLink(Path.Combine(LibraryFolder, "linked folder"), Path.GetDirectoryName(outside)!);
 		var kura = Start();
 
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 8);
+		var library = await kura.AddIndexed(LibraryFolder, 8);
 
 		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
 		Assert.Equal(["clip.mp4", "large.png", "moving.avif", "moving.gif", "old.bmp", "photo.jpg", "still.avif", "still.webp"], images.Keys.Order());

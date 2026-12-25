@@ -92,6 +92,14 @@ public sealed class KuraApp : IAsyncDisposable
 		return (await response.Content.ReadFromJsonAsync<LibraryResponse>(Json))!;
 	}
 
+	public async Task<LibraryResponse> AddIndexed(string path, int images) => await Indexed((await AddLibrary(path)).Id, images);
+
+	public Task<HttpResponseMessage> PatchLibrary(string libraryId, ChangeLibraryRequest change) =>
+		Client.PatchAsJsonAsync($"/api/libraries/{libraryId}", change, Json);
+
+	public async Task<LibraryResponse> ChangeLibrary(string libraryId, ChangeLibraryRequest change) =>
+		await Succeeded<LibraryResponse>(await PatchLibrary(libraryId, change));
+
 	public async Task<LibraryResponse> Library(string id) =>
 		(await Client.GetFromJsonAsync<LibraryResponse>($"/api/libraries/{id}", Json))!;
 
@@ -124,8 +132,11 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<ImageDetailsResponse> Details(string libraryId, int imageId, string query = "") =>
 		(await Client.GetFromJsonAsync<ImageDetailsResponse>($"/api/libraries/{libraryId}/images/{imageId}?{query}", Json))!;
 
-	public Task<HttpResponseMessage> ChangeImages(string libraryId, ChangeImagesRequest change) =>
+	public Task<HttpResponseMessage> PatchImages(string libraryId, ChangeImagesRequest change) =>
 		Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/images", change, Json);
+
+	public async Task<ChangedImagesResponse> ChangeImages(string libraryId, ChangeImagesRequest change) =>
+		await Succeeded<ChangedImagesResponse>(await PatchImages(libraryId, change));
 
 	public Task<HttpResponseMessage> PutSource(string libraryId, int imageId, string? source) =>
 		Client.PutAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/source", new SetImageSourceRequest(source), Json);
@@ -266,7 +277,7 @@ public sealed class KuraApp : IAsyncDisposable
 			"the folders imported");
 	}
 
-	public async Task<TidyResponse> TidyOf(string libraryId) =>
+	public async Task<TidyResponse> TidySummary(string libraryId) =>
 		(await Client.GetFromJsonAsync<TidyResponse>($"/api/libraries/{libraryId}/tidy", Json))!;
 
 	public async Task<LibraryResponse> Tidy(string libraryId)
@@ -277,6 +288,15 @@ public sealed class KuraApp : IAsyncDisposable
 		Assert.True(tidied.TidyError is null, tidied.TidyError);
 		return tidied;
 	}
+
+	public async Task<SnapshotListResponse> Snapshots(string libraryId) =>
+		(await Client.GetFromJsonAsync<SnapshotListResponse>($"/api/libraries/{libraryId}/snapshots", Json))!;
+
+	public Task<HttpResponseMessage> PostRestoreSnapshot(string libraryId, string fileName) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/snapshots/restore", new RestoreSnapshotRequest(fileName), Json);
+
+	public async Task<RestoredSnapshotResponse> RestoreSnapshot(string libraryId, string fileName) =>
+		await Succeeded<RestoredSnapshotResponse>(await PostRestoreSnapshot(libraryId, fileName));
 
 	public static async Task<T> Succeeded<T>(HttpResponseMessage response)
 	{

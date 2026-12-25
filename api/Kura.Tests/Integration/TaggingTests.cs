@@ -62,8 +62,7 @@ public sealed class TaggingTests : LibraryFolderTest
 		int image = (await kura.Images(library.Id)).Single().Id;
 		Assert.Equal(HttpStatusCode.OK, (await Rate(kura, library.Id, image, Rating.Explicit)).StatusCode);
 
-		var off = await KuraApp.Succeeded<LibraryResponse>(
-			await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false), KuraApp.Json));
+		var off = await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(false));
 
 		Assert.False(off.Ratings);
 		Assert.Equal(
@@ -77,8 +76,7 @@ public sealed class TaggingTests : LibraryFolderTest
 
 		Assert.False(reopened.Ratings);
 		Assert.Equal(HttpStatusCode.Conflict, (await Rate(again, library.Id, image, Rating.General)).StatusCode);
-		var on = await KuraApp.Succeeded<LibraryResponse>(
-			await again.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(true), KuraApp.Json));
+		var on = await again.ChangeLibrary(library.Id, new ChangeLibraryRequest(true));
 		Assert.True(on.Ratings);
 		Assert.Equal(HttpStatusCode.OK, (await Rate(again, library.Id, image, Rating.General)).StatusCode);
 		Assert.Equal(Rating.General, (await again.Details(library.Id, image)).Image.Rating);
@@ -128,5 +126,5 @@ public sealed class TaggingTests : LibraryFolderTest
 	}
 
 	private static Task<HttpResponseMessage> Rate(KuraApp kura, string libraryId, int image, Rating rating) =>
-		kura.ChangeImages(libraryId, new ChangeImagesRequest([image], Archived: null, rating));
+		kura.PatchImages(libraryId, new ChangeImagesRequest([image], Archived: null, rating));
 }
