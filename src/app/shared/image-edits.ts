@@ -1,6 +1,6 @@
 import { inject, signal, WritableSignal } from '@angular/core';
 import { ImageDetails, Rating } from '@app/models/library-image';
-import { ImageSuggestions, SuggestionChoice } from '@app/models/suggestion';
+import { ImageSuggestions, SuggestionChoice, UndoSuggestions } from '@app/models/suggestion';
 import { ImageTag } from '@app/models/tag';
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
@@ -9,7 +9,7 @@ import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage, isNotFound } from '@app/shared/api';
 import { anySuggestions, everySuggestion, waitingSuggestions } from '@app/shared/suggestions';
 
-type AcceptedEdit = { kind: 'accepted'; imageId: number; given: number[]; created: number[]; rating: Rating | null };
+type AcceptedEdit = { kind: 'accepted'; imageId: number; undo: UndoSuggestions };
 
 type Edit =
 	| { kind: 'tagged'; imageId: number; tagId: number }
@@ -287,13 +287,9 @@ export class ImageEdits {
 				this.apply(edit.imageId, { suggestions: await this.suggestions.dismiss(this.libraryId(), edit.imageId, edit.choice, false) });
 				return undefined;
 			case 'accepted': {
-				const result = await this.suggestions.undo(this.libraryId(), edit.imageId, {
-					given: edit.given,
-					created: edit.created,
-					rating: edit.rating,
-				});
-				for (const tagId of edit.given) this.forget(edit.imageId, tagId);
-				if (edit.rating !== null) this.list?.rated([edit.imageId], result.rating);
+				const result = await this.suggestions.undo(this.libraryId(), edit.imageId, edit.undo);
+				for (const tagId of edit.undo.given) this.forget(edit.imageId, tagId);
+				if (edit.undo.rating !== null) this.list?.rated([edit.imageId], result.rating);
 				this.apply(edit.imageId, { tags: result.tags, rating: result.rating, suggestions: result.suggestions });
 				return undefined;
 			}
@@ -320,7 +316,7 @@ export class ImageEdits {
 		if (rating !== null) this.list?.rated([imageId], result.rating);
 		this.apply(imageId, { tags: result.tags, rating: result.rating, suggestions: result.suggestions });
 		return result.given.length > 0 || rating !== null
-			? { kind: 'accepted', imageId, given: result.given, created: result.created, rating }
+			? { kind: 'accepted', imageId, undo: { given: result.given, created: result.created, rating } }
 			: null;
 	}
 

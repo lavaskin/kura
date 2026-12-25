@@ -20,8 +20,8 @@ export class SuggestionsService {
 		return firstValueFrom(this.http.post<AcceptedSuggestions>(`${libraryUrl(libraryId)}/images/${imageId}/suggestions/accept`, choice));
 	}
 
-	undo(libraryId: string, imageId: number, choice: UndoSuggestions): Promise<UndoneSuggestions> {
-		return firstValueFrom(this.http.post<UndoneSuggestions>(`${libraryUrl(libraryId)}/images/${imageId}/suggestions/undo`, choice));
+	undo(libraryId: string, imageId: number, undo: UndoSuggestions): Promise<UndoneSuggestions> {
+		return firstValueFrom(this.http.post<UndoneSuggestions>(`${libraryUrl(libraryId)}/images/${imageId}/suggestions/undo`, undo));
 	}
 
 	dismiss(libraryId: string, imageId: number, choice: SuggestionChoice, dismissed: boolean): Promise<ImageSuggestions> {
