@@ -106,7 +106,7 @@ public sealed class DeletingTests : LibraryFolderTest
 		var kura = Start();
 		var library = await kura.AddLibrary(LibraryFolder);
 		var images = await kura.ImagesWhen(library.Id, list => list.Count == 2 && list.Any(i => i.FileCount == 2), "both images indexed");
-		Run("CREATE TRIGGER failing BEFORE UPDATE ON file BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
+		RunSql("CREATE TRIGGER failing BEFORE UPDATE ON file BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
 		string folder = Path.GetDirectoryName(locked)!;
 		File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
 		try

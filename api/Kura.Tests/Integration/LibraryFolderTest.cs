@@ -46,7 +46,7 @@ public abstract class LibraryFolderTest : IAsyncLifetime
 		await app.DisposeAsync();
 	}
 
-	protected void Run(string sql)
+	protected void RunSql(string sql)
 	{
 		using var connection = new SqliteConnection(LibraryDb.ConnectionString(Path.Combine(LibraryFolder, Library.KuraFolderName, "library.db")));
 		connection.Open();

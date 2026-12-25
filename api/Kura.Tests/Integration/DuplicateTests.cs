@@ -183,6 +183,24 @@ public sealed class DuplicateTests : LibraryFolderTest
 		Assert.False(File.Exists(Path.Combine(LibraryFolder, "downloads", "a.png")));
 	}
 
+	[Fact]
+	public async Task Keeping_a_file_when_it_cant_be_saved_puts_the_images_other_files_back()
+	{
+		string a = Modified(TestMedia.Image(LibraryFolder, "x/a.png", 1), Earlier);
+		string copy = Copy(a, "y/a.png", Earlier);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		var files = (await kura.Duplicates(library.Id)).Single().Files.ToDictionary(f => f.Path, f => f.Id);
+		RunSql("CREATE TRIGGER failing BEFORE DELETE ON file BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
+
+		var failed = await kura.Keep(library.Id, [files["x/a.png"]], [files["y/a.png"]]);
+
+		Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+		Assert.True(File.Exists(copy));
+		Assert.Empty(Directory.GetFiles(Path.Combine(kura.TrashFolder, "files")));
+	}
+
 	private static string Modified(string file, DateTime modified)
 	{
 		File.SetLastWriteTimeUtc(file, modified);

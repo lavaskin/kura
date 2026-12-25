@@ -1,5 +1,5 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { DecimalPipe, DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
+import { DecimalPipe, Location, NgTemplateOutlet } from '@angular/common';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
@@ -33,6 +33,7 @@ import { apiErrorMessage } from '@app/shared/api';
 import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { injectDialogOpen } from '@app/shared/dialog-open';
+import { injectRefocusIfLost } from '@app/shared/focus-lost';
 import { changed, injectImageEdits } from '@app/shared/image-edits';
 import { repeatDropped } from '@app/shared/keys';
 import { PhoneWidth } from '@app/shared/phone-width';
@@ -133,7 +134,6 @@ export class ImagePage {
 	private readonly list = inject(ImageList);
 	private readonly router = inject(Router);
 	private readonly location = inject(Location);
-	private readonly document = inject(DOCUMENT);
 	private readonly deleteImages = injectDeleteImages();
 	protected readonly query = this.list.query;
 	private readonly tagEditor = viewChild(TagEditor);
@@ -205,6 +205,7 @@ export class ImagePage {
 	});
 
 	private readonly injector = inject(Injector);
+	private readonly refocusIfLost = injectRefocusIfLost();
 	private readonly movedAt = computed(() => this.library()?.movedAt ?? null);
 	private seenMovedAt: string | null | undefined;
 	private generation = 0;
@@ -322,12 +323,11 @@ export class ImagePage {
 			this.actionError.set(apiErrorMessage(error));
 		} finally {
 			this.setBusy.set(false);
-			afterNextRender(() => this.refocus(focus), { injector: this.injector });
+			this.refocusIfLost(() => this.refocus(focus));
 		}
 	}
 
 	private refocus(focus: SetControl | null): void {
-		if (this.document.activeElement !== this.document.body) return;
 		if (focus === null || !this.info()?.focusSetControl(focus)) this.host.focus();
 	}
 
@@ -424,7 +424,7 @@ export class ImagePage {
 			if (generation !== this.generation) return;
 			this.details.set(details);
 			if (details.set) this.list.knowSet(details.set);
-			this.list.lastViewed.set({ id: details.image.id, query: browseQueryKey(query) });
+			this.list.lastViewed.set({ image: details.image, set: details.set?.images ?? [], query: browseQueryKey(query) });
 		} catch (error) {
 			if (generation !== this.generation) return;
 			this.details.set(null);

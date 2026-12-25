@@ -128,9 +128,9 @@ public sealed class Importer(Library library, Indexer indexer, TimeProvider time
 	{
 		DateTime? finishedAt = null;
 		string? error = null;
-		library.ClearImportError();
 		try
 		{
+			library.ClearImportError();
 			int done = 0;
 			int after = 0;
 			while (true)

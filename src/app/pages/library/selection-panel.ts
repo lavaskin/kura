@@ -11,7 +11,8 @@ import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { CategoriesService } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
-import { focusLost, RemovalFocus } from '@app/shared/removal-focus';
+import { focusLost } from '@app/shared/focus-lost';
+import { RemovalFocus } from '@app/shared/removal-focus';
 import { tagGroups } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {

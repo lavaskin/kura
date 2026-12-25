@@ -1,12 +1,10 @@
 import { DatePipe, DOCUMENT } from '@angular/common';
 import {
-	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
 	effect,
 	inject,
-	Injector,
 	input,
 	LOCALE_ID,
 	resource,
@@ -28,8 +26,8 @@ import { apiErrorMessage } from '@app/shared/api';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
+import { injectRefocusIfLost } from '@app/shared/focus-lost';
 import { injectOpenLibrary } from '@app/shared/open-library';
-import { focusLost } from '@app/shared/removal-focus';
 import { SafeMode, safeModeHides } from '@app/shared/safe-mode';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft, lucideCopyCheck, lucideFiles, lucideFolderOpen, lucideListChecks } from '@ng-icons/lucide';
@@ -98,7 +96,7 @@ export class DuplicatesPage {
 	private readonly images = inject(ImagesService);
 	private readonly confirm = injectConfirmBigChange();
 	private readonly document = inject(DOCUMENT);
-	private readonly injector = inject(Injector);
+	private readonly refocusIfLost = injectRefocusIfLost();
 	private readonly locale = inject(LOCALE_ID);
 
 	protected readonly library = injectOpenLibrary(this.id);
@@ -281,11 +279,10 @@ export class DuplicatesPage {
 			this.acting.set(false);
 			this.reload();
 		}
-		afterNextRender(() => this.refocus(acted, resolved), { injector: this.injector });
+		this.refocusIfLost(() => this.refocus(acted, resolved));
 	}
 
 	private refocus(acted: Acted, resolved: boolean): void {
-		if (!focusLost(this.document)) return;
 		let control = acted.control;
 		if (resolved && (acted.kind === 'keepSimilar' || acted.kind === 'notDuplicates')) {
 			control = this.similarImages()?.controlAt(acted.index, acted.kind) ?? control;
