@@ -119,6 +119,64 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		}
 	}
 
+	public async Task TakeGivenAsync(int imageId, IReadOnlyCollection<int> tagIds, CancellationToken cancellation)
+	{
+		var ids = tagIds.Distinct().ToList();
+		if (ids.Count == 0)
+		{
+			return;
+		}
+
+		var rows = await db.ImageTags
+			.Where(t => t.ImageId == imageId && t.Source != null && ids.Contains(t.TagId))
+			.ToListAsync(cancellation);
+		await TakeGivenAsync(rows, cancellation);
+	}
+
+	public Task TakeGivenAsync(IReadOnlyCollection<ImageTag> rows, CancellationToken cancellation) =>
+		TakeGivenAsync(rows, null, cancellation);
+
+	public async Task TakeGivenAsync(IReadOnlyCollection<ImageTag> rows, TagGraph? graph, CancellationToken cancellation)
+	{
+		if (rows.Count == 0)
+		{
+			return;
+		}
+
+		foreach (var row in rows)
+		{
+			row.Source = null;
+			if (!row.Implied)
+			{
+				db.ImageTags.Remove(row);
+			}
+		}
+
+		await db.SaveChangesAsync(cancellation);
+		await RecomputeImpliedAsync(graph ?? await GraphAsync(cancellation), [.. rows.Select(r => r.ImageId).Distinct()], cancellation);
+	}
+
+	public async Task DeleteUnusedAsync(IReadOnlyCollection<int> tagIds, CancellationToken cancellation)
+	{
+		var ids = tagIds.Distinct().ToList();
+		if (ids.Count == 0)
+		{
+			return;
+		}
+
+		await db.Tags
+			.Where(t => ids.Contains(t.TagId)
+				&& t.Description == ""
+				&& !db.ImageTags.Any(it => it.TagId == t.TagId)
+				&& !db.TagAliases.Any(a => a.TagId == t.TagId)
+				&& !db.TagImplications.Any(i => i.TagId == t.TagId || i.ImpliedTagId == t.TagId)
+				&& !db.TriagePresets.Any(p => p.TagId == t.TagId)
+				&& !db.Buckets.Any(b => b.TagId == t.TagId)
+				&& !db.ImportChoiceTags.Any(c => c.TagId == t.TagId)
+				&& !db.AdditionTags.Any(a => a.TagId == t.TagId))
+			.ExecuteDeleteAsync(cancellation);
+	}
+
 	public Task<TagGraph> GraphAsync(CancellationToken cancellation) => TagGraph.OfLibraryAsync(db, cancellation);
 
 	public async Task<List<int>> AddImplicationsAsync(TagGraph graph, IReadOnlyCollection<Implication> implications, CancellationToken cancellation)

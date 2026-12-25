@@ -57,7 +57,7 @@ Danbooru often gives the address of the file on pixiv's image server, which refu
 
 ## Adding every suggestion is one change to undo
 
-`Y` and Add all give the tags and the rating in one request, and `Ctrl+Z` takes them all off again, but only those the image didn't have given before. Use another tag for a suggestion makes the alias and gives the tag as one change too, so undoing it removes both. `src/app/shared/image-edits.ts` (`accept`, `acceptAs`), `api/Kura/Suggestions/SuggestionService.cs`
+`Y`, Add all and clicking a suggestion give the tags and the rating in one request (`AcceptAsync`), which reports both the tags the image didn't have given before (`given`) and the new ones it made (`created`). `Ctrl+Z` reverses them in one request (`UndoAsync`) rather than taking tags off one by one: it takes each `given` tag off the image, restores the rating, deletes every `created` tag that isn't used anywhere else (any image, alias, implication, preset, bucket, import choice or addition, or given a description), and returns fresh suggestions so deleted tags show as new again. Use another tag for a suggestion makes the alias and gives the tag as one change too, so undoing it removes both. `src/app/shared/image-edits.ts` (`accept`, `acceptAs`), `api/Kura/Suggestions/SuggestionService.cs`
 
 ## Tests never reach Danbooru
 

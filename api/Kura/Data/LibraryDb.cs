@@ -50,6 +50,8 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 
 	public DbSet<ImportChoice> ImportChoices => Set<ImportChoice>();
 
+	public DbSet<ImportChoiceTag> ImportChoiceTags => Set<ImportChoiceTag>();
+
 	public DbSet<TriagePreset> TriagePresets => Set<TriagePreset>();
 
 	public DbSet<Bucket> Buckets => Set<Bucket>();

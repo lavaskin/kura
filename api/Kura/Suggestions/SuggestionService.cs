@@ -31,6 +31,7 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 		var rows = await ChosenAsync(db, imageId, request.Suggestions, includeDismissed: false, cancellation);
 		var names = await tags.NamesAsync(cancellation);
 		var accepted = new List<Tag>();
+		var created = new List<Tag>();
 		foreach (var suggested in rows.Select(row => row.SuggestedTag!))
 		{
 			var tag = await tags.FindAsync(suggested.Name, cancellation);
@@ -38,6 +39,7 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 			{
 				int category = ImageSuggestions.CategoryIn(names, suggested.Category) ?? await db.DefaultCategoryIdAsync(cancellation);
 				tag = tags.Add(names.Required(suggested.Name, Refusal), category);
+				created.Add(tag);
 			}
 
 			accepted.Add(tag);
@@ -64,6 +66,35 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 		library.ImagesChanged([imageId]);
 		return new AcceptedSuggestionsResponse(
 			[.. ids.Except(had)],
+			[.. created.Select(tag => tag.TagId)],
+			image.Rating,
+			await tags.OfImageAsync(imageId, cancellation),
+			await ImageSuggestions.OfImageAsync(db, tags, imageId, cancellation));
+	}
+
+	public async Task<UndoneSuggestionsResponse> UndoAsync(string libraryId, int imageId, UndoSuggestionsRequest request, CancellationToken cancellation)
+	{
+		if (request.Rating is { } requested && !Enum.IsDefined(requested))
+		{
+			throw RefusedException.BadRequest("Couldn't undo the suggestion: that isn't a rating.");
+		}
+
+		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		await using var db = library.OpenDb();
+		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+		var image = await FindAsync(db, imageId, cancellation);
+		var tags = new LibraryTags(db, time);
+		await tags.TakeGivenAsync(imageId, request.Given ?? [], cancellation);
+		if (request.Rating is { } rating && await db.RatingsOnAsync(cancellation))
+		{
+			image.Rating = rating;
+			await db.SaveChangesAsync(cancellation);
+		}
+
+		await tags.DeleteUnusedAsync(request.Created ?? [], cancellation);
+		await transaction.CommitAsync(cancellation);
+		library.ImagesChanged([imageId]);
+		return new UndoneSuggestionsResponse(
 			image.Rating,
 			await tags.OfImageAsync(imageId, cancellation),
 			await ImageSuggestions.OfImageAsync(db, tags, imageId, cancellation));

@@ -6,6 +6,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Fixed
 
+- Undoing accepted tag suggestions deletes the new tags they created when nothing else uses them, and shows them as new suggestions again (#128).
 - Keyboard focus stays on the next control or fallback instead of dropping to the page when removing aliases, parents, children, category prefixes, categories, folder tags or libraries, acting on unreadable files, or filling the last bucket or triage preset (#110).
 - A saved "same everywhere" folder decision (such as an inbox folder) is still kept when only one folder with that name remains (#109).
 - Importing from folders no longer makes a character inside a joined crossover folder imply every series in the parent's name (#109).
