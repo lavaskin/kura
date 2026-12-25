@@ -14,7 +14,7 @@ type AcceptedEdit = { kind: 'accepted'; imageId: number; undo: UndoSuggestions }
 
 type Edit =
 	| { kind: 'tagged'; imageId: number; tagId: number }
-	| { kind: 'untagged'; imageId: number; tagId: number }
+	| { kind: 'untagged'; imageId: number; tagId: number; addedIndex: number }
 	| { kind: 'rated'; imageId: number; rating: Rating }
 	| { kind: 'archived'; imageId: number; archived: boolean }
 	| { kind: 'deleted'; imageId: number }
@@ -55,6 +55,7 @@ export function changed(details: ImageDetails, change: ImageChange): ImageDetail
 export class ImageEdits {
 	private readonly history: Edit[] = [];
 	private readonly added = new Map<number, number[]>();
+	private readonly landed = new Map<number, ImageChange>();
 	private queue: Promise<unknown> = Promise.resolve();
 
 	readonly error = signal<string | null>(null);
@@ -101,13 +102,12 @@ export class ImageEdits {
 		});
 	}
 
-	async rate(rating: Rating, toggles = false): Promise<void> {
+	async toggleRating(rating: Rating): Promise<void> {
 		const at = this.details();
 		if (!at) return;
 		await this.run(async () => {
 			const previous = this.shown(at).image.rating;
-			const next = toggles && rating === previous ? 'unrated' : rating;
-			if (next === previous) return;
+			const next = rating === previous ? 'unrated' : rating;
 			await this.rated(at.image.id, next);
 			this.history.push({ kind: 'rated', imageId: at.image.id, rating: previous });
 			this.apply(at.image.id, { rating: next });
@@ -247,6 +247,10 @@ export class ImageEdits {
 		});
 	}
 
+	landedOn(imageId: number): ImageChange | undefined {
+		return this.landed.get(imageId);
+	}
+
 	settled(): Promise<void> {
 		return this.queue.then(() => undefined);
 	}
@@ -273,6 +277,7 @@ export class ImageEdits {
 				return undefined;
 			case 'untagged':
 				this.apply(edit.imageId, { tags: (await this.service.addTag(this.libraryId(), edit.imageId, edit.tagId)).tags });
+				if (edit.addedIndex >= 0) this.readd(edit.imageId, edit.tagId, edit.addedIndex);
 				return undefined;
 			case 'rated':
 				await this.rated(edit.imageId, edit.rating);
@@ -342,7 +347,8 @@ export class ImageEdits {
 
 	private async untagged(imageId: number, tag: ImageTag): Promise<void> {
 		const result = await this.service.removeTag(this.libraryId(), imageId, tag.id);
-		if (tag.source !== null) this.history.push({ kind: 'untagged', imageId, tagId: tag.id });
+		const addedIndex = this.added.get(imageId)?.indexOf(tag.id) ?? -1;
+		if (tag.source !== null) this.history.push({ kind: 'untagged', imageId, tagId: tag.id, addedIndex });
 		this.forget(imageId, tag.id);
 		this.apply(imageId, { tags: result.tags });
 	}
@@ -364,10 +370,11 @@ export class ImageEdits {
 
 	private shown(at: ImageDetails): ImageDetails {
 		const details = this.details();
-		return details?.image.id === at.image.id ? details : at;
+		return details?.image.id === at.image.id ? details : changed(at, this.landed.get(at.image.id) ?? {});
 	}
 
 	private apply(imageId: number, change: ImageChange): void {
+		this.landed.set(imageId, { ...this.landed.get(imageId), ...change });
 		this.details.update((details) => (details?.image.id === imageId ? changed(details, change) : details));
 	}
 
@@ -377,6 +384,11 @@ export class ImageEdits {
 
 	private archived(imageId: number, archived: boolean): Promise<void> {
 		return this.list ? this.list.archive([imageId], archived) : this.service.archive(this.libraryId(), [imageId], archived);
+	}
+
+	private readd(imageId: number, tagId: number, index: number): void {
+		const added = this.added.get(imageId) ?? [];
+		this.added.set(imageId, [...added.slice(0, index), tagId, ...added.slice(index)]);
 	}
 
 	private forget(imageId: number, tagId: number): void {

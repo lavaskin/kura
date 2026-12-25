@@ -125,7 +125,8 @@ export class GridEdits {
 		});
 	}
 
-	rate(rating: Rating): Promise<void> {
+	toggleRating(pressed: Rating): Promise<void> {
+		const rating = pressed === this.rating() ? 'unrated' : pressed;
 		this.pendingRating.set(rating);
 		return this.act(async ({ libraryId, choice, selected }) => {
 			this.pendingRating.set(rating);

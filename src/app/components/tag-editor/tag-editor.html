@@ -5,7 +5,7 @@
 			<p class="text-sm">{{ ratingLabels[rating()] }}</p>
 		</section>
 	} @else {
-		<kura-rating-picker [rating]="rating()" (rated)="rated.emit($event)" />
+		<kura-rating-picker [rating]="rating()" (pressed)="ratingPressed.emit($event)" />
 	}
 }
 <section class="flex flex-col gap-4" aria-labelledby="tag-editor-tags-heading" [kuraRemovalFocus]="fieldFocus">

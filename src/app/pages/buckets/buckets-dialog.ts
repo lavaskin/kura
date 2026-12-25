@@ -1,12 +1,14 @@
 import { DOCUMENT } from '@angular/common';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import { Router } from '@angular/router';
+import { LoadErrorLine } from '@app/components/load-error-line/load-error-line';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { BucketsService } from '@app/services/buckets.service';
 import { CategoriesService } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
+import { injectRefocusIfLost } from '@app/shared/focus-lost';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
@@ -22,7 +24,7 @@ interface BucketsContext {
 
 @Component({
 	selector: 'kura-buckets-dialog',
-	imports: [RemovableChip, TagField, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSkeletonImports],
+	imports: [LoadErrorLine, RemovableChip, TagField, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSkeletonImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './buckets-dialog.html',
@@ -39,16 +41,14 @@ export class BucketsDialog {
 	protected readonly fieldId = FIELD_ID;
 	protected readonly categories = inject(CategoriesService).of(this.libraryId);
 	protected readonly buckets = inject(BucketsService).fresh(this.libraryId);
-	protected readonly failure = computed(() => {
-		const error = this.buckets.failed();
-		return error ? apiErrorMessage(error) : '';
-	});
 	protected readonly bucketTags = computed(() => this.buckets.list().map((bucket) => bucket.tag));
 	protected readonly inABucket = (tag: LeftOutTag): string => {
 		const key = this.buckets.list().find((bucket) => bucket.tag.id === tag.id)?.key;
 		return `${tag.name} is on ${key} already.`;
 	};
 	private readonly chips = viewChildren(RemovableChip);
+	private readonly loadError = viewChild(LoadErrorLine);
+	private readonly refocusIfLost = injectRefocusIfLost();
 	private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('close');
 	protected readonly error = signal<string | null>(null);
 
@@ -56,6 +56,11 @@ export class BucketsDialog {
 		effect(() => {
 			if (this.buckets.ready()) untracked(() => this.focusNext());
 		});
+	}
+
+	protected async reload(): Promise<void> {
+		await this.buckets.reload();
+		if (this.buckets.failed()) this.refocusIfLost(() => this.loadError()?.focus());
 	}
 
 	protected async add(name: string): Promise<void> {

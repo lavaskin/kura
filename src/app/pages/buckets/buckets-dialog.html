@@ -2,11 +2,8 @@
 	<h2 hlmDialogTitle>Choose the buckets</h2>
 	<p hlmDialogDescription>Up to nine tags to sort images into, in order. Each number key puts the image in its bucket, giving it the tag, and goes to the next.</p>
 </hlm-dialog-header>
-@if (buckets.failed()) {
-	<div class="flex items-center gap-2">
-		<p class="min-w-0 text-sm text-destructive">Couldn't load the buckets. {{ failure() }}</p>
-		<button hlmBtn variant="ghost" size="sm" type="button" (click)="buckets.reload()">Try again</button>
-	</div>
+@if (buckets.failed(); as error) {
+	<kura-load-error-line title="Couldn't load the buckets" [error]="error" (retry)="reload()" />
 } @else if (!buckets.ready()) {
 	<div class="flex flex-col gap-2">
 		<hlm-skeleton class="h-9 w-full" />

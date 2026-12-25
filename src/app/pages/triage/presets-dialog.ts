@@ -1,15 +1,18 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, signal, viewChild, viewChildren } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import { LoadErrorLine } from '@app/components/load-error-line/load-error-line';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { CategoriesService } from '@app/services/categories.service';
 import { PresetsService } from '@app/services/presets.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { injectRefocusIfLost } from '@app/shared/focus-lost';
 import { NUMBER_KEYS } from '@app/shared/keys';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 
 interface PresetsContext {
 	libraryId: string;
@@ -17,7 +20,7 @@ interface PresetsContext {
 
 @Component({
 	selector: 'kura-presets-dialog',
-	imports: [RemovableChip, TagField, HlmButtonImports, HlmDialogImports, HlmLabelImports],
+	imports: [LoadErrorLine, RemovableChip, TagField, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSkeletonImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './presets-dialog.html',
@@ -31,7 +34,7 @@ export class PresetsDialog {
 	protected readonly libraryId = this.context.libraryId;
 	protected readonly categories = inject(CategoriesService).of(this.libraryId);
 	protected readonly keys = NUMBER_KEYS;
-	private readonly presets = inject(PresetsService).of(this.libraryId);
+	protected readonly presets = inject(PresetsService).of(this.libraryId);
 	protected readonly byKey = this.presets.byKey;
 	protected readonly presetTags = computed(() => this.presets.list().map((preset) => preset.tag));
 	protected readonly onAKey = (tag: LeftOutTag): string => {
@@ -40,7 +43,21 @@ export class PresetsDialog {
 	};
 	private readonly chips = viewChildren(RemovableChip);
 	private readonly doneButton = viewChild<ElementRef<HTMLButtonElement>>('done');
+	private readonly loadError = viewChild(LoadErrorLine);
+	private readonly refocusIfLost = injectRefocusIfLost();
 	protected readonly error = signal<string | null>(null);
+
+	constructor() {
+		if (this.presets.ready()) return;
+		effect(() => {
+			if (this.presets.ready()) untracked(() => this.focusFirst());
+		});
+	}
+
+	protected async reload(): Promise<void> {
+		await this.presets.reload();
+		if (this.presets.failed()) this.refocusIfLost(() => this.loadError()?.focus());
+	}
 
 	protected async set(key: number, name: string): Promise<void> {
 		if (await this.change(() => this.presets.set(key, name))) {
@@ -65,6 +82,15 @@ export class PresetsDialog {
 		} catch (error) {
 			this.error.set(apiErrorMessage(error));
 			return false;
+		}
+	}
+
+	private focusFirst(): void {
+		const empty = NUMBER_KEYS.find((key) => !this.byKey().has(key));
+		if (empty !== undefined) {
+			this.focusField(empty);
+		} else {
+			this.focusChip(NUMBER_KEYS[0]);
 		}
 	}
 

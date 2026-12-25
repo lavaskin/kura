@@ -1,9 +1,9 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { KeyedTag } from '@app/models/tag';
+import { LoadErrorLine } from '@app/components/load-error-line/load-error-line';
 import { CategoriesService } from '@app/services/categories.service';
 import { CachedList } from '@app/services/per-library';
-import { apiErrorMessage } from '@app/shared/api';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucidePencil } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -17,7 +17,7 @@ export interface KeyPressed {
 
 @Component({
 	selector: 'footer[kura-tag-keys-bar]',
-	imports: [DecimalPipe, NgIcon, HlmButtonImports, HlmSkeletonImports, HlmTooltipImports],
+	imports: [DecimalPipe, NgIcon, LoadErrorLine, HlmButtonImports, HlmSkeletonImports, HlmTooltipImports],
 	providers: [provideIcons({ lucideCheck, lucidePencil })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex h-14 shrink-0 items-center gap-2 border-t px-4' },
@@ -39,10 +39,6 @@ export class TagKeysBar {
 
 	protected readonly categories = computed(() => this.categoriesService.of(this.libraryId()));
 	protected readonly noun = computed(() => this.name().toLowerCase());
-	protected readonly failure = computed(() => {
-		const error = this.tags().failed();
-		return error ? apiErrorMessage(error) : '';
-	});
 	protected readonly shortened = signal<ReadonlySet<number>>(new Set());
 
 	protected measure(key: number, name: HTMLElement): void {

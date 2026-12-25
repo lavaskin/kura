@@ -73,6 +73,7 @@ export class SearchBox {
 			: { libraryId: this.libraryId(), typed: word.word, wordStart: word.start };
 	});
 	protected readonly loading = this.completer.loading;
+	protected readonly failure = this.completer.failure;
 	protected readonly suggestions = computed<Suggestion[]>(() => {
 		const text = this.text();
 		if (this.showingRecent()) {

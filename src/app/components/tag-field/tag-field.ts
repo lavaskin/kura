@@ -16,7 +16,7 @@ import {
 import { TagCompletion } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { injectTagCompletions } from '@app/shared/tag-completions';
-import { categoryWords, normaliseName } from '@app/shared/tags';
+import { categoryWords, nameWithoutPrefix } from '@app/shared/tags';
 import { TypedEnter } from '@app/shared/typed-enter';
 import { BrnAutocomplete } from '@spartan-ng/brain/autocomplete';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
@@ -69,17 +69,10 @@ export class TagField {
 	});
 	protected readonly completions = this.completer.tags;
 	protected readonly loading = this.completer.loading;
+	protected readonly failure = this.completer.failure;
 	protected readonly nameOf = (completion: TagCompletion): string => completion.name;
 	private readonly typedLeftOut = computed(() => {
-		const typed = normaliseName(this.text());
-		const colon = typed.indexOf(':');
-		const prefix = colon > 0 ? typed.slice(0, colon) : null;
-		const prefixed =
-			prefix !== null &&
-			this.categories()
-				.list()
-				.some((category) => category.name === prefix || category.prefixes.includes(prefix));
-		const name = prefixed ? normaliseName(typed.slice(colon + 1)) : typed;
+		const name = nameWithoutPrefix(this.text(), this.categories().list());
 		return this.except().find((tag) => tag.name === name);
 	});
 	protected readonly hint = computed(() => {

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import type { Locator } from '@playwright/test';
 import { addLibrary, expect, expectTiles, holdNext, imageIds, test } from './fixtures';
 
 test('triaging an inbox from the keyboard: presets, a typed tag, a rating, copying the previous image, deleting and undoing it, and the results in the grid', async ({ page, kura }) => {
@@ -324,4 +325,66 @@ test('filling the last empty preset key with the keyboard moves focus to its rem
 	await page.keyboard.press('Enter');
 
 	await expect(presets.getByRole('button', { name: 'Take preset_9 off 9' })).toBeFocused();
+});
+
+test("a rating clicked in triage that isn't saved doesn't stay pressed: one that fails, and one clicked while the next image loads (regression: it stayed pressed, on the images after it too)", async ({ page, kura }) => {
+	const folder = await kura.folder('rated');
+	await kura.image(folder, 'a.png', 'red', '400x300');
+	await kura.image(folder, 'b.png', 'blue', '300x200');
+	const libraryId = await addLibrary(page, folder, 2);
+	await page.goto(`/libraries/${libraryId}/triage?q=inbox%20order:resolution`);
+	const triage = page.getByRole('dialog', { name: 'Triage' });
+	const explicit = (pressed: boolean): Locator => triage.getByRole('button', { name: 'Explicit', pressed });
+	await expect(triage.getByRole('img', { name: 'a.png' })).toBeVisible();
+
+	const rating = (url: URL): boolean => url.pathname.endsWith('/images');
+	await page.route(rating, (route) => (route.request().method() === 'PATCH' ? route.fulfill({ status: 500, json: { error: 'The disk is full.' } }) : route.fallback()));
+	await explicit(false).click();
+	await expect(triage.getByText('The disk is full.')).toBeVisible();
+	await expect(explicit(false)).toBeVisible();
+	await page.unroute(rating);
+
+	const next = await holdNext(page, 'GET', (url) => /\/images\/\d+$/.test(url.pathname) && url.searchParams.has('remaining'));
+	await page.keyboard.press('ArrowRight');
+	await next.sent;
+	await explicit(false).click();
+	next.release();
+	await expect(triage.getByRole('img', { name: 'b.png' })).toBeVisible();
+	await expect(explicit(false)).toBeVisible();
+
+	await explicit(false).click();
+	await expect(explicit(true)).toBeVisible();
+	await explicit(true).click();
+	await expect(explicit(false)).toBeVisible();
+});
+
+test("presets that couldn't be loaded say so in their dialog, and Try again shows them, with the focus on the first empty key (regression: every key looked empty, and a tag typed on one replaced the preset it had)", async ({ page, kura }) => {
+	const folder = await kura.folder('unloaded');
+	await kura.image(folder, 'a.png', 'red');
+	const libraryId = await addLibrary(page, folder, 1);
+	expect((await page.request.put(`/api/libraries/${libraryId}/presets/1`, { data: { name: 'long_hair' } })).ok()).toBe(true);
+	const loading = (url: URL): boolean => url.pathname.endsWith('/presets');
+	await page.route(loading, (route) => route.fulfill({ status: 500, json: { error: 'The disk is full.' } }));
+	await page.goto(`/libraries/${libraryId}/triage`);
+	await page.getByRole('dialog', { name: 'Triage' }).getByRole('button', { name: 'Edit presets' }).click();
+	const presets = page.getByRole('dialog', { name: 'Presets' });
+	const retry = presets.getByRole('button', { name: 'Try again' });
+
+	await expect(presets.getByText("Couldn't load the presets. The disk is full.")).toBeVisible();
+	await expect(presets.getByRole('combobox')).toHaveCount(0);
+	await retry.focus();
+	const failed = page.waitForResponse((response) => loading(new URL(response.url())));
+	await page.keyboard.press('Enter');
+	await failed;
+	await expect(retry).toBeFocused();
+
+	await page.unroute(loading);
+	const held = await holdNext(page, 'GET', loading);
+	await page.keyboard.press('Enter');
+	await held.sent;
+	await expect(retry).toHaveCount(0);
+	await expect(presets.getByRole('combobox')).toHaveCount(0);
+	held.release();
+	await expect(presets.getByRole('button', { name: 'Take long_hair off 1' })).toBeVisible();
+	await expect(presets.getByRole('combobox', { name: 'Tag on 2' })).toBeFocused();
 });
