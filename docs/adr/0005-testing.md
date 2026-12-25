@@ -20,9 +20,9 @@ The `kura` fixture starts the published app for each test, on a port the system 
 
 Stopping a test's app stops kura twice at once: `WebApplicationFactory` stops the host, and so does `app.Run()` as it ends. So every stop of the libraries waits for the same closing, or the second would return with a library's database still open, and a test that then writes over the file would have SQLite read the old one back from its `-wal`. `api/Kura/Libraries/LibraryService.cs` (`StopAsync`)
 
-## Test files are made to look a few seconds old
+## Test files are made to look a few seconds old, and test waits are shortened
 
-The indexer leaves a file changed in the last second for later, since it may still be being written. A test makes its images and adds their folder straight away, so nearly every test would wait that out. So the helpers that make files, in both suites, set each one's modified time 5 seconds back, keeping the order they were made in. `api/Kura.Tests/TestMedia.cs` (`Settle`), `e2e/fixtures.ts` (`settle`)
+The indexer leaves a file changed in the last second for later, since it may still be being written, and Keep sorted waits three seconds after a change before moving files. Tests write complete files atomically and wait for Keep sorted's moves, so sitting out those defaults would add tens of seconds to each suite. Both helpers that make files set each one's modified time 5 seconds back (keeping the order they were made in), and both suites configure short test intervals through `Kura:FileSettle` (`00:00:00`) and `Kura:KeepSortedAfter` (`00:00:00.1`), leaving the production defaults untouched. `api/Kura/KuraOptions.cs`, `api/Kura/Indexing/Indexer.cs`, `api/Kura/Folders/Tidier.cs`, `api/Kura.Tests/Integration/KuraFactory.cs`, `api/Kura.Tests/TestMedia.cs` (`Settle`), `e2e/fixtures.ts` (`settle`)
 
 ## More tests at once than there are cores
 

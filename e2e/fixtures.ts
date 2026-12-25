@@ -92,6 +92,10 @@ class KuraProcess implements Kura {
 			`test -e '${this.paused}'`,
 			'--Kura:PauseCheckEvery',
 			'00:00:00.1',
+			'--Kura:KeepSortedAfter',
+			'00:00:00.1',
+			'--Kura:FileSettle',
+			'00:00:00',
 			'--Kura:Network',
 			String(this.network),
 		];

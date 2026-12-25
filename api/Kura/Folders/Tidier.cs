@@ -5,11 +5,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Folders;
 
-public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> logger) : IAsyncDisposable
+public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> logger, TimeSpan? keepSortedAfter = null) : IAsyncDisposable
 {
 	public static readonly TimeSpan KeepSortedAfter = TimeSpan.FromSeconds(3);
 
 	private const int Batch = 100;
+
+	private readonly TimeSpan _keepSortedAfter = keepSortedAfter ?? KeepSortedAfter;
 
 	private readonly CancellationTokenSource _stop = new();
 	private readonly SemaphoreSlim _wake = new(0);
@@ -69,7 +71,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 			if (_changed.Count > 0 && !_settling)
 			{
-				SettleIn(KeepSortedAfter);
+				SettleIn(_keepSortedAfter);
 			}
 		}
 	}
@@ -134,7 +136,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 	private List<int> TakeSettled()
 	{
-		var settled = _changed.Where(changed => time.GetElapsedTime(changed.Value) >= KeepSortedAfter).Select(changed => changed.Key).ToList();
+		var settled = _changed.Where(changed => time.GetElapsedTime(changed.Value) >= _keepSortedAfter).Select(changed => changed.Key).ToList();
 		foreach (int imageId in settled)
 		{
 			_changed.Remove(imageId);
@@ -142,7 +144,7 @@ public sealed class Tidier(Library library, TimeProvider time, ILogger<Tidier> l
 
 		if (_changed.Count > 0 && !_settling)
 		{
-			SettleIn(KeepSortedAfter - time.GetElapsedTime(_changed.Values.Min()));
+			SettleIn(_keepSortedAfter - time.GetElapsedTime(_changed.Values.Min()));
 		}
 
 		return settled;
