@@ -106,3 +106,31 @@ test("a library whose folder goes while it's open says why it can't open, and op
 
 	await expect(page.getByRole('img', { name: 'paris.png' })).toBeVisible();
 });
+
+test('removing libraries with the keyboard moves focus to the next Remove button, then the previous, then Add a library (regression: focus fell to the page)', async ({ page, kura }) => {
+	for (const name of ['alpha', 'beta', 'gamma']) {
+		const folder = await kura.folder(name);
+		await kura.image(folder, `${name}.png`, 'gray');
+		expect((await page.request.post('/api/libraries', { data: { path: folder } })).status()).toBe(201);
+	}
+	await page.goto('/');
+	const alert = page.getByRole('alertdialog');
+
+	const confirmRemove = async (name: string): Promise<void> => {
+		await page.getByRole('button', { name: `Remove ${name} from kura` }).focus();
+		await page.keyboard.press('Enter');
+		await alert.getByRole('button', { name: 'Remove' }).focus();
+		await page.keyboard.press('Enter');
+		await expect(alert).toBeHidden();
+	};
+
+	await confirmRemove('beta');
+	await expect(page.getByRole('button', { name: 'Remove gamma from kura' })).toBeFocused();
+
+	await confirmRemove('gamma');
+	await expect(page.getByRole('button', { name: 'Remove alpha from kura' })).toBeFocused();
+
+	await confirmRemove('alpha');
+	await expect(page.getByRole('heading', { name: 'No libraries yet' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Add a library' })).toBeFocused();
+});

@@ -6,6 +6,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Fixed
 
+- Keyboard focus stays on the next control or fallback instead of dropping to the page when removing aliases, parents, children, category prefixes, categories, folder tags or libraries, acting on unreadable files, or filling the last bucket or triage preset (#110).
 - A saved "same everywhere" folder decision (such as an inbox folder) is still kept when only one folder with that name remains (#109).
 - Importing from folders no longer makes a character inside a joined crossover folder imply every series in the parent's name (#109).
 - Undoing a Tidy that failed or stopped partway removes the new folders its completed batches created, and Tidy's summary no longer promises to remove folders whose files are blocked (#109).

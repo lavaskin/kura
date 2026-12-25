@@ -105,3 +105,21 @@ test("sorting an inbox into buckets: choosing them from the grid, one image in t
 	await expect(choosing).toBeHidden();
 	await expect(page).toHaveURL(/\/libraries\/tosort\?q=inbox%20-/);
 });
+
+test('adding the 9th bucket with the keyboard moves focus to its remove button (regression: removing the tag field when full dropped focus to the page)', async ({ page, kura }) => {
+	const folder = await kura.folder('full');
+	await kura.image(folder, 'a.png', 'red');
+	const libraryId = await addLibrary(page, folder, 1);
+	for (let i = 1; i <= 8; i++) {
+		expect((await page.request.post(`/api/libraries/${libraryId}/buckets`, { data: { name: `tag_${i}` } })).status()).toBe(200);
+	}
+	await page.goto('/libraries/full');
+
+	await page.getByRole('button', { name: 'Buckets' }).click();
+	const choosing = page.getByRole('dialog', { name: 'Choose the buckets' });
+	await expect(choosing.getByRole('combobox', { name: 'Tag on 9' })).toBeFocused();
+	await page.keyboard.type('tag_9');
+	await page.keyboard.press('Enter');
+
+	await expect(choosing.getByRole('button', { name: 'Take tag_9 off 9' })).toBeFocused();
+});

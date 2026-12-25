@@ -240,7 +240,23 @@ test("on the tags page, the parent and child fields leave out what can't be adde
 
 	await expect(page).toHaveTitle('hu_tao | kura');
 	await expect(page.getByRole('main')).toContainText('Character · 2 images');
-	await expect(page.getByRole('region', { name: 'Aliases' })).toContainText('hutao');
+	const aliases = page.getByRole('region', { name: 'Aliases' });
+	await expect(aliases).toContainText('hutao');
+	await aliases.getByRole('button', { name: 'Remove the alias hutao' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(aliases.getByRole('textbox', { name: 'Add an alias' })).toBeFocused();
+	const parents = page.getByRole('region', { name: 'Parents' });
+	await parents.getByRole('button', { name: 'Stop implying genshin_impact' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(parents.getByRole('combobox', { name: 'Add a parent' })).toBeFocused();
+	const children = page.getByRole('region', { name: 'Children' });
+	await children.getByRole('combobox', { name: 'Add a child' }).click();
+	await page.keyboard.type('genshin_impact');
+	await page.keyboard.press('Enter');
+	await expect(children.getByRole('button', { name: 'Stop genshin_impact implying it' })).toBeVisible();
+	await children.getByRole('button', { name: 'Stop genshin_impact implying it' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(children.getByRole('combobox', { name: 'Add a child' })).toBeFocused();
 	await page.getByRole('main').getByRole('button', { name: 'Delete' }).click();
 	const deleting = page.getByRole('alertdialog');
 	await expect(deleting).toContainText('It comes off its 2 images');

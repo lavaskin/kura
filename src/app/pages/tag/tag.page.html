@@ -58,7 +58,7 @@
 					</div>
 				</form>
 			</section>
-			<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="aliases-heading">
+			<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="aliases-heading" [kuraRemovalFocus]="aliasInput">
 				<div class="flex flex-col gap-1">
 					<h2 id="aliases-heading" class="text-sm font-semibold">Aliases</h2>
 					<p class="text-sm text-muted-foreground">Other names for {{ details.tag.name }}: typing one anywhere uses it.</p>
@@ -76,6 +76,7 @@
 					<label hlmLabel class="sr-only" for="tag-alias">Add an alias</label>
 					<div class="flex items-center gap-2">
 						<input
+							#aliasInput
 							hlmInput
 							class="w-64"
 							id="tag-alias"
@@ -93,7 +94,7 @@
 				</form>
 			</section>
 			<div class="grid grid-cols-2 gap-6">
-				<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="parents-heading">
+				<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="parents-heading" [kuraRemovalFocus]="parentField">
 					<div class="flex flex-col gap-1">
 						<h2 id="parents-heading" class="text-sm font-semibold">Parents</h2>
 						<p class="text-sm text-muted-foreground">Tags {{ details.tag.name }} implies: its images get these too.</p>
@@ -104,7 +105,7 @@
 								<li class="flex min-h-6 items-center gap-2 text-sm">
 									<kura-tag-link class="flex-1" [libraryId]="library.id" [tag]="parent" />
 									<span class="text-xs text-muted-foreground">{{ parent.count | count: 'image' }}</span>
-									<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Stop implying ' + parent.name" (click)="removeParent(parent)">
+									<button hlmBtn kuraRemovable variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Stop implying ' + parent.name" (click)="removeParent(parent)">
 										<ng-icon name="lucideX" aria-hidden="true" />
 									</button>
 								</li>
@@ -114,6 +115,7 @@
 					<div class="flex flex-col gap-2">
 						<label hlmLabel class="sr-only" for="tag-parent">Add a parent</label>
 						<kura-tag-field
+							#parentField
 							inputId="tag-parent"
 							placeholder="Add a parent…"
 							[libraryId]="library.id"
@@ -125,7 +127,7 @@
 						}
 					</div>
 				</section>
-				<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="children-heading">
+				<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="children-heading" [kuraRemovalFocus]="childField">
 					<div class="flex flex-col gap-1">
 						<h2 id="children-heading" class="text-sm font-semibold">Children</h2>
 						<p class="text-sm text-muted-foreground">Tags that imply {{ details.tag.name }}: their images get it too.</p>
@@ -136,7 +138,7 @@
 								<li class="flex min-h-6 items-center gap-2 text-sm">
 									<kura-tag-link class="flex-1" [libraryId]="library.id" [tag]="child" />
 									<span class="text-xs text-muted-foreground">{{ child.count | count: 'image' }}</span>
-									<button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Stop ' + child.name + ' implying it'" (click)="removeChild(child)">
+									<button hlmBtn kuraRemovable variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Stop ' + child.name + ' implying it'" (click)="removeChild(child)">
 										<ng-icon name="lucideX" aria-hidden="true" />
 									</button>
 								</li>
@@ -146,6 +148,7 @@
 					<div class="flex flex-col gap-2">
 						<label hlmLabel class="sr-only" for="tag-child">Add a child</label>
 						<kura-tag-field
+							#childField
 							inputId="tag-child"
 							placeholder="Add a child…"
 							[libraryId]="library.id"

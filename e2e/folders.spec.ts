@@ -33,8 +33,9 @@ test("adding a library imports its folders as tags after a review with a name de
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(folders.filter({ hasText: '_tosort' })).toContainText('Corrected');
 	await page.getByRole('button', { name: 'Correct genshin', exact: true }).click();
-	await dialog.getByRole('button', { name: 'Remove genshin' }).click();
-	await dialog.getByRole('combobox', { name: 'Tags' }).click();
+	await dialog.getByRole('button', { name: 'Remove genshin' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(dialog.getByRole('combobox', { name: 'Tags' })).toBeFocused();
 	await page.keyboard.type('series:genshin_impact');
 	await page.keyboard.press('Enter');
 	await expect(dialog.getByRole('list', { name: 'Its tags' })).toContainText('genshin_impact');

@@ -11,7 +11,7 @@ import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { CategoriesService } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
-import { RemovalFocus } from '@app/shared/removal-focus';
+import { focusLost, RemovalFocus } from '@app/shared/removal-focus';
 import { tagGroups } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -138,8 +138,7 @@ export class SelectionPanel {
 	private restoreFocus(): void {
 		const lost = this.lost;
 		if (!lost || this.dialogs.openDialogs.length > 0) return;
-		const active = this.document.activeElement;
-		if (active !== null && active !== this.document.body) {
+		if (!focusLost(this.document)) {
 			this.lost = null;
 			return;
 		}

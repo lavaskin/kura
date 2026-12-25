@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, Injector, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, signal, viewChild, viewChildren } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { CategoriesService } from '@app/services/categories.service';
@@ -38,12 +38,18 @@ export class PresetsDialog {
 		const key = this.presets.list().find((preset) => preset.tag.id === tag.id)?.key;
 		return `${tag.name} is on ${key} already. Enter moves it here.`;
 	};
+	private readonly chips = viewChildren(RemovableChip);
+	private readonly doneButton = viewChild<ElementRef<HTMLButtonElement>>('done');
 	protected readonly error = signal<string | null>(null);
 
 	protected async set(key: number, name: string): Promise<void> {
 		if (await this.change(() => this.presets.set(key, name))) {
 			const next = NUMBER_KEYS.find((other) => other > key && !this.byKey().has(other));
-			if (next !== undefined) this.focusField(next);
+			if (next !== undefined) {
+				this.focusField(next);
+			} else {
+				this.focusChip(key);
+			}
 		}
 	}
 
@@ -64,6 +70,17 @@ export class PresetsDialog {
 
 	private focusField(key: number): void {
 		afterNextRender(() => this.document.getElementById(`preset-field-${key}`)?.focus(), { injector: this.injector });
+	}
+
+	private focusChip(key: number): void {
+		afterNextRender(
+			() => {
+				const index = NUMBER_KEYS.filter((other) => this.byKey().has(other)).indexOf(key);
+				const chip = index >= 0 ? this.chips()[index] : undefined;
+				(chip ?? this.doneButton()?.nativeElement)?.focus();
+			},
+			{ injector: this.injector },
+		);
 	}
 }
 

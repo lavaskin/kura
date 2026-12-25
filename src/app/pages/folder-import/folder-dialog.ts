@@ -7,6 +7,7 @@ import { Rating } from '@app/models/library-image';
 import { TypedTag } from '@app/models/tag';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { RemovalFocus } from '@app/shared/removal-focus';
 import { RATING_LABELS, RATINGS } from '@app/shared/tags';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -63,7 +64,7 @@ function givesOf(target: FolderDialogContext['target']): FolderGives {
 
 @Component({
 	selector: 'kura-folder-dialog',
-	imports: [RemovableChip, TagField, TypedTagName, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSwitchImports, HlmToggleGroupImports],
+	imports: [RemovableChip, RemovalFocus, TagField, TypedTagName, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSwitchImports, HlmToggleGroupImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './folder-dialog.html',

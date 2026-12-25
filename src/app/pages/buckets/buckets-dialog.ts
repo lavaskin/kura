@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, inject, Injector, signal, untracked } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import { Router } from '@angular/router';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
@@ -48,20 +48,22 @@ export class BucketsDialog {
 		const key = this.buckets.list().find((bucket) => bucket.tag.id === tag.id)?.key;
 		return `${tag.name} is on ${key} already.`;
 	};
+	private readonly chips = viewChildren(RemovableChip);
+	private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('close');
 	protected readonly error = signal<string | null>(null);
 
 	constructor() {
 		effect(() => {
-			if (this.buckets.ready()) untracked(() => this.focusField());
+			if (this.buckets.ready()) untracked(() => this.focusNext());
 		});
 	}
 
 	protected async add(name: string): Promise<void> {
-		await this.change(() => this.buckets.add(name));
+		if ((await this.change(() => this.buckets.add(name))) && this.buckets.full()) this.focusNext();
 	}
 
 	protected async remove(tagId: number): Promise<void> {
-		if (await this.change(() => this.buckets.remove(tagId))) this.focusField();
+		if (await this.change(() => this.buckets.remove(tagId))) this.focusNext();
 	}
 
 	protected start(): void {
@@ -69,8 +71,11 @@ export class BucketsDialog {
 		void this.router.navigate(['/libraries', this.libraryId, 'buckets'], { queryParamsHandling: 'preserve', state: CLOSE_GOES_BACK });
 	}
 
-	private focusField(): void {
-		afterNextRender(() => this.document.getElementById(FIELD_ID)?.focus(), { injector: this.injector });
+	private focusNext(): void {
+		afterNextRender(
+			() => (this.document.getElementById(FIELD_ID) ?? this.chips().at(-1) ?? this.closeButton()?.nativeElement)?.focus(),
+			{ injector: this.injector },
+		);
 	}
 
 	private async change(request: () => Promise<void>): Promise<boolean> {

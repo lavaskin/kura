@@ -13,7 +13,7 @@
 		}
 	</div>
 	@if (files.length > 0) {
-		<div class="flex flex-col gap-2">
+		<div class="flex flex-col gap-2" [kuraRemovalFocus]="tagField">
 			<label hlmLabel [for]="tagFieldId">Tags</label>
 			@if (tags().length > 0) {
 				<ul class="flex flex-wrap gap-2" aria-label="Their tags">
@@ -25,6 +25,7 @@
 				</ul>
 			}
 			<kura-tag-field
+				#tagField
 				placeholder="Add a tag to them all…"
 				[inputId]="tagFieldId"
 				[libraryId]="context.libraryId"

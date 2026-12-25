@@ -3,6 +3,7 @@ import { LoadError } from '@app/components/load-error/load-error';
 import { CategoryColour } from '@app/models/category';
 import { CategoriesService } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { RemovalFocus } from '@app/shared/removal-focus';
 import { TAG_COLOURS } from '@app/shared/tags';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -13,7 +14,7 @@ import { ColourPicker } from './colour-picker';
 
 @Component({
 	selector: 'section[kura-category-settings]',
-	imports: [LoadError, CategoryRow, ColourPicker, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmSkeletonImports],
+	imports: [LoadError, CategoryRow, ColourPicker, RemovalFocus, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmSkeletonImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-4 rounded-lg border bg-card p-4', 'aria-labelledby': 'categories-heading' },
 	templateUrl: './category-settings.html',

@@ -16,6 +16,7 @@ import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BackgroundWork } from '@app/shared/background-work';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
+import { RemovalFocus } from '@app/shared/removal-focus';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideHistory } from '@ng-icons/lucide';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
@@ -59,6 +60,7 @@ type Stage = 'choosing' | 'starting' | 'adding' | 'done';
 		NgIcon,
 		BackgroundProgress,
 		RemovableChip,
+		RemovalFocus,
 		TagField,
 		TypedTagName,
 		HlmBadgeImports,
