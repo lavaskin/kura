@@ -81,11 +81,14 @@ export class ImageEdits {
 
 	async untagLast(): Promise<void> {
 		const at = this.details();
-		const added = at ? (this.added.get(at.image.id) ?? []) : [];
-		for (let i = added.length - 1; i >= 0; i--) {
-			const tag = at?.tags.find((candidate) => candidate.id === added[i] && comesOff(candidate));
-			if (tag) return this.untag(tag);
-		}
+		if (!at) return;
+		await this.run(async () => {
+			const { tags } = this.shown(at);
+			for (const tagId of [...(this.added.get(at.image.id) ?? [])].reverse()) {
+				const tag = tags.find((candidate) => candidate.id === tagId && comesOff(candidate));
+				if (tag) return this.untagged(at.image.id, tag);
+			}
+		});
 	}
 
 	async toggle(tagId: number): Promise<void> {

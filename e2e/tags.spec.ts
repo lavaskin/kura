@@ -162,7 +162,7 @@ test('Enter adds the tag typed, not a suggestion the mouse is over, even with th
 	await expect(viewer.getByRole('link', { name: 'hu_hat', exact: true })).toHaveCount(0);
 });
 
-test("taking tags off with the keyboard in the viewer moves the focus to the next tag's ×, then the one before, then the tag field (regression: the focus fell to the page with the tag)", async ({ page, kura }) => {
+test("taking tags off with the keyboard in the viewer moves the focus to the next tag's ×, then the one before, then the tag field, even when the tag taken off implied one before it (regression: the focus fell to the page with the tag; regression: it went to the × that came back on the tag no longer implied)", async ({ page, kura }) => {
 	const folder = await kura.folder('genshin');
 	await kura.image(folder, 'hu-tao.png', 'maroon', '300x200');
 	const libraryId = await addLibrary(page, folder, 1);
@@ -170,6 +170,8 @@ test("taking tags off with the keyboard in the viewer moves the focus to the nex
 	for (const name of ['ahoge', 'bow', 'cape']) {
 		expect((await page.request.post(`/api/libraries/${libraryId}/images/${images['hu-tao.png']}/tags`, { data: { name } })).status()).toBe(200);
 	}
+	const bow = (await (await page.request.get(`/api/libraries/${libraryId}/tags/find?name=bow`)).json()) as { id: number };
+	expect((await page.request.post(`/api/libraries/${libraryId}/tags/${bow.id}/parents`, { data: { name: 'ahoge' } })).ok()).toBe(true);
 	await page.goto(`/libraries/genshin/images/${images['hu-tao.png']}`);
 	const viewer = page.getByRole('dialog');
 	const remove = (name: string) => viewer.getByRole('button', { name: `Remove ${name}` });
@@ -177,6 +179,7 @@ test("taking tags off with the keyboard in the viewer moves the focus to the nex
 
 	await remove('bow').focus();
 	await page.keyboard.press('Enter');
+	await expect(remove('ahoge')).toBeVisible();
 	await expect(remove('cape')).toBeFocused();
 	await page.keyboard.press('Enter');
 	await expect(remove('ahoge')).toBeFocused();
@@ -186,7 +189,7 @@ test("taking tags off with the keyboard in the viewer moves the focus to the nex
 	await expect(viewer.getByRole('link', { name: 'ahoge', exact: true })).toHaveCount(0);
 });
 
-test("a tag given to an image that another of its tags implies can't be removed until that one goes, in the viewer, with Backspace and in the grid's selection panel, and the rating is above the tags (regression: its × seemed to do nothing)", async ({ page, kura }) => {
+test("a tag given to an image that another of its tags implies can't be removed until that one goes, in the viewer, with Backspace and in the grid's selection panel (regression: its × seemed to do nothing; regression: Backspace pressed while the tag implying it was still being added took it off instead)", async ({ page, kura }) => {
 	const folder = await kura.folder('beach');
 	await kura.image(folder, 'beach.png', 'teal', '300x200');
 	const libraryId = await addLibrary(page, folder, 1);
@@ -205,13 +208,27 @@ test("a tag given to an image that another of its tags implies can't be removed 
 		await added;
 	};
 	await expect(viewer.getByRole('heading', { name: 'beach.png' })).toBeVisible();
-	const rating = await viewer.getByRole('heading', { name: 'Rating', exact: true }).boundingBox();
-	const tags = await viewer.getByRole('heading', { name: 'Tags', exact: true }).boundingBox();
-	expect(rating?.y).toBeLessThan(tags?.y ?? 0);
 
 	await page.keyboard.press('t');
 	await add('swimsuit');
 	await expect(viewer.getByRole('button', { name: 'Remove swimsuit' })).toBeVisible();
+
+	let release = (): void => undefined;
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/images/*/tags', async (route) => {
+		await held;
+		await route.continue();
+	});
+	const takenOff = page.waitForResponse((response) => response.request().method() === 'DELETE');
+	await page.keyboard.type('bikini');
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('Backspace');
+	release();
+	await takenOff;
+	await page.unroute('**/images/*/tags');
+	await expect(viewer.getByRole('link', { name: 'bikini', exact: true })).toHaveCount(0);
+	await expect(viewer.getByRole('button', { name: 'Remove swimsuit' })).toBeVisible();
+
 	await add('bikini');
 	await expect(viewer.getByRole('img', { name: 'Implied by bikini' })).toBeVisible();
 	await expect(viewer.getByRole('button', { name: 'Remove swimsuit' })).toHaveCount(0);

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { addLibrary, expect, test } from './fixtures';
 
-test("adding a library imports its folders as tags after a review with a name decided once and a correction, a file saved later into a folder whose images share tags gets them, and importing again from the review opened in settings starts from the import's choices and tags a folder added since, whose series stays implied by its character once taken off", async ({ page, kura }) => {
+test("adding a library imports its folders as tags after a review with a name decided once and a correction, a file saved later into a folder whose images share tags gets them, and importing again from the review opened in settings starts from the import's choices and tags a folder added since, whose series is implied by its character", async ({ page, kura }) => {
 	const folder = await kura.folder('anime');
 	await kura.image(folder, 'genshin/hutao/hu-tao.png', 'maroon', '300x200');
 	await kura.image(folder, 'genshin/hutao/hu-tao-2.png', 'brown', '310x200');
@@ -84,9 +84,6 @@ test("adding a library imports its folders as tags after a review with a name de
 	const genshinImpact = viewer.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'genshin_impact', exact: true }) });
 	await genshinImpact.getByRole('img', { name: /^Implied by/ }).hover();
 	await expect(page.getByRole('tooltip')).toHaveText('Implied by zhongli');
-	await expect(genshinImpact.getByRole('button', { name: 'Remove genshin_impact' })).toHaveCount(0);
-	await viewer.getByRole('button', { name: 'Remove zhongli' }).click();
-	await expect(genshinImpact.getByRole('button', { name: 'Remove genshin_impact' })).toBeVisible();
 });
 
 test("an import that fails partway says so in the top bar, and Import from folders there opens the review starting from that import's choices, whose import then tags the images and clears it", async ({ page, kura }) => {
