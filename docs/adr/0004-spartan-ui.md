@@ -26,6 +26,10 @@ They're full of bracket values and selectors (`rounded-[min(var(--radius-md),10p
 - **Keyboard-only focus highlight on dropdown items** (`focus-visible:` instead of `focus:` on the dropdown menu's items, checkboxes, radios and shortcuts). Angular CDK's `CdkMenuTrigger` focuses the first item whenever a menu opens by click or tap, so `focus:bg-accent` painted the first item as highlighted before hovering and for the whole time a menu stayed open on a phone, making it look selected in the library switcher and sort menus. `focus-visible:` keeps the highlight for keyboard navigation and leaves hover for the mouse. `src/app/ui/dropdown-menu/`
 - **Wrapping button labels** (`wrap` on `HlmButton`), so a button holding a long tag name (a suggestion chip) wraps inside a narrow panel instead of overflowing, while keeping its size's minimum height at both desktop and phone widths. `src/app/ui/button/src/lib/hlm-button.ts`
 
+## A dialog whose request is under way can't be closed
+
+A dialog closed while its request runs would drop the answer: a delete that went through would leave its images in the grid with nothing to undo, and a library added after Cancel would still open its page. So a dialog that closes on its answer disables Cancel and holds itself open until the answer comes. spartan has no way to say that for a while only: `disableClose` is fixed as the dialog opens, and its own × closes whatever that says. So `injectHoldOpenWhile` stops Escape and every click (the ×, the page behind, a right or middle click there) at the document, before spartan or the CDK hears them. `src/app/shared/hold-open.ts`
+
 ## `cn`, not clsx and tailwind-merge
 
 The helm components merge classes with `cn`, a single compiled package that replaces clsx and tailwind-merge, so neither is a dependency. `src/app/ui/utils/src/lib/hlm.ts`

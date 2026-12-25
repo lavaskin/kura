@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
+import { injectHoldOpenWhile } from '@app/shared/hold-open';
 import { BRN_ALERT_DIALOG_DEFAULT_OPTIONS } from '@spartan-ng/brain/alert-dialog';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -50,7 +51,7 @@ interface DeleteContext {
 			}
 		</hlm-dialog-header>
 		<hlm-dialog-footer>
-			<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
+			<button hlmBtn variant="outline" type="button" [disabled]="deleting()" (click)="dialog.close()">Cancel</button>
 			<button hlmBtn variant="destructive" type="button" [disabled]="deleting()" (click)="delete()">Delete</button>
 		</hlm-dialog-footer>
 	`,
@@ -62,6 +63,10 @@ export class DeleteImagesDialog {
 	protected readonly images = this.context.images;
 	protected readonly remembered = REMEMBERED_DELETES;
 	protected readonly deleting = signal(false);
+
+	constructor() {
+		injectHoldOpenWhile(this.deleting);
+	}
 
 	protected async delete(): Promise<void> {
 		this.deleting.set(true);

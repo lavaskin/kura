@@ -20,6 +20,12 @@ test('another device on the network signs in with the password set on this PC, v
 	await settings.getByLabel('Type it again').fill('correct horse');
 	await settings.getByRole('button', { name: 'Set password' }).click();
 	await expect(settings.getByRole('status')).toHaveText('Password set. Other devices sign in with it.');
+	await settings.getByLabel('New password').fill('battery staple');
+	await settings.getByRole('button', { name: 'Change password' }).click();
+	await expect(settings.getByRole('alert')).toContainText("the two don't match");
+	await settings.getByLabel('Type it again').fill('battery');
+	await expect(settings.getByRole('alert')).toHaveCount(0);
+	await expect(settings.getByRole('status')).toHaveCount(0);
 	await settings.getByRole('button', { name: 'Close' }).first().click();
 
 	await page.goto(`${kura.onTheNetwork}/libraries/${libraryId}`);

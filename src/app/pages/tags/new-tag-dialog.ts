@@ -4,6 +4,7 @@ import { CategoryPicker } from '@app/components/category-picker/category-picker'
 import { CategoriesService } from '@app/services/categories.service';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { injectHoldOpenWhile } from '@app/shared/hold-open';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
@@ -35,6 +36,10 @@ export class NewTagDialog {
 	protected readonly categoryId = linkedSignal(() => this.context.categoryId ?? this.categories.default()?.id);
 	protected readonly error = signal<string | null>(null);
 	protected readonly making = signal(false);
+
+	constructor() {
+		injectHoldOpenWhile(this.making);
+	}
 
 	protected edit(event: Event): void {
 		this.name.set((event.target as HTMLInputElement).value);

@@ -28,6 +28,7 @@ import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { injectRefocusIfLost } from '@app/shared/focus-lost';
 import { injectOpenLibrary } from '@app/shared/open-library';
+import { injectReload } from '@app/shared/reload';
 import { SafeMode, safeModeHides } from '@app/shared/safe-mode';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft, lucideCopyCheck, lucideFiles, lucideFolderOpen, lucideListChecks } from '@ng-icons/lucide';
@@ -126,6 +127,8 @@ export class DuplicatesPage {
 		},
 		loader: ({ params }) => this.service.similar(params.id),
 	});
+	private readonly reloadDuplicates = injectReload(this.duplicates);
+	private readonly reloadSimilar = injectReload(this.similar);
 	protected readonly placeholders = [1, 2, 3];
 	protected readonly backId = BACK_ID;
 	protected readonly keepSuggestedId = KEEP_SUGGESTED_ID;
@@ -151,8 +154,8 @@ export class DuplicatesPage {
 	}
 
 	protected reload(): void {
-		this.duplicates.reload();
-		this.similar.reload();
+		this.reloadDuplicates();
+		this.reloadSimilar();
 	}
 
 	protected hides(image: LibraryImage): boolean {

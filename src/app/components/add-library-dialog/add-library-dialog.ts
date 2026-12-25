@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { FolderImportService } from '@app/services/folder-import.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { injectHoldOpenWhile } from '@app/shared/hold-open';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFolderOpen } from '@ng-icons/lucide';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
@@ -33,6 +34,10 @@ export class AddLibraryDialog {
 	protected readonly error = signal<string | null>(null);
 	protected readonly adding = signal(false);
 	protected readonly choosing = signal(false);
+
+	constructor() {
+		injectHoldOpenWhile(this.adding);
+	}
 
 	protected edit(event: Event): void {
 		this.path.set((event.target as HTMLInputElement).value);

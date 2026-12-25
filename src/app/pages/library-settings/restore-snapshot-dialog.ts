@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Library, RestoredSnapshot, Snapshot } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
-import { injectHoldEscapeWhile } from '@app/shared/hold-escape';
+import { injectHoldOpenWhile } from '@app/shared/hold-open';
 import { BRN_ALERT_DIALOG_DEFAULT_OPTIONS } from '@spartan-ng/brain/alert-dialog';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -33,7 +33,7 @@ export class RestoreSnapshotDialog {
 	protected readonly error = signal<string | null>(null);
 
 	constructor() {
-		injectHoldEscapeWhile(this.restoring);
+		injectHoldOpenWhile(this.restoring);
 	}
 
 	protected async restore(): Promise<void> {

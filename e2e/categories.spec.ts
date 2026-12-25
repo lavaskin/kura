@@ -100,3 +100,32 @@ test('removing category prefixes and deleting categories with the keyboard moves
 	await confirmDelete('Delete Series');
 	await expect(categories.getByRole('textbox', { name: 'New category' })).toBeFocused();
 });
+
+test("a category's colour that can't be saved goes back to the one it had, and choosing it again saves it (regression: it stayed pressed, so it couldn't be chosen again)", async ({ page, kura }) => {
+	const folder = await kura.folder('cars');
+	await kura.image(folder, 'gr86.png', 'red');
+	await addLibrary(page, folder, 1);
+	await page.goto('/libraries/cars/settings');
+	const categories = page.getByRole('region', { name: 'Categories' });
+	const colours = categories.getByRole('group', { name: 'Colour of Artist' });
+	await page.route(
+		(url) => /\/categories\/\d+$/.test(url.pathname),
+		(route) => route.fulfill({ status: 500, json: { error: 'Something went wrong.' } }),
+		{ times: 1 },
+	);
+
+	await colours.getByRole('button', { name: 'Teal' }).click();
+
+	await expect(categories).toContainText('Something went wrong.');
+	await expect(colours.getByRole('button', { name: 'Orange', pressed: true })).toBeVisible();
+	await expect(colours.getByRole('button', { name: 'Teal', pressed: false })).toBeVisible();
+
+	const saved = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.ok());
+	await colours.getByRole('button', { name: 'Teal' }).click();
+	await saved;
+
+	await expect(colours.getByRole('button', { name: 'Teal', pressed: true })).toBeVisible();
+	await expect(categories).not.toContainText('Something went wrong.');
+	await page.reload();
+	await expect(colours.getByRole('button', { name: 'Teal', pressed: true })).toBeVisible();
+});

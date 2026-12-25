@@ -188,3 +188,74 @@ test('the similar images cut-off is saved where it was left when it moves during
 
 	await expect.poll(similarAlike).toBe(74);
 });
+
+test('a file saved again while Duplicates is loading is listed once it has loaded (regression: the change was dropped, and the page said there were none)', async ({ page, kura }) => {
+	const folder = await kura.folder('pictures');
+	const miku = await kura.image(folder, 'miku.png', 'teal');
+	await addLibrary(page, folder, 1);
+	let release = (): void => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	let read = (): void => {};
+	const readBefore = new Promise<void>((resolve) => (read = resolve));
+	await page.route(
+		(url) => url.pathname === '/api/libraries/pictures/duplicates',
+		async (route) => {
+			const response = await route.fetch();
+			read();
+			await released;
+			await route.fulfill({ response });
+		},
+		{ times: 1 },
+	);
+	let similarLoads = 0;
+	page.on('request', (request) => {
+		if (new URL(request.url()).pathname === '/api/libraries/pictures/similar') similarLoads++;
+	});
+	await page.goto('/libraries/pictures/duplicates');
+	await readBefore;
+	await expect.poll(() => similarLoads).toBe(1);
+
+	await copied(miku, folder, 'miku copy.png');
+	await expect.poll(async () => ((await (await page.request.get('/api/libraries/pictures')).json()) as { duplicateCount: number }).duplicateCount, { timeout: 15_000 }).toBe(1);
+	await expect.poll(() => similarLoads).toBeGreaterThan(1);
+	release();
+
+	await expect(page.getByRole('main').getByText('miku copy.png')).toBeVisible();
+});
+
+test('leaving Duplicates straight after moving the cut-off saves it, and leaving before Keep all answers logs no error (regressions: the cut-off was lost; NG0911 was logged)', async ({ page, kura }) => {
+	const folder = await kura.folder('pictures');
+	const hutao = await kura.picture(folder, 'hu tao.png', 'testsrc2');
+	await kura.resized(folder, hutao, 'hu tao small.jpg', '320x240');
+	const miku = await kura.image(folder, 'miku.png', 'teal');
+	await copied(miku, folder, 'miku copy.png');
+	await addLibrary(page, folder, 3);
+	const errors: string[] = [];
+	page.on('console', (message) => {
+		if (message.type() === 'error') errors.push(message.text());
+	});
+	const main = page.getByRole('main');
+	const settings = main.getByRole('link', { name: 'Settings', exact: true });
+	const files = main.getByRole('region', { name: 'Files' });
+	await page.goto('/libraries/pictures/duplicates');
+
+	await main.getByRole('slider', { name: 'Alike at least 75%' }).focus();
+	await page.keyboard.press('End');
+	await settings.click();
+
+	await expect(page).toHaveURL('/libraries/pictures/settings');
+	await expect.poll(async () => ((await (await page.request.get('/api/libraries/pictures')).json()) as { similarAlike: number }).similarAlike).toBe(100);
+
+	await files.getByRole('link', { name: 'Open Duplicates' }).click();
+	const keeping = await holdNext(page, 'POST', (url) => url.pathname === '/api/libraries/pictures/duplicates/keep-all');
+	await main.getByRole('button', { name: 'Keep all' }).click();
+	await keeping.sent;
+	await settings.click();
+	await expect(files).toContainText('1 image is saved more than once');
+	const kept = page.waitForResponse((response) => response.url().endsWith('/duplicates/keep-all'));
+	keeping.release();
+	await (await kept).finished();
+
+	await expect(files).toContainText('Every image in this library has one file');
+	expect(errors).toEqual([]);
+});

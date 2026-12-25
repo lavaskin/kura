@@ -32,6 +32,7 @@ export class OtherDevicesDialog {
 	protected edit(field: 'password' | 'again', event: Event): void {
 		this[field].set((event.target as HTMLInputElement).value);
 		this.error.set(null);
+		this.done.set(null);
 	}
 
 	protected async setPassword(event: Event): Promise<void> {

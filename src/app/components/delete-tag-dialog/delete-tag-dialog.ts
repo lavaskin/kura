@@ -3,7 +3,7 @@ import { Tag } from '@app/models/tag';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
-import { injectHoldEscapeWhile } from '@app/shared/hold-escape';
+import { injectHoldOpenWhile } from '@app/shared/hold-open';
 import { BRN_ALERT_DIALOG_DEFAULT_OPTIONS } from '@spartan-ng/brain/alert-dialog';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -49,7 +49,7 @@ export class DeleteTagDialog {
 	protected readonly deleting = signal(false);
 
 	constructor() {
-		injectHoldEscapeWhile(this.deleting);
+		injectHoldOpenWhile(this.deleting);
 	}
 
 	protected async delete(): Promise<void> {

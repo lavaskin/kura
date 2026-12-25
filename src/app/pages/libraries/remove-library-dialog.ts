@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Library } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
+import { injectHoldOpenWhile } from '@app/shared/hold-open';
 import { BRN_ALERT_DIALOG_DEFAULT_OPTIONS } from '@spartan-ng/brain/alert-dialog';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -23,7 +24,7 @@ export type RemoveResult = { error: string } | undefined;
 			</p>
 		</hlm-dialog-header>
 		<hlm-dialog-footer>
-			<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
+			<button hlmBtn variant="outline" type="button" [disabled]="removing()" (click)="dialog.close()">Cancel</button>
 			<button hlmBtn type="button" [disabled]="removing()" (click)="remove()">Remove</button>
 		</hlm-dialog-footer>
 	`,
@@ -34,6 +35,10 @@ export class RemoveLibraryDialog {
 
 	protected readonly library = injectBrnDialogContext<{ library: Library }>().library;
 	protected readonly removing = signal(false);
+
+	constructor() {
+		injectHoldOpenWhile(this.removing);
+	}
 
 	protected async remove(): Promise<void> {
 		this.removing.set(true);

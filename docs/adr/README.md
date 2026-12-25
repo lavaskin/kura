@@ -7,7 +7,7 @@ Why the code is the way it is, wherever the obvious way would be wrong: library 
 | [0001](0001-no-code-comments.md) | No code comments, the two comment checks, and what takes a comment's place |
 | [0002](0002-one-app-on-the-machine.md) | One app serving the site and the API, on the machine with the images, with no accounts, what other sites open in the browser can send it, which of its files the browser keeps, and other devices on the home network: listening on it, their hosts, which device is which, signing in with one password, the cookie and its stamp, slowing wrong passwords down, and keeping them view only |
 | [0003](0003-design-system-and-theme.md) | The theme without Tailwind's palette, the type scale, destructive's red and its tints, kura's mark, the installed app's icons and the iPhone's, and the design system check |
-| [0004](0004-spartan-ui.md) | spartan/ui rather than PrimeNG, how its helm components are kept, and kura's four changes to them |
+| [0004](0004-spartan-ui.md) | spartan/ui rather than PrimeNG, how its helm components are kept, kura's four changes to them, and a dialog staying open while its request is under way |
 | [0005](0005-testing.md) | End-to-end tests against the real app, integration tests against real files, the desktop and phone projects and touches through CDP, and the few unit tests |
 | [0006](0006-ci-and-releasing.md) | The CI, Release and Link ticket workflows |
 | [0007](0007-api-errors.md) | How every API error gets an `{ "error": "..." }` body |

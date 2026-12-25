@@ -231,7 +231,7 @@ test("changing an image in the viewer so the grid's filter leaves it out, and ba
 	await expect(tile(4)).toBeFocused();
 });
 
-test('deleting images moves their files to the trash, and one that comes back is marked deleted before', async ({ page, kura }) => {
+test('deleting images moves their files to the trash, and one that comes back is marked deleted before (regression: Escape while they were being deleted left them in the grid)', async ({ page, kura }) => {
 	const folder = await kura.folder('drafts');
 	await kura.image(folder, 'first.png', 'red', '300x200');
 	await kura.image(folder, 'second.png', 'blue', '200x200');
@@ -246,7 +246,13 @@ test('deleting images moves their files to the trash, and one that comes back is
 	const dialog = page.getByRole('alertdialog');
 	await expect(dialog).toContainText('Delete 2 images?');
 	await expect(dialog).toContainText('Their 2 files go to the trash.');
+	const deleting = await holdNext(page, 'POST', (url) => url.pathname === '/api/libraries/drafts/images/delete');
 	await dialog.getByRole('button', { name: 'Delete' }).click();
+	await deleting.sent;
+	await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+	await page.keyboard.press('Escape');
+	await expect(page.locator('hlm-dialog-content')).toHaveAttribute('data-state', 'open');
+	deleting.release();
 
 	await expect(page.getByRole('link', { name: 'first.png' })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: 'second.png' })).toHaveCount(0);

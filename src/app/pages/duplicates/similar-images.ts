@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { SimilarPair } from '@app/models/duplicate';
 import { Library } from '@app/models/library';
@@ -46,13 +46,18 @@ export class SimilarImages {
 	protected readonly leastAlike = LEAST_ALIKE;
 	readonly shown = computed(() => this.pairs().filter((pair) => pair.alike >= this.cutoff()));
 	private saving = false;
+	private unsaved = false;
 
 	constructor() {
 		effect((onCleanup) => {
 			const cutoff = this.cutoff();
-			if (cutoff === untracked(() => this.savedCutoff())) return;
+			this.unsaved = cutoff !== untracked(() => this.savedCutoff());
+			if (!this.unsaved) return;
 			const timer = setTimeout(() => void this.saveCutoff(), SAVE_CUTOFF_AFTER_MS);
 			onCleanup(() => clearTimeout(timer));
+		});
+		inject(DestroyRef).onDestroy(() => {
+			if (this.unsaved) void this.saveCutoff();
 		});
 	}
 
@@ -68,6 +73,7 @@ export class SimilarImages {
 	}
 
 	private async saveCutoff(): Promise<void> {
+		this.unsaved = false;
 		if (this.saving) return;
 		this.saving = true;
 		this.cutoffError.set(null);

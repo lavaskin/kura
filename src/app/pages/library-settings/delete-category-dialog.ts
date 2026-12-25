@@ -4,6 +4,7 @@ import { Category } from '@app/models/category';
 import { LibraryCategories } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
+import { injectHoldOpenWhile } from '@app/shared/hold-open';
 import { categoryLabel } from '@app/shared/tags';
 import { BRN_ALERT_DIALOG_DEFAULT_OPTIONS } from '@spartan-ng/brain/alert-dialog';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
@@ -35,6 +36,10 @@ export class DeleteCategoryDialog {
 	protected readonly others = computed(() => this.context.categories.list().filter((c) => c.id !== this.category.id));
 	protected readonly to = signal<number | undefined>(this.context.categories.default()?.id);
 	protected readonly deleting = signal(false);
+
+	constructor() {
+		injectHoldOpenWhile(this.deleting);
+	}
 
 	protected async delete(): Promise<void> {
 		const to = this.to();

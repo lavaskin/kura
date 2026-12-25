@@ -3,6 +3,7 @@ import { Tag, TagDetails } from '@app/models/tag';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
+import { injectHoldOpenWhile } from '@app/shared/hold-open';
 import { BRN_ALERT_DIALOG_DEFAULT_OPTIONS } from '@spartan-ng/brain/alert-dialog';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -36,7 +37,7 @@ interface MergeTagsContext {
 			</p>
 		</hlm-dialog-header>
 		<hlm-dialog-footer>
-			<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
+			<button hlmBtn variant="outline" type="button" [disabled]="merging()" (click)="dialog.close()">Cancel</button>
 			<button hlmBtn type="button" [disabled]="merging()" (click)="merge()">Merge</button>
 		</hlm-dialog-footer>
 	`,
@@ -49,6 +50,10 @@ export class MergeTagsDialog {
 	protected readonly tag = this.context.tag;
 	protected readonly into = this.context.into;
 	protected readonly merging = signal(false);
+
+	constructor() {
+		injectHoldOpenWhile(this.merging);
+	}
 
 	protected async merge(): Promise<void> {
 		this.merging.set(true);

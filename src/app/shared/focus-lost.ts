@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, inject, Injector } from '@angular/core';
+import { afterNextRender, DestroyRef, inject, Injector } from '@angular/core';
 
 export function focusLost(document: Document): boolean {
 	const active = document.activeElement;
@@ -9,7 +9,9 @@ export function focusLost(document: Document): boolean {
 export function injectRefocusIfLost(): (refocus: () => void) => void {
 	const document = inject(DOCUMENT);
 	const injector = inject(Injector);
+	const destroyRef = inject(DestroyRef);
 	return (refocus) => {
+		if (destroyRef.destroyed) return;
 		afterNextRender(
 			() => {
 				if (focusLost(document)) refocus();

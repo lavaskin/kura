@@ -17,6 +17,6 @@
 	</div>
 }
 <hlm-dialog-footer>
-	<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
+	<button hlmBtn variant="outline" type="button" [disabled]="deleting()" (click)="dialog.close()">Cancel</button>
 	<button hlmBtn variant="destructive" type="button" [disabled]="deleting() || to() === undefined" (click)="delete()">Delete</button>
 </hlm-dialog-footer>

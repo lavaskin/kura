@@ -18,6 +18,12 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Opening a dropdown menu by clicking or tapping no longer highlights its first item (#159).
 - A library no longer shows too low an image count for a moment after it finishes indexing (#162).
 - The list of snapshots no longer fails to load if an old one is deleted while it's being read (#162).
+- A dialog can't be closed while what it was asked to do is under way, so images deleted leave the grid and can be brought back, and a library being added doesn't open after Cancel (#114).
+- The Other devices dialog no longer shows an old "Password changed" while a new password is typed (#114).
+- Duplicates, Unreadable files and the list of snapshots no longer miss a change that arrives while they're loading (#114).
+- The similar images cut-off is saved when you leave the page straight after moving it (#114).
+- A category's colour that couldn't be saved goes back to the one it had, and can be chosen again (#114).
+- Tidy's description shows a category's name with spaces rather than underscores (#114).
 
 ## [0.11.0] - 2026-12-25
 

@@ -40,6 +40,7 @@ export class CategoryRow {
 		return level !== null ? folderLevelLabel(level - 1) : this.fallback() ? 'Fallback' : null;
 	});
 	protected readonly name = linkedSignal(() => this.label());
+	protected readonly chosenColour = linkedSignal(() => this.category().colour);
 	protected readonly prefix = signal('');
 	protected readonly error = signal<string | null>(null);
 	protected readonly acting = signal(false);
@@ -64,8 +65,10 @@ export class CategoryRow {
 		(event.target as HTMLElement).blur();
 	}
 
-	protected recolour(colour: CategoryColour): Promise<void> {
-		return this.act(() => this.categories().change(this.category().id, { colour }));
+	protected async recolour(colour: CategoryColour): Promise<void> {
+		this.chosenColour.set(colour);
+		await this.act(() => this.categories().change(this.category().id, { colour }));
+		if (this.error() !== null && this.chosenColour() === colour) this.chosenColour.set(this.category().colour);
 	}
 
 	protected move(by: number): Promise<void> {
