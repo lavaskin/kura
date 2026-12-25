@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ci:
-    name: CI
+  site:
+    name: Site and end-to-end tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -34,9 +34,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('api/**/*.csproj') }}
+          key: ${{ runner.os }}-nuget-site-${{ hashFiles('api/**/*.csproj') }}
           restore-keys: |
-            ${{ runner.os }}-nuget-
+            ${{ runner.os }}-nuget-site-
 
       - name: Install
         id: install
@@ -74,10 +74,6 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test -- --watch=false
 
-      - name: API tests
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: dotnet test api -c Release
-
       - name: Publish the app
         id: publish
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -98,10 +94,6 @@ jobs:
             test-results/
           retention-days: 14
 
-      - name: Deploy script test
-        if: ${{ !cancelled() }}
-        run: bash deploy/test-deploy.sh
-
       - name: Check the design system
         if: ${{ !cancelled() }}
         run: npm run check:css
@@ -109,10 +101,6 @@ jobs:
       - name: Check comments in the site
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run check:comments
-
-      - name: Check comments in the API
-        if: ${{ !cancelled() }}
-        uses: lavaskin/workflows/check-comments@main
 
       - name: Audit the site's runtime dependencies
         if: ${{ !cancelled() }}
@@ -125,6 +113,58 @@ jobs:
           done
           exit 1
 
+  api:
+    name: API and deploy script
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.1xx
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-api-${{ hashFiles('api/**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-api-
+
+      - name: Install system dependencies
+        id: deps
+        if: ${{ !cancelled() }}
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg dbus
+
+      - name: API tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: dotnet test api -c Release
+
+      - name: Deploy script test
+        if: ${{ !cancelled() }}
+        run: bash deploy/test-deploy.sh
+
+      - name: Check comments in the API
+        if: ${{ !cancelled() }}
+        uses: lavaskin/workflows/check-comments@main
+
       - name: Audit the API's runtime dependencies
         if: ${{ !cancelled() }}
         run: dotnet restore api/Kura/Kura.csproj --force-evaluate -warnaserror:NU1903,NU1904
+
+  ci:
+    name: CI
+    if: ${{ always() }}
+    needs: [site, api]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          PASSED: ${{ needs.site.result == 'success' && needs.api.result == 'success' }}
+        run: test "$PASSED" = true

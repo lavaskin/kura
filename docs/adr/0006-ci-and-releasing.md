@@ -2,9 +2,11 @@
 
 How the GitHub workflows check, release and link kura's work. The idea through all of them: `main` is what gets deployed, so everything reaching it is checked, a single run reports every failure at once, GitHub's hosted runners keep public pull requests off personal machines, and releasing is nothing more than merging a bumped version.
 
-## One check, CI, with every step
+## Two jobs side by side, and one check, CI, over them
 
-CI is one job, so a pull request has one check to read, and each step runs whenever what it needs succeeded, so one run reports every failure rather than stopping at the first: publishing needs the site's build; the end-to-end tests need the published app, Chromium and the system packages (`ffmpeg` and `dbus`); the API's tests need those system packages too; the site's checks need Install; the deploy script's test, the design check, the API's comment check and both audits need nothing before them. A failed end-to-end run uploads its report and traces as the `playwright-report` artifact. `.github/workflows/ci.yml` (each step's `if`)
+The site's job builds the site, runs its unit tests, publishes the app and runs the end-to-end tests against it. The API's job runs the API's tests and the deploy script's test, which need nothing the site's job makes. On one runner they'd take the sum of their times rather than the longer one's. The `CI` job needs both and fails unless both passed, so a pull request has one check that says whether everything did.
+
+Within a job, each step runs whenever what it needs succeeded, so one run reports every failure rather than stopping at the first: publishing needs the site's build; the end-to-end tests need the published app, Chromium and the system packages (`ffmpeg` and `dbus`); the API's tests need those system packages too; the site's checks need Install; the deploy script's test, the design check, the API's comment check and both audits need nothing before them. A failed end-to-end run uploads its report and traces as the `playwright-report` artifact. `.github/workflows/ci.yml` (`needs`, each step's `if`)
 
 ## CI runs on pushes to `main` too, and only cancels pull request runs
 
@@ -16,7 +18,7 @@ CI, Release and Link ticket run on GitHub's `ubuntu-latest` runners. Since the r
 
 ## CI caches npm, NuGet and Playwright's Chromium
 
-`setup-node` caches npm's cache (`cache: npm`), and `actions/cache` caches `~/.nuget/packages` (keyed on the API's `.csproj` files) and `~/.cache/ms-playwright` (keyed on `package-lock.json`, with a prefix restore key so only a Playwright version bump redownloads Chromium). `npx playwright install --with-deps chromium` installs Chromium's system libraries on the fresh VM and reuses the cached browser when present, and `apt-get` installs `ffmpeg` (for test videos and AVIF animations) and `dbus` (`dbus-daemon`, for the folder picker tests). Node is 24 and the .NET SDK `10.0.1xx`. `.github/workflows/ci.yml`
+`setup-node` caches npm's cache (`cache: npm`), and `actions/cache` caches `~/.nuget/packages` (keyed on the API's `.csproj` files, and on the job, since only publishing downloads the runtime and the ReadyToRun compiler) and `~/.cache/ms-playwright` (keyed on `package-lock.json`, with a prefix restore key so only a Playwright version bump redownloads Chromium). `npx playwright install --with-deps chromium` installs Chromium's system libraries on the fresh VM and reuses the cached browser when present, and `apt-get` installs `ffmpeg` (for test videos and AVIF animations) and `dbus` (`dbus-daemon`, for the folder picker tests). Node is 24 and the .NET SDK `10.0.1xx`. `.github/workflows/ci.yml`
 
 ## Where the type-checking happens
 

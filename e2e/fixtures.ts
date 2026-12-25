@@ -1,6 +1,6 @@
 import { expect, test as base, type Locator, type Page, type Request } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, utimesSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { networkInterfaces, tmpdir } from 'node:os';
@@ -9,6 +9,7 @@ import path from 'node:path';
 export { expect };
 
 const APP = path.resolve('artifacts/kura');
+const SETTLED_MS = 5_000;
 const LISTENING = /Now listening on: http:\/\/(?:127\.0\.0\.1|0\.0\.0\.0):(\d+)/;
 
 export interface DanbooruPost {
@@ -191,7 +192,17 @@ class KuraProcess implements Kura {
 		const file = path.join(folder, relativePath);
 		await mkdir(path.dirname(file), { recursive: true });
 		execFileSync('ffmpeg', ['-v', 'error', '-nostdin', '-y', ...input, file]);
+		this.settle(file);
 		return file;
+	}
+
+	private settle(file: string): void {
+		const folder = path.dirname(file);
+		const made = file.includes('%') ? readdirSync(folder).map((name) => path.join(folder, name)) : [file];
+		for (const each of made) {
+			const { mtimeMs } = statSync(each);
+			if (Date.now() - mtimeMs < SETTLED_MS) utimesSync(each, new Date(), new Date(mtimeMs - SETTLED_MS));
+		}
 	}
 }
 
