@@ -201,6 +201,7 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 				return new AddedFileResponse(AddedOutcome.Waiting, waiting.Path, null);
 			}
 
+			file = file with { Source = waiting.Source ?? file.Source };
 			db.AddedFiles.Remove(waiting);
 			await db.SaveChangesAsync(cancellation);
 		}

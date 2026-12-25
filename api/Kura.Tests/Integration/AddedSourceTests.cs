@@ -32,6 +32,28 @@ public sealed class AddedSourceTests : LibraryFolderTest
 	}
 
 	[Fact]
+	public async Task A_file_renamed_before_its_read_and_sent_again_keeps_the_first_source_sent()
+	{
+		string game = Path.Combine(ConfigFolder, "game-running");
+		await File.WriteAllTextAsync(game, "");
+		var kura = Start($"test -e '{game}'");
+		string library = (await kura.AddLibrary(LibraryFolder)).Id;
+		var batch = await StartAsync(kura, library);
+		byte[] miku = Picked(ConfigFolder, 1);
+
+		await AddAsync(kura, library, batch.Id, "miku.png", miku, "https://example.com/first");
+		File.Move(Path.Combine(LibraryFolder, "miku.png"), Path.Combine(LibraryFolder, "renamed.png"));
+		var again = await AddAsync(kura, library, batch.Id, "miku.png", miku, "https://example.com/second");
+		await StopAsync(kura);
+		File.Delete(game);
+		var restarted = Start();
+
+		Assert.Equal(AddedOutcome.Added, again.Outcome);
+		var image = Assert.Single(await restarted.ImagesWhen(library, images => images.Count == 1, "indexed"));
+		Assert.Equal("https://example.com/first", (await restarted.Details(library, image.Id)).Source);
+	}
+
+	[Fact]
 	public async Task A_file_already_in_the_library_gets_the_source_sent_only_when_it_has_none()
 	{
 		string path = TestMedia.Image(LibraryFolder, "kept.png", 1);
