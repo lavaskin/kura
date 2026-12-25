@@ -10,6 +10,8 @@ namespace Kura.Tests.Integration;
 
 public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 {
+	private static readonly TimeSpan GetAhead = TimeSpan.FromSeconds(2);
+
 	[Fact]
 	public async Task Tidy_undo_and_keep_sorted_are_refused_while_an_import_is_queued_before_its_first_batch_finishes()
 	{
@@ -197,7 +199,7 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task A_library_busy_saving_its_folder_levels_doesnt_hold_up_an_import_into_another_or_removing_it_regression_every_library_waited_for_it()
+	public async Task A_library_busy_changing_its_categories_doesnt_hold_up_an_import_into_another_or_removing_it_regression_every_library_waited_for_it()
 	{
 		using var otherFolder = new TempFolder();
 		TestMedia.Image(LibraryFolder, "genshin/hutao/a.png", 1);
@@ -207,29 +209,97 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 		var other = await kura.AddLibrary(otherFolder.Path);
 		await kura.Indexed(busy.Id, 1);
 		await kura.Indexed(other.Id, 1);
-		var ids = await kura.CategoryIds(busy.Id);
-		var open = kura.Service<LibraryService>().Find(busy.Id);
 
-		Task<HttpResponseMessage> saving;
-		Task<HttpResponseMessage> waiting;
-		using (BeginImmediateLock(open.DatabasePath))
+		var release = new TaskCompletionSource();
+		var changing = await HoldTurnAsync(kura.Service<LibraryService>().Find(busy.Id), release.Task);
+		var waiting = kura.PostImport(busy.Id, new ImportRequest(null, null, null, null, false));
+		await Task.Delay(GetAhead);
+
+		await kura.Import(other.Id, new ImportRequest(null, null, null, null, false)).WaitAsync(TimeSpan.FromSeconds(15));
+		Assert.True((await kura.Client.DeleteAsync($"/api/libraries/{other.Id}").WaitAsync(TimeSpan.FromSeconds(15))).IsSuccessStatusCode);
+		Assert.False(waiting.IsCompleted);
+
+		release.SetResult();
+		await changing;
+		Assert.Equal(HttpStatusCode.Accepted, (await waiting).StatusCode);
+	}
+
+	[Fact]
+	public async Task Operations_waiting_their_turn_when_their_library_is_removed_are_refused_as_one_kura_cant_find()
+	{
+		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/a.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		var ids = await kura.CategoryIds(library.Id);
+		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
+		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted, "tidy to finish");
+
+		var release = new TaskCompletionSource();
+		var changing = await HoldTurnAsync(kura.Service<LibraryService>().Find(library.Id), release.Task);
+		List<Task<HttpResponseMessage>> waiting =
+		[
+			kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null),
+			kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy/undo", null),
+			kura.PostImport(library.Id, new ImportRequest(null, null, null, null, false)),
+			kura.Client.DeleteAsync($"/api/libraries/{library.Id}/categories/{ids["artist"]}"),
+		];
+		await Task.Delay(GetAhead);
+		Assert.True((await kura.Client.DeleteAsync($"/api/libraries/{library.Id}")).IsSuccessStatusCode);
+		Assert.All(waiting, request => Assert.False(request.IsCompleted));
+
+		release.SetResult();
+		await changing;
+		foreach (var request in waiting)
 		{
-			saving = kura.Client.PutAsJsonAsync(
-				$"/api/libraries/{busy.Id}/folder-levels",
-				new FolderLevelsRequest([ids["series"]], false, null),
-				KuraApp.Json);
-			await Task.Delay(TimeSpan.FromMilliseconds(250));
-			waiting = kura.PostImport(busy.Id, new ImportRequest(null, null, null, null, false));
-			await Task.Delay(TimeSpan.FromMilliseconds(250));
-
-			await kura.Import(other.Id, new ImportRequest(null, null, null, null, false)).WaitAsync(TimeSpan.FromSeconds(15));
-			Assert.True((await kura.Client.DeleteAsync($"/api/libraries/{other.Id}").WaitAsync(TimeSpan.FromSeconds(15))).IsSuccessStatusCode);
-			Assert.False(saving.IsCompleted);
-			Assert.False(waiting.IsCompleted);
+			Assert.Equal("Couldn't find that library.", await KuraApp.Refused(await request, HttpStatusCode.NotFound));
 		}
 
-		Assert.Equal(HttpStatusCode.OK, (await saving).StatusCode);
-		Assert.Equal(HttpStatusCode.Accepted, (await waiting).StatusCode);
+		Assert.Contains("artist", (await kura.CategoryIds((await kura.AddLibrary(LibraryFolder)).Id)).Keys);
+	}
+
+	[Fact]
+	public async Task A_category_change_waiting_its_turn_when_a_restore_starts_is_refused_regression_it_was_saved_to_the_database_being_replaced()
+	{
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await kura.Indexed(library.Id, 1);
+		var ids = await kura.CategoryIds(library.Id);
+		var open = kura.Service<LibraryService>().Find(library.Id);
+
+		var release = new TaskCompletionSource();
+		var changing = await HoldTurnAsync(open, release.Task);
+		var restoring = open.Gate.BeginRestoreAsync("Couldn't restore the snapshot", CancellationToken.None);
+		var deleting = kura.Client.DeleteAsync($"/api/libraries/{library.Id}/categories/{ids["artist"]}");
+		await Task.Delay(GetAhead);
+		release.SetResult();
+		await changing;
+		using (await restoring)
+		{
+			Assert.Contains("restoring", await KuraApp.Refused(await deleting, HttpStatusCode.Conflict));
+		}
+
+		Assert.Contains("artist", (await kura.CategoryIds(library.Id)).Keys);
+	}
+
+	private static async Task<Task> HoldTurnAsync(Library library, Task release)
+	{
+		var holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		var changing = library.Gate.ChangeCategoriesAsync(
+			library,
+			"Couldn't hold the library",
+			() => Task.FromResult(false),
+			async () =>
+			{
+				holding.SetResult();
+				await release;
+				return true;
+			},
+			CancellationToken.None);
+		await holding.Task;
+		return changing;
 	}
 
 	private static IDisposable BeginImmediateLock(string databasePath)

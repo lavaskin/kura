@@ -82,12 +82,6 @@ public sealed class Library : IAsyncDisposable
 
 	public bool Importing => Gate.ImportStarting || _importer.Busy;
 
-	public bool IsSortingCategory(int categoryId)
-	{
-		var tidy = Status.Tidy;
-		return tidy.Levels.Contains(categoryId) || tidy.FallbackCategoryId == categoryId;
-	}
-
 	public LibraryStatus Status
 	{
 		get

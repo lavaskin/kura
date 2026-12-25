@@ -34,7 +34,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 		const string Refusal = "Couldn't tidy the library";
 		var library = await libraries.FindOpenAsync(libraryId, cancellation, Refusal);
 		await using var db = library.OpenDb();
-		library.Gate.RefuseWhileImporting(Refusal);
+		LibraryGate.RefuseWhileImporting(library, Refusal);
 		if (await db.Settings.Select(s => s.LastImportAt).SingleAsync(cancellation) is null)
 		{
 			throw RefusedException.Conflict(

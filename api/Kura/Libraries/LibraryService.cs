@@ -46,7 +46,7 @@ public sealed class LibraryService(
 	private async Task CloseAllAsync()
 	{
 		pause.Changed -= changes.Notify;
-		await Task.WhenAll(_open.Select(library => library.Gate.Restoring ?? Task.CompletedTask));
+		await Task.WhenAll(_open.Select(library => library.Gate.CloseOnceRestoredAsync()));
 		var open = _open;
 		_open = [];
 		foreach (var library in open)
@@ -193,12 +193,19 @@ public sealed class LibraryService(
 		try
 		{
 			var library = Find(id);
-			library.Gate.Remove(() =>
+			library.Gate.CloseForRemoval();
+			try
 			{
 				var next = _open.Remove(library);
 				list.Save([.. next.Select(l => l.Entry)]);
 				_open = next;
-			});
+			}
+			catch
+			{
+				library.Gate.OpenTo(library);
+				throw;
+			}
+
 			changes.Notify();
 			await library.DisposeAsync();
 		}
@@ -253,7 +260,7 @@ public sealed class LibraryService(
 	private Library Create(LibraryEntry entry, LibraryGate gate)
 	{
 		var library = ActivatorUtilities.CreateInstance<Library>(services, entry, gate);
-		gate.Use(library);
+		gate.OpenTo(library);
 		return library;
 	}
 

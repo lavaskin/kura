@@ -22,9 +22,18 @@ public sealed class LibraryGate
 		}
 	}
 
-	public bool ImportStarting => Volatile.Read(ref _importsStarting) > 0;
+	public bool ImportStarting
+	{
+		get
+		{
+			lock (_state)
+			{
+				return _importsStarting > 0;
+			}
+		}
+	}
 
-	public void Use(Library library)
+	public void OpenTo(Library library)
 	{
 		lock (_state)
 		{
@@ -32,7 +41,7 @@ public sealed class LibraryGate
 		}
 	}
 
-	public void Remove(Action remove)
+	public void CloseForRemoval()
 	{
 		lock (_state)
 		{
@@ -41,88 +50,109 @@ public sealed class LibraryGate
 				throw RestoreUnderWay("Couldn't remove the library", "it");
 			}
 
-			remove();
 			_library = null;
 		}
 	}
 
-	public async Task<T> TakeTurnAsync<T>(Func<Task<T>> work, CancellationToken cancellation)
+	public async Task CloseOnceRestoredAsync()
 	{
-		await _turn.WaitAsync(cancellation);
-		try
+		while (true)
 		{
-			return await work();
-		}
-		finally
-		{
-			_turn.Release();
+			Task restored;
+			lock (_state)
+			{
+				if (_restored is null)
+				{
+					_library = null;
+					return;
+				}
+
+				restored = _restored.Task;
+			}
+
+			await restored;
 		}
 	}
 
-	public Task<Lease> BeginImportAsync(string refusal, CancellationToken cancellation) => TakeTurnAsync(
-		() =>
+	public async Task<Lease> BeginImportAsync(string refusal, CancellationToken cancellation)
+	{
+		using var turn = await TakeTurnAsync(cancellation);
+		lock (_state)
 		{
-			var library = Current();
-			RefuseWhileRestoring(refusal);
+			var library = Current(refusal);
 			if (library.Status.State != LibraryState.Ready)
 			{
 				throw RefusedException.Conflict(library.Status.Error ?? $"{refusal}: the library isn't ready.");
 			}
 
-			RefuseWhileTidying(refusal);
-			Interlocked.Increment(ref _importsStarting);
-			return Task.FromResult(new Lease(library, () => Interlocked.Decrement(ref _importsStarting)));
-		},
-		cancellation);
+			RefuseWhileTidying(library, refusal);
+			_importsStarting++;
+			return new Lease(library, EndImportStarting);
+		}
+	}
 
-	public Task StartTidyAsync(Library library, bool undo, string refusal, CancellationToken cancellation) => TakeTurnAsync(
-		() =>
+	public async Task StartTidyAsync(Library library, bool undo, string refusal, CancellationToken cancellation)
+	{
+		using var turn = await TakeTurnAsync(cancellation);
+		lock (_state)
 		{
-			RefuseWhileRestoring(refusal);
 			RefuseUnlessCurrent(library, refusal);
-			RefuseWhileImporting(refusal);
-			return library.StartTidy(undo)
-				? Task.FromResult(true)
-				: throw RefusedException.Conflict($"{refusal}: kura is tidying it, or putting its files back, already.");
-		},
-		cancellation);
-
-	public Task KeepSortedAsync(Library library, string refusal, CancellationToken cancellation) => TakeTurnAsync(
-		async () =>
-		{
-			RefuseWhileRestoring(refusal);
-			RefuseUnlessCurrent(library, refusal);
-			if (library.Status.Tidy.TidiedAt is null)
+			RefuseWhileImporting(library, refusal);
+			if (!library.StartTidy(undo))
 			{
-				throw RefusedException.Conflict($"{refusal}: tidy it first, to see what kura would move.");
+				throw RefusedException.Conflict($"{refusal}: kura is tidying it, or putting its files back, already.");
+			}
+		}
+	}
+
+	public async Task KeepSortedAsync(Library library, string refusal, CancellationToken cancellation)
+	{
+		using var turn = await TakeTurnAsync(cancellation);
+		RefuseUnlessCurrent(library, refusal);
+		if (library.Status.Tidy.TidiedAt is null)
+		{
+			throw RefusedException.Conflict($"{refusal}: tidy it first, to see what kura would move.");
+		}
+
+		RefuseWhileTidying(library, refusal, "it");
+		RefuseWhileImporting(library, refusal);
+		await library.SetKeepSortedAsync(true, cancellation);
+	}
+
+	public async Task<T> ChangeCategoriesAsync<T>(
+		Library library,
+		string refusal,
+		Func<Task<bool>> changesPlaces,
+		Func<Task<T>> change,
+		CancellationToken cancellation)
+	{
+		using var turn = await TakeTurnAsync(cancellation);
+		RefuseUnlessCurrent(library, refusal);
+		if (library.Tidying && await changesPlaces())
+		{
+			RefuseWhileTidying(library, refusal);
+		}
+
+		return await change();
+	}
+
+	public async Task<Lease> BeginRestoreAsync(string refusal, CancellationToken cancellation)
+	{
+		using var turn = await TakeTurnAsync(cancellation);
+		lock (_state)
+		{
+			var library = _library ?? throw LibraryService.NoSuchLibrary();
+			RefuseWhileTidying(library, refusal);
+			RefuseWhileImporting(library, refusal, "the library's");
+			if (_restored is not null)
+			{
+				throw RefusedException.Conflict($"{refusal}: kura is restoring one already. Try again once that's done.");
 			}
 
-			RefuseWhileTidying(refusal, "it");
-			RefuseWhileImporting(refusal);
-			await library.SetKeepSortedAsync(true, cancellation);
-			return true;
-		},
-		cancellation);
-
-	public Task<Lease> BeginRestoreAsync(string refusal, CancellationToken cancellation) => TakeTurnAsync(
-		() =>
-		{
-			RefuseWhileTidying(refusal);
-			RefuseWhileImporting(refusal, "the library's");
-			var restored = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-			lock (_state)
-			{
-				if (_restored is not null)
-				{
-					throw RefusedException.Conflict($"{refusal}: kura is restoring one already. Try again once that's done.");
-				}
-
-				var library = Current();
-				_restored = restored;
-				return Task.FromResult(new Lease(library, () => EndRestore(restored)));
-			}
-		},
-		cancellation);
+			_restored = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			return new Lease(library, EndRestore);
+		}
+	}
 
 	public void RefuseWhileRestoring(string refusal)
 	{
@@ -132,19 +162,19 @@ public sealed class LibraryGate
 		}
 	}
 
-	public void RefuseWhileTidying(string refusal, string what = "the library")
+	public static void RefuseWhileImporting(Library library, string refusal, string whose = "its")
 	{
-		if (Current().Tidying)
+		if (library.Importing)
 		{
-			throw RefusedException.Conflict($"{refusal}: kura is tidying {what}, or putting its files back. Try again once that's done.");
+			throw RefusedException.Conflict($"{refusal}: kura is importing {whose} folders. Try again once that's done.");
 		}
 	}
 
-	public void RefuseWhileImporting(string refusal, string whose = "its")
+	private static void RefuseWhileTidying(Library library, string refusal, string what = "the library")
 	{
-		if (Current().Importing)
+		if (library.Tidying)
 		{
-			throw RefusedException.Conflict($"{refusal}: kura is importing {whose} folders. Try again once that's done.");
+			throw RefusedException.Conflict($"{refusal}: kura is tidying {what}, or putting its files back. Try again once that's done.");
 		}
 	}
 
@@ -153,27 +183,42 @@ public sealed class LibraryGate
 
 	private void RefuseUnlessCurrent(Library library, string refusal)
 	{
-		lock (_state)
+		if (!ReferenceEquals(Current(refusal), library))
 		{
-			if (!ReferenceEquals(_library, library))
-			{
-				throw RefusedException.Conflict($"{refusal}: the library changed meanwhile. Try again.");
-			}
+			throw RefusedException.Conflict($"{refusal}: the library changed meanwhile. Try again.");
 		}
 	}
 
-	private Library Current()
+	private Library Current(string refusal)
 	{
 		lock (_state)
 		{
-			return _library ?? throw LibraryService.NoSuchLibrary();
+			var library = _library ?? throw LibraryService.NoSuchLibrary();
+			RefuseWhileRestoring(refusal);
+			return library;
 		}
 	}
 
-	private void EndRestore(TaskCompletionSource restored)
+	private async Task<Turn> TakeTurnAsync(CancellationToken cancellation)
+	{
+		await _turn.WaitAsync(cancellation);
+		return new Turn(_turn);
+	}
+
+	private void EndImportStarting()
 	{
 		lock (_state)
 		{
+			_importsStarting--;
+		}
+	}
+
+	private void EndRestore()
+	{
+		TaskCompletionSource restored;
+		lock (_state)
+		{
+			restored = _restored!;
 			_restored = null;
 		}
 
@@ -193,5 +238,10 @@ public sealed class LibraryGate
 				end();
 			}
 		}
+	}
+
+	private sealed class Turn(SemaphoreSlim turn) : IDisposable
+	{
+		public void Dispose() => turn.Release();
 	}
 }
