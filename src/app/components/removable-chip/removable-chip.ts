@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output, viewChild } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { PhoneWidth } from '@app/shared/phone-width';
 import { Removable } from '@app/shared/removal-focus';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -21,6 +21,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 			[size]="buttonSize('icon-xs')"
 			type="button"
 			[attr.aria-label]="removeLabel()"
+			[disabled]="disabled()"
 			(click)="removed.emit()"
 		>
 			<ng-icon name="lucideX" aria-hidden="true" />
@@ -29,6 +30,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 })
 export class RemovableChip {
 	readonly removeLabel = input.required<string>();
+	readonly disabled = input(false, { transform: booleanAttribute });
 	readonly removed = output();
 
 	private readonly button = viewChild.required<ElementRef<HTMLButtonElement>>('remove');

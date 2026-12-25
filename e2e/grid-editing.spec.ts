@@ -232,6 +232,36 @@ test("choosing images and leaving the grid: a double-click on Select all, Esc in
 	await expect.poll(async () => (await (await page.request.get('/api/libraries/many/images?q=kept')).json()).images.length).toBe(0);
 });
 
+test('letting go of the mouse just outside the grid before a box has started leaves no box to draw (regression: moving back over the grid drew one with no button held)', async ({ page, kura }) => {
+	const folder = await kura.folder('few');
+	await kura.images(folder, 'frame-%03d.png', 3);
+	await addLibrary(page, folder, 3);
+	await page.goto('/libraries/few');
+	const tiles = imageTiles(page);
+	await expect(tiles).toHaveCount(3);
+	const nothingSelected = page.getByRole('heading', { name: 'No images selected' });
+	const first = await tiles.nth(0).boundingBox();
+	if (!first) throw new Error('The tile is not on the page.');
+	const inside = await centre(tiles.nth(1));
+
+	await page.mouse.move(first.x + 1, first.y + 40);
+	await page.mouse.down();
+	await page.mouse.move(first.x - 3, first.y + 40);
+	await page.mouse.up();
+	await page.mouse.move(inside.x, inside.y, { steps: 5 });
+	await rendered(page);
+	await expect(nothingSelected).toBeVisible();
+
+	await page.mouse.move(first.x + 1, first.y + 40);
+	await page.mouse.down();
+	await page.mouse.move(inside.x, inside.y, { steps: 5 });
+	await page.mouse.move(first.x - 10, first.y + 40);
+	await page.mouse.move(inside.x, inside.y, { steps: 5 });
+	await expect(page.getByRole('heading', { name: '2 images selected' })).toBeVisible();
+	await page.mouse.up();
+	await expect(page.getByRole('heading', { name: '2 images selected' })).toBeVisible();
+});
+
 test('Shift+click with every image selected and nothing to extend from keeps the image clicked, after Ctrl+A and after Select all (regression: Shift+click with no Ctrl+clicked image to start from took the image clicked off when every image was selected)', async ({ page, kura }) => {
 	const folder = await kura.folder('many');
 	await kura.images(folder, 'frame-%03d.png', 130);

@@ -48,6 +48,12 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - A delete that can't be saved puts back every file it moved to the trash (#147).
 - A library that's busy, or being removed, no longer holds up the others (#148).
 - Changing categories just as a snapshot restore starts is refused, rather than lost to the restore (#148).
+- Dragging a selected set out of the grid copies all of its images, not only the first (#112).
+- A selection box no longer starts with no mouse button held, after letting go just outside the grid (#112).
+- The overlay for dropping files no longer stays over the grid when new images arrive during the drag (#112).
+- Tags, Archive them and Make a set can't be changed once the files are being added, rather than being ignored (#112).
+- Triage them works when the inbox folder's name has a quote in it (#112).
+- When adding files fails to start, the keyboard focus goes back to the Add button (#112).
 
 ## [0.9.1] - 2026-12-24
 

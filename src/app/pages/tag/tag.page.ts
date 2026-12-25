@@ -34,6 +34,7 @@ import { injectOpenLibrary } from '@app/shared/open-library';
 import { RemovalFocusImports } from '@app/shared/removal-focus';
 import { SafeMode } from '@app/shared/safe-mode';
 import { searchTermFor } from '@app/shared/search';
+import { tileImages } from '@app/shared/tiles';
 import { pageTitle } from '@app/shared/title-strategy';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft, lucideImages, lucideSearch, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
@@ -112,7 +113,7 @@ export class TagPage {
 	protected readonly previewShown = computed(() => {
 		const count = this.current()?.tag.count ?? 0;
 		const tiles = this.preview.hasValue() ? this.preview.value().images : [];
-		const shown = tiles.reduce((sum, image) => sum + (image.set?.ids.length ?? 1), 0);
+		const shown = tiles.reduce((sum, image) => sum + tileImages(image).length, 0);
 		if (shown === 0 || shown >= count) return null;
 		return { shown, hidden: this.safe() && tiles.length < PREVIEW ? count - shown : null };
 	});

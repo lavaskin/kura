@@ -118,9 +118,130 @@ test('dropping three files with Make a set on folds them into one set ordered by
 	await expect(viewer.getByRole('heading', { name: '10.png' })).toBeVisible();
 });
 
-async function importWithInbox(page: Page, id: string): Promise<void> {
+test("the drop overlay goes when files are dragged away after the image under them is replaced by one that's just arrived (regression: it stayed over the grid)", async ({ page, kura }) => {
+	const folder = await kura.folder('anime');
+	await kura.images(folder, 'frame-%03d.png', 30);
+	const id = await addLibrary(page, folder, 30);
+	const dropped = await kura.image(await kura.folder('picked'), 'new.png', 'navy');
+	await page.goto(`/libraries/${id}`);
+	const tiles = page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
+	await expect(tiles.first()).toBeVisible();
+	const places = await tiles.evaluateAll((all) =>
+		all.map((tile, index) => {
+			const { x, y, width, height } = tile.getBoundingClientRect();
+			return { index, x: x + width / 2, y: y + height / 2 };
+		}),
+	);
+	const lastInRow = places.filter((place) => place.y === places[0].y).at(-1);
+	if (!lastInRow) throw new Error('The grid has no tiles.');
+	const overlay = page.getByText('Drop them to add them to the inbox');
+	const browser = await page.context().newCDPSession(page);
+	const drag = (type: 'dragEnter' | 'dragOver', { x, y }: { x: number; y: number }) =>
+		browser.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: [dropped], dragOperationsMask: 1 } });
+	const under = await tiles.nth(lastInRow.index).elementHandle();
+	const replaced = async (name: string): Promise<void> => {
+		await kura.image(folder, name, name.replace('.png', ''), '200x200');
+		await expect(page.getByRole('img', { name })).toBeVisible({ timeout: 15_000 });
+	};
+
+	await drag('dragEnter', lastInRow);
+	await drag('dragOver', lastInRow);
+	await expect(overlay).toBeVisible();
+	await replaced('teal.png');
+	expect(await under?.evaluate((tile) => tile.isConnected)).toBe(false);
+	await expect(overlay).toBeVisible();
+	await drag('dragOver', { x: lastInRow.x, y: 10 });
+	await expect(overlay).toBeHidden();
+
+	await drag('dragOver', lastInRow);
+	await expect(overlay).toBeVisible();
+	await replaced('maroon.png');
+	await drag('dragOver', { x: lastInRow.x, y: -10 });
+	await expect(overlay).toBeHidden();
+});
+
+test("the choices can't be changed while a batch starts, and Triage them opens one in an inbox folder with a quote and a backslash in its name (regression: a tag added meanwhile was never sent, and Archive them was reported as it was changed to; regression: the search wasn't closed)", async ({ page, kura }) => {
+	const folder = await kura.folder('anime');
+	const inbox = '_to "sort\\';
+	await kura.image(folder, `${inbox}/waiting.png`, 'olive', '100x100');
+	const id = await addLibrary(page, folder, 1);
+	await importWithInbox(page, id, inbox);
+	const picked = await kura.folder('picked');
+	const files = await Promise.all(
+		['navy', 'teal'].map(async (colour) => ({
+			name: `${colour}.png`,
+			data: (await readFile(await kura.image(picked, `${colour}.png`, colour, '200x300'))).toString('base64'),
+		})),
+	);
+	let start = (): void => {};
+	const held = new Promise<void>((resolve) => (start = resolve));
+	await page.route('**/additions', async (route) => {
+		await held;
+		await route.continue();
+	});
+
+	await page.goto(`/libraries/${id}`);
+	await page.getByRole('heading', { name: 'anime', level: 1 }).dispatchEvent('drop', { dataTransfer: await dataTransfer(page, files) });
+	const dialog = page.getByRole('dialog', { name: 'Add files' });
+	const tags = dialog.getByLabel('Tags', { exact: true });
+	await tags.fill('character:hutao');
+	await tags.press('Enter');
+	const remove = dialog.getByRole('button', { name: 'Remove hutao' });
+	await expect(remove).toBeEnabled();
+	const sent = page.waitForRequest('**/additions');
+	await dialog.getByRole('button', { name: 'Add 2 files' }).click();
+	expect((await sent).postDataJSON()).toEqual({ tags: ['character:hutao'], archive: false, makeSet: false });
+	await expect(tags).toBeDisabled();
+	await expect(remove).toBeDisabled();
+	await expect(dialog.getByRole('switch', { name: 'Archive them' })).toBeDisabled();
+	await expect(dialog.getByRole('switch', { name: 'Make a set' })).toBeDisabled();
+
+	start();
+
+	await expect(dialog).toContainText('Added 2 files to the inbox.');
+	const triage = dialog.getByRole('button', { name: 'Triage them' });
+	await expect(triage).toBeEnabled({ timeout: 15_000 });
+	await triage.click();
+	await expect(page).toHaveURL(/\/triage\?.*q=folder/);
+	await expect(page.getByRole('img', { name: /^(navy|teal)\.png$/ })).toBeVisible();
+	await expect(page.getByText("Couldn't search")).toHaveCount(0);
+});
+
+test('a batch that fails to start says why and gives the focus back to Add, so Enter tries again (regression: the focus was lost)', async ({ page, kura }) => {
+	const folder = await kura.folder('anime');
+	await kura.image(folder, 'first.png', 'olive', '100x100');
+	const id = await addLibrary(page, folder, 1);
+	const picked = await kura.image(await kura.folder('picked'), 'navy.png', 'navy', '200x300');
+	const files = [{ name: 'navy.png', data: (await readFile(picked)).toString('base64') }];
+	let fail = (): void => {};
+	const held = new Promise<void>((resolve) => (fail = resolve));
+	await page.route(
+		'**/additions',
+		async (route) => {
+			await held;
+			await route.fulfill({ status: 503, json: { error: 'The library is busy.' } });
+		},
+		{ times: 1 },
+	);
+
+	await page.goto(`/libraries/${id}`);
+	await page.getByRole('heading', { name: 'anime', level: 1 }).dispatchEvent('drop', { dataTransfer: await dataTransfer(page, files) });
+	const dialog = page.getByRole('dialog', { name: 'Add files' });
+	const add = dialog.getByRole('button', { name: 'Add 1 file' });
+	await add.press('Enter');
+	await expect(add).toBeDisabled();
+	await expect(add).not.toBeFocused();
+	fail();
+
+	await expect(dialog).toContainText('The library is busy.');
+	await expect(add).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(dialog).toContainText('Added 1 file to the inbox.');
+});
+
+async function importWithInbox(page: Page, id: string, inbox = '_tosort'): Promise<void> {
 	const imported = await page.request.post(`/api/libraries/${id}/import`, {
-		data: { levels: null, nested: null, names: [], folders: [{ path: '_tosort', gives: { tags: [], ratings: [], inbox: true } }], implications: true },
+		data: { levels: null, nested: null, names: [], folders: [{ path: inbox, gives: { tags: [], ratings: [], inbox: true } }], implications: true },
 	});
 	expect(imported.status()).toBe(202);
 	await expect

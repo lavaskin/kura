@@ -1,4 +1,4 @@
-import { replaceWord, searchOrder, searchTermFor, searchTokens, withoutOrder, wordAt } from './search';
+import { quoted, replaceWord, searchOrder, searchTermFor, searchTokens, withoutOrder, wordAt } from './search';
 
 describe('searchTokens', () => {
 	it('splits on spaces outside quotes, where an escaped quote stays inside', () => {
@@ -49,6 +49,12 @@ describe('wordAt and replaceWord', () => {
 
 		expect(word).toEqual({ start: 7, end: 7, operator: '', word: '' });
 		expect(replaceWord('hu_tao ', word, 'inbox', true)).toEqual({ text: 'hu_tao inbox ', caret: 13 });
+	});
+});
+
+describe('quoted', () => {
+	it.each(['to "sort"', '_tosort\\', 'a\\"b', 'two  spaces'])('gives a term a search reads back as %s (regression: Triage them broke on an inbox folder with a quote in its name)', (folder) => {
+		expect(searchTokens(`folder:${quoted(folder)} inbox`).map((token) => token.unquoted)).toEqual([`folder:${folder}`, 'inbox']);
 	});
 });
 

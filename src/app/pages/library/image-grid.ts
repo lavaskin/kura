@@ -55,6 +55,7 @@ const GAP = 8;
 const PLACEHOLDER_ROWS = 2;
 const DRAG_START = 6;
 const SCROLL_EDGE = 40;
+const PRIMARY_BUTTON = 1;
 
 interface Drag {
 	pointerId: number;
@@ -92,7 +93,11 @@ interface GridRow {
 		provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucideInbox, lucidePlay, lucideSearchX }),
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { class: 'relative flex min-h-0 flex-1 flex-col max-md:flex-none' },
+	host: {
+		class: 'relative flex min-h-0 flex-1 flex-col max-md:flex-none',
+		'(window:pointerup)': 'pointerup($event)',
+		'(window:pointercancel)': 'pointercancel($event)',
+	},
 	templateUrl: './image-grid.html',
 })
 export class ImageGrid {
@@ -318,12 +323,12 @@ export class ImageGrid {
 			event.preventDefault();
 			return;
 		}
-		const others = this.list.images().filter((shown) => shown.id !== image.id && this.list.isSelected(shown.id));
-		const urls = [image, ...others].map((shown) => new URL(this.service.original(libraryId, shown.sha256, shown.fileName), this.document.baseURI).href);
+		const files = this.list.selectedFrom(image);
+		const urls = files.map((file) => new URL(this.service.original(libraryId, file.sha256, file.fileName), this.document.baseURI).href);
 		transfer.effectAllowed = 'copy';
 		transfer.setData('text/uri-list', urls.join('\r\n'));
 		transfer.setData('text/plain', urls.join('\n'));
-		if (others.length === 0) transfer.setData('DownloadURL', `application/octet-stream:${image.fileName}:${urls[0]}`);
+		if (files.length === 1) transfer.setData('DownloadURL', `application/octet-stream:${files[0].fileName}:${urls[0]}`);
 	}
 
 	protected pointerdown(event: PointerEvent): void {
@@ -349,6 +354,10 @@ export class ImageGrid {
 		const drag = this.drag;
 		const element = this.viewport()?.elementRef.nativeElement;
 		if (!drag || !element || drag.pointerId !== event.pointerId) return;
+		if ((event.buttons & PRIMARY_BUTTON) === 0) {
+			this.endDrag();
+			return;
+		}
 		drag.clientX = event.clientX;
 		drag.clientY = event.clientY;
 		if (drag.base === null) {
@@ -367,6 +376,10 @@ export class ImageGrid {
 		if (this.drag?.pointerId !== event.pointerId) return;
 		this.swallowClick = this.drag.base !== null;
 		this.endDrag();
+	}
+
+	protected pointercancel(event: PointerEvent): void {
+		if (this.drag?.pointerId === event.pointerId) this.endDrag();
 	}
 
 	private onSelectedTile(event: PointerEvent): boolean {

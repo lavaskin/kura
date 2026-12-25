@@ -27,7 +27,7 @@ public sealed class AddedSetTests : LibraryFolderTest
 		var keptTile = tiles.Single(i => i.FileName == "kept.png");
 		var setTile = tiles.Single(i => i.Set is not null);
 		Assert.Null(keptTile.Set);
-		Assert.Equal(3, setTile.Set!.Ids.Count);
+		Assert.Equal(3, setTile.Set!.Images.Count);
 		Assert.Equal("1.png", setTile.FileName);
 		var details = await kura.Details(library.Id, setTile.Id);
 		Assert.Equal(["1.png", "2.png", "10.png"], details.Set!.Images.Select(i => i.FileName));
@@ -63,7 +63,7 @@ public sealed class AddedSetTests : LibraryFolderTest
 		await kura.Indexed(library.Id, 3);
 		var tiles = await kura.Images(library.Id);
 		var setTile = Assert.Single(tiles);
-		Assert.Equal(3, setTile.Set!.Ids.Count);
+		Assert.Equal(3, setTile.Set!.Images.Count);
 		Assert.Equal("1.png", setTile.FileName);
 		var details = await kura.Details(library.Id, setTile.Id);
 		Assert.Equal(["1.png", "2.png", "10.png"], details.Set!.Images.Select(i => i.FileName));
