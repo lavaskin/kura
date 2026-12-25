@@ -100,7 +100,7 @@ The list of libraries is `libraries.json` in kura's config folder (`$XDG_CONFIG_
 | `GET /api/libraries/{id}/tags/resolve` | What typing `?name=` would tag with: the tag it's the name or an alias of, or the name of the tag it would make, with no id, and the category typed before it (none when no prefix was typed) |
 | `GET /api/libraries/{id}/tags/{tagId}` | One tag, with its description, aliases, parents and children |
 | `PATCH /api/libraries/{id}/tags/{tagId}` | Renames a tag, or changes its category or description (`{ "name": "hu_tao", "categoryId": 3, "description": "…" }`). Renaming onto another tag's name or alias merges the two, only with `"merge": true` |
-| `DELETE /api/libraries/{id}/tags/{tagId}` | Deletes a tag, taking it off its images |
+| `DELETE /api/libraries/{id}/tags/{tagId}` | Deletes a tag, taking it off its images. With `?unused=true`, one an image on disk has is refused with a 409 |
 | `POST /api/libraries/{id}/tags/{tagId}/aliases` | Adds an alias (`{ "name": "hutao" }`) |
 | `DELETE /api/libraries/{id}/tags/{tagId}/aliases?name=` | Removes an alias |
 | `POST /api/libraries/{id}/tags/{tagId}/parents` | Makes the tag imply another (`{ "name": "series:genshin_impact" }`), making that one if it's new. One that would make a loop is refused, naming it |
@@ -208,7 +208,7 @@ A library's page has a search box above its grid, and the search is the `q` in i
 | `similar:1234` | Image 1234 and the images that look like it, as the Duplicates page pairs them |
 | `order:added`, `order:added_asc`, `order:modified`, `order:size`, `order:resolution`, `order:random`, `order:tagcount` | The order, replacing the sort menu's |
 
-The box suggests tags (with their categories and counts) and terms for the word being typed, from `GET …/tags/autocomplete` and the site's own list of terms (`shared/search-terms.ts`, which a new term is added to as well as to the parser), and the empty box offers the library's last 10 searches, kept in the browser. Safe mode, the switch in the top bar, is kept in the browser too and sent as `safe=true` wherever images are listed; the viewer blurs an image it opens that safe mode hides behind "Hidden by safe mode" and Show anyway (ADR 0012). A tag clicked anywhere searches for it, keeping the grid's sort and filters when it's clicked in the viewer; the pencil beside it opens its page.
+The box suggests tags (with their categories and counts) and terms for the word being typed, from `GET …/tags/autocomplete` and the site's own list of terms (`shared/search-terms.ts`, which a new term is added to as well as to the parser), and the empty box offers the library's last 10 searches, kept in the browser. Safe mode, the switch in the top bar, is kept in the browser too and sent as `safe=true` wherever images are listed; the viewer blurs an image it opens that safe mode hides behind "Hidden by safe mode" and Show anyway (ADR 0012). A tag clicked on an image, or on a selection of them, searches for it, keeping the grid's sort and filters when it's clicked in the viewer; the pencil beside it opens its page. On the tags page and among a tag's parents and children, its name opens its page and its image count searches for it.
 
 ### Changing a library's database
 

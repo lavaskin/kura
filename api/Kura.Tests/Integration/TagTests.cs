@@ -221,11 +221,21 @@ public sealed class TagTests : LibraryFolderTest
 		await kura.Imply(library.Id, huTao, "genshin_impact");
 		await kura.Tag(library.Id, image, "smile");
 
+		Assert.Equal(
+			"Couldn't delete hu_tao: an image has it now.",
+			await KuraApp.Refused(await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/tags/{huTao}?unused=true"), HttpStatusCode.Conflict));
+		Assert.Equal(["genshin_impact", "hu_tao", "smile"], (await kura.Details(library.Id, image)).Tags.Select(t => t.Name).Order());
+
 		var deleted = await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/tags/{huTao}");
 
 		Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 		Assert.Equal(["smile"], (await kura.Details(library.Id, image)).Tags.Select(t => t.Name));
 		Assert.Equal([("genshin_impact", 0), ("smile", 1)], (await kura.Tags(library.Id, "sort=name")).Tags.Select(t => (t.Name, t.Count)));
+		int genshinImpact = (await kura.FindTag(library.Id, "genshin_impact")).Id;
+		Assert.Equal(
+			HttpStatusCode.NoContent,
+			(await kura.Client.DeleteAsync($"/api/libraries/{library.Id}/tags/{genshinImpact}?unused=true")).StatusCode);
+		Assert.Equal(["smile"], (await kura.Tags(library.Id)).Tags.Select(t => t.Name));
 	}
 
 	[Fact]

@@ -172,15 +172,16 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 		return await DetailsAsync(db, result.TagId, cancellation);
 	}
 
-	public async Task DeleteAsync(string libraryId, int tagId, CancellationToken cancellation)
+	public async Task DeleteAsync(string libraryId, int tagId, bool unused, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var tags = new LibraryTags(db, time);
-		if (!await db.Tags.AnyAsync(t => t.TagId == tagId, cancellation))
+		var tag = await tags.Responses(db.Tags.Where(t => t.TagId == tagId)).SingleOrDefaultAsync(cancellation) ?? throw NotFound();
+		if (unused && tag.Count > 0)
 		{
-			throw NotFound();
+			throw RefusedException.Conflict($"Couldn't delete {tag.Name}: {(tag.Count == 1 ? "an image has" : "images have")} it now.");
 		}
 
 		var graph = await tags.GraphAsync(cancellation);

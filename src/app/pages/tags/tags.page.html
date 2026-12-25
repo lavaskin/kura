@@ -9,7 +9,7 @@
 				<h1 class="text-title font-semibold">Tags</h1>
 				<div class="flex items-center gap-4">
 					@if (ready()) {
-						<p class="text-sm text-muted-foreground">{{ total() | count: 'tag' }}</p>
+						<p class="text-sm text-muted-foreground">{{ list.total() | count: 'tag' }}</p>
 					}
 					<button hlmBtn type="button" [disabled]="!categories().ready()" (click)="makeTag()">
 						<ng-icon name="lucidePlus" aria-hidden="true" />
@@ -59,7 +59,7 @@
 					<hlm-skeleton class="h-9 w-full" />
 				}
 			</div>
-		} @else if (tags().length === 0) {
+		} @else if (list.tags().length === 0) {
 			@if (filtered()) {
 				<kura-empty-state
 					icon="lucideTags"
@@ -77,7 +77,7 @@
 			}
 		} @else {
 			<ul class="flex flex-col divide-y rounded-lg border bg-card">
-				@for (tag of tags(); track tag.id) {
+				@for (tag of list.tags(); track tag.id) {
 					<li class="flex items-center gap-4 px-4 py-2 text-sm">
 						<kura-tag-page-link class="flex-1" [libraryId]="library.id" [tag]="tag" />
 						<span class="w-32 shrink-0 truncate text-muted-foreground">{{ categories().label(tag.categoryId) }}</span>
@@ -91,6 +91,7 @@
 							[attr.aria-label]="'Delete ' + tag.name"
 							[hlmTooltip]="'Delete ' + tag.name"
 							[disabled]="deleting().has(tag.id)"
+							(keydown.enter)="ignoreHeldKey($event)"
 							(click)="delete(tag, $event)"
 						>
 							<ng-icon name="lucideTrash2" aria-hidden="true" />
@@ -98,8 +99,8 @@
 					</li>
 				}
 			</ul>
-			@if (more()) {
-				<button hlmBtn class="self-center" variant="outline" type="button" [disabled]="loadingMore()" (click)="loadMore()">
+			@if (list.more()) {
+				<button hlmBtn class="self-center" variant="outline" type="button" [disabled]="list.loadingMore()" (click)="list.loadMore()">
 					Show more
 				</button>
 			}
