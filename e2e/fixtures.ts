@@ -290,6 +290,33 @@ export async function expectTiles(page: Page, fileNames: string[]): Promise<void
 	for (const fileName of fileNames) await expect(page.getByRole('link', { name: new RegExp(`^${fileName}`) })).toBeVisible();
 }
 
+export async function holdNextAnswer(page: Page, matches: (url: URL) => boolean): Promise<{ answered: Promise<void>; release: () => void }> {
+	let release = (): void => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	let answer = (): void => {};
+	const answered = new Promise<void>((resolve) => (answer = resolve));
+	await page.route(
+		matches,
+		async (route) => {
+			const response = await route.fetch();
+			answer();
+			await released;
+			await route.fulfill({ response });
+		},
+		{ times: 1 },
+	);
+	return { answered, release };
+}
+
+export async function expectStaysOpen(dialog: Locator): Promise<void> {
+	await dialog.page().evaluate(async () => {
+		const ending = document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
+		await Promise.allSettled(ending.map((animation) => animation.finished));
+		for (let frame = 0; frame < 3; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
+	});
+	await expect(dialog).toBeVisible();
+}
+
 export async function holdNext(page: Page, method: string, matches: (url: URL) => boolean): Promise<{ sent: Promise<Request>; release: () => void }> {
 	let release = (): void => {};
 	const released = new Promise<void>((resolve) => (release = resolve));

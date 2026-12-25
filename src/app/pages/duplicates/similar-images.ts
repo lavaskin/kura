@@ -46,19 +46,15 @@ export class SimilarImages {
 	protected readonly leastAlike = LEAST_ALIKE;
 	readonly shown = computed(() => this.pairs().filter((pair) => pair.alike >= this.cutoff()));
 	private saving = false;
-	private unsaved = false;
 
 	constructor() {
 		effect((onCleanup) => {
 			const cutoff = this.cutoff();
-			this.unsaved = cutoff !== untracked(() => this.savedCutoff());
-			if (!this.unsaved) return;
+			if (cutoff === untracked(() => this.savedCutoff())) return;
 			const timer = setTimeout(() => void this.saveCutoff(), SAVE_CUTOFF_AFTER_MS);
 			onCleanup(() => clearTimeout(timer));
 		});
-		inject(DestroyRef).onDestroy(() => {
-			if (this.unsaved) void this.saveCutoff();
-		});
+		inject(DestroyRef).onDestroy(() => void this.saveCutoff());
 	}
 
 	controlAt(index: number, kind: 'keepSimilar' | 'notDuplicates'): string | null {
@@ -73,7 +69,6 @@ export class SimilarImages {
 	}
 
 	private async saveCutoff(): Promise<void> {
-		this.unsaved = false;
 		if (this.saving) return;
 		this.saving = true;
 		this.cutoffError.set(null);

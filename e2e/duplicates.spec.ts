@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, utimes } from 'node:fs/promises';
 import path from 'node:path';
-import { addLibrary, expect, holdNext, imageIds, test } from './fixtures';
+import { addLibrary, expect, holdNext, holdNextAnswer, imageIds, test } from './fixtures';
 
 const HOUR = 60 * 60;
 
@@ -193,32 +193,19 @@ test('a file saved again while Duplicates is loading is listed once it has loade
 	const folder = await kura.folder('pictures');
 	const miku = await kura.image(folder, 'miku.png', 'teal');
 	await addLibrary(page, folder, 1);
-	let release = (): void => {};
-	const released = new Promise<void>((resolve) => (release = resolve));
-	let read = (): void => {};
-	const readBefore = new Promise<void>((resolve) => (read = resolve));
-	await page.route(
-		(url) => url.pathname === '/api/libraries/pictures/duplicates',
-		async (route) => {
-			const response = await route.fetch();
-			read();
-			await released;
-			await route.fulfill({ response });
-		},
-		{ times: 1 },
-	);
+	const loading = await holdNextAnswer(page, (url) => url.pathname === '/api/libraries/pictures/duplicates');
 	let similarLoads = 0;
 	page.on('request', (request) => {
 		if (new URL(request.url()).pathname === '/api/libraries/pictures/similar') similarLoads++;
 	});
 	await page.goto('/libraries/pictures/duplicates');
-	await readBefore;
+	await loading.answered;
 	await expect.poll(() => similarLoads).toBe(1);
 
 	await copied(miku, folder, 'miku copy.png');
 	await expect.poll(async () => ((await (await page.request.get('/api/libraries/pictures')).json()) as { duplicateCount: number }).duplicateCount, { timeout: 15_000 }).toBe(1);
 	await expect.poll(() => similarLoads).toBeGreaterThan(1);
-	release();
+	loading.release();
 
 	await expect(page.getByRole('main').getByText('miku copy.png')).toBeVisible();
 });
