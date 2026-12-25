@@ -109,10 +109,13 @@ export class SelectionSummary {
 			untracked(() => void this.selectedOf(libraryId, choice).catch(() => undefined));
 		});
 		let viewing = false;
+		let seenEdits = 0;
 		effect(() => {
 			const open = this.list.viewerOpen();
-			if (viewing && !open) untracked(() => this.reload());
+			const edits = this.list.viewerEdits();
+			if (!open && (viewing || edits !== seenEdits)) untracked(() => this.reload());
 			viewing = open;
+			seenEdits = edits;
 		});
 		effect(() => {
 			const counting = this.countFor();

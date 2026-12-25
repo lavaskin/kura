@@ -293,7 +293,7 @@ export class ImageEdits {
 			case 'accepted': {
 				const result = await this.suggestions.undo(this.libraryId(), edit.imageId, edit.undo);
 				for (const tagId of edit.undo.given) this.forget(edit.imageId, tagId);
-				if (edit.undo.rating !== null) await this.list?.ratedInViewer([edit.imageId], result.rating);
+				if (edit.undo.rating !== null) this.list?.changedInViewer([edit.imageId], { rating: result.rating });
 				this.apply(edit.imageId, { tags: result.tags, rating: result.rating, suggestions: result.suggestions });
 				return undefined;
 			}
@@ -317,7 +317,7 @@ export class ImageEdits {
 		const result = await this.suggestions.accept(this.libraryId(), imageId, choice);
 		this.added.set(imageId, [...(this.added.get(imageId) ?? []), ...result.given]);
 		const rating = result.rating !== previous ? previous : null;
-		if (rating !== null) await this.list?.ratedInViewer([imageId], result.rating);
+		if (rating !== null) this.list?.changedInViewer([imageId], { rating: result.rating });
 		this.apply(imageId, { tags: result.tags, rating: result.rating, suggestions: result.suggestions });
 		return result.given.length > 0 || rating !== null
 			? { kind: 'accepted', imageId, undo: { given: result.given, created: result.created, rating } }

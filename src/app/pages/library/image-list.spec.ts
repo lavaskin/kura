@@ -12,14 +12,21 @@ import { SelectionSummary } from './selection-summary';
 
 const PAGE = 100;
 
-function setUp(count: number, params: Record<string, string> = {}) {
-	const kept = Array.from({ length: count }, (_, i) => ({ id: i + 1, archived: false, rating: 'general', set: null }) as LibraryImage);
-	const library = signal({ id: 'teyvat', state: 'ready', imageCount: count, newestImageId: count, importedAt: null, restoredAt: null } as Library);
+function imageOf(id: number): LibraryImage {
+	return { id, archived: false, rating: 'general', mediaType: 'image', set: null } as LibraryImage;
+}
+
+function setUp(count: number, params: Record<string, string> = {}, ratings = false) {
+	const kept = Array.from({ length: count }, (_, i) => imageOf(i + 1));
+	const library = signal({ id: 'teyvat', state: 'ready', imageCount: count, newestImageId: count, importedAt: null, restoredAt: null, ratings } as Library);
 	const requests: PageRequest[] = [];
-	const held: { request: PageRequest; release: () => void }[] = [];
+	const held: { request: PageRequest; release: () => void; fail: () => void }[] = [];
 	const state = { hold: false };
 	const matching = (query: BrowseQuery): LibraryImage[] =>
-		kept.filter((image) => query.show === 'all' || image.archived === (query.show === 'archived')).sort((a, b) => b.id - a.id);
+		kept
+			.filter((image) => query.show === 'all' || image.archived === (query.show === 'archived'))
+			.filter((image) => query.search !== 'inbox' || !image.archived)
+			.sort((a, b) => b.id - a.id);
 	const service = {
 		page: async (_: string, query: BrowseQuery, request: PageRequest = {}): Promise<ImagePage> => {
 			requests.push(request);
@@ -27,7 +34,7 @@ function setUp(count: number, params: Record<string, string> = {}) {
 			const from = matching(query).filter((image) => (after === undefined || image.id > after) && (cursor === undefined || image.id < Number(cursor)));
 			const images = from.slice(0, limit).map((image) => ({ ...image }));
 			const page = { images, next: from.length > limit ? String(images[images.length - 1].id) : null };
-			if (state.hold) await new Promise<void>((resolve) => held.push({ request, release: resolve }));
+			if (state.hold) await new Promise<void>((resolve, reject) => held.push({ request, release: resolve, fail: () => reject(new Error('lost')) }));
 			return page;
 		},
 		archive: async (_: string, ids: number[], archived: boolean): Promise<void> => {
@@ -57,7 +64,7 @@ function setUp(count: number, params: Record<string, string> = {}) {
 	const list = TestBed.inject(ImageList);
 	const addImage = (): number => {
 		const id = kept.length + 1;
-		kept.push({ id, archived: false, rating: 'general', set: null } as LibraryImage);
+		kept.push(imageOf(id));
 		library.update((library) => ({ ...library, imageCount: id, newestImageId: id }));
 		TestBed.tick();
 		return id;
@@ -134,19 +141,85 @@ describe('ImageList', () => {
 		expect(shown(list)).toEqual([3, 1]);
 	});
 
-	it("doesn't page for an image opened from its address that the grid's filter leaves out", async () => {
-		const { list, kept, requests, loaded } = setUp(1200, { show: 'inbox' });
-		kept[0].archived = true;
+	it('keeps an image deleted while a page is loading out of the grid once the page arrives', async () => {
+		const { list, state, held, release, loaded } = setUp(130);
+		await loaded();
+		state.hold = true;
+		const more = list.loadMore();
+		list.removed([5]);
+		release(() => true);
+		await more;
+		expect(shown(list)).not.toContain(5);
+
+		const reloading = list.refreshInPlace();
+		list.removed([128]);
+		state.hold = false;
+		expect(held.length).toBe(1);
+		release(() => true);
+		await reloading;
+		expect(shown(list)).not.toContain(128);
+	});
+
+	it('looks again for an image that arrives while a request for new images is failing', async () => {
+		const { list, state, held, addImage, loaded } = setUp(3);
+		await loaded();
+		state.hold = true;
+		addImage();
+		await vi.waitFor(() => expect(held.length).toBe(1));
+		const second = addImage();
+		state.hold = false;
+		held[0].fail();
+
+		await vi.waitFor(() => expect(shown(list)).toEqual([second, 4, 3, 2, 1]));
+	});
+
+	it('loads an image moved to the inbox in the viewer into a search for the inbox', async () => {
+		const { list, kept, loaded } = setUp(3, { q: 'inbox' });
+		kept[1].archived = true;
+		await loaded();
+		expect(shown(list)).toEqual([3, 1]);
+
+		await list.archive([2], false);
+		await loaded();
+
+		expect(shown(list)).toEqual([3, 2, 1]);
+	});
+
+	const archived = { ...imageOf(1), archived: true };
+	const explicit: LibraryImage = { ...imageOf(1), rating: 'explicit' };
+	it.each<{ why: string; params: Record<string, string>; image: LibraryImage; set: LibraryImage[] }>([
+		{ why: 'its inbox filter', params: { show: 'inbox' }, image: archived, set: [] },
+		{ why: 'its media filter', params: { media: 'video' }, image: imageOf(1), set: [] },
+		{ why: 'safe mode, with a safe image in its set that the filter leaves out', params: { show: 'inbox' }, image: explicit, set: [explicit, { ...archived, id: 2 }] },
+	])("doesn't page for an image the grid leaves out: $why (regression: closing the viewer on one loaded every page)", async ({ params, image, set }) => {
+		const { list, requests, loaded } = setUp(1200, params, true);
 		await loaded();
 		const before = requests.length;
+		list.lastViewed.set({ image, set, query: '' });
 
-		expect(await list.loadThrough({ image: { ...kept[0] }, set: [], query: '' })).toBe(false);
+		expect(await list.loadThrough(1)).toBe(false);
+		expect(requests.length).toBe(before);
+	});
+
+	it('stops paging for an image once it is archived out of the filter', async () => {
+		const { list, kept, state, requests, held, release, loaded } = setUp(1200, { show: 'inbox' });
+		await loaded();
+		list.lastViewed.set({ image: { ...kept[0] }, set: [], query: '' });
+		state.hold = true;
+		const looking = list.loadThrough(1);
+		await vi.waitFor(() => expect(held.length).toBe(1));
+		await list.archive([1], true);
+		state.hold = false;
+		const before = requests.length;
+		release(() => true);
+
+		expect(await looking).toBe(false);
 		expect(requests.length).toBe(before);
 	});
 });
 
 describe('SelectionSummary', () => {
-	it('says nothing is selected once Select all matches nothing, and offers it again when an image arrives', async () => {
+	it('says nothing is selected once Select all matches nothing, and offers it again when an image arrives (regression: the panel said "All 0 selected")', async () => {
 		const { list, kept, addImage, loaded } = setUp(130, { show: 'inbox' });
 		const summary = TestBed.inject(SelectionSummary);
 		await loaded();
@@ -172,5 +245,39 @@ describe('SelectionSummary', () => {
 		await vi.waitFor(() => expect(list.newer().length).toBe(1));
 		await list.showNewer();
 		expect(summary.selectAllState()).toEqual({ kind: 'offer', total: 1 });
+
+		const second = addImage();
+		await vi.waitFor(() => expect(list.newer().length).toBe(1));
+		await list.showNewer();
+		list.toggleSelected(second);
+		expect(list.choice()).toEqual({ ids: [second] });
+	});
+
+	it('goes on offering every image while the grid reloads in place, and counts again when an archive in the viewer finishes after it closes', async () => {
+		const { list, state, release, loaded } = setUp(700, { show: 'inbox' });
+		const summary = TestBed.inject(SelectionSummary);
+		await loaded();
+		const offers = (total: number): Promise<void> =>
+			vi.waitFor(() => {
+				TestBed.tick();
+				expect(summary.selectAllState()).toEqual({ kind: 'offer', total });
+			});
+		await offers(700);
+
+		state.hold = true;
+		const reloading = list.refreshInPlace();
+		TestBed.tick();
+		expect(summary.selectAllState()).toEqual({ kind: 'offer', total: 700 });
+		state.hold = false;
+		release(() => true);
+		await reloading;
+
+		list.viewerOpen.set(true);
+		TestBed.tick();
+		list.viewerOpen.set(false);
+		TestBed.tick();
+		await offers(700);
+		await list.archive([1], true);
+		await offers(699);
 	});
 });
