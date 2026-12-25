@@ -1,6 +1,6 @@
 import { addLibrary, expect, holdNext, imageIds, test } from './fixtures';
 
-test("tagging an image in the viewer: a new tag in a category, one completed as typed, a rating from its letter (a number alone rates nothing), and undoing, a tag taken off coming back renamed when it was renamed since, and an undo whose tag was deleted since giving way to the one before (regression: holding Backspace in the empty field took off every tag the image had, one after another)", async ({ page, kura }) => {
+test("tagging an image in the viewer: a new tag in a category, one completed as typed, a rating from its letter (a number alone rates nothing), and undoing, a tag taken off coming back renamed when it was renamed since, and an undo whose tag was deleted since giving way to the one before (regression: holding Backspace in the empty field took off every tag the image had, one after another; regression: Backspace after undoing one took off the tag before)", async ({ page, kura }) => {
 	const folder = await kura.folder('genshin');
 	await kura.image(folder, 'hu-tao.png', 'maroon', '300x200');
 	await kura.image(folder, 'raiden.png', 'purple', '200x200');
@@ -28,6 +28,11 @@ test("tagging an image in the viewer: a new tag in a category, one completed as 
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
+	await page.keyboard.press('Backspace');
+	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toHaveCount(0);
+	await expect(viewer.getByRole('link', { name: 'hu_tao', exact: true })).toBeVisible();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(viewer.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(field).not.toBeFocused();
 	await page.keyboard.press('1');
@@ -574,4 +579,36 @@ test("on the tags page a held Enter deletes one tag, a tag given to an image sin
 	await expect(row('hu_tao')).toHaveCount(0);
 	await expect(row('genshin_impact')).toContainText('0 images');
 	await expect(tags).toHaveCount(3);
+});
+
+test("tags that can't be loaded as one is typed say so in the search box and the tag field, until typing on finds them (regression: they said no tags match, and the tag field that Enter makes a new one)", async ({ page, kura }) => {
+	const folder = await kura.folder('lookup');
+	await kura.image(folder, 'a.png', 'red', '300x200');
+	const libraryId = await addLibrary(page, folder, 1);
+	expect((await page.request.post(`/api/libraries/${libraryId}/tags`, { data: { name: 'long_hair', categoryId: null } })).ok()).toBe(true);
+	const failing = (url: URL): boolean => url.pathname.endsWith('/tags/autocomplete');
+	const failed = page.getByText("Couldn't load the tags that match. The disk is full.");
+	const fail = (): Promise<unknown> => page.route(failing, (route) => route.fulfill({ status: 500, json: { error: 'The disk is full.' } }));
+	await page.goto(`/libraries/${libraryId}`);
+
+	await fail();
+	await page.getByRole('combobox', { name: 'Search' }).click();
+	await page.keyboard.type('long');
+	await expect(failed).toBeVisible();
+	await page.unroute(failing);
+	await page.keyboard.type('_');
+	await expect(page.getByRole('option', { name: /long_hair/ })).toBeVisible();
+	await expect(failed).toBeHidden();
+
+	await page.goto(`/libraries/${libraryId}`);
+	await page.getByRole('link', { name: /^a\.png/ }).click();
+	await expect(page.getByRole('heading', { name: 'a.png' })).toBeVisible();
+	await fail();
+	await page.keyboard.press('t');
+	await page.keyboard.type('long');
+	await expect(failed).toBeVisible();
+	await expect(page.getByText('No tags match')).toBeHidden();
+	await page.unroute(failing);
+	await page.keyboard.type('_');
+	await expect(page.getByRole('option', { name: /long_hair/ })).toBeVisible();
 });

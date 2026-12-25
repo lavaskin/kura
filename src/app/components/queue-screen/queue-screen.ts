@@ -136,7 +136,7 @@ export class QueueScreen {
 				this.close();
 				return true;
 			case 'rate':
-				if (this.ratings()) void this.rate(action.rating, true);
+				if (this.ratings()) void this.rate(action.rating);
 				return true;
 		}
 	}
@@ -167,8 +167,8 @@ export class QueueScreen {
 		if (queue.ready()) await queue.edits.untagLast();
 	}
 
-	protected async rate(rating: Rating, toggles = false): Promise<void> {
+	protected async rate(rating: Rating): Promise<void> {
 		const queue = this.queue();
-		if (queue.ready()) await queue.edits.rate(rating, toggles);
+		if (queue.ready()) await queue.edits.rate(rating);
 	}
 }

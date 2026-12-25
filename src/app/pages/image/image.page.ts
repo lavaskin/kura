@@ -367,12 +367,16 @@ export class ImagePage {
 		);
 		if (result === undefined) return;
 		if ('error' in result) {
-			this.actionError.set(result.error);
 			void this.list.reload();
+			this.reload();
+			this.actionError.set(result.error);
+			return;
+		}
+		this.list.removed([image.id], result.deleted.endedSets);
+		if (this.imageId() !== image.id) {
 			this.reload();
 			return;
 		}
-		this.list.removed([details.image.id], result.deleted.endedSets);
 		if (setTarget) {
 			this.goTo(setTarget.id);
 		} else {
@@ -387,7 +391,12 @@ export class ImagePage {
 
 	protected async undo(): Promise<void> {
 		const undone = await this.edits.undo();
-		if (undone && undone.imageId !== this.image()?.id) this.goTo(undone.imageId);
+		if (!undone) return;
+		if (undone.imageId !== this.imageId()) {
+			this.goTo(undone.imageId);
+		} else if (undone.imageId !== this.image()?.id) {
+			this.reload();
+		}
 	}
 
 	protected async showInFolder(file: ImageFile | null): Promise<void> {
@@ -490,7 +499,7 @@ export class ImagePage {
 				this.focusTagField();
 				return true;
 			case 'rate':
-				if (this.ratings()) void this.edits.rate(action.rating, true);
+				if (this.ratings()) void this.edits.rate(action.rating);
 				return true;
 			case 'accept':
 				void this.edits.accept();

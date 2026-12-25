@@ -2,7 +2,7 @@ import { type Locator, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
 import path from 'node:path';
-import { addLibrary, expect, imageTiles, test } from './fixtures';
+import { addLibrary, expect, holdNext, imageIds, imageTiles, test } from './fixtures';
 
 test('sorting and filtering the grid keeps the choice in its address', async ({ page, kura }) => {
 	const folder = await kura.folder('mixed');
@@ -255,4 +255,55 @@ test('deleting images moves their files to the trash, and one that comes back is
 
 	await page.getByRole('link', { name: 'first again.png' }).getByLabel('Deleted before').hover({ timeout: 15_000 });
 	await expect(page.getByRole('tooltip')).toHaveText('Deleted before');
+});
+
+test("the viewer's delete and undo while it steps: a refused delete says why, Ctrl+Z straight after → goes back to the image it undoes, and an image deleted straight after → is gone from the next one's ← (regression: the refusal was cleared at once, the undo was left out of sight, and ← opened the deleted image)", async ({ page, kura }) => {
+	const folder = await kura.folder('stepping');
+	await kura.image(folder, 'a.png', 'red', '400x300');
+	await kura.image(folder, 'b.png', 'blue', '300x200');
+	await kura.image(folder, 'c.png', 'green', '200x200');
+	const libraryId = await addLibrary(page, folder, 3);
+	const ids = await imageIds(page, libraryId);
+	const viewer = page.getByRole('dialog');
+	const confirm = page.getByRole('alertdialog');
+	const heading = (name: string): Locator => viewer.getByRole('heading', { name });
+	const loadsB = (url: URL): boolean => url.pathname.endsWith(`/images/${ids['b.png']}`) && url.pathname.startsWith('/api/');
+	await page.goto(`/libraries/${libraryId}/images/${ids['a.png']}?sort=resolution`);
+	await expect(heading('a.png')).toBeVisible();
+
+	const refusing = (url: URL): boolean => url.pathname.endsWith('/images/delete');
+	await page.route(refusing, (route) => route.fulfill({ status: 409, json: { error: "Couldn't delete a.png: it's in use." } }));
+	await page.keyboard.press('Delete');
+	const reloaded = page.waitForResponse((response) => response.url().includes(`/api/libraries/${libraryId}/images/${ids['a.png']}?`));
+	await confirm.getByRole('button', { name: 'Delete' }).click();
+	await reloaded;
+	await expect(confirm).toBeHidden();
+	await expect(viewer.getByText("Couldn't delete a.png: it's in use.")).toBeVisible();
+	await page.unroute(refusing);
+
+	await page.keyboard.press('s');
+	await expect(viewer.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
+	const leaving = await holdNext(page, 'GET', loadsB);
+	await page.keyboard.press('ArrowRight');
+	await leaving.sent;
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(page).toHaveURL(new RegExp(`/images/${ids['a.png']}\\?`));
+	leaving.release();
+	await (await leaving.sent).response();
+	await expect(viewer.getByRole('button', { name: 'Sensitive', pressed: false })).toBeVisible();
+	await expect(heading('a.png')).toBeVisible();
+
+	const deleting = await holdNext(page, 'GET', loadsB);
+	await page.keyboard.press('ArrowRight');
+	await deleting.sent;
+	await page.keyboard.press('Delete');
+	await expect(confirm).toContainText('Delete a.png?');
+	deleting.release();
+	await (await deleting.sent).response();
+	await confirm.getByRole('button', { name: 'Delete' }).click();
+	await expect(heading('b.png')).toBeVisible();
+	await expect(viewer.getByRole('button', { name: 'Previous image' })).toHaveCount(0);
+	await page.keyboard.press('ArrowLeft');
+	await page.keyboard.press('ArrowRight');
+	await expect(heading('c.png')).toBeVisible();
 });

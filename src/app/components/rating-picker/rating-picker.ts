@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { Rating } from '@app/models/library-image';
 import { PhoneWidth } from '@app/shared/phone-width';
 import { RATING_LABELS, RATINGS } from '@app/shared/tags';
+import { BrnToggleGroup } from '@spartan-ng/brain/toggle-group';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 
 let pickers = 0;
@@ -19,8 +20,8 @@ let pickers = 0;
 				variant="outline"
 				[size]="buttonSize('sm')"
 				[attr.aria-labelledby]="headingId"
-				[value]="rating() === 'unrated' ? null : rating()"
-				(valueChange)="rate($event)"
+				[value]="shown()"
+				(valueChange)="press($event)"
 			>
 				@for (choice of choices; track choice) {
 					<button hlmToggleGroupItem type="button" [value]="choice">{{ labels[choice] }}</button>
@@ -33,12 +34,20 @@ export class RatingPicker {
 	readonly rating = input.required<Rating | null>();
 	readonly rated = output<Rating>();
 
+	private readonly group = viewChild.required(BrnToggleGroup);
+	protected readonly shown = computed(() => {
+		const rating = this.rating();
+		return rating === 'unrated' ? null : rating;
+	});
 	protected readonly headingId = `rating-picker-${pickers++}`;
 	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 	protected readonly choices = RATINGS;
 	protected readonly labels = RATING_LABELS;
 
-	protected rate(rating: Rating | Rating[] | null | undefined): void {
-		this.rated.emit(typeof rating === 'string' ? rating : 'unrated');
+	protected press(value: Rating | Rating[] | null | undefined): void {
+		const shown = this.shown();
+		this.group().value.set(shown);
+		const pressed = typeof value === 'string' ? value : shown;
+		if (pressed !== null) this.rated.emit(pressed);
 	}
 }

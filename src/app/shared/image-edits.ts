@@ -14,7 +14,7 @@ type AcceptedEdit = { kind: 'accepted'; imageId: number; undo: UndoSuggestions }
 
 type Edit =
 	| { kind: 'tagged'; imageId: number; tagId: number }
-	| { kind: 'untagged'; imageId: number; tagId: number }
+	| { kind: 'untagged'; imageId: number; tagId: number; addedAt: number }
 	| { kind: 'rated'; imageId: number; rating: Rating }
 	| { kind: 'archived'; imageId: number; archived: boolean }
 	| { kind: 'deleted'; imageId: number }
@@ -101,13 +101,12 @@ export class ImageEdits {
 		});
 	}
 
-	async rate(rating: Rating, toggles = false): Promise<void> {
+	async rate(rating: Rating): Promise<void> {
 		const at = this.details();
 		if (!at) return;
 		await this.run(async () => {
 			const previous = this.shown(at).image.rating;
-			const next = toggles && rating === previous ? 'unrated' : rating;
-			if (next === previous) return;
+			const next = rating === previous ? 'unrated' : rating;
 			await this.rated(at.image.id, next);
 			this.history.push({ kind: 'rated', imageId: at.image.id, rating: previous });
 			this.apply(at.image.id, { rating: next });
@@ -273,6 +272,7 @@ export class ImageEdits {
 				return undefined;
 			case 'untagged':
 				this.apply(edit.imageId, { tags: (await this.service.addTag(this.libraryId(), edit.imageId, edit.tagId)).tags });
+				if (edit.addedAt >= 0) this.added.get(edit.imageId)?.splice(edit.addedAt, 0, edit.tagId);
 				return undefined;
 			case 'rated':
 				await this.rated(edit.imageId, edit.rating);
@@ -342,7 +342,8 @@ export class ImageEdits {
 
 	private async untagged(imageId: number, tag: ImageTag): Promise<void> {
 		const result = await this.service.removeTag(this.libraryId(), imageId, tag.id);
-		if (tag.source !== null) this.history.push({ kind: 'untagged', imageId, tagId: tag.id });
+		const addedAt = this.added.get(imageId)?.indexOf(tag.id) ?? -1;
+		if (tag.source !== null) this.history.push({ kind: 'untagged', imageId, tagId: tag.id, addedAt });
 		this.forget(imageId, tag.id);
 		this.apply(imageId, { tags: result.tags });
 	}

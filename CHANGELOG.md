@@ -54,6 +54,14 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Tags, Archive them and Make a set can't be changed once the files are being added, rather than being ignored (#112).
 - Triage them works when the inbox folder's name has a quote in it (#112).
 - When adding files fails to start, the keyboard focus goes back to the Add button (#112).
+- A delete that's refused in the viewer says why (#113).
+- `Ctrl+Z` pressed in the viewer while the next image loads goes back to the image it changes (#113).
+- Deleting an image in the viewer straight after `→` no longer leaves the next image's `←` going to the deleted one (#113).
+- A rating that couldn't be saved no longer stays pressed, on that image or the next (#113).
+- Backspace in the tag field after undoing one takes the same tag off again, not the one before it (#113).
+- The tag field recognises a tag that's there already with a space beside its category's colon (`character: hu tao`) (#113).
+- Tags that couldn't be loaded while typing say so, rather than "No tags match" (#113).
+- Editing triage's presets before they've loaded no longer shows every key as empty (#113).
 
 ## [0.9.1] - 2026-12-24
 

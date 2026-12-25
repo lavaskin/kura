@@ -4,6 +4,8 @@
 		<hlm-autocomplete-empty>
 			@if (loading()) {
 				<hlm-skeleton class="mx-2 h-5 w-full" />
+			} @else if (failure()) {
+				<p class="px-2 text-destructive">{{ failure() }}</p>
 			} @else {
 				{{ hint() }}
 			}
