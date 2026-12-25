@@ -44,12 +44,15 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 
 		var now = time.GetUtcNow().UtcDateTime;
 		var deleted = new List<TrashedImage>();
+		var moved = new List<TrashedFile>();
 		var problems = new List<TrashProblem>();
 		int kept = 0;
 		foreach (var image in images)
 		{
 			var trashed = new List<TrashedFile>();
-			if (!TrashFiles(library, image.Files.Where(f => !f.Missing), problems, trashed))
+			bool all = TrashFiles(library, image.Files.Where(f => !f.Missing), problems, trashed);
+			moved.AddRange(trashed);
+			if (!all)
 			{
 				kept++;
 				continue;
@@ -95,14 +98,11 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		}
 		catch
 		{
-			foreach (var image in deleted)
+			foreach (var file in moved)
 			{
-				foreach (var file in image.Files)
+				if (trash.Restore(library, file.Path, file.Trashed) is { } problem)
 				{
-					if (trash.Restore(library, file.Path, file.Trashed) is { } problem)
-					{
-						logger.LogError(problem.Problem, "Couldn't put {Path} back from the trash after saving its delete failed", file.Path);
-					}
+					logger.LogError(problem.Problem, "Couldn't put {Path} back from the trash after saving its delete failed", file.Path);
 				}
 			}
 

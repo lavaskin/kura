@@ -1,9 +1,7 @@
 using System.Net;
-using Kura.Data;
 using Kura.Folders;
 using Kura.Libraries;
 using Kura.Models;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -12,8 +10,6 @@ namespace Kura.Tests.Integration;
 public sealed class BackgroundFailureTests : LibraryFolderTest
 {
 	private static readonly ImportRequest Suggested = new(null, null, null, null, false);
-
-	private string Database => Path.Combine(LibraryFolder, Library.KuraFolderName, "library.db");
 
 	[Fact]
 	public async Task An_import_whose_batch_fails_says_so_in_the_librarys_status_until_the_next_import_starts()
@@ -240,13 +236,4 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 	private void Fail(string when) => Run($"CREATE TRIGGER failing {when} BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
 
 	private void StopFailing() => Run("DROP TRIGGER failing;");
-
-	private void Run(string sql)
-	{
-		using var connection = new SqliteConnection(LibraryDb.ConnectionString(Database));
-		connection.Open();
-		using var command = connection.CreateCommand();
-		command.CommandText = sql;
-		command.ExecuteNonQuery();
-	}
 }

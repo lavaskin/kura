@@ -1,3 +1,6 @@
+using Kura.Data;
+using Kura.Libraries;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Kura.Tests.Integration;
@@ -41,5 +44,14 @@ public abstract class LibraryFolderTest : IAsyncLifetime
 	{
 		_apps.Remove(app);
 		await app.DisposeAsync();
+	}
+
+	protected void Run(string sql)
+	{
+		using var connection = new SqliteConnection(LibraryDb.ConnectionString(Path.Combine(LibraryFolder, Library.KuraFolderName, "library.db")));
+		connection.Open();
+		using var command = connection.CreateCommand();
+		command.CommandText = sql;
+		command.ExecuteNonQuery();
 	}
 }
