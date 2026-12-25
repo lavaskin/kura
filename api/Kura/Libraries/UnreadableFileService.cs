@@ -53,11 +53,12 @@ public sealed class UnreadableFileService(LibraryService libraries, LibraryTrash
 			.Select(f => new { f.FileId, f.Path })
 			.ToListAsync(cancellation);
 
+		using var batch = trash.Batch(library);
 		var problems = new List<TrashProblem>();
 		var trashed = new List<int>();
 		foreach (var file in files)
 		{
-			if (trash.Send(library, file.Path) is { } problem)
+			if (batch.Send(file.Path, out _) is { } problem)
 			{
 				problems.Add(problem);
 			}
@@ -70,6 +71,7 @@ public sealed class UnreadableFileService(LibraryService libraries, LibraryTrash
 		await Unreadable(db)
 			.Where(f => trashed.Contains(f.FileId))
 			.ExecuteDeleteAsync(CancellationToken.None);
+		batch.Saved();
 		await library.RefreshAsync(db, CancellationToken.None);
 		if (problems.Count > 0)
 		{

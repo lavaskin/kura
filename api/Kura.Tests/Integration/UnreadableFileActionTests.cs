@@ -8,6 +8,23 @@ namespace Kura.Tests.Integration;
 public sealed class UnreadableFileActionTests : LibraryFolderTest
 {
 	[Fact]
+	public async Task Deleting_unreadable_files_when_it_cant_be_saved_puts_them_back()
+	{
+		string loose = TestMedia.Garbage(LibraryFolder, "loose.jpg");
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l is { Indexing: null, UnreadableCount: 1 }, "an unreadable file");
+		var files = await kura.Unreadable(library.Id);
+		RunSql("CREATE TRIGGER failing BEFORE DELETE ON file BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
+
+		var failed = await kura.DeleteUnreadable(library.Id, [.. files.Select(f => f.Id)]);
+
+		Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+		Assert.True(File.Exists(loose));
+		Assert.Empty(Directory.GetFiles(Path.Combine(kura.TrashFolder, "files")));
+	}
+
+	[Fact]
 	[UnsupportedOSPlatform("windows")]
 	public async Task Deleting_unreadable_files_moves_them_to_the_trash_and_forgets_them_but_keeps_one_kura_cant_move()
 	{
