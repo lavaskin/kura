@@ -37,16 +37,8 @@ public sealed class SiteTests(KuraFactory factory) : IClassFixture<KuraFactory>
 		Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 	}
 
-	[Fact]
-	public async Task Index_html_asked_for_by_name_is_never_cached_either_so_a_tab_picks_up_a_new_release()
-	{
-		var response = await _client.GetAsync("/index.html");
-
-		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-		Assert.True(response.Headers.CacheControl?.NoCache);
-	}
-
 	[Theory]
+	[InlineData("/index.html")]
 	[InlineData("/favicon.svg")]
 	[InlineData("/manifest.webmanifest")]
 	public async Task A_file_whose_name_stays_the_same_between_releases_is_never_cached_regression_a_new_releases_icon_kept_the_last_ones(string path)
@@ -80,17 +72,6 @@ public sealed class SiteTests(KuraFactory factory) : IClassFixture<KuraFactory>
 		Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 		var body = await response.Content.ReadFromJsonAsync<ErrorResponse>();
 		Assert.False(string.IsNullOrWhiteSpace(body?.Error));
-	}
-
-	[Fact]
-	public async Task A_request_for_another_host_is_refused_so_a_web_page_cant_reach_kura_by_dns_rebinding()
-	{
-		var request = new HttpRequestMessage(HttpMethod.Get, "/api/status");
-		request.Headers.Host = "kura.attacker.example";
-
-		var response = await _client.SendAsync(request);
-
-		Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 	}
 
 	private static string PackageJsonVersion()

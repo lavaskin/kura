@@ -32,11 +32,11 @@ public static class TestMedia
 		return Settle(path);
 	}
 
-	public static string AnimatedGif(string folder, string relativePath, int frames = 3) =>
-		Ffmpeg(folder, relativePath, "-f", "lavfi", "-i", $"testsrc=duration={frames / 5.0:0.0}:size=64x48:rate=5");
+	public static string AnimatedGif(string folder, string relativePath) =>
+		Ffmpeg(folder, relativePath, "-f", "lavfi", "-i", "testsrc=duration=0.6:size=64x48:rate=5");
 
-	public static string AnimatedAvif(string folder, string relativePath, int frames = 3) =>
-		Ffmpeg(folder, relativePath, "-f", "lavfi", "-i", $"testsrc=duration={frames / 5.0:0.0}:size=64x48:rate=5", "-c:v", "libaom-av1", "-cpu-used", "8");
+	public static string AnimatedAvif(string folder, string relativePath) =>
+		Ffmpeg(folder, relativePath, "-f", "lavfi", "-i", "testsrc=duration=0.6:size=64x48:rate=5", "-c:v", "libaom-av1", "-cpu-used", "8");
 
 	public static string Bitmap(string folder, string relativePath, int width, int height) =>
 		Ffmpeg(folder, relativePath, "-f", "lavfi", "-i", $"color=c=teal:s={width}x{height}", "-frames:v", "1");

@@ -25,8 +25,7 @@ public sealed class FolderImportTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "_tosort/batch/batch.png", 9);
 		TestMedia.Image(LibraryFolder, "loose.png", 10);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 10);
+		var library = await kura.AddIndexed(LibraryFolder, 10);
 		var categories = await kura.CategoryIds(library.Id);
 
 		var review = await kura.Review(library.Id);
@@ -97,8 +96,7 @@ public sealed class FolderImportTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "_tosort/unsorted.png", 4);
 		TestMedia.Image(LibraryFolder, "genshin/_tosort/genshin-unsorted.png", 5);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 5);
+		var library = await kura.AddIndexed(LibraryFolder, 5);
 
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
 		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
@@ -121,15 +119,12 @@ public sealed class FolderImportTests : LibraryFolderTest
 
 		TestMedia.Image(LibraryFolder, "_tosort/unsorted.png", 4);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 4);
+		var library = await kura.AddIndexed(LibraryFolder, 4);
 		var choices = new ImportRequest(null, null, null, [new ImportFolderRequest("_tosort", Inbox)], Implications: true);
 		await kura.Import(library.Id, choices);
 		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
 		await kura.Tag(library.Id, images["a.png"], "twin_tails");
-		Assert.Equal(
-			HttpStatusCode.OK,
-			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([images["a.png"], images["b.png"], images["c.png"]], null, Rating.Explicit))).StatusCode);
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([images["a.png"], images["b.png"], images["c.png"]], null, Rating.Explicit));
 
 		TestMedia.Image(LibraryFolder, "genshin/hutao/saved-later.png", 5);
 		TestMedia.Image(LibraryFolder, "_tosort/also-later.png", 6);
@@ -161,8 +156,7 @@ public sealed class FolderImportTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "toyota/supra/a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		var categories = await kura.CategoryIds(library.Id);
 
 		async Task<string> Refused(ImportRequest request, HttpStatusCode status = HttpStatusCode.BadRequest) =>
@@ -195,7 +189,7 @@ public sealed class FolderImportTests : LibraryFolderTest
 			"Couldn't import the folders: a tag's name can't start with -, which searches use.",
 			await Refused(new ImportRequest(null, null, null, [new ImportFolderRequest("toyota", new FolderGivesRequest([new TypedTagRequest("-toyota", null)], [], false))], false)));
 
-		await KuraApp.Succeeded<LibraryResponse>(await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false), KuraApp.Json));
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(false));
 
 		Assert.Equal(
 			"Couldn't import the folders: ratings are off in this library. Turn them on in its settings.",
@@ -238,8 +232,7 @@ public sealed class FolderImportTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 
 		TestMedia.Image(LibraryFolder, "genshin/zhongli/zhongli.png", 2);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
@@ -283,8 +276,7 @@ public sealed class FolderImportTests : LibraryFolderTest
 		}
 
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 5);
+		var library = await kura.AddIndexed(LibraryFolder, 5);
 		var everything = new FolderGivesRequest([new TypedTagRequest("anime", null)], [], false);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, [new ImportFolderRequest("", everything)], false));
 
@@ -304,8 +296,7 @@ public sealed class FolderImportTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		var categories = await kura.CategoryIds(library.Id);
 		var image = (await kura.Images(library.Id)).Single();
 		var tagged = await kura.Tag(library.Id, image.Id, "character:hu_tao");
@@ -328,8 +319,7 @@ public sealed class FolderImportTests : LibraryFolderTest
 		string second = TestMedia.Image(LibraryFolder, "genshin/_tosort/b.png", 2);
 		TestMedia.Image(LibraryFolder, "genshin/hutao/c.png", 3);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 3);
+		var library = await kura.AddIndexed(LibraryFolder, 3);
 		await kura.Import(library.Id, new ImportRequest(null, null, [new ImportNameRequest("_tosort", true, Inbox)], null, false));
 
 		File.Delete(second);
@@ -358,8 +348,7 @@ public sealed class FolderImportTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "honkai/mei/b.png", 2);
 		TestMedia.Image(LibraryFolder, "genshin_honkai/keqing/c.png", 3);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 3);
+		var library = await kura.AddIndexed(LibraryFolder, 3);
 
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, Implications: true));
 
@@ -378,8 +367,7 @@ public sealed class FolderImportTests : LibraryFolderTest
 		}
 
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 3);
+		var library = await kura.AddIndexed(LibraryFolder, 3);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
 
 		TestMedia.Image(LibraryFolder, $"{EmojiFolder}/loose.png", 4);

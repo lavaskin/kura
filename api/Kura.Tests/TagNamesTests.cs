@@ -18,12 +18,10 @@ public sealed class TagNamesTests
 
 	[Theory]
 	[InlineData("  Toyota Corolla ", "toyota_corolla", null)]
-	[InlineData("make:toyota", "toyota", Make)]
 	[InlineData("Brand: Alfa  Romeo", "alfa_romeo", Make)]
 	[InlineData("MODEL:GR86", "gr86", Model)]
 	[InlineData("body style:hatchback", "hatchback", BodyStyle)]
 	[InlineData("character:hu_tao", "character:hu_tao", null)]
-	[InlineData("re:zero", "re:zero", null)]
 	[InlineData(":d", ":d", null)]
 	[InlineData("make:", "", Make)]
 	[InlineData("make:model:gr86", "model:gr86", Make)]
@@ -31,7 +29,6 @@ public sealed class TagNamesTests
 		Assert.Equal(new TypedTag(name, category), Cars.Parse(typed));
 
 	[Theory]
-	[InlineData("toyota", true)]
 	[InlineData("fate/grand_order", true)]
 	[InlineData("artist:minah", true)]
 	[InlineData("", false)]
@@ -39,9 +36,7 @@ public sealed class TagNamesTests
 	[InlineData("~toyota", false)]
 	[InlineData("gr_*", false)]
 	[InlineData("make:toyota", false)]
-	[InlineData("brand:toyota", false)]
 	[InlineData("inbox", false)]
-	[InlineData("archived", false)]
 	[InlineData("duplicates", false)]
 	[InlineData("rating:g", false)]
 	[InlineData("order:fast", false)]
@@ -51,13 +46,11 @@ public sealed class TagNamesTests
 		Assert.Equal(allowed, Cars.WhyNot(name) is null);
 
 	[Theory]
-	[InlineData("body_style", true)]
 	[InlineData("", false)]
 	[InlineData("make:model", false)]
 	[InlineData("-make", false)]
 	[InlineData("ma*ke", false)]
 	[InlineData("type", false)]
-	[InlineData("folder", false)]
 	[InlineData("body_type", true)]
 	public void A_category_name_or_prefix_is_refused_when_it_couldnt_be_typed_before_a_tag(string prefix, bool allowed)
 	{

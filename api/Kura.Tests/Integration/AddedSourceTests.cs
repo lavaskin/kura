@@ -59,8 +59,7 @@ public sealed class AddedSourceTests : LibraryFolderTest
 		string path = TestMedia.Image(LibraryFolder, "kept.png", 1);
 		byte[] kept = await File.ReadAllBytesAsync(path);
 		var kura = Start();
-		string library = (await kura.AddLibrary(LibraryFolder)).Id;
-		await kura.Indexed(library, 1);
+		string library = (await kura.AddIndexed(LibraryFolder, 1)).Id;
 		var batch = await StartAsync(kura, library);
 
 		var first = await AddAsync(kura, library, batch.Id, "copy.png", kept, "https://example.com/1");

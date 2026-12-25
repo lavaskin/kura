@@ -11,8 +11,7 @@ public sealed class PresetTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		int image = (await kura.Images(library.Id)).Single().Id;
 		int hutao = (await kura.Tag(library.Id, image, "hutao")).TagId;
 		int hair = (await kura.Tag(library.Id, image, "hair")).TagId;

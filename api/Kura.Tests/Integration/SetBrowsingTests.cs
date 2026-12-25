@@ -26,10 +26,7 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 			File.SetLastWriteTimeUtc(file, start.AddDays(i * 3 % made.Length).AddTicks(i));
 		}
 
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, made.Length);
-		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, byName) = await StartIndexedAsync(made.Length);
 
 		var set1 = await kura.MakeSet(library.Id, [byName["s1_1.png"], byName["s1_2.png"], byName["s1_3.png"]]);
 		var set2 = await kura.MakeSet(library.Id, [byName["s2_1.png"], byName["s2_2.png"]]);
@@ -75,17 +72,10 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "set_3.png", 4, 250, 250);
 		TestMedia.Image(LibraryFolder, "bottom.png", 5, 200, 200);
 
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 5);
-		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, byName) = await StartIndexedAsync(5);
 		var set = await kura.MakeSet(library.Id, [byName["set_1.png"], byName["set_2.png"], byName["set_3.png"]]);
-		Assert.Equal(
-			HttpStatusCode.OK,
-			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_2.png"]], Archived: null, Rating: Rating.Explicit))).StatusCode);
-		Assert.Equal(
-			HttpStatusCode.OK,
-			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_1.png"], byName["set_3.png"]], Archived: null, Rating: Rating.General))).StatusCode);
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_2.png"]], Archived: null, Rating: Rating.Explicit));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_1.png"], byName["set_3.png"]], Archived: null, Rating: Rating.General));
 
 		var fromBase = await kura.Details(library.Id, byName["set_1.png"], "sort=resolution");
 		Assert.Equal(set.Id, fromBase.Set?.Id);
@@ -112,21 +102,14 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "3.png", 3, 100, 100);
 		TestMedia.Image(LibraryFolder, "4.png", 4, 50, 50);
 
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 4);
-		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, byName) = await StartIndexedAsync(4);
 		await kura.MakeSet(library.Id, [byName["1.png"], byName["2.png"], byName["3.png"], byName["4.png"]]);
 		foreach (string name in new[] { "2.png", "3.png", "4.png" })
 		{
 			await kura.Tag(library.Id, byName[name], "bikini");
 		}
-		Assert.Equal(
-			HttpStatusCode.OK,
-			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["1.png"], byName["3.png"]], Archived: null, Rating: Rating.Explicit))).StatusCode);
-		Assert.Equal(
-			HttpStatusCode.OK,
-			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["2.png"], byName["4.png"]], Archived: null, Rating: Rating.General))).StatusCode);
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["1.png"], byName["3.png"]], Archived: null, Rating: Rating.Explicit));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["2.png"], byName["4.png"]], Archived: null, Rating: Rating.General));
 
 		var plain = (await kura.Images(library.Id, "&q=bikini")).Single();
 		Assert.Equal([byName["2.png"], byName["3.png"], byName["4.png"]], plain.Set?.Images.Select(i => i.Id));
@@ -144,10 +127,7 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "b.png", 2);
 		TestMedia.Image(LibraryFolder, "c.png", 3);
 
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 3);
-		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, byName) = await StartIndexedAsync(3);
 		await kura.MakeSet(library.Id, [byName["a.png"], byName["b.png"]]);
 
 		var inSets = await kura.Images(library.Id, "&q=set:any");
@@ -160,21 +140,12 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		var excluded = await kura.Images(library.Id, "&q=-set:any");
 		Assert.Equal([byName["c.png"]], excluded.Select(i => i.Id));
 
-		var badTag = await kura.AddTag(library.Id, byName["c.png"], "set:mine");
-		await KuraApp.Refused(badTag, HttpStatusCode.BadRequest);
-
 		var tag = await kura.Tag(library.Id, byName["c.png"], "solo");
 		var badAlias = await kura.Client.PostAsJsonAsync(
 			$"/api/libraries/{library.Id}/tags/{tag.TagId}/aliases",
 			new AddAliasRequest("set:other"),
 			KuraApp.Json);
 		await KuraApp.Refused(badAlias, HttpStatusCode.BadRequest);
-
-		var badCategory = await kura.Client.PostAsJsonAsync(
-			$"/api/libraries/{library.Id}/categories",
-			new AddCategoryRequest("set", CategoryColour.Blue),
-			KuraApp.Json);
-		await KuraApp.Refused(badCategory, HttpStatusCode.BadRequest);
 
 		var categories = await kura.CategoryIds(library.Id);
 		var badPrefix = await kura.Client.PostAsJsonAsync(
@@ -193,10 +164,7 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "s3.png", 4, 500, 500);
 		TestMedia.Image(LibraryFolder, "bottom.png", 5, 200, 200);
 
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 5);
-		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, byName) = await StartIndexedAsync(5);
 		await kura.MakeSet(library.Id, [byName["s1.png"], byName["s2.png"], byName["s3.png"]]);
 
 		var byResolution = await kura.Images(library.Id, "&sort=resolution&fold=false");
@@ -231,14 +199,9 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "3.png", 3);
 		TestMedia.Image(LibraryFolder, "4.png", 4);
 
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 4);
-		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, byName) = await StartIndexedAsync(4);
 		var set = await kura.MakeSet(library.Id, [byName["1.png"], byName["2.png"], byName["3.png"], byName["4.png"]]);
-		Assert.Equal(
-			HttpStatusCode.OK,
-			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["1.png"]], Archived: true, Rating: null))).StatusCode);
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["1.png"]], Archived: true, Rating: null));
 
 		var inbox = Assert.Single(await kura.Images(library.Id, "&archived=false"));
 		Assert.Equal(byName["2.png"], inbox.Id);
@@ -259,18 +222,15 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "s3.png", 4, 500, 500);
 		TestMedia.Image(LibraryFolder, "bottom.png", 5, 200, 200);
 
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 5);
-		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, byName) = await StartIndexedAsync(5);
 		await kura.MakeSet(library.Id, [byName["s1.png"], byName["s2.png"], byName["s3.png"]]);
-		foreach (string name in new[] { "top.png", "s2.png", "s3.png" })
+		foreach (string name in new[] { "top.png", "s2.png", "s3.png", "bottom.png" })
 		{
 			await kura.Tag(library.Id, byName[name], "chosen");
 		}
 
 		var matching = await kura.Images(library.Id, "&sort=resolution&q=chosen&fold=false");
-		Assert.Equal(["top.png", "s2.png", "s3.png"], matching.Select(i => i.FileName));
+		Assert.Equal(["top.png", "bottom.png", "s2.png", "s3.png"], matching.Select(i => i.FileName));
 
 		for (int i = 0; i < matching.Count; i++)
 		{

@@ -1,6 +1,5 @@
 using System.Net;
 using Kura.Folders;
-using Kura.Libraries;
 using Kura.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -17,8 +16,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "genshin/hutao/hutao.png", 1);
 		TestMedia.Image(LibraryFolder, "genshin/raiden/raiden.png", 2);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
+		var library = await kura.AddIndexed(LibraryFolder, 2);
 		Fail("BEFORE INSERT ON image_tag");
 
 		Assert.Equal(HttpStatusCode.Accepted, (await kura.PostImport(library.Id, Suggested)).StatusCode);
@@ -44,8 +42,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "first.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		Fail("BEFORE INSERT ON image");
 
 		TestMedia.Image(LibraryFolder, "second.png", 2);
@@ -75,8 +72,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/hutao.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await kura.Import(library.Id, Suggested);
 		Fail("BEFORE UPDATE OF Path ON file");
 
@@ -88,8 +84,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 		Assert.True(File.Exists(Path.Combine(LibraryFolder, "genshin/hutao/_lewd/hutao.png")));
 
 		StopFailing();
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
-		var tidied = await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.MovedAt is not null, "the library tidied");
+		var tidied = await kura.Tidy(library.Id);
 
 		Assert.Null(tidied.TidyError);
 		Assert.True(File.Exists(Path.Combine(LibraryFolder, "genshin/hutao/hutao.png")));
@@ -100,10 +95,9 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/hutao.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await kura.Import(library.Id, Suggested);
-		await TidiedAsync(kura, library.Id);
+		await kura.Tidy(library.Id);
 		Fail("BEFORE UPDATE OF Path ON file");
 
 		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy/undo", null)).StatusCode);
@@ -125,10 +119,9 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/hutao.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await kura.Import(library.Id, Suggested);
-		await TidiedAsync(kura, library.Id);
+		await kura.Tidy(library.Id);
 		int image = (await kura.Images(library.Id)).Single().Id;
 		Fail("BEFORE UPDATE OF Path ON file");
 
@@ -152,8 +145,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/hutao.png", 1);
 		var logs = new RecordedLogs();
 		var kura = Start(services: services => services.AddSingleton<ILoggerProvider>(logs));
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await kura.Import(library.Id, Suggested);
 		Fail("BEFORE UPDATE OF Path ON file");
 		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
@@ -216,12 +208,6 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 		Assert.False(Directory.Exists(Path.Combine(LibraryFolder, "genshin")));
 		Assert.Equal(100, Directory.GetFiles(Path.Combine(LibraryFolder, "old_first"), "*.png").Length);
 		Assert.True(File.Exists(Path.Combine(LibraryFolder, "old_second/img-101.png")));
-	}
-
-	private static async Task TidiedAsync(KuraApp kura, string libraryId)
-	{
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{libraryId}/tidy", null)).StatusCode);
-		await KuraApp.Eventually(() => kura.Library(libraryId), l => l.Tidying is null && l.TidiedAt is not null, "the library tidied");
 	}
 
 	private static Task<LibraryResponse> TidyFailedAsync(KuraApp kura, string libraryId) =>

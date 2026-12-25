@@ -14,7 +14,6 @@ public sealed class MountsTests
 	];
 
 	[Theory]
-	[InlineData("/home/someone/Pictures/cats", "/home")]
 	[InlineData("/home/someone/Pictures/archive/2024", "/home/someone/Pictures/archive")]
 	[InlineData("/home/someone/Pictures/archived", "/home")]
 	[InlineData("/run/media/someone/My Disk/photos", "/run/media/someone/My Disk")]

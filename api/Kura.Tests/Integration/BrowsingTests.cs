@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using Kura.Data;
 using Kura.Models;
 
@@ -26,8 +25,7 @@ public sealed class BrowsingTests : LibraryFolderTest
 		}
 
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, made.Length);
+		var library = await kura.AddIndexed(LibraryFolder, made.Length);
 
 		var newest = await kura.Images(library.Id);
 		Assert.Equal(newest.Select(i => i.Id).OrderDescending(), newest.Select(i => i.Id));
@@ -58,29 +56,20 @@ public sealed class BrowsingTests : LibraryFolderTest
 		TestMedia.AnimatedGif(LibraryFolder, "moving.gif");
 		TestMedia.Video(LibraryFolder, "clip.mp4", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 4);
+		var library = await kura.AddIndexed(LibraryFolder, 4);
 		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
 
-		var archiving = await kura.Client.PatchAsJsonAsync(
-			$"/api/libraries/{library.Id}/images",
-			new ChangeImagesRequest([images["still.png"].Id, images["clip.mp4"].Id], Archived: true, Rating: null));
+		await kura.ChangeImages(library.Id, new ChangeImagesRequest([images["still.png"].Id, images["clip.mp4"].Id], Archived: true, Rating: null));
 
-		Assert.Equal(HttpStatusCode.OK, archiving.StatusCode);
 		Assert.Equal(["clip.mp4"], Names(await kura.Images(library.Id, "&media=video")));
 		Assert.Equal(["moving.gif", "other.png", "still.png"], Names(await kura.Images(library.Id, "&media=image&media=animation")));
 		Assert.Equal(["moving.gif", "other.png"], Names(await kura.Images(library.Id, "&archived=false")));
 		Assert.Equal(["clip.mp4", "still.png"], Names(await kura.Images(library.Id, "&archived=true")));
 		Assert.Equal(["still.png"], Names(await kura.Images(library.Id, "&archived=true&media=image")));
 
-		var nothingChosen = await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}/images", new ChangeImagesRequest([], Archived: true, Rating: null));
-		Assert.Equal(HttpStatusCode.BadRequest, nothingChosen.StatusCode);
-		Assert.False(string.IsNullOrWhiteSpace((await nothingChosen.Content.ReadFromJsonAsync<ErrorResponse>())?.Error));
-		var unknownSort = await kura.Client.GetAsync($"/api/libraries/{library.Id}/images?sort=sideways");
-		Assert.Equal(HttpStatusCode.BadRequest, unknownSort.StatusCode);
-		var cursorBeforeTime = await kura.Client.GetAsync($"/api/libraries/{library.Id}/images?sort=modified&cursor=-1:1");
-		Assert.Equal(HttpStatusCode.BadRequest, cursorBeforeTime.StatusCode);
-		Assert.False(string.IsNullOrWhiteSpace((await cursorBeforeTime.Content.ReadFromJsonAsync<ErrorResponse>())?.Error));
+		await KuraApp.Refused(await kura.PatchImages(library.Id, new ChangeImagesRequest([], Archived: true, Rating: null)), HttpStatusCode.BadRequest);
+		await KuraApp.Refused(await kura.Client.GetAsync($"/api/libraries/{library.Id}/images?sort=sideways"), HttpStatusCode.BadRequest);
+		await KuraApp.Refused(await kura.Client.GetAsync($"/api/libraries/{library.Id}/images?sort=modified&cursor=-1:1"), HttpStatusCode.BadRequest);
 	}
 
 	[Fact]
@@ -93,8 +82,7 @@ public sealed class BrowsingTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "c.png", 3, 100, 100);
 		TestMedia.Video(LibraryFolder, "d.mp4", 1, 250, 250);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 4);
+		var library = await kura.AddIndexed(LibraryFolder, 4);
 		File.Delete(copy);
 		var b = (await kura.ImagesWhen(library.Id, images => images.Any(i => i.FileName == "b.png" && i.FileCount == 1), "b.png's first copy marked missing"))
 			.Single(i => i.FileName == "b.png");
@@ -120,9 +108,7 @@ public sealed class BrowsingTests : LibraryFolderTest
 		Assert.Equal(["c.png", "a/c.png"], (await kura.Details(library.Id, c.Id)).Files.Select(f => f.Path));
 
 		var missing = details.Files.Single(f => f.Missing);
-		var showingMissing = await kura.Client.PostAsync($"/api/libraries/{library.Id}/files/{missing.Id}/show-in-folder", null);
-		Assert.Equal(HttpStatusCode.NotFound, showingMissing.StatusCode);
-		Assert.False(string.IsNullOrWhiteSpace((await showingMissing.Content.ReadFromJsonAsync<ErrorResponse>())?.Error));
+		await KuraApp.Refused(await kura.Client.PostAsync($"/api/libraries/{library.Id}/files/{missing.Id}/show-in-folder", null), HttpStatusCode.NotFound);
 		Assert.Equal(
 			HttpStatusCode.NotFound,
 			(await kura.Client.PostAsync($"/api/libraries/{library.Id}/files/999/show-in-folder", null)).StatusCode);

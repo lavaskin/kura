@@ -1,4 +1,3 @@
-using System.Net;
 using Kura.Data;
 using Kura.Models;
 using static Kura.Tests.Integration.Adding;
@@ -14,11 +13,9 @@ public sealed class AddedFileChoicesTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "genshin/hutao/b.png", 2);
 		TestMedia.Image(LibraryFolder, "_tosort/waiting.png", 3);
 		var kura = Start(time: new TestClock(StartedAt));
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 3);
+		var library = await kura.AddIndexed(LibraryFolder, 3);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, [InboxFolder], false));
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
-		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted, "the library tidied");
+		await kura.Tidy(library.Id);
 
 		var sorted = await StartAsync(kura, library.Id, ["series:genshin", "character:hutao"], archive: true);
 		var waiting = await StartAsync(kura, library.Id, ["character:hutao"]);
@@ -46,8 +43,7 @@ public sealed class AddedFileChoicesTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await StopAsync(kura);
 		string game = Path.Combine(ConfigFolder, "game-running");
 		await File.WriteAllTextAsync(game, "");

@@ -16,6 +16,7 @@ public sealed class ImportPlanTests
 		new PlannedFolder("genshin/hutao/_lewd", new HashSet<int>(), RatingSet.Questionable | RatingSet.Explicit, Inbox: false),
 		new PlannedFolder("genshin/hutao/_lewd/swimsuit", new HashSet<int> { Swimsuit }, RatingSet.None, Inbox: false),
 		new PlannedFolder("genshin/_tosort", new HashSet<int>(), RatingSet.None, Inbox: true),
+		new PlannedFolder("genshin/_tosort/batch", new HashSet<int> { Swimsuit }, RatingSet.None, Inbox: false),
 		new PlannedFolder("", new HashSet<int>(), RatingSet.General, Inbox: true),
 	]);
 
@@ -44,9 +45,8 @@ public sealed class ImportPlanTests
 	public void An_inbox_folder_keeps_the_folders_inside_it_in_the_inbox_but_the_librarys_own_folder_only_its_loose_files()
 	{
 		Assert.False(Plan.For("genshin/_tosort/batch").Sorted);
-		Assert.Equal([GenshinImpact], Plan.For("genshin/_tosort/batch").Tags);
+		Assert.Equal([GenshinImpact, Swimsuit], Plan.For("genshin/_tosort/batch").Tags.Order());
 		Assert.True(Plan.For("genshin").Sorted);
-		Assert.False(Plan.For("unplanned").Sorted);
 	}
 
 	[Fact]

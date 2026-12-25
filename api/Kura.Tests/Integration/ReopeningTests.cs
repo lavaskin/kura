@@ -15,7 +15,7 @@ public sealed class ReopeningTests : LibraryFolderTest
 		var reopened = await kura.AddLibrary(LibraryFolder);
 
 		var after = await kura.ImagesWhen(reopened.Id, images => images.Count == 2, "both images again");
-		Assert.Equal(before.Select(i => (i.Id, i.Sha256)), after.Select(i => (i.Id, i.Sha256)));
+		Assert.Equal(before, after);
 	}
 
 	[Fact]

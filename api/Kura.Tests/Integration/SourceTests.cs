@@ -1,11 +1,6 @@
 using System.Net;
-using Kura.Data;
 using Kura.Libraries;
 using Kura.Models;
-using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Kura.Tests.Integration;
 
@@ -53,8 +48,7 @@ public sealed class SourceTests : LibraryFolderTest
 	[InlineData("https://")]
 	public async Task A_source_that_isnt_a_web_address_is_refused_and_the_one_there_stays(string source)
 	{
-		await using var danbooru = await StandInDanbooru.StartAsync();
-		var (kura, library, images) = await StartAsync(danbooru, "a.png");
+		var (kura, library, images) = await StartAsync(null, "a.png");
 		int a = images["a.png"].Id;
 		await kura.SetSource(library, a, "https://example.com/1");
 
@@ -73,15 +67,7 @@ public sealed class SourceTests : LibraryFolderTest
 		danbooru.Post(2, images["b.png"].Md5, "g");
 		await kura.LookUp(library);
 		await StopAsync(kura);
-		string database = Path.Combine(LibraryFolder, Library.KuraFolderName, "library.db");
-		using (var db = LibraryDb.Open(database))
-		{
-			var migrations = db.Database.GetMigrations().ToList();
-			db.GetService<IMigrator>().Migrate(migrations[migrations.FindIndex(m => m.EndsWith("_ImageSources", StringComparison.Ordinal)) - 1]);
-			db.Database.ExecuteSql($"UPDATE danbooru_lookup SET Source = 'File provided by artist' WHERE ImageId = {images["b.png"].Id}");
-		}
-
-		SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(database)));
+		RollBackBefore("_ImageSources", $"UPDATE danbooru_lookup SET Source = 'File provided by artist' WHERE ImageId = {images["b.png"].Id};");
 		var again = Start(services: danbooru.Use);
 		await again.Indexed(library, 2);
 
@@ -90,16 +76,11 @@ public sealed class SourceTests : LibraryFolderTest
 		Assert.Equal(2, (await again.Details(library, images["b.png"].Id)).Suggestions.PostId);
 	}
 
-	private async Task<(KuraApp Kura, string Library, Dictionary<string, ImageResponse> Images)> StartAsync(StandInDanbooru danbooru, params string[] names)
+	private async Task<(KuraApp Kura, string Library, Dictionary<string, ImageResponse> Images)> StartAsync(StandInDanbooru? danbooru, params string[] names)
 	{
-		for (int i = 0; i < names.Length; i++)
-		{
-			TestMedia.Image(LibraryFolder, names[i], i + 1);
-		}
-
-		var kura = Start(services: danbooru.Use);
-		string library = (await kura.AddLibrary(LibraryFolder)).Id;
-		await kura.Indexed(library, names.Length);
+		MakeImages(names);
+		var kura = Start(services: danbooru is null ? null : danbooru.Use);
+		string library = (await kura.AddIndexed(LibraryFolder, names.Length)).Id;
 		return (kura, library, (await kura.Images(library)).ToDictionary(i => i.FileName));
 	}
 
