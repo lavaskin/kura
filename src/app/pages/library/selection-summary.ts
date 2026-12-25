@@ -9,6 +9,7 @@ interface Counting {
 	query: BrowseQuery;
 	through: number;
 	images: number;
+	version: number;
 }
 
 type Counted = { for: Counting; count: number; through: number } | { for: Counting; error: unknown };
@@ -51,16 +52,18 @@ export class SelectionSummary {
 
 	readonly stale = computed(() => this.selected() !== null && this.selectedFor() !== this.choiceKey());
 
+	private readonly everythingSelected = computed(() => (this.list.everything()?.count ?? 0) > 0);
+
 	private readonly countFor = computed<Counting | null>(
 		() => {
 			const library = this.list.library();
-			if (!library || this.list.everything() !== null || !this.list.more()) return null;
+			if (!library || this.everythingSelected() || !this.list.more()) return null;
 			const through = Math.max(library.newestImageId, this.list.newestLoaded());
-			return { libraryId: library.id, query: this.list.query(), through, images: library.imageCount };
+			return { libraryId: library.id, query: this.list.query(), through, images: library.imageCount, version: this.version() };
 		},
 		{
 			equal: (a, b) =>
-				a === b || (a !== null && b !== null && sameImages(a, b) && a.through === b.through && a.images === b.images),
+				a === b || (a !== null && b !== null && sameImages(a, b) && a.through === b.through && a.images === b.images && a.version === b.version),
 		},
 	);
 
@@ -72,7 +75,8 @@ export class SelectionSummary {
 
 	readonly selectAllState = computed<SelectAll>(() => {
 		const everything = this.list.everything();
-		if (everything !== null) return { kind: 'all', total: everything.count };
+		if (everything !== null && everything.count > 0) return { kind: 'all', total: everything.count };
+		if (everything !== null && this.list.loadingFirstPage()) return { kind: 'none' };
 		if (this.list.error() !== null) return { kind: 'none' };
 		if (!this.list.loaded()) return { kind: 'counting' };
 		const selected = this.list.selectedCount();

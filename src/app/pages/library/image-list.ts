@@ -12,6 +12,12 @@ import { RecentSearches } from './recent-searches';
 
 const CATCH_UP_PAGE = 500;
 
+export interface Viewed {
+	image: LibraryImage;
+	set: readonly LibraryImage[];
+	query: string;
+}
+
 @Injectable()
 export class ImageList {
 	private readonly service = inject(ImagesService);
@@ -75,7 +81,9 @@ export class ImageList {
 	);
 	readonly boxing = signal(false);
 	readonly viewerOpen = signal(false);
-	readonly lastViewed = signal<{ id: number; query: string } | null>(null);
+	readonly lastViewed = signal<Viewed | null>(null);
+	private readonly firstPage = signal<Promise<void> | null>(null);
+	readonly loadingFirstPage = computed(() => this.firstPage() !== null);
 
 	private generation = 0;
 	private shown: { id: string; query: string; filter: string; restoredAt: string | null } | null = null;
@@ -111,9 +119,7 @@ export class ImageList {
 			});
 		});
 		effect(() => {
-			const newest = this.newestImageId();
-			if (!this.loaded() || this.error() !== null) return;
-			if (newest > this.seenNewest) untracked(() => void this.loadNewer());
+			this.checkNewer();
 		});
 	}
 
@@ -157,44 +163,57 @@ export class ImageList {
 		return page;
 	}
 
-	async loadThrough(id: number): Promise<boolean> {
-		while (!this.isLoaded(id) && this.more() && this.error() === null) {
+	async loadThrough(viewed: Viewed): Promise<boolean> {
+		const { id } = viewed.image;
+		const query = this.query();
+		await this.firstPageLoaded();
+		while (this.query() === query && !this.isLoaded(id) && !this.leavesOut(viewed) && this.more() && this.error() === null) {
 			const cursor = this.next();
 			await this.loadMore(CATCH_UP_PAGE);
 			if (this.next() === cursor) break;
 		}
-		return this.isLoaded(id);
+		return this.query() === query && this.isLoaded(id);
 	}
 
 	async archive(ids: readonly number[], archived: boolean): Promise<void> {
 		const id = this.libraryId();
 		if (id === null) return;
 		await this.service.archive(id, [...ids], archived);
+		await this.firstPageLoaded();
 		this.archived(ids, archived);
+		if (this.query().show === (archived ? 'archived' : 'inbox')) this.bringBack(ids);
 	}
 
 	async rate(ids: readonly number[], rating: Rating): Promise<void> {
 		const id = this.libraryId();
 		if (id === null) return;
 		await this.service.rate(id, [...ids], rating);
+		await this.ratedInViewer(ids, rating);
+	}
+
+	async ratedInViewer(ids: readonly number[], rating: Rating): Promise<void> {
+		await this.firstPageLoaded();
 		this.rated(ids, rating);
+		if (this.query().safe && !safeModeHides(rating)) this.bringBack(ids);
 	}
 
 	archived(ids: readonly number[], archived: boolean): void {
+		const changed = new Set(ids);
+		this.changeViewed(changed, { archived });
 		if (this.query().show === (archived ? 'inbox' : 'archived')) {
-			this.removed(ids);
+			this.dropped(ids, [], false);
 			return;
 		}
-		const changed = new Set(ids);
 		this.images.update((images) => images.map((image) => (changed.has(image.id) ? { ...image, archived } : image)));
 	}
 
 	rated(ids: readonly number[], rating: Rating): void {
+		const changed = new Set(ids);
+		this.changeViewed(changed, { rating });
 		if (this.query().safe && safeModeHides(rating)) {
 			this.dropped(ids, [], true);
 			return;
 		}
-		const changed = new Set(ids);
 		this.images.update((images) => images.map((image) => (changed.has(image.id) ? { ...image, rating } : image)));
 	}
 
@@ -252,6 +271,7 @@ export class ImageList {
 	}
 
 	removed(ids: readonly number[], endedSets: readonly number[] = []): void {
+		this.lastViewed.update((viewed) => (viewed !== null && ids.includes(viewed.image.id) ? null : viewed));
 		this.dropped(ids, endedSets, false);
 	}
 
@@ -313,6 +333,25 @@ export class ImageList {
 		return this.tileFor(id) !== undefined;
 	}
 
+	private leavesOut({ image, set }: Viewed): boolean {
+		const { show, safe } = this.query();
+		if (show !== 'all' && image.archived !== (show === 'archived')) return true;
+		return safe && ![image, ...set.filter((other) => other.id !== image.id)].some((member) => !safeModeHides(member.rating));
+	}
+
+	private changeViewed(ids: ReadonlySet<number>, change: Partial<Pick<LibraryImage, 'archived' | 'rating'>>): void {
+		this.lastViewed.update((viewed) => (viewed !== null && ids.has(viewed.image.id) ? { ...viewed, image: { ...viewed.image, ...change } } : viewed));
+	}
+
+	private bringBack(ids: readonly number[]): void {
+		const shown = new Set(this.images().flatMap(tileIds));
+		if (ids.some((id) => !shown.has(id))) void this.refreshInPlace();
+	}
+
+	private async firstPageLoaded(): Promise<void> {
+		for (let loading = this.firstPage(); loading !== null; loading = this.firstPage()) await loading;
+	}
+
 	private dropped(ids: readonly number[], endedSets: readonly number[], hidden: boolean): void {
 		const gone = new Set(ids);
 		const ended = new Set(endedSets);
@@ -354,9 +393,17 @@ export class ImageList {
 		this.images.update((images) => images.map((image) => (image.id === imageId ? { ...details.image, set: image.set } : image)));
 	}
 
-	private async loadFirstPage(keep = 0): Promise<void> {
+	private loadFirstPage(keep = 0): Promise<void> {
 		const id = this.libraryId();
-		if (id === null) return;
+		if (id === null) return Promise.resolve();
+		const loading = this.readFirstPage(id, keep).finally(() => {
+			if (this.firstPage() === loading) this.firstPage.set(null);
+		});
+		this.firstPage.set(loading);
+		return loading;
+	}
+
+	private async readFirstPage(id: string, keep: number): Promise<void> {
 		const query = this.query();
 		const generation = ++this.generation;
 		this.shown = { id, query: browseQueryKey(query), filter: browseFilterKey(query), restoredAt: this.restoredAt() };
@@ -406,6 +453,12 @@ export class ImageList {
 		}
 	}
 
+	private checkNewer(): void {
+		const newest = this.newestImageId();
+		if (!this.loaded() || this.error() !== null || this.loadingFirstPage()) return;
+		if (newest > this.seenNewest) untracked(() => void this.loadNewer());
+	}
+
 	private async loadNewer(): Promise<void> {
 		const id = this.libraryId();
 		if (id === null || this.fetchingNewer) return;
@@ -413,6 +466,7 @@ export class ImageList {
 		const generation = this.generation;
 		const after = this.seenNewest;
 		const newest = this.newestImageId();
+		let failed = false;
 		try {
 			const page = await this.service.page(id, this.query(), { after });
 			if (generation !== this.generation) return;
@@ -422,10 +476,10 @@ export class ImageList {
 			if (page.next !== null || page.images.some((image) => image.set !== null)) this.newerMore.set(true);
 			if (fresh.length > 0) this.newer.update((newer) => [...fresh, ...newer]);
 		} catch {
-			return;
+			failed = generation === this.generation;
 		} finally {
 			this.fetchingNewer = false;
+			if (!failed) this.checkNewer();
 		}
-		if (this.newestImageId() > this.seenNewest) void this.loadNewer();
 	}
 }

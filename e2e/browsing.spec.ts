@@ -177,6 +177,59 @@ test("going back from an image opened from its address scrolls the grid to it, l
 	await expect(page.getByRole('link', { name: deep.fileName })).toBeFocused();
 });
 
+test("changing an image in the viewer so the grid's filter leaves it out, and back: closing doesn't load the rest of the library to look for it, and the image is in the grid again once it's changed back (regression: closing the viewer on an image archived out of the inbox loaded every page; regression: an image archived and moved back, or rated out of safe mode and back, stayed out of the grid)", async ({ page, kura }) => {
+	const folder = await kura.folder('many');
+	await kura.images(folder, 'frame-%03d.png', 130);
+	await addLibrary(page, folder, 130);
+	const { images } = (await (await page.request.get('/api/libraries/many/images?limit=500')).json()) as { images: { id: number; fileName: string }[] };
+	const rated = await page.request.patch('/api/libraries/many/images', { data: { ids: images.map((image) => image.id), rating: 'general' } });
+	expect(rated.ok()).toBe(true);
+	const viewer = page.getByRole('dialog');
+	const tile = (index: number) => page.getByRole('link', { name: images[index].fileName });
+	const open = async (index: number): Promise<void> => {
+		await tile(index).click();
+		await expect(viewer.getByRole('heading', { name: images[index].fileName })).toBeVisible();
+	};
+	const catchUps: string[] = [];
+	page.on('request', (request) => {
+		if (request.url().includes('limit=500')) catchUps.push(request.url());
+	});
+	await page.goto('/libraries/many?show=inbox');
+	await expect(page.getByRole('button', { name: 'Select all 130' })).toBeVisible();
+
+	await open(2);
+	await page.keyboard.press('a');
+	await expect(viewer.getByRole('button', { name: 'Move to inbox' })).toBeVisible();
+	await page.keyboard.press('Escape');
+
+	await expect(viewer).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Select all 129' })).toBeVisible();
+	await expect(tile(2)).toHaveCount(0);
+	expect(catchUps).toEqual([]);
+
+	await open(3);
+	await page.keyboard.press('a');
+	await expect(viewer.getByRole('button', { name: 'Move to inbox' })).toBeVisible();
+	await page.keyboard.press('a');
+	await expect(viewer.getByRole('button', { name: 'Archive' })).toBeVisible();
+	await page.keyboard.press('Escape');
+
+	await expect(tile(3)).toBeFocused();
+
+	await page.goto('/libraries/many');
+	await page.getByRole('switch', { name: 'Safe mode' }).click();
+	await expect(tile(4)).toBeVisible();
+	await open(4);
+	const explicit = viewer.getByRole('button', { name: 'Explicit', pressed: true });
+	await page.keyboard.press('e');
+	await expect(explicit).toBeVisible();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(explicit).toHaveCount(0);
+	await page.keyboard.press('Escape');
+
+	await expect(tile(4)).toBeFocused();
+});
+
 test('deleting images moves their files to the trash, and one that comes back is marked deleted before', async ({ page, kura }) => {
 	const folder = await kura.folder('drafts');
 	await kura.image(folder, 'first.png', 'red', '300x200');

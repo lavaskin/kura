@@ -48,7 +48,7 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { Box, boxBetween, tilesInBox } from './box-selection';
 import { GridEdits } from './grid-edits';
 import { GridAction, gridAction } from './grid-keys';
-import { ImageList } from './image-list';
+import { ImageList, Viewed } from './image-list';
 import { PHONE_COLUMNS, THUMBNAIL_PIXELS, ThumbnailSizes } from './thumbnail-size';
 
 const GAP = 8;
@@ -250,7 +250,7 @@ export class ImageGrid {
 			if (viewed === null) return;
 			untracked(() => {
 				this.list.lastViewed.set(null);
-				if (viewed.query === browseQueryKey(this.list.query())) void this.reveal(viewed.id);
+				if (viewed.query === browseQueryKey(this.list.query())) void this.reveal(viewed);
 			});
 		});
 		afterRenderEffect(() => {
@@ -431,12 +431,12 @@ export class ImageGrid {
 		this.viewport()?.scrollToOffset(0);
 	}
 
-	private async reveal(id: number): Promise<void> {
+	private async reveal(viewed: Viewed): Promise<void> {
 		const loaded = this.list.images().length;
-		if (!(await this.list.loadThrough(id)) || this.list.viewerOpen()) return;
+		if (!(await this.list.loadThrough(viewed)) || this.list.viewerOpen()) return;
 		if (this.list.images().length !== loaded) await this.rendered();
 		const viewport = this.viewport();
-		const tile = this.list.tileFor(id);
+		const tile = this.list.tileFor(viewed.image.id);
 		const index = tile ? this.list.images().indexOf(tile) : -1;
 		if (!viewport || !tile || index < 0) return;
 		const rowHeight = this.rowHeight();
