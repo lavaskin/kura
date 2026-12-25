@@ -46,6 +46,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Taking off a tag with the keyboard no longer moves the focus to a × that has just come back (#147).
 - Acting on unreadable files or duplicates leaves the focus where you've moved it meanwhile (#147).
 - A delete that can't be saved puts back every file it moved to the trash (#147).
+- A library that's busy, or being removed, no longer holds up the others (#148).
+- Changing categories just as a snapshot restore starts is refused, rather than lost to the restore (#148).
 
 ## [0.9.1] - 2026-12-24
 

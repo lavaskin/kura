@@ -34,11 +34,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 		const string Refusal = "Couldn't tidy the library";
 		var library = await libraries.FindOpenAsync(libraryId, cancellation, Refusal);
 		await using var db = library.OpenDb();
-		if (library.Importing)
-		{
-			throw Importing(Refusal);
-		}
-
+		LibraryGate.RefuseWhileImporting(library, Refusal);
 		if (await db.Settings.Select(s => s.LastImportAt).SingleAsync(cancellation) is null)
 		{
 			throw RefusedException.Conflict(
@@ -51,16 +47,7 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 				$"{Refusal}: it has no folder levels, so its images have no places to go in. Choose them in Folder levels, in its settings.");
 		}
 
-		var started = await libraries.StartTidyAsync(library, undo: false, Refusal, cancellation);
-		if (started == TidyStart.Importing)
-		{
-			throw Importing(Refusal);
-		}
-
-		if (started == TidyStart.Busy)
-		{
-			throw Busy(Refusal);
-		}
+		await library.Gate.StartTidyAsync(library, undo: false, Refusal, cancellation);
 	}
 
 	public async Task UndoAsync(string libraryId, CancellationToken cancellation)
@@ -73,26 +60,8 @@ public sealed class TidyService(LibraryService libraries, TimeProvider time)
 			throw RefusedException.NotFound($"{Refusal}: there's nothing to put back.");
 		}
 
-		var started = await libraries.StartTidyAsync(library, undo: true, Refusal, cancellation);
-		if (started == TidyStart.Importing)
-		{
-			throw Importing(Refusal);
-		}
-
-		if (started == TidyStart.Busy)
-		{
-			throw Busy(Refusal);
-		}
+		await library.Gate.StartTidyAsync(library, undo: true, Refusal, cancellation);
 	}
-
-	public static RefusedException Tidying(string refusal) =>
-		RefusedException.Conflict($"{refusal}: kura is tidying the library, or putting its files back. Try again once that's done.");
-
-	private static RefusedException Importing(string refusal) =>
-		RefusedException.Conflict($"{refusal}: kura is importing its folders. Try again once that's done.");
-
-	private static RefusedException Busy(string refusal) =>
-		RefusedException.Conflict($"{refusal}: kura is tidying it, or putting its files back, already.");
 
 	private static IReadOnlyCollection<string>? EntriesOf(Library library, string folder)
 	{

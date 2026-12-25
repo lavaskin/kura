@@ -34,7 +34,7 @@ public sealed class ImportService(LibraryService libraries, TimeProvider time)
 	public async Task ImportAsync(string libraryId, ImportRequest request, CancellationToken cancellation)
 	{
 		const string Refusal = "Couldn't import the folders";
-		using var import = await libraries.BeginImportAsync(libraryId, cancellation, Refusal);
+		using var import = await libraries.BeginImportAsync(libraryId, Refusal, cancellation);
 		var library = import.Library;
 
 		var onDisk = OnDisk(library);
