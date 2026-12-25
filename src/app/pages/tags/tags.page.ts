@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
+import { injectDeleteTag } from '@app/components/delete-tag-dialog/delete-tag-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
@@ -21,7 +22,6 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
-import { injectDeleteTag } from '../tag/delete-tag-dialog';
 import { injectNewTag } from './new-tag-dialog';
 
 const PAGE_SIZE = 200;

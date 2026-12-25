@@ -14,6 +14,7 @@ import {
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { CategoryPicker } from '@app/components/category-picker/category-picker';
+import { injectDeleteTag } from '@app/components/delete-tag-dialog/delete-tag-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
@@ -41,7 +42,6 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
-import { injectDeleteTag } from './delete-tag-dialog';
 import { injectMergeTags } from './merge-tags-dialog';
 
 const PREVIEW = 24;

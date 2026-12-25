@@ -32,9 +32,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 
 		int skip = Math.Max(0, request.Offset ?? 0);
 		int take = Math.Clamp(request.Limit ?? PageSize, 1, LargestPage);
-		var page = request.Sort == TagSort.Name
-			? tags.Responses(matching.OrderBy(t => t.Name).Skip(skip).Take(take))
-			: tags.ByCount(matching, request.Sort == TagSort.Least, skip, take);
+		var page = tags.Page(matching, request.Sort ?? TagSort.Count, skip, take);
 		return new TagListResponse(await page.ToListAsync(cancellation), await matching.CountAsync(cancellation));
 	}
 
