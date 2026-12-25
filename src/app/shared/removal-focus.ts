@@ -2,14 +2,10 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DOCUMENT } from '@angular/common';
 import { afterEveryRender, afterNextRender, AfterRenderRef, DestroyRef, Directive, ElementRef, inject, Injector, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { focusLost } from '@app/shared/focus-lost';
 
 function inOrder(elements: Iterable<HTMLElement>): HTMLElement[] {
 	return [...elements].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
-}
-
-export function focusLost(document: Document): boolean {
-	const active = document.activeElement;
-	return active === null || active === document.body;
 }
 
 @Directive({ selector: '[kuraRemovalFocus]' })
@@ -89,8 +85,8 @@ export class RemovalFocus {
 		const nearest = [...before.slice(index + 1), ...before.slice(0, index).reverse()];
 		return () => {
 			if (control.isConnected && !control.matches(':disabled')) return control.focus();
-			const left = inOrder([...this.controls].filter((other) => other.isConnected && !other.matches(':disabled')));
-			(nearest.find((other) => left.includes(other)) ?? left[index] ?? left.at(-1) ?? this.fallback())?.focus();
+			const next = nearest.find((other) => this.controls.has(other) && other.isConnected && !other.matches(':disabled'));
+			(next ?? this.fallback())?.focus();
 		};
 	}
 }

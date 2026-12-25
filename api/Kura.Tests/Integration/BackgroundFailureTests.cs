@@ -1,9 +1,7 @@
 using System.Net;
-using Kura.Data;
 using Kura.Folders;
 using Kura.Libraries;
 using Kura.Models;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -12,8 +10,6 @@ namespace Kura.Tests.Integration;
 public sealed class BackgroundFailureTests : LibraryFolderTest
 {
 	private static readonly ImportRequest Suggested = new(null, null, null, null, false);
-
-	private string Database => Path.Combine(LibraryFolder, Library.KuraFolderName, "library.db");
 
 	[Fact]
 	public async Task An_import_whose_batch_fails_says_so_in_the_librarys_status_until_the_next_import_starts()
@@ -203,7 +199,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 		await kura.Tag(library.Id, imageId, "series:genshin");
 		await kura.Tag(library.Id, imageId, "character:hutao");
 		await kura.ChangeImages(library.Id, new ChangeImagesRequest([imageId], Archived: true, Rating: null));
-		Run("CREATE TRIGGER failing BEFORE INSERT ON tidy_move WHEN (SELECT COUNT(*) FROM tidy_move) >= 100 BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
+		RunSql("CREATE TRIGGER failing BEFORE INSERT ON tidy_move WHEN (SELECT COUNT(*) FROM tidy_move) >= 100 BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
 
 		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
 		var failed = await TidyFailedAsync(kura, library.Id);
@@ -237,16 +233,7 @@ public sealed class BackgroundFailureTests : LibraryFolderTest
 	private static Task<LibraryResponse> IndexingFailedAsync(KuraApp kura, string libraryId) =>
 		KuraApp.Eventually(() => kura.Library(libraryId), l => l.Indexing is null && l.IndexingError is not null, "the pass of indexing failed");
 
-	private void Fail(string when) => Run($"CREATE TRIGGER failing {when} BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
+	private void Fail(string when) => RunSql($"CREATE TRIGGER failing {when} BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
 
-	private void StopFailing() => Run("DROP TRIGGER failing;");
-
-	private void Run(string sql)
-	{
-		using var connection = new SqliteConnection(LibraryDb.ConnectionString(Database));
-		connection.Open();
-		using var command = connection.CreateCommand();
-		command.CommandText = sql;
-		command.ExecuteNonQuery();
-	}
+	private void StopFailing() => RunSql("DROP TRIGGER failing;");
 }

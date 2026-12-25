@@ -7,7 +7,7 @@ public sealed record TrashProblem(string Path, Exception Problem);
 
 public sealed class LibraryTrash(Trash trash, ILogger<LibraryTrash> logger)
 {
-	public TrashProblem? Send(Library library, string path) => Send(library, path, out _);
+	public TrashBatch Batch(Library library) => new(this, library, logger);
 
 	public TrashProblem? Send(Library library, string path, out string? trashed)
 	{

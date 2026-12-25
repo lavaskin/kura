@@ -160,6 +160,7 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 				.OrderBy(f => f.Path)
 				.ToListAsync(cancellation))
 			.ToLookup(f => f.ImageId!.Value);
+		using var batch = trash.Batch(library);
 		var notKept = new List<ChangedFile>();
 		var changed = new List<ChangedFile>();
 		var problems = new List<TrashProblem>();
@@ -185,7 +186,7 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 				}
 
 				sending++;
-				if (trash.Send(library, other.Path) is { } problem)
+				if (batch.Send(other.Path, out _) is { } problem)
 				{
 					problems.Add(problem);
 				}
@@ -203,6 +204,7 @@ public sealed class DuplicateService(LibraryService libraries, LibraryTrash tras
 		}
 
 		await db.SaveChangesAsync(CancellationToken.None);
+		batch.Saved();
 		await library.RefreshAsync(db, CancellationToken.None);
 		library.ImagesChanged(kept);
 

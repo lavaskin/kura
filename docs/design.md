@@ -144,7 +144,7 @@ Colour only where it means something.
 
 Everything you can click or type in shows a focus ring when it's reached by the keyboard: `outline-none focus-visible:ring-3 focus-visible:ring-ring/50`, as spartan's own components do. Never remove one without that.
 
-A control that goes, or is disabled, as it's used never leaves the focus on the page, which would send the next Tab back to its top: the focus moves to the control nearest it (a tag's next ×, the control before it in the selection panel) or back to it once it's enabled again. A control that goes is marked `kuraRemovable` inside a `RemovalFocus` around it and the others like it, given the control to fall back on, which moves the focus to the one now in its place, else the one before, else that control.
+A control that goes, or is disabled, as it's used never leaves the focus on the page, which would send the next Tab back to its top: the focus moves to the control nearest it (a tag's next ×, the control before it in the selection panel) or back to it once it's enabled again. A control that goes is marked `kuraRemovable` inside a `RemovalFocus` around it and the others like it, given the control to fall back on, which moves the focus to the next one, else the one before, else that control, and never to one that has only just appeared. A page whose action decides where the focus goes next uses `injectRefocusIfLost` instead, which moves it only when it was lost ([ADR 0011](adr/0011-tags.md#taking-a-tag-off-moves-the-focus-to-the-next-tags-)).
 
 ## Empty states and loading
 

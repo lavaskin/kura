@@ -95,6 +95,37 @@ public sealed class DeletingTests : LibraryFolderTest
 	}
 
 	[Fact]
+	[UnsupportedOSPlatform("windows")]
+	public async Task A_delete_that_cant_be_saved_puts_back_every_file_it_moved_regression_an_image_kept_for_one_stuck_file_lost_its_others_to_the_trash()
+	{
+		string free = TestMedia.Image(LibraryFolder, "a free copy.png", 1);
+		string locked = Path.Combine(LibraryFolder, "locked", "stuck.png");
+		Directory.CreateDirectory(Path.GetDirectoryName(locked)!);
+		File.Copy(free, locked);
+		string other = TestMedia.Image(LibraryFolder, "other.png", 2);
+		var kura = Start();
+		var library = await kura.AddLibrary(LibraryFolder);
+		var images = await kura.ImagesWhen(library.Id, list => list.Count == 2 && list.Any(i => i.FileCount == 2), "both images indexed");
+		RunSql("CREATE TRIGGER failing BEFORE UPDATE ON file BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
+		string folder = Path.GetDirectoryName(locked)!;
+		File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+		try
+		{
+			var failed = await Delete(kura, library.Id, [.. images.Select(i => i.Id)]);
+
+			Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+			Assert.True(File.Exists(free));
+			Assert.True(File.Exists(locked));
+			Assert.True(File.Exists(other));
+			Assert.Empty(Directory.GetFiles(Path.Combine(kura.TrashFolder, "files")));
+		}
+		finally
+		{
+			File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+		}
+	}
+
+	[Fact]
 	public async Task A_second_delete_of_the_same_images_waits_for_the_first_which_brings_them_all_back_regression_two_at_once_remembered_them_without_their_files()
 	{
 		TestMedia.Image(LibraryFolder, "hu tao.png", 1);

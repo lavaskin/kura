@@ -189,6 +189,27 @@ test("taking tags off with the keyboard in the viewer moves the focus to the nex
 	await expect(viewer.getByRole('link', { name: 'ahoge', exact: true })).toHaveCount(0);
 });
 
+test("taking off the only tag with a × in the viewer moves the focus to the tag field when it brings back another tag's × (regression: the focus went to that ×, so a second Enter took off the wrong tag)", async ({ page, kura }) => {
+	const folder = await kura.folder('beach');
+	await kura.image(folder, 'beach.png', 'teal', '300x200');
+	const libraryId = await addLibrary(page, folder, 1);
+	const images = await imageIds(page, libraryId);
+	for (const name of ['swimsuit', 'bikini']) {
+		expect((await page.request.post(`/api/libraries/${libraryId}/images/${images['beach.png']}/tags`, { data: { name } })).status()).toBe(200);
+	}
+	const bikini = (await (await page.request.get(`/api/libraries/${libraryId}/tags/find?name=bikini`)).json()) as { id: number };
+	expect((await page.request.post(`/api/libraries/${libraryId}/tags/${bikini.id}/parents`, { data: { name: 'swimsuit' } })).ok()).toBe(true);
+	await page.goto(`/libraries/beach/images/${images['beach.png']}`);
+	const viewer = page.getByRole('dialog');
+	await expect(viewer.getByRole('button', { name: 'Remove swimsuit' })).toHaveCount(0);
+
+	await viewer.getByRole('button', { name: 'Remove bikini' }).focus();
+	await page.keyboard.press('Enter');
+
+	await expect(viewer.getByRole('button', { name: 'Remove swimsuit' })).toBeVisible();
+	await expect(viewer.getByRole('combobox', { name: 'Add a tag' })).toBeFocused();
+});
+
 test("a tag given to an image that another of its tags implies can't be removed until that one goes, in the viewer, with Backspace and in the grid's selection panel (regression: its × seemed to do nothing; regression: Backspace pressed while the tag implying it was still being added took it off instead)", async ({ page, kura }) => {
 	const folder = await kura.folder('beach');
 	await kura.image(folder, 'beach.png', 'teal', '300x200');

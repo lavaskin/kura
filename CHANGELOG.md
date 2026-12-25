@@ -28,18 +28,26 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Select all counts the images again after some are archived, and the panel no longer says "All 0 selected" (#111).
 - New images no longer go missing from the grid when they arrive while it's reloading (#111).
 - Undoing accepted tag suggestions deletes the new tags they created when nothing else uses them, and shows them as new suggestions again (#128).
-- Keyboard focus stays on the next control or fallback instead of dropping to the page when removing aliases, parents, children, category prefixes, categories, folder tags or libraries, acting on unreadable files, or filling the last bucket or triage preset (#110).
-- A saved "same everywhere" folder decision (such as an inbox folder) is still kept when only one folder with that name remains (#109).
-- Importing from folders no longer makes a character inside a joined crossover folder imply every series in the parent's name (#109).
-- Undoing a Tidy that failed or stopped partway removes the new folders its completed batches created, and Tidy's summary no longer promises to remove folders whose files are blocked (#109).
-- Adding a file whose only copy was removed from disk before indexing noticed adds it instead of reporting it as already in the library (#109).
-- Files with names from 246 to 255 bytes can be deleted to the trash and restored, and folders whose names end in a space can be added as libraries (#109).
-- Tag autocomplete still returns up to ten tags when early matches have many matching aliases, and quoted searches with a space after a category prefix (such as `"character: hu tao"` or `"character: hu*"`) match as expected (#109).
-- New files in a folder whose name contains multiple emoji no longer inherit tags from files in its subfolders (#109).
+- Keyboard focus moves to the next control, not the top of the page, when the focused one goes (#110).
+- A "same everywhere" folder choice is kept when only one folder with that name is left (#109).
+- Importing from folders no longer makes a character in a crossover folder imply every series in its name (#109).
+- Undoing a Tidy that stopped partway removes the folders it made (#109).
+- Tidy's summary no longer lists a folder as removed when its files can't be moved (#109).
+- A file whose only copy was just removed from disk can be added again (#109).
+- Files with very long names can be deleted and brought back (#109).
+- A folder whose name ends in a space can be added as a library (#109).
+- Tag suggestions still show up to ten tags when some have many matching aliases (#109).
+- A quoted search with a space after its category (`"character: hu tao"`) finds its tag (#109).
+- New files in a folder with emoji in its name no longer take tags from its subfolders (#109).
 - A failed snapshot restore no longer forgets the last Tidy or turns Keep sorted off (#108).
 - Reopening a library whose folder was replaced on disk reads the replacement database instead of keeping a stale connection (#108).
 - Tidy, Undo the last Tidy, turning Keep sorted on and restoring a snapshot are refused as soon as an import from folders starts, and deleting a folder-level or fallback category is refused while a Tidy runs (#108).
 - Listing duplicates or similar images during a delete, and deleting an image while kura indexes another copy of it, no longer fail (#108).
+- Taking off a tag with the keyboard no longer moves the focus to a × that has just come back (#147).
+- Acting on unreadable files or duplicates leaves the focus where you've moved it meanwhile (#147).
+- A delete that can't be saved puts back every file it moved to the trash (#147).
+- A library that's busy, or being removed, no longer holds up the others (#148).
+- Changing categories just as a snapshot restore starts is refused, rather than lost to the restore (#148).
 
 ## [0.9.1] - 2026-12-24
 

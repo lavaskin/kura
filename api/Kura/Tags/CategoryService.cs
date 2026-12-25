@@ -82,18 +82,12 @@ public sealed class CategoryService(LibraryService libraries)
 	public async Task<IReadOnlyList<CategoryResponse>> DeleteAsync(string libraryId, int categoryId, int? moveTagsTo, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		return await library.CoordinateAsync(async () =>
+		string refusal = $"Couldn't delete {await NameAsync(library, categoryId, cancellation)}";
+		return await library.Gate.ChangeCategoriesAsync(library, refusal, () => GivesPlacesAsync(library, categoryId, cancellation), async () =>
 		{
 			await using var db = library.OpenDb();
-			if (library.Tidying && library.IsSortingCategory(categoryId))
-			{
-				var sorting = await FindAsync(db, categoryId, cancellation);
-				throw TidyService.Tidying($"Couldn't delete {sorting.Name}");
-			}
-
 			await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 			var category = await FindAsync(db, categoryId, cancellation);
-			string refusal = $"Couldn't delete {category.Name}";
 			if (await db.Categories.CountAsync(cancellation) == 1)
 			{
 				throw RefusedException.Conflict($"{refusal}: it's the library's only category.");
@@ -107,11 +101,6 @@ public sealed class CategoryService(LibraryService libraries)
 			}
 
 			bool wasFallback = settings.FallbackCategoryId == categoryId;
-			if ((category.FolderLevel is not null || wasFallback) && library.Tidying)
-			{
-				throw TidyService.Tidying(refusal);
-			}
-
 			int to = moveTagsTo ?? defaultId;
 			if (to == categoryId)
 			{
@@ -166,13 +155,8 @@ public sealed class CategoryService(LibraryService libraries)
 		}
 
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		return await library.CoordinateAsync(async () =>
+		return await library.Gate.ChangeCategoriesAsync(library, Refusal, () => Task.FromResult(true), async () =>
 		{
-			if (library.Tidying)
-			{
-				throw TidyService.Tidying(Refusal);
-			}
-
 			await using var db = library.OpenDb();
 			await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 			var categories = await db.Categories.ToDictionaryAsync(c => c.CategoryId, cancellation);
@@ -242,6 +226,19 @@ public sealed class CategoryService(LibraryService libraries)
 		string prefix = TagNames.Normalise(name);
 		await db.CategoryPrefixes.Where(p => p.CategoryId == categoryId && p.Name == prefix).ExecuteDeleteAsync(cancellation);
 		return await ListAsync(db, cancellation);
+	}
+
+	private static async Task<string> NameAsync(Library library, int categoryId, CancellationToken cancellation)
+	{
+		await using var db = library.OpenDb();
+		return (await FindAsync(db, categoryId, cancellation)).Name;
+	}
+
+	private static async Task<bool> GivesPlacesAsync(Library library, int categoryId, CancellationToken cancellation)
+	{
+		await using var db = library.OpenDb();
+		return await db.Categories.AnyAsync(c => c.CategoryId == categoryId && c.FolderLevel != null, cancellation)
+			|| await db.Settings.AnyAsync(s => s.FallbackCategoryId == categoryId, cancellation);
 	}
 
 	private static async Task RenameAsync(LibraryDb db, Category category, string name, CancellationToken cancellation)

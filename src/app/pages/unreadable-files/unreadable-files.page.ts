@@ -1,5 +1,5 @@
 import { DatePipe, DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, input, resource, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, resource, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
@@ -12,8 +12,8 @@ import { apiErrorMessage } from '@app/shared/api';
 import { injectBackLink } from '@app/shared/back-to-settings';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { CountPipe } from '@app/shared/count-pipe';
+import { focusLost, injectRefocusIfLost } from '@app/shared/focus-lost';
 import { injectOpenLibrary } from '@app/shared/open-library';
-import { focusLost } from '@app/shared/removal-focus';
 import { Selection } from '@app/shared/selection';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -64,7 +64,7 @@ export class UnreadableFilesPage {
 	private readonly service = inject(UnreadableFilesService);
 	private readonly images = inject(ImagesService);
 	private readonly document = inject(DOCUMENT);
-	private readonly injector = inject(Injector);
+	private readonly refocusIfLost = injectRefocusIfLost();
 
 	private readonly backLink = viewChild<ElementRef<HTMLAnchorElement>>('backLink');
 	protected readonly selectAllId = SELECT_ALL_ID;
@@ -177,15 +177,15 @@ export class UnreadableFilesPage {
 			this.acting.set(false);
 			this.files.reload();
 		}
-		afterNextRender(() => this.refocus(control, succeeded), { injector: this.injector });
+		this.refocusIfLost(() => this.refocus(control, succeeded));
 	}
 
 	private refocus(control: HTMLButtonElement, succeeded: boolean): void {
 		if (!succeeded && control.isConnected && !control.matches(':disabled')) {
 			control.focus();
-			return;
+		} else {
+			this.focusFallback();
 		}
-		this.focusFallback();
 	}
 
 	private focusFallback(): void {

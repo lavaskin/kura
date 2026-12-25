@@ -10,13 +10,6 @@ using Microsoft.EntityFrameworkCore.Query;
 
 namespace Kura.Libraries;
 
-public enum TidyStart
-{
-	Started,
-	Importing,
-	Busy,
-}
-
 public sealed class Library : IAsyncDisposable
 {
 	public const string KuraFolderName = ".kura";
@@ -36,24 +29,22 @@ public sealed class Library : IAsyncDisposable
 	private readonly SemaphoreSlim _changingSettings = new(1, 1);
 	private readonly SemaphoreSlim _moving = new(1, 1);
 	private readonly SemaphoreSlim _counting = new(1, 1);
-	private readonly SemaphoreSlim _operations = new(1, 1);
 	private readonly CancellationTokenSource _closing = new();
 	private readonly Lock _statusLock = new();
 	private readonly Lock _dbLock = new();
-	private readonly Lock _operationsLock = new();
 	private FolderWatcher? _watcher;
 	private LibraryStatus _status = LibraryStatus.Opening;
 	private int _disposed;
 	private bool _addingCleared;
 	private bool _forgetTidy;
-	private int _startingImports;
 	private int _dbsOpen;
 	private bool _closedForRestore;
 	private TaskCompletionSource? _dbsClosed;
 
-	public Library(LibraryEntry entry, BackgroundWork work, MediaReader reader, Danbooru danbooru, LibraryChanges changes, TimeProvider time, ILoggerFactory loggers)
+	public Library(LibraryEntry entry, LibraryGate gate, BackgroundWork work, MediaReader reader, Danbooru danbooru, LibraryChanges changes, TimeProvider time, ILoggerFactory loggers)
 	{
 		Entry = entry;
+		Gate = gate;
 		Thumbnails = new Thumbnails(Path.Combine(KuraFolder, "thumbnails"));
 		Snapshots = new Snapshots(Path.Combine(KuraFolder, "backups"), DatabasePath, time, loggers.CreateLogger<Snapshots>());
 		_changes = changes;
@@ -68,6 +59,8 @@ public sealed class Library : IAsyncDisposable
 	}
 
 	public LibraryEntry Entry { get; }
+
+	public LibraryGate Gate { get; }
 
 	public string Root => Entry.Path;
 
@@ -87,78 +80,7 @@ public sealed class Library : IAsyncDisposable
 
 	public bool Tidying => _tidier.Busy;
 
-	public bool Importing
-	{
-		get
-		{
-			lock (_operationsLock)
-			{
-				return _startingImports > 0 || _importer.Busy;
-			}
-		}
-	}
-
-	public bool IsSortingCategory(int categoryId)
-	{
-		var tidy = Status.Tidy;
-		return tidy.Levels.Contains(categoryId) || tidy.FallbackCategoryId == categoryId;
-	}
-
-	public async Task<bool> TryBeginImportAsync(CancellationToken cancellation)
-	{
-		await _operations.WaitAsync(cancellation);
-		try
-		{
-			lock (_operationsLock)
-			{
-				if (_tidier.Busy)
-				{
-					return false;
-				}
-
-				_startingImports++;
-				return true;
-			}
-		}
-		finally
-		{
-			_operations.Release();
-		}
-	}
-
-	public async Task<T> CoordinateAsync<T>(Func<Task<T>> work, CancellationToken cancellation)
-	{
-		await _operations.WaitAsync(cancellation);
-		try
-		{
-			return await work();
-		}
-		finally
-		{
-			_operations.Release();
-		}
-	}
-
-	public async Task CoordinateAsync(Func<Task> work, CancellationToken cancellation)
-	{
-		await _operations.WaitAsync(cancellation);
-		try
-		{
-			await work();
-		}
-		finally
-		{
-			_operations.Release();
-		}
-	}
-
-	public void EndImport()
-	{
-		lock (_operationsLock)
-		{
-			_startingImports--;
-		}
-	}
+	public bool Importing => Gate.ImportStarting || _importer.Busy;
 
 	public LibraryStatus Status
 	{
@@ -343,26 +265,7 @@ public sealed class Library : IAsyncDisposable
 		});
 	}
 
-	public async Task<TidyStart> StartTidyAsync(bool undo, CancellationToken cancellation)
-	{
-		await _operations.WaitAsync(cancellation);
-		try
-		{
-			lock (_operationsLock)
-			{
-				if (_startingImports > 0 || _importer.Busy)
-				{
-					return TidyStart.Importing;
-				}
-
-				return (undo ? _tidier.Undo() : _tidier.Tidy()) ? TidyStart.Started : TidyStart.Busy;
-			}
-		}
-		finally
-		{
-			_operations.Release();
-		}
-	}
+	public bool StartTidy(bool undo) => undo ? _tidier.Undo() : _tidier.Tidy();
 
 	public void LookUp() => _suggester.Start(asked: true);
 

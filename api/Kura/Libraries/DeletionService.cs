@@ -43,13 +43,14 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		var suggestions = (await db.Suggestions.AsNoTracking().Where(s => ids.Contains(s.ImageId)).ToListAsync(cancellation)).ToLookup(s => s.ImageId);
 
 		var now = time.GetUtcNow().UtcDateTime;
+		using var batch = trash.Batch(library);
 		var deleted = new List<TrashedImage>();
 		var problems = new List<TrashProblem>();
 		int kept = 0;
 		foreach (var image in images)
 		{
 			var trashed = new List<TrashedFile>();
-			if (!TrashFiles(library, image.Files.Where(f => !f.Missing), problems, trashed))
+			if (!TrashFiles(batch, image.Files.Where(f => !f.Missing), problems, trashed))
 			{
 				kept++;
 				continue;
@@ -77,9 +78,8 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		}
 
 		List<int> endedSets;
-		try
+		await using (var transaction = await db.Database.BeginTransactionAsync(CancellationToken.None))
 		{
-			await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken.None);
 			var deletedIds = deleted.Select(image => image.Image.ImageId).ToList();
 			var inSets = await db.Images
 				.Where(i => deletedIds.Contains(i.ImageId) && i.ImageSetId != null)
@@ -92,22 +92,9 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 			await db.SaveChangesAsync(CancellationToken.None);
 			endedSets = await SetService.RepairSetsAsync(db, affectedSets, CancellationToken.None);
 			await transaction.CommitAsync(CancellationToken.None);
+			batch.Saved();
 		}
-		catch
-		{
-			foreach (var image in deleted)
-			{
-				foreach (var file in image.Files)
-				{
-					if (trash.Restore(library, file.Path, file.Trashed) is { } problem)
-					{
-						logger.LogError(problem.Problem, "Couldn't put {Path} back from the trash after saving its delete failed", file.Path);
-					}
-				}
-			}
 
-			throw;
-		}
 		await library.RefreshAsync(db, CancellationToken.None);
 		int forgotten = Math.Max(0, deleted.Count - RecentlyDeleted.Kept);
 		foreach (var image in deleted.Skip(forgotten))
@@ -315,12 +302,12 @@ public sealed class DeletionService(LibraryService libraries, LibraryTrash trash
 		return trashed;
 	}
 
-	private bool TrashFiles(Library library, IEnumerable<LibraryFile> files, List<TrashProblem> problems, List<TrashedFile> trashed)
+	private static bool TrashFiles(TrashBatch batch, IEnumerable<LibraryFile> files, List<TrashProblem> problems, List<TrashedFile> trashed)
 	{
 		bool all = true;
 		foreach (var file in files)
 		{
-			if (trash.Send(library, file.Path, out string? to) is { } problem)
+			if (batch.Send(file.Path, out string? to) is { } problem)
 			{
 				problems.Add(problem);
 				all = false;
