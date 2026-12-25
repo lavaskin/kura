@@ -196,6 +196,42 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 		Assert.Equal(LookUpFrom.Inbox, afterLookUp.LookUpFrom);
 	}
 
+	[Fact]
+	public async Task A_library_busy_saving_its_folder_levels_doesnt_hold_up_an_import_into_another_or_removing_it_regression_every_library_waited_for_it()
+	{
+		using var otherFolder = new TempFolder();
+		TestMedia.Image(LibraryFolder, "genshin/hutao/a.png", 1);
+		TestMedia.Image(otherFolder.Path, "genshin/raiden/b.png", 2);
+		var kura = Start();
+		var busy = await kura.AddLibrary(LibraryFolder);
+		var other = await kura.AddLibrary(otherFolder.Path);
+		await kura.Indexed(busy.Id, 1);
+		await kura.Indexed(other.Id, 1);
+		var ids = await kura.CategoryIds(busy.Id);
+		var open = kura.Service<LibraryService>().Find(busy.Id);
+
+		Task<HttpResponseMessage> saving;
+		Task<HttpResponseMessage> waiting;
+		using (BeginImmediateLock(open.DatabasePath))
+		{
+			saving = kura.Client.PutAsJsonAsync(
+				$"/api/libraries/{busy.Id}/folder-levels",
+				new FolderLevelsRequest([ids["series"]], false, null),
+				KuraApp.Json);
+			await Task.Delay(TimeSpan.FromMilliseconds(250));
+			waiting = kura.PostImport(busy.Id, new ImportRequest(null, null, null, null, false));
+			await Task.Delay(TimeSpan.FromMilliseconds(250));
+
+			await kura.Import(other.Id, new ImportRequest(null, null, null, null, false)).WaitAsync(TimeSpan.FromSeconds(15));
+			Assert.True((await kura.Client.DeleteAsync($"/api/libraries/{other.Id}").WaitAsync(TimeSpan.FromSeconds(15))).IsSuccessStatusCode);
+			Assert.False(saving.IsCompleted);
+			Assert.False(waiting.IsCompleted);
+		}
+
+		Assert.Equal(HttpStatusCode.OK, (await saving).StatusCode);
+		Assert.Equal(HttpStatusCode.Accepted, (await waiting).StatusCode);
+	}
+
 	private static IDisposable BeginImmediateLock(string databasePath)
 	{
 		var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString());

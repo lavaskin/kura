@@ -82,13 +82,13 @@ public sealed class CategoryService(LibraryService libraries)
 	public async Task<IReadOnlyList<CategoryResponse>> DeleteAsync(string libraryId, int categoryId, int? moveTagsTo, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		return await library.CoordinateAsync(async () =>
+		return await library.Gate.TakeTurnAsync(async () =>
 		{
 			await using var db = library.OpenDb();
 			if (library.Tidying && library.IsSortingCategory(categoryId))
 			{
 				var sorting = await FindAsync(db, categoryId, cancellation);
-				throw TidyService.Tidying($"Couldn't delete {sorting.Name}");
+				library.Gate.RefuseWhileTidying($"Couldn't delete {sorting.Name}");
 			}
 
 			await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
@@ -107,9 +107,9 @@ public sealed class CategoryService(LibraryService libraries)
 			}
 
 			bool wasFallback = settings.FallbackCategoryId == categoryId;
-			if ((category.FolderLevel is not null || wasFallback) && library.Tidying)
+			if (category.FolderLevel is not null || wasFallback)
 			{
-				throw TidyService.Tidying(refusal);
+				library.Gate.RefuseWhileTidying(refusal);
 			}
 
 			int to = moveTagsTo ?? defaultId;
@@ -166,13 +166,9 @@ public sealed class CategoryService(LibraryService libraries)
 		}
 
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		return await library.CoordinateAsync(async () =>
+		return await library.Gate.TakeTurnAsync(async () =>
 		{
-			if (library.Tidying)
-			{
-				throw TidyService.Tidying(Refusal);
-			}
-
+			library.Gate.RefuseWhileTidying(Refusal);
 			await using var db = library.OpenDb();
 			await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 			var categories = await db.Categories.ToDictionaryAsync(c => c.CategoryId, cancellation);

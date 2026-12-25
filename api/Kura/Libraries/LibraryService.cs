@@ -1,26 +1,10 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
-using Kura.Folders;
 using Kura.Http;
 using Kura.Indexing;
 using Kura.Models;
 
 namespace Kura.Libraries;
-
-public sealed class ImportLease(Library library) : IDisposable
-{
-	private int _ended;
-
-	public Library Library { get; } = library;
-
-	public void Dispose()
-	{
-		if (Interlocked.Exchange(ref _ended, 1) == 0)
-		{
-			Library.EndImport();
-		}
-	}
-}
 
 public sealed class LibraryService(
 	LibraryList list,
@@ -35,8 +19,6 @@ public sealed class LibraryService(
 	private static readonly TimeSpan ChangesAtMostEvery = TimeSpan.FromMilliseconds(250);
 
 	private readonly SemaphoreSlim _editing = new(1, 1);
-	private readonly Lock _restoresLock = new();
-	private readonly Dictionary<string, Task> _restores = [];
 	private readonly Lock _stopLock = new();
 	private ImmutableArray<Library> _open = [];
 	private Task? _stopped;
@@ -44,7 +26,7 @@ public sealed class LibraryService(
 	public Task StartAsync(CancellationToken cancellationToken)
 	{
 		pause.Changed += changes.Notify;
-		_open = [.. list.Load().Select(Create)];
+		_open = [.. list.Load().Select(entry => Create(entry, new LibraryGate()))];
 		foreach (var library in _open)
 		{
 			_ = library.OpenAsync();
@@ -64,13 +46,7 @@ public sealed class LibraryService(
 	private async Task CloseAllAsync()
 	{
 		pause.Changed -= changes.Notify;
-		Task[] restoring;
-		lock (_restoresLock)
-		{
-			restoring = [.. _restores.Values];
-		}
-
-		await Task.WhenAll(restoring);
+		await Task.WhenAll(_open.Select(library => library.Gate.Restoring ?? Task.CompletedTask));
 		var open = _open;
 		_open = [];
 		foreach (var library in open)
@@ -84,17 +60,20 @@ public sealed class LibraryService(
 	public LibraryResponse Get(string id) => Respond(Find(id));
 
 	public Library Find(string id) =>
-		_open.FirstOrDefault(library => library.Entry.Id == id) ?? throw RefusedException.NotFound("Couldn't find that library.");
+		_open.FirstOrDefault(library => library.Entry.Id == id) ?? throw NoSuchLibrary();
+
+	public static RefusedException NoSuchLibrary() => RefusedException.NotFound("Couldn't find that library.");
 
 	public async Task<Library> FindOpenAsync(string id, CancellationToken cancellation, string? refusalWhileRestoring = null)
 	{
-		if (RestoreOf(id) is { } restore)
+		var gate = Find(id).Gate;
+		if (refusalWhileRestoring is not null)
 		{
-			if (refusalWhileRestoring is not null)
-			{
-				throw Restoring(refusalWhileRestoring);
-			}
+			gate.RefuseWhileRestoring(refusalWhileRestoring);
+		}
 
+		if (gate.Restoring is { } restore)
+		{
 			await restore.WaitAsync(cancellation);
 		}
 
@@ -112,58 +91,8 @@ public sealed class LibraryService(
 	public async Task RetryIndexingAsync(string id, CancellationToken cancellation) =>
 		(await FindOpenAsync(id, cancellation)).RetryIndexing();
 
-	public async Task<ImportLease> BeginImportAsync(string id, CancellationToken cancellation, string refusal)
-	{
-		await FindOpenAsync(id, cancellation, refusal);
-		await _editing.WaitAsync(cancellation);
-		try
-		{
-			if (RestoreOf(id) is not null)
-			{
-				throw Restoring(refusal);
-			}
-
-			var library = Find(id);
-			if (library.Status.State != LibraryState.Ready)
-			{
-				throw RefusedException.Conflict(library.Status.Error ?? $"{refusal}: the library isn't ready.");
-			}
-
-			if (!await library.TryBeginImportAsync(cancellation))
-			{
-				throw TidyService.Tidying(refusal);
-			}
-
-			return new ImportLease(library);
-		}
-		finally
-		{
-			_editing.Release();
-		}
-	}
-
-	public async Task<TidyStart> StartTidyAsync(Library library, bool undo, string refusal, CancellationToken cancellation)
-	{
-		await _editing.WaitAsync(cancellation);
-		try
-		{
-			if (RestoreOf(library.Entry.Id) is not null)
-			{
-				throw Restoring(refusal);
-			}
-
-			if (!ReferenceEquals(_open.FirstOrDefault(open => open.Entry.Id == library.Entry.Id), library))
-			{
-				throw RefusedException.Conflict($"{refusal}: the library changed meanwhile. Try again.");
-			}
-
-			return await library.StartTidyAsync(undo, cancellation);
-		}
-		finally
-		{
-			_editing.Release();
-		}
-	}
+	public async Task<LibraryGate.Lease> BeginImportAsync(string id, string refusal, CancellationToken cancellation) =>
+		await (await FindOpenAsync(id, cancellation, refusal)).Gate.BeginImportAsync(refusal, cancellation);
 
 	public async Task<LibraryResponse> ChangeAsync(string id, ChangeLibraryRequest request, CancellationToken cancellation)
 	{
@@ -180,35 +109,7 @@ public sealed class LibraryService(
 
 		if (request.KeepSorted == true)
 		{
-			await library.CoordinateAsync(async () =>
-			{
-				if (RestoreOf(id) is not null)
-				{
-					throw Restoring(KeepSortedRefusal);
-				}
-
-				if (!ReferenceEquals(_open.FirstOrDefault(open => open.Entry.Id == id), library))
-				{
-					throw RefusedException.Conflict($"{KeepSortedRefusal}: the library changed meanwhile. Try again.");
-				}
-
-				if (library.Status.Tidy.TidiedAt is null)
-				{
-					throw RefusedException.Conflict($"{KeepSortedRefusal}: tidy it first, to see what kura would move.");
-				}
-
-				if (library.Tidying)
-				{
-					throw RefusedException.Conflict($"{KeepSortedRefusal}: kura is tidying it, or putting its files back. Try again once that's done.");
-				}
-
-				if (library.Importing)
-				{
-					throw RefusedException.Conflict($"{KeepSortedRefusal}: kura is importing its folders. Try again once that's done.");
-				}
-
-				await library.SetKeepSortedAsync(true, cancellation);
-			}, cancellation);
+			await library.Gate.KeepSortedAsync(library, KeepSortedRefusal, cancellation);
 		}
 
 		if (request.Ratings is { } ratings)
@@ -249,7 +150,7 @@ public sealed class LibraryService(
 			string kuraFolder = Path.Combine(folder, Library.KuraFolderName);
 			bool makesKuraFolder = !Directory.Exists(kuraFolder);
 			string name = Path.GetFileName(folder) is { Length: > 0 } last ? last : folder;
-			var library = Create(new LibraryEntry(Slug.Unique(name, _open.Select(l => l.Entry.Id)), name, folder));
+			var library = Create(new LibraryEntry(Slug.Unique(name, _open.Select(l => l.Entry.Id)), name, folder), new LibraryGate());
 			try
 			{
 				if (!CanWrite(kuraFolder))
@@ -292,14 +193,12 @@ public sealed class LibraryService(
 		try
 		{
 			var library = Find(id);
-			if (RestoreOf(id) is not null)
+			library.Gate.Remove(() =>
 			{
-				throw RefusedException.Conflict("Couldn't remove the library: kura is restoring a snapshot of it. Try again once that's done.");
-			}
-
-			var next = _open.Remove(library);
-			list.Save([.. next.Select(l => l.Entry)]);
-			_open = next;
+				var next = _open.Remove(library);
+				list.Save([.. next.Select(l => l.Entry)]);
+				_open = next;
+			});
 			changes.Notify();
 			await library.DisposeAsync();
 		}
@@ -312,60 +211,16 @@ public sealed class LibraryService(
 	public async Task<RestoredSnapshotResponse> RestoreAsync(string id, RestoreSnapshotRequest request, CancellationToken cancellation)
 	{
 		const string Refusal = Libraries.Snapshots.RestoreRefusal;
-		var restored = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-		Library old;
-		await _editing.WaitAsync(cancellation);
-		try
+		var found = Find(id);
+		if (!Directory.Exists(found.Root))
 		{
-			old = Find(id);
-			if (!Directory.Exists(old.Root))
-			{
-				throw RefusedException.Conflict($"{Refusal}: there's no folder at {old.Root} any more.");
-			}
-
-			await old.CoordinateAsync(() =>
-			{
-				if (old.Tidying)
-				{
-					throw TidyService.Tidying(Refusal);
-				}
-
-				if (old.Importing)
-				{
-					throw RefusedException.Conflict($"{Refusal}: kura is importing the library's folders. Try again once that's done.");
-				}
-
-				lock (_restoresLock)
-				{
-					if (!_restores.TryAdd(id, restored.Task))
-					{
-						throw RefusedException.Conflict($"{Refusal}: kura is restoring one already. Try again once that's done.");
-					}
-				}
-
-				return Task.CompletedTask;
-			}, cancellation);
-		}
-		finally
-		{
-			_editing.Release();
+			throw RefusedException.Conflict($"{Refusal}: there's no folder at {found.Root} any more.");
 		}
 
-		try
-		{
-			string prepared = await old.Snapshots.PrepareRestoreAsync(request.FileName, cancellation);
-			var swapped = await SwapAsync(old, prepared);
-			return new RestoredSnapshotResponse(Respond(Find(id)), swapped.Replaced, swapped.MovedAside);
-		}
-		finally
-		{
-			lock (_restoresLock)
-			{
-				_restores.Remove(id);
-			}
-
-			restored.SetResult();
-		}
+		using var restore = await found.Gate.BeginRestoreAsync(Refusal, cancellation);
+		string prepared = await restore.Library.Snapshots.PrepareRestoreAsync(request.FileName, cancellation);
+		var swapped = await SwapAsync(restore.Library, prepared);
+		return new RestoredSnapshotResponse(Respond(Find(id)), swapped.Replaced, swapped.MovedAside);
 	}
 
 	public async IAsyncEnumerable<IReadOnlyList<LibraryResponse>> WatchAsync([EnumeratorCancellation] CancellationToken cancellation)
@@ -395,20 +250,17 @@ public sealed class LibraryService(
 		}
 	}
 
-	private Library Create(LibraryEntry entry) => ActivatorUtilities.CreateInstance<Library>(services, entry);
-
-	private Task? RestoreOf(string id)
+	private Library Create(LibraryEntry entry, LibraryGate gate)
 	{
-		lock (_restoresLock)
-		{
-			return _restores.GetValueOrDefault(id);
-		}
+		var library = ActivatorUtilities.CreateInstance<Library>(services, entry, gate);
+		gate.Use(library);
+		return library;
 	}
 
 	private async Task<SwappedDatabase> SwapAsync(Library old, string prepared)
 	{
 		await old.CloseForRestoreAsync();
-		var fresh = Create(old.Entry);
+		var fresh = Create(old.Entry, old.Gate);
 		try
 		{
 			var swapped = await fresh.Snapshots.SwapInAsync(prepared);
@@ -553,9 +405,6 @@ public sealed class LibraryService(
 			logger.LogWarning(e, "Couldn't remove the {KuraFolder} folder kura made for a library it then couldn't add", kuraFolder);
 		}
 	}
-
-	private static RefusedException Restoring(string refusal) =>
-		RefusedException.Conflict($"{refusal}: kura is restoring a snapshot of the library. Try again once that's done.");
 
 	private static RefusedException Refused(string reason, int status = StatusCodes.Status400BadRequest) =>
 		new(status, $"Couldn't add the library: {reason}");
