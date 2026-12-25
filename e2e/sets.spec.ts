@@ -92,9 +92,9 @@ test('an image safe mode hides stays hidden out of a set, after Remove from set 
 	await addLibrary(page, folder, 2);
 
 	const ids = await imageIds(page, 'safe-removed');
-	await page.request.post('/api/libraries/safe-removed/sets', { data: { ids: [ids['1.png'], ids['2.png']] } });
-	await page.request.patch('/api/libraries/safe-removed/images', { data: { ids: [ids['2.png']], rating: 'explicit' } });
-	await page.request.patch('/api/libraries/safe-removed/images', { data: { ids: [ids['1.png']], rating: 'general' } });
+	expect((await page.request.post('/api/libraries/safe-removed/sets', { data: { ids: [ids['1.png'], ids['2.png']] } })).ok()).toBe(true);
+	expect((await page.request.patch('/api/libraries/safe-removed/images', { data: { ids: [ids['2.png']], rating: 'explicit' } })).ok()).toBe(true);
+	expect((await page.request.patch('/api/libraries/safe-removed/images', { data: { ids: [ids['1.png']], rating: 'general' } })).ok()).toBe(true);
 
 	await page.goto('/libraries/safe-removed');
 	await page.getByRole('switch', { name: 'Safe mode' }).click();
@@ -127,9 +127,9 @@ test('a set badge under safe mode counts the images it hides, which it once left
 	await addLibrary(page, folder, 3);
 
 	const ids = await imageIds(page, 'safe-badge');
-	await page.request.post('/api/libraries/safe-badge/sets', { data: { ids: [ids['1.png'], ids['2.png'], ids['3.png']] } });
-	await page.request.patch('/api/libraries/safe-badge/images', { data: { ids: [ids['3.png']], rating: 'explicit' } });
-	await page.request.patch('/api/libraries/safe-badge/images', { data: { ids: [ids['1.png'], ids['2.png']], rating: 'general' } });
+	expect((await page.request.post('/api/libraries/safe-badge/sets', { data: { ids: [ids['1.png'], ids['2.png'], ids['3.png']] } })).ok()).toBe(true);
+	expect((await page.request.patch('/api/libraries/safe-badge/images', { data: { ids: [ids['3.png']], rating: 'explicit' } })).ok()).toBe(true);
+	expect((await page.request.patch('/api/libraries/safe-badge/images', { data: { ids: [ids['1.png'], ids['2.png']], rating: 'general' } })).ok()).toBe(true);
 
 	await page.goto('/libraries/safe-badge');
 	await page.getByRole('switch', { name: 'Safe mode' }).click();

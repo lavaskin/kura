@@ -1,5 +1,5 @@
 import { type CDPSession, type Locator, type Page } from '@playwright/test';
-import { addLibrary, expect, imageTiles, test } from './fixtures';
+import { addLibrary, expect, imageIds, imageTiles, test } from './fixtures';
 
 const FRAME = 1 / 60;
 const HELD = 10;
@@ -47,8 +47,7 @@ test('someone on a phone opens a library, sizes its thumbnails, scrolls its grid
 	await kura.video(folder, 'clip.webm', 2);
 	await kura.video(folder, 'clip-2.webm', 2);
 	const libraryId = await addLibrary(page, folder, 132);
-	const all = (await (await page.request.get(`/api/libraries/${libraryId}/images?limit=500`)).json()) as { images: { id: number; fileName: string }[] };
-	const ids = Object.fromEntries(all.images.map((image) => [image.fileName, image.id]));
+	const ids = await imageIds(page, libraryId);
 	const ownTags: Record<string, string> = { 'frame-007.png': 'smile', 'frame-042.png': 'swimsuit' };
 	for (const [name, tag] of Object.entries(ownTags)) {
 		for (const given of ['hu_tao', tag]) {

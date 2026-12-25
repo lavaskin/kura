@@ -1,6 +1,6 @@
 import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { addLibrary, expect, imageTiles, test } from './fixtures';
+import { addLibrary, expect, imageIds, imageTiles, test } from './fixtures';
 
 function localDate(date: Date): string {
 	return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
@@ -18,8 +18,8 @@ test("restoring a snapshot from a library's settings puts its images back as the
 	const grid = await page.context().newPage();
 	await grid.goto('/libraries/drawings?show=inbox');
 	await expect(imageTiles(grid)).toHaveCount(1);
-	const { images } = (await (await page.request.get('/api/libraries/drawings/images')).json()) as { images: { id: number }[] };
-	expect((await page.request.patch('/api/libraries/drawings/images', { data: { ids: [images[0].id], archived: true } })).ok()).toBe(true);
+	const ids = await imageIds(page, 'drawings');
+	expect((await page.request.patch('/api/libraries/drawings/images', { data: { ids: [ids['cat.png']], archived: true } })).ok()).toBe(true);
 	await grid.reload();
 	await expect(grid.getByRole('heading', { name: 'The inbox is empty' })).toBeVisible();
 	await page.goto('/libraries/drawings/settings');
@@ -41,6 +41,9 @@ test("restoring a snapshot from a library's settings puts its images back as the
 
 	await expect(grid.getByRole('heading', { name: 'The inbox is empty' })).toBeVisible();
 	await expect(snapshots.getByRole('listitem').filter({ hasText: 'Before a restore' })).toHaveCount(2);
+
+	await page.getByRole('main').getByRole('link', { name: 'drawings' }).click();
+	await expect(page).toHaveURL('/libraries/drawings');
 });
 
 test("a snapshot kura can't restore says why in its confirmation, which stays open, and Cancel leaves the focus on its Restore", async ({ page, kura }) => {

@@ -244,7 +244,7 @@ export async function addLibrary(page: Page, folder: string, images: number): Pr
 }
 
 export async function imageIds(page: Page, libraryId: string): Promise<Record<string, number>> {
-	const listed = (await (await page.request.get(`/api/libraries/${libraryId}/images`)).json()) as { images: { id: number; fileName: string }[] };
+	const listed = (await (await page.request.get(`/api/libraries/${libraryId}/images?limit=500`)).json()) as { images: { id: number; fileName: string }[] };
 	return Object.fromEntries(listed.images.map((image) => [image.fileName, image.id]));
 }
 
