@@ -116,7 +116,14 @@ jobs:
 
       - name: Audit the site's runtime dependencies
         if: ${{ !cancelled() }}
-        run: npm audit --omit=dev --audit-level=high
+        run: |
+          for attempt in 1 2 3; do
+            status=0
+            timeout --kill-after=5 30 npm audit --omit=dev --audit-level=high || status=$?
+            [ $status -eq 124 ] || [ $status -eq 137 ] || exit $status
+            echo "npm audit got no answer in 30 seconds (attempt $attempt of 3)"
+          done
+          exit 1
 
       - name: Audit the API's runtime dependencies
         if: ${{ !cancelled() }}

@@ -24,7 +24,7 @@ The end-to-end tests have their own step (`npx tsc -p e2e`), since Playwright ru
 
 ## The audits leave out what doesn't ship
 
-`npm audit --omit=dev` checks only the packages that end up in the browser, and the NuGet audit restores only the app's project, not the tests'. High and critical advisories fail them. A newly published advisory can turn CI red on a pull request that didn't touch dependencies: fix it by updating the package, not by loosening the check. `.github/workflows/ci.yml`
+`npm audit --omit=dev` checks only the packages that end up in the browser, and the NuGet audit restores only the app's project, not the tests'. High and critical advisories fail them. A newly published advisory can turn CI red on a pull request that didn't touch dependencies: fix it by updating the package, not by loosening the check. `npm audit` does not retry a request that hangs, and npm's own `fetch-timeout` cannot be relied on to stop every hang (nor does shortening it retry a slow registry), so the step puts a 30-second limit outside npm with `timeout --kill-after=5`, trying up to three times only when it runs out of time (exit `124` or `137`) so advisories and other errors still fail on the first try. `.github/workflows/ci.yml`
 
 ## Releasing is merging a new version into `main`
 
