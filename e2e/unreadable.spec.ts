@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { chmod, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { addLibrary, expect, test } from './fixtures';
+import { addLibrary, expect, holdNext, test } from './fixtures';
 
 test('unreadable files are listed with why, ignored until shown again, and deleted to the trash, going back to the grid or the settings, whichever they were opened from', async ({ page, kura }) => {
 	const folder = await kura.folder('downloads');
@@ -117,18 +117,13 @@ test('an action on unreadable files leaves the focus where it was moved while th
 	await page.goto('/libraries/downloads/unreadable');
 	const main = page.getByRole('main');
 	const back = main.getByRole('link', { name: 'downloads', exact: true });
-	let release = (): void => undefined;
-	const held = new Promise<void>((resolve) => (release = resolve));
-	await page.route('**/api/libraries/downloads/unreadable', async (route) => {
-		if (route.request().method() !== 'GET') await held;
-		await route.continue();
-	});
+	const ignoring = await holdNext(page, 'PATCH', (url) => url.pathname === '/api/libraries/downloads/unreadable');
 
 	await main.getByRole('checkbox', { name: 'Select empty.png' }).click();
 	await main.getByRole('button', { name: 'Ignore', exact: true }).click();
 	await expect(main.getByRole('button', { name: 'Delete' })).toBeDisabled();
 	await back.focus();
-	release();
+	ignoring.release();
 
 	await expect(main.getByRole('listitem')).toContainText('Ignored');
 	await expect(main.getByText('1 file selected')).toHaveCount(0);

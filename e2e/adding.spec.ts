@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { type Page } from '@playwright/test';
-import { addLibrary, expect, imageTiles, importFolders, test } from './fixtures';
+import { addLibrary, expect, holdNext, imageTiles, importFolders, test } from './fixtures';
 
 test("files dropped on a library's page are tagged and archived as they're added, the summary lists the one already in the library, and Keep sorted moves the rest into their character's folder", async ({ page, kura }) => {
 	const folder = await kura.folder('anime');
@@ -175,12 +175,7 @@ test("the choices can't be changed while a batch starts, and Triage them opens o
 			data: (await readFile(await kura.image(picked, `${colour}.png`, colour, '200x300'))).toString('base64'),
 		})),
 	);
-	let start = (): void => {};
-	const held = new Promise<void>((resolve) => (start = resolve));
-	await page.route('**/additions', async (route) => {
-		await held;
-		await route.continue();
-	});
+	const adding = await holdNext(page, 'POST', (url) => url.pathname.endsWith('/additions'));
 
 	await page.goto(`/libraries/${id}`);
 	await page.getByRole('heading', { name: 'anime', level: 1 }).dispatchEvent('drop', { dataTransfer: await dataTransfer(page, files) });
@@ -190,15 +185,14 @@ test("the choices can't be changed while a batch starts, and Triage them opens o
 	await tags.press('Enter');
 	const remove = dialog.getByRole('button', { name: 'Remove hutao' });
 	await expect(remove).toBeEnabled();
-	const sent = page.waitForRequest('**/additions');
 	await dialog.getByRole('button', { name: 'Add 2 files' }).click();
-	expect((await sent).postDataJSON()).toEqual({ tags: ['character:hutao'], archive: false, makeSet: false });
+	expect((await adding.sent).postDataJSON()).toEqual({ tags: ['character:hutao'], archive: false, makeSet: false });
 	await expect(tags).toBeDisabled();
 	await expect(remove).toBeDisabled();
 	await expect(dialog.getByRole('switch', { name: 'Archive them' })).toBeDisabled();
 	await expect(dialog.getByRole('switch', { name: 'Make a set' })).toBeDisabled();
 
-	start();
+	adding.release();
 
 	await expect(dialog).toContainText('Added 2 files to the inbox.');
 	const triage = dialog.getByRole('button', { name: 'Triage them' });

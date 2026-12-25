@@ -1,4 +1,4 @@
-import { expect, test as base, type Locator, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page, type Request } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
@@ -277,4 +277,20 @@ export function imageTiles(page: Page): Locator {
 export async function expectTiles(page: Page, fileNames: string[]): Promise<void> {
 	await expect(imageTiles(page)).toHaveCount(fileNames.length);
 	for (const fileName of fileNames) await expect(page.getByRole('link', { name: new RegExp(`^${fileName}`) })).toBeVisible();
+}
+
+export async function holdNext(page: Page, method: string, matches: (url: URL) => boolean): Promise<{ sent: Promise<Request>; release: () => void }> {
+	let release = (): void => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	let send = (_: Request): void => {};
+	const sent = new Promise<Request>((resolve) => (send = resolve));
+	let held = false;
+	await page.route(matches, async (route) => {
+		if (held || route.request().method() !== method) return route.fallback();
+		held = true;
+		send(route.request());
+		await released;
+		await route.continue();
+	});
+	return { sent, release };
 }

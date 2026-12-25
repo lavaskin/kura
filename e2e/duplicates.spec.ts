@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, utimes } from 'node:fs/promises';
 import path from 'node:path';
-import { addLibrary, expect, imageIds, test } from './fixtures';
+import { addLibrary, expect, holdNext, imageIds, test } from './fixtures';
 
 const HOUR = 60 * 60;
 
@@ -167,25 +167,17 @@ test('the similar images cut-off is saved where it was left when it moves during
 	const hutao = await kura.picture(folder, 'hu tao.png', 'testsrc2');
 	await kura.resized(folder, hutao, 'hu tao small.jpg', '320x240');
 	await addLibrary(page, folder, 2);
-	let release = () => {};
-	const held = new Promise<void>((done) => (release = done));
-	let saves = 0;
-	await page.route('/api/libraries/pictures', async (route) => {
-		if (route.request().method() !== 'PATCH') return route.fallback();
-		if (saves++ === 0) await held;
-		await route.fallback();
-	});
+	const saving = await holdNext(page, 'PATCH', (url) => url.pathname === '/api/libraries/pictures');
 	const main = page.getByRole('main');
 	const similarAlike = async () => ((await (await page.request.get('/api/libraries/pictures')).json()) as { similarAlike: number }).similarAlike;
 
 	await page.goto('/libraries/pictures/duplicates');
 	await main.getByRole('slider', { name: 'Alike at least 75%' }).focus();
-	const first = page.waitForRequest((request) => request.method() === 'PATCH');
 	await page.keyboard.press('End');
-	await first;
+	await saving.sent;
 	for (let step = 0; step < 25; step++) await page.keyboard.press('ArrowLeft');
 	const firstSaved = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.request().postDataJSON().similarAlike === 100);
-	release();
+	saving.release();
 	await firstSaved;
 
 	await expect(main.getByRole('slider', { name: 'Alike at least 75%' })).toBeFocused();

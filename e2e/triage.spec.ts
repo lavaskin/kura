@@ -1,24 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { type Page, type Request } from '@playwright/test';
-import { addLibrary, expect, expectTiles, imageIds, test } from './fixtures';
-
-async function holdNext(page: Page, matches: (url: URL) => boolean): Promise<{ sent: Promise<Request>; release: () => void }> {
-	let release = (): void => {};
-	const released = new Promise<void>((resolve) => (release = resolve));
-	let send = (_: Request): void => {};
-	const sent = new Promise<Request>((resolve) => (send = resolve));
-	await page.route(
-		matches,
-		async (route) => {
-			send(route.request());
-			await released;
-			await route.continue();
-		},
-		{ times: 1 },
-	);
-	return { sent, release };
-}
+import { addLibrary, expect, expectTiles, holdNext, imageIds, test } from './fixtures';
 
 test('triaging an inbox from the keyboard: presets, a typed tag, a rating, copying the previous image, deleting and undoing it, and the results in the grid', async ({ page, kura }) => {
 	const folder = await kura.folder('inbox');
@@ -124,7 +106,7 @@ test('triage keys pressed faster than it loads: a preset pressed twice comes off
 	await expect(triage.getByRole('button', { name: /long_hair/, pressed: false })).toBeVisible();
 	await expect(triage.getByRole('link', { name: 'long_hair', exact: true })).toBeHidden();
 
-	const next = await holdNext(page, (url) => /\/images\/\d+$/.test(url.pathname) && url.searchParams.has('remaining'));
+	const next = await holdNext(page, 'GET', (url) => /\/images\/\d+$/.test(url.pathname) && url.searchParams.has('remaining'));
 	const unarchived = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.request().postDataJSON()?.archived === false);
 	await page.keyboard.press('Enter');
 	await page.keyboard.press('ControlOrMeta+z');
@@ -162,7 +144,7 @@ test('triage keys pressed while a change is still being sent: Enter after closin
 	await expect(triage.getByText('1 done, 2 left')).toBeVisible();
 	await expect(presets).toBeHidden();
 
-	const tagging = await holdNext(page, (url) => /\/images\/\d+\/tags$/.test(url.pathname));
+	const tagging = await holdNext(page, 'POST', (url) => /\/images\/\d+\/tags$/.test(url.pathname));
 	await page.keyboard.press('1');
 	await tagging.sent;
 	await page.keyboard.press('ArrowRight');
@@ -171,7 +153,7 @@ test('triage keys pressed while a change is still being sent: Enter after closin
 	await page.keyboard.press('c');
 	await expect(longHair).toBeVisible();
 
-	const undoing = await holdNext(page, (url) => /\/images\/\d+\/tags\/\d+$/.test(url.pathname));
+	const undoing = await holdNext(page, 'DELETE', (url) => /\/images\/\d+\/tags\/\d+$/.test(url.pathname));
 	await page.keyboard.press('ControlOrMeta+z');
 	await undoing.sent;
 	await page.keyboard.press('Enter');

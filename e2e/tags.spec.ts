@@ -1,4 +1,4 @@
-import { addLibrary, expect, imageIds, test } from './fixtures';
+import { addLibrary, expect, holdNext, imageIds, test } from './fixtures';
 
 test("tagging an image in the viewer: a new tag in a category, one completed as typed, a rating from its letter (a number alone rates nothing), and undoing, a tag taken off coming back renamed when it was renamed since, and an undo whose tag was deleted since giving way to the one before (regression: holding Backspace in the empty field took off every tag the image had, one after another)", async ({ page, kura }) => {
 	const folder = await kura.folder('genshin');
@@ -234,19 +234,13 @@ test("a tag given to an image that another of its tags implies can't be removed 
 	await add('swimsuit');
 	await expect(viewer.getByRole('button', { name: 'Remove swimsuit' })).toBeVisible();
 
-	let release = (): void => undefined;
-	const held = new Promise<void>((resolve) => (release = resolve));
-	await page.route('**/images/*/tags', async (route) => {
-		await held;
-		await route.continue();
-	});
+	const adding = await holdNext(page, 'POST', (url) => /\/images\/\d+\/tags$/.test(url.pathname));
 	const takenOff = page.waitForResponse((response) => response.request().method() === 'DELETE');
 	await page.keyboard.type('bikini');
 	await page.keyboard.press('Enter');
 	await page.keyboard.press('Backspace');
-	release();
+	adding.release();
 	await takenOff;
-	await page.unroute('**/images/*/tags');
 	await expect(viewer.getByRole('link', { name: 'bikini', exact: true })).toHaveCount(0);
 	await expect(viewer.getByRole('button', { name: 'Remove swimsuit' })).toBeVisible();
 
