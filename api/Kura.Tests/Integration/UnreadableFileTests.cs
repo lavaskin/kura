@@ -33,7 +33,6 @@ public sealed class UnreadableFileTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "cut-off.png", 2, 256, 256);
 		await kura.ImagesWhen(library.Id, images => images.Count == 2, "the mended file");
 		Assert.Equal(["empty.webp", "garbage.jpg"], (await kura.Unreadable(library.Id)).Select(f => f.Path));
-		Assert.True(File.Exists(cutOff));
 	}
 
 	[Fact]

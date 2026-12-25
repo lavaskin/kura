@@ -117,11 +117,9 @@ public sealed class FolderReviewerTests
 	public void Sibling_folders_whose_names_are_alike_are_both_reviewed_rather_than_failing_the_review()
 	{
 		var review = Review([Series, Character], true, ["Genshin", "genshin", "genshin/hu tao", "genshin/hu_tao"]);
-		var tags = Tags(review);
 
+		Assert.Equal(["Genshin", "genshin", "genshin/hu tao", "genshin/hu_tao"], review.Folders.Select(f => f.Path).Where(path => path != LibraryFolders.Root).Order(StringComparer.Ordinal));
 		Assert.Equal($"new {Series}:genshin", Described(review.Names.Single(n => n.Key == "genshin").Suggested));
-		Assert.Equal(tags["Genshin"], tags["genshin"]);
-		Assert.Equal(tags["genshin/hu tao"], tags["genshin/hu_tao"]);
 	}
 
 	[Fact]

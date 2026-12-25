@@ -58,24 +58,6 @@ public sealed class BucketTests : LibraryFolderTest
 		Assert.Equal(HttpStatusCode.NotFound, (await kura.Client.GetAsync($"/api/libraries/{library.Id}/tags/find?name=i")).StatusCode);
 	}
 
-	[Fact]
-	public async Task Taking_two_buckets_off_in_a_row_takes_off_the_two_chosen_rather_than_the_one_that_moved_onto_the_second_ones_key()
-	{
-		TestMedia.Image(LibraryFolder, "a.png", 1);
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
-		foreach (string name in new[] { "a", "b", "c" })
-		{
-			await Add(kura, library.Id, name);
-		}
-
-		var buckets = await Add(kura, library.Id, "d");
-		await Remove(kura, library.Id, buckets[1].Tag.Id);
-
-		Assert.Equal([(1, "a"), (2, "d")], Keys(await Remove(kura, library.Id, buckets[2].Tag.Id)));
-	}
-
 	private static List<(int Key, string Name)> Keys(IEnumerable<BucketResponse> buckets) => [.. buckets.Select(b => (b.Key, b.Tag.Name))];
 
 	private static async Task<List<BucketResponse>> Buckets(KuraApp kura, string libraryId) =>

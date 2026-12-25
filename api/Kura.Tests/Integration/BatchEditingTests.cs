@@ -16,10 +16,7 @@ public sealed class BatchEditingTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "two.png", 2);
 		TestMedia.Image(LibraryFolder, "three.png", 3);
 		TestMedia.Image(LibraryFolder, "four.png", 4);
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 4);
-		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, images) = await StartIndexedAsync(4);
 		var (one, two, three, four) = (images["one.png"], images["two.png"], images["three.png"], images["four.png"]);
 		int huTao = (await kura.Tag(library.Id, one, "character:hu_tao")).TagId;
 		await kura.Tag(library.Id, two, "hu_tao");
@@ -88,10 +85,7 @@ public sealed class BatchEditingTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		TestMedia.Image(LibraryFolder, "b.png", 2);
 		TestMedia.Image(LibraryFolder, "c.png", 3);
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 3);
-		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, images) = await StartIndexedAsync(3);
 		var (a, b, c) = (images["a.png"], images["b.png"], images["c.png"]);
 		int huTao = (await kura.Tag(library.Id, a, "character:hu_tao")).TagId;
 		await kura.Imply(library.Id, huTao, "series:genshin_impact");
@@ -149,8 +143,7 @@ public sealed class BatchEditingTests : LibraryFolderTest
 		var tagged = await AddTag(kura, library.Id, new TagImagesRequest(many, "twin_tails"));
 		var untagged = await RemoveTag(kura, library.Id, new UntagImagesRequest(many, tagged.TagId));
 		var rated = await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest(many, true, Rating.Explicit)));
-		var deleted = await KuraApp.Succeeded<DeletedImagesResponse>(
-			await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/delete", new DeleteImagesRequest(many), KuraApp.Json));
+		var deleted = await kura.DeleteImages(library.Id, many);
 
 		Assert.Equal(2, selection.Count);
 		Assert.Equal(there, tagged.Ids);

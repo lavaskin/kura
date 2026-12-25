@@ -1,21 +1,12 @@
-using System.Net.Http.Json;
 using System.Runtime.Versioning;
 using Kura.Data;
 using Kura.Libraries;
 using Kura.Models;
-using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Kura.Tests.Integration;
 
-public sealed class SnapshotTests : LibraryFolderTest
+public sealed class SnapshotTests : SnapshotFolderTest
 {
-	private string Backups => Path.Combine(LibraryFolder, ".kura", "backups");
-
-	private string Database => Path.Combine(LibraryFolder, ".kura", "library.db");
-
 	[Fact]
 	public async Task A_library_is_snapshotted_for_its_local_date_when_it_opens_and_again_each_day_kura_runs_keeping_the_last_14_listed_newest_first()
 	{
@@ -130,26 +121,6 @@ public sealed class SnapshotTests : LibraryFolderTest
 		Assert.Contains(list.Snapshots, s => s.FileName == Snapshots.BeforeMigrationName(migration));
 	}
 
-	private static async Task<SnapshotListResponse> ListSnapshots(KuraApp kura, string libraryId) =>
-		(await kura.Client.GetFromJsonAsync<SnapshotListResponse>($"/api/libraries/{libraryId}/snapshots", KuraApp.Json))!;
-
-	private string RollBackLastMigration()
-	{
-		using var db = LibraryDb.Open(Database);
-		string[] migrations = [.. db.Database.GetMigrations()];
-		db.GetService<IMigrator>().Migrate(migrations.Length > 1 ? migrations[^2] : Migration.InitialDatabase);
-		ClearPool(Database);
-		return migrations[^1];
-	}
-
-	private static List<string> AppliedMigrations(string database)
-	{
-		using var db = LibraryDb.Open(database);
-		var applied = db.Database.GetAppliedMigrations().ToList();
-		ClearPool(database);
-		return applied;
-	}
-
 	private static int ImagesIn(string database)
 	{
 		using var db = LibraryDb.Open(database);
@@ -157,7 +128,4 @@ public sealed class SnapshotTests : LibraryFolderTest
 		ClearPool(database);
 		return count;
 	}
-
-	private static void ClearPool(string database) =>
-		SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(database)));
 }

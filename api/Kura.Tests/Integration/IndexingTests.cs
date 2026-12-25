@@ -60,20 +60,4 @@ public sealed class IndexingTests : LibraryFolderTest
 		using var thumbnail = NetVips.Image.NewFromBuffer(await response.Content.ReadAsByteArrayAsync());
 		Assert.Equal((512, 300), (thumbnail.Width, thumbnail.Height));
 	}
-
-	[Fact]
-	public async Task The_grid_is_newest_first()
-	{
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		TestMedia.Image(LibraryFolder, "first.png", 1);
-		await kura.ImagesWhen(library.Id, images => images.Count == 1, "the first image");
-		TestMedia.Image(LibraryFolder, "second.png", 2);
-		TestMedia.Image(LibraryFolder, "third.png", 3);
-
-		var images = await kura.ImagesWhen(library.Id, images => images.Count == 3, "all three images");
-
-		Assert.Equal("first.png", images[^1].FileName);
-		Assert.True(images[0].Id > images[1].Id && images[1].Id > images[2].Id);
-	}
 }

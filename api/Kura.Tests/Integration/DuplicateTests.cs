@@ -168,8 +168,7 @@ public sealed class DuplicateTests : LibraryFolderTest
 		var library = await kura.AddLibrary(LibraryFolder);
 		await kura.Indexed(library.Id, 1);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
-		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted, "the library tidied");
+		await kura.Tidy(library.Id);
 		Copy(a, "downloads/a.png", Earlier);
 		var files = (await KuraApp.Eventually(() => kura.Duplicates(library.Id), d => d.Count == 1, "the copy listed")).Single().Files.ToDictionary(f => f.Path, f => f.Id);
 

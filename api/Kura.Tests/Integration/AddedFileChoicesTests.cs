@@ -1,4 +1,3 @@
-using System.Net;
 using Kura.Data;
 using Kura.Models;
 using static Kura.Tests.Integration.Adding;
@@ -17,8 +16,7 @@ public sealed class AddedFileChoicesTests : LibraryFolderTest
 		var library = await kura.AddLibrary(LibraryFolder);
 		await kura.Indexed(library.Id, 3);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, [InboxFolder], false));
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
-		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted, "the library tidied");
+		await kura.Tidy(library.Id);
 
 		var sorted = await StartAsync(kura, library.Id, ["series:genshin", "character:hutao"], archive: true);
 		var waiting = await StartAsync(kura, library.Id, ["character:hutao"]);

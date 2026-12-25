@@ -2,25 +2,17 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Runtime.Versioning;
 using System.Text;
-using Kura.Data;
 using Kura.Libraries;
 using Kura.Models;
 using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Kura.Tests.Integration;
 
-public sealed class SnapshotRestoreTests : LibraryFolderTest
+public sealed class SnapshotRestoreTests : SnapshotFolderTest
 {
 	private const string NextDay = "library-2026-06-16.db";
 
 	private readonly TestClock _clock = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
-
-	private string Backups => Path.Combine(LibraryFolder, ".kura", "backups");
-
-	private string Database => Path.Combine(LibraryFolder, ".kura", "library.db");
 
 	[Fact]
 	public async Task Restoring_a_snapshot_brings_back_what_it_had_after_snapshotting_the_database_it_replaces_and_restoring_that_puts_it_back()
@@ -151,9 +143,8 @@ public sealed class SnapshotRestoreTests : LibraryFolderTest
 		var library = await kura.AddLibrary(LibraryFolder);
 		await kura.Indexed(library.Id, 1);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
-		var tidied = await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted && l.TidiedAt is not null, "the library tidied");
-		var summaryBefore = (await kura.Client.GetFromJsonAsync<TidyResponse>($"/api/libraries/{library.Id}/tidy", KuraApp.Json))!;
+		var tidied = await kura.Tidy(library.Id);
+		var summaryBefore = await kura.TidyOf(library.Id);
 		Assert.NotNull(summaryBefore.Last);
 		string snapshot = (await ListSnapshots(kura, library.Id)).Snapshots.First().FileName;
 
@@ -172,7 +163,7 @@ public sealed class SnapshotRestoreTests : LibraryFolderTest
 		Assert.True(after.KeepSorted);
 		Assert.Equal(tidied.TidiedAt, after.TidiedAt);
 		Assert.Null(after.RestoredAt);
-		var summaryAfter = (await kura.Client.GetFromJsonAsync<TidyResponse>($"/api/libraries/{library.Id}/tidy", KuraApp.Json))!;
+		var summaryAfter = await kura.TidyOf(library.Id);
 		Assert.Equal(summaryBefore.Last, summaryAfter.Last);
 	}
 
@@ -185,9 +176,6 @@ public sealed class SnapshotRestoreTests : LibraryFolderTest
 	private static Task<HttpResponseMessage> PostRestore(KuraApp kura, string libraryId, string fileName) =>
 		kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/snapshots/restore", new RestoreSnapshotRequest(fileName), KuraApp.Json);
 
-	private static async Task<SnapshotListResponse> ListSnapshots(KuraApp kura, string libraryId) =>
-		(await kura.Client.GetFromJsonAsync<SnapshotListResponse>($"/api/libraries/{libraryId}/snapshots", KuraApp.Json))!;
-
 	private static void MakeDatabase(string path, string sql)
 	{
 		using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()))
@@ -199,17 +187,6 @@ public sealed class SnapshotRestoreTests : LibraryFolderTest
 		}
 	}
 
-	private static List<string> AppliedMigrations(string database)
-	{
-		using var db = LibraryDb.Open(database);
-		var applied = db.Database.GetAppliedMigrations().ToList();
-		ClearPool(database);
-		return applied;
-	}
-
-	private static void ClearPool(string database) =>
-		SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(database)));
-
 	private async Task<(KuraApp Kura, LibraryResponse Library)> SnapshottedNextDayAsync()
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
@@ -219,14 +196,5 @@ public sealed class SnapshotRestoreTests : LibraryFolderTest
 		_clock.Skip(TimeSpan.FromDays(1));
 		await KuraApp.Eventually(() => ListSnapshots(kura, library.Id), list => list.Snapshots.Any(s => s.FileName == NextDay), "the next day's snapshot");
 		return (kura, library);
-	}
-
-	private string RollBackLastMigration()
-	{
-		using var db = LibraryDb.Open(Database);
-		string[] migrations = [.. db.Database.GetMigrations()];
-		db.GetService<IMigrator>().Migrate(migrations.Length > 1 ? migrations[^2] : Migration.InitialDatabase);
-		ClearPool(Database);
-		return migrations[^1];
 	}
 }

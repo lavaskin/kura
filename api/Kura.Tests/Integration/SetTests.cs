@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Kura.Models;
 
 namespace Kura.Tests.Integration;
@@ -18,10 +17,7 @@ public sealed class SetTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "b_2.png", 7);
 		TestMedia.Image(LibraryFolder, "tail.png", 8);
 
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 8);
-		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, byName) = await StartIndexedAsync(8);
 
 		var tooFew = await kura.PostSet(library.Id, new MakeSetRequest([byName["1.png"]]));
 		Assert.Equal("Couldn't make a set: choose two images or more.", await KuraApp.Refused(tooFew, HttpStatusCode.BadRequest));
@@ -60,10 +56,7 @@ public sealed class SetTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "3.png", 3);
 		TestMedia.Image(LibraryFolder, "outside.png", 4);
 
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 4);
-		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, byName) = await StartIndexedAsync(4);
 		var set = await kura.MakeSet(library.Id, [byName["1.png"], byName["2.png"], byName["3.png"]]);
 
 		var promoted = await kura.MoveInSet(library.Id, set.Id, byName["3.png"], byName["1.png"]);
@@ -91,10 +84,7 @@ public sealed class SetTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "c1.png", 6);
 		TestMedia.Image(LibraryFolder, "c2.png", 7);
 
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 7);
-		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, byName) = await StartIndexedAsync(7);
 
 		var setA = await kura.MakeSet(library.Id, [byName["a1.png"], byName["a2.png"]]);
 		var setB = await kura.MakeSet(library.Id, [byName["b1.png"], byName["b2.png"], byName["b3.png"]]);
@@ -133,10 +123,7 @@ public sealed class SetTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "four/1.png", 3);
 		TestMedia.Image(LibraryFolder, "other.png", 4);
 
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 4);
-		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, byName) = await StartIndexedAsync(4);
 		var four = new ImageListRequest(null, null, null, null, null, "folder:four");
 
 		var both = await kura.PostSet(library.Id, new MakeSetRequest([byName["other.png"]], four));
@@ -157,10 +144,7 @@ public sealed class SetTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "b1.png", 4);
 		TestMedia.Image(LibraryFolder, "b2.png", 5);
 
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 5);
-		var byName = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, byName) = await StartIndexedAsync(5);
 		var setA = await kura.MakeSet(library.Id, [byName["a1.png"], byName["a2.png"], byName["a3.png"]]);
 		var setB = await kura.MakeSet(library.Id, [byName["b1.png"], byName["b2.png"]]);
 

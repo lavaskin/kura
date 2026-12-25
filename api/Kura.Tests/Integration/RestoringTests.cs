@@ -22,11 +22,11 @@ public sealed class RestoringTests : LibraryFolderTest
 		var tagged = await kura.Tag(library.Id, huTao.Id, "character:hu_tao");
 		await kura.Tag(library.Id, huTao.Id, "long_hair");
 		await kura.Imply(library.Id, tagged.TagId, "series:genshin_impact");
-		Assert.Equal(HttpStatusCode.OK, (await kura.ChangeImages(library.Id, new ChangeImagesRequest([huTao.Id], true, Rating.Explicit))).StatusCode);
+		await KuraApp.Succeeded<ChangedImagesResponse>(await kura.ChangeImages(library.Id, new ChangeImagesRequest([huTao.Id], true, Rating.Explicit)));
 		var before = await kura.Details(library.Id, huTao.Id);
-		await Delete(kura, library.Id, huTao.Id);
+		await kura.DeleteImages(library.Id, [huTao.Id]);
 
-		var restored = await KuraApp.Succeeded<RestoreImagesResponse>(await Restore(kura, library.Id, huTao.Id));
+		var restored = await kura.RestoreImages(library.Id, [huTao.Id]);
 
 		Assert.Null(restored.Warning);
 		var after = await kura.Details(library.Id, huTao.Id);
@@ -63,7 +63,7 @@ public sealed class RestoringTests : LibraryFolderTest
 		var library = await kura.AddLibrary(LibraryFolder);
 		await kura.Indexed(library.Id, 2);
 		int id = (await kura.Images(library.Id)).Single(i => i.FileName == "solo.png").Id;
-		await Delete(kura, library.Id, id);
+		await kura.DeleteImages(library.Id, [id]);
 		TestMedia.Image(LibraryFolder, "solo.png", 3);
 		await kura.ImagesWhen(library.Id, images => images.Count == 2, "the new solo.png indexed");
 
@@ -72,12 +72,12 @@ public sealed class RestoringTests : LibraryFolderTest
 		File.Delete(solo);
 		await kura.ImagesWhen(library.Id, images => images.Count == 1, "the new solo.png gone");
 
-		Assert.Null((await KuraApp.Succeeded<RestoreImagesResponse>(await Restore(kura, library.Id, id))).Warning);
+		Assert.Null((await kura.RestoreImages(library.Id, [id])).Warning);
 		Assert.Equal(bytes, await File.ReadAllBytesAsync(solo));
 		Assert.Equal(["other.png", "solo.png"], (await kura.Images(library.Id)).Select(i => i.FileName).Order());
 		Assert.Equal(id, (await kura.Images(library.Id)).Single(i => i.FileName == "solo.png").Id);
 
-		await Delete(kura, library.Id, id);
+		await kura.DeleteImages(library.Id, [id]);
 		File.Delete(Path.Combine(kura.TrashFolder, "files", "solo.png"));
 
 		Assert.Contains("solo.png isn't in the trash any more", await KuraApp.Refused(await Restore(kura, library.Id, id), HttpStatusCode.Conflict));
@@ -101,11 +101,11 @@ public sealed class RestoringTests : LibraryFolderTest
 		var library = await kura.AddLibrary(LibraryFolder);
 		await kura.Indexed(library.Id, 1);
 		int id = (await kura.Images(library.Id)).Single().Id;
-		await Delete(kura, library.Id, id);
+		await kura.DeleteImages(library.Id, [id]);
 		TestMedia.Image(LibraryFolder, "copies/hu tao.png", 2);
 		await kura.ImagesWhen(library.Id, images => images.Count == 1, "the other copies/hu tao.png indexed");
 
-		var restored = await KuraApp.Succeeded<RestoreImagesResponse>(await Restore(kura, library.Id, id));
+		var restored = await kura.RestoreImages(library.Id, [id]);
 
 		Assert.Equal("Brought the image back without copies/hu tao.png: there's a file at copies/hu tao.png already.", restored.Warning);
 		Assert.Equal(["hu tao.png"], (await kura.Details(library.Id, id)).Files.Select(f => f.Path));
@@ -115,12 +115,6 @@ public sealed class RestoringTests : LibraryFolderTest
 
 	private static List<(string Name, TagSource? Source, string ImpliedBy)> TagsOf(ImageDetailsResponse details) =>
 		[.. details.Tags.Select(t => (t.Name, t.Source, string.Join(",", t.ImpliedBy)))];
-
-	private static async Task Delete(KuraApp kura, string libraryId, int imageId)
-	{
-		var deleted = await kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/delete", new DeleteImagesRequest([imageId]));
-		Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
-	}
 
 	private static Task<HttpResponseMessage> Restore(KuraApp kura, string libraryId, int imageId) =>
 		kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/restore", new RestoreImagesRequest([imageId]));

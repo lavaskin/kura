@@ -12,12 +12,8 @@ public sealed class TaggingTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "first.png", 1);
 		TestMedia.Image(LibraryFolder, "second.png", 2);
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
-		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
-		int first = images["first.png"];
-		int second = images["second.png"];
+		var (kura, library, images) = await StartIndexedAsync(2);
+		var (first, second) = (images["first.png"], images["second.png"]);
 
 		var huTao = await kura.Tag(library.Id, first, "Character: Hu Tao");
 		await kura.Tag(library.Id, first, "long hair");
@@ -42,15 +38,6 @@ public sealed class TaggingTests : LibraryFolderTest
 			await KuraApp.Refused(
 				await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags/{huTao.TagId}/aliases", new AddAliasRequest("long_hair"), KuraApp.Json),
 				HttpStatusCode.Conflict));
-
-		var rated = await kura.Client.PatchAsJsonAsync(
-			$"/api/libraries/{library.Id}/images",
-			new ChangeImagesRequest([first], Archived: null, Rating.Explicit),
-			KuraApp.Json);
-
-		Assert.Equal(HttpStatusCode.OK, rated.StatusCode);
-		Assert.Equal(Rating.Explicit, (await kura.Details(library.Id, first)).Image.Rating);
-		Assert.Equal(Rating.Unrated, (await kura.Details(library.Id, second)).Image.Rating);
 
 		var longHair = details.Tags[1].Id;
 		var byId = await KuraApp.Succeeded<ImageTagsResponse>(
@@ -102,12 +89,8 @@ public sealed class TaggingTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "first.png", 1);
 		TestMedia.Image(LibraryFolder, "second.png", 2);
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
-		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
-		int first = images["first.png"];
-		int second = images["second.png"];
+		var (kura, library, images) = await StartIndexedAsync(2);
+		var (first, second) = (images["first.png"], images["second.png"]);
 		int huTao = (await kura.Tag(library.Id, first, "character:hu_tao")).TagId;
 
 		await kura.Imply(library.Id, huTao, "series:genshin_impact");

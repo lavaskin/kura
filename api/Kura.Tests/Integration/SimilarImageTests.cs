@@ -18,10 +18,7 @@ public sealed class SimilarImageTests : LibraryFolderTest
 		TestMedia.Picture(LibraryFolder, "c.webp", 3, 300, 220);
 		TestMedia.Image(LibraryFolder, "red.png", 1);
 		TestMedia.Image(LibraryFolder, "blue.png", 2, 128, 96);
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 7);
-		var ids = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, ids) = await StartIndexedAsync(7);
 
 		var similar = await KuraApp.Eventually(() => kura.Similar(library.Id), s => s.Count == 2, "the similar pictures paired");
 
@@ -32,12 +29,12 @@ public sealed class SimilarImageTests : LibraryFolderTest
 		Assert.All(similar, s => Assert.Equal(s.Images[0].Id, s.Suggested));
 		Assert.All(similar, s => Assert.InRange(s.Alike, 90, 100));
 		Assert.Equal(2, (await kura.Library(library.Id)).SimilarCount);
-		Assert.Equal(["a small.jpg", "a.png"], (await kura.Images(library.Id, $"&q=similar:{ids["a.png"]}")).Select(i => i.FileName).Order(StringComparer.Ordinal));
-		Assert.Equal(["b.png"], (await kura.Images(library.Id, $"&q=similar:{ids["b.png"]}")).Select(i => i.FileName));
+		Assert.Equal(["a small.jpg", "a.png"], await kura.Found(library.Id, $"similar:{ids["a.png"]}"));
+		Assert.Equal(["b.png"], await kura.Found(library.Id, $"similar:{ids["b.png"]}"));
 		Assert.Equal(1, (await kura.Details(library.Id, ids["a small.jpg"])).SimilarCount);
 		Assert.Equal(0, (await kura.Details(library.Id, ids["red.png"])).SimilarCount);
-		Assert.Contains("similar:999", await SearchRefused(kura, library.Id, "similar:999"));
-		Assert.Contains("similar:hu_tao", await SearchRefused(kura, library.Id, "similar:hu_tao"));
+		Assert.Contains("similar:999", await kura.SearchRefused(library.Id, "similar:999"));
+		Assert.Contains("similar:hu_tao", await kura.SearchRefused(library.Id, "similar:hu_tao"));
 
 		await kura.MakeSet(library.Id, [ids["c.png"], ids["c.webp"]]);
 
@@ -50,7 +47,7 @@ public sealed class SimilarImageTests : LibraryFolderTest
 		var stricter = await KuraApp.Succeeded<LibraryResponse>(await ChangeAlike(kura, library.Id, alike + 1));
 
 		Assert.Equal((alike + 1, 0), (stricter.SimilarAlike, stricter.SimilarCount));
-		Assert.Equal(["a.png"], (await kura.Images(library.Id, $"&q=similar:{ids["a.png"]}")).Select(i => i.FileName));
+		Assert.Equal(["a.png"], await kura.Found(library.Id, $"similar:{ids["a.png"]}"));
 		Assert.Equal(0, (await kura.Details(library.Id, ids["a.png"])).SimilarCount);
 		Assert.Single(await kura.Similar(library.Id));
 		Assert.Equal(1, (await KuraApp.Succeeded<LibraryResponse>(await ChangeAlike(kura, library.Id, alike))).SimilarCount);
@@ -137,7 +134,7 @@ public sealed class SimilarImageTests : LibraryFolderTest
 		Assert.Equal(["b.png"], (await KuraApp.Eventually(() => kura.Similar(library.Id), s => s.Count > 0, "the other pair found again")).Select(s => s.Images[0].FileName));
 
 		await StopAsync(kura);
-		await using (var db = LibraryDb.Open(Path.Combine(LibraryFolder, ".kura", "library.db")))
+		await using (var db = LibraryDb.Open(Database))
 		{
 			await db.SimilarPairs.ExecuteDeleteAsync();
 			await db.Images.ExecuteUpdateAsync(set => set.SetProperty(i => i.PerceptualHash, (byte[]?)null).SetProperty(i => i.SimilarChecked, false));
@@ -149,9 +146,4 @@ public sealed class SimilarImageTests : LibraryFolderTest
 		Assert.Equal(["b.png"], (await KuraApp.Eventually(() => kura.Similar(library.Id), s => s.Count == 1, "the pair found again")).Select(s => s.Images[0].FileName));
 		Assert.Equal(1, (await kura.Library(library.Id)).SimilarCount);
 	}
-
-	private static async Task<string> SearchRefused(KuraApp kura, string libraryId, string search) =>
-		await KuraApp.Refused(
-			await kura.Client.GetAsync($"/api/libraries/{libraryId}/images?q={Uri.EscapeDataString(search)}"),
-			HttpStatusCode.BadRequest);
 }

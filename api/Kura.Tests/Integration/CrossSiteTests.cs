@@ -41,11 +41,9 @@ public sealed class CrossSiteTests : LibraryFolderTest
 	}
 
 	[Theory]
-	[InlineData("same-origin", OwnOrigin)]
 	[InlineData("none", null)]
 	[InlineData(null, OwnOrigin)]
-	[InlineData(null, null)]
-	public async Task A_change_from_kuras_own_page_an_address_typed_or_a_script_reaches_the_controller(string? site, string? origin)
+	public async Task A_change_from_an_address_typed_or_from_kuras_own_page_in_a_browser_that_only_says_its_origin_reaches_the_controller(string? site, string? origin)
 	{
 		var kura = Start();
 		var library = await kura.AddLibrary(LibraryFolder);

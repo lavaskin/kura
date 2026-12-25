@@ -13,10 +13,7 @@ public sealed class TagTests : LibraryFolderTest
 		string gone = TestMedia.Image(LibraryFolder, "1.png", 1);
 		TestMedia.Image(LibraryFolder, "2.png", 2);
 		TestMedia.Image(LibraryFolder, "3.png", 3);
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 3);
-		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, images) = await StartIndexedAsync(3);
 		foreach (int image in images.Values)
 		{
 			await kura.Tag(library.Id, image, "character:hu_tao");
@@ -85,10 +82,7 @@ public sealed class TagTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		TestMedia.Image(LibraryFolder, "b.png", 2);
 		TestMedia.Image(LibraryFolder, "c.png", 3);
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 3);
-		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
+		var (kura, library, images) = await StartIndexedAsync(3);
 		int hutao = (await kura.Tag(library.Id, images["a.png"], "hutao")).TagId;
 		await kura.Tag(library.Id, images["c.png"], "hutao");
 		int huTao = (await kura.Tag(library.Id, images["b.png"], "character:hu_tao")).TagId;
@@ -241,10 +235,8 @@ public sealed class TagTests : LibraryFolderTest
 	[Fact]
 	public async Task A_tags_parent_and_child_suggestions_leave_out_the_tag_what_it_is_linked_to_and_what_would_make_a_loop()
 	{
-		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
 		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
 		string tags = $"/api/libraries/{library.Id}/tags";
 		int porche = (await KuraApp.Succeeded<TagResponse>(
 			await kura.Client.PostAsJsonAsync(tags, new CreateTagRequest("porche", null), KuraApp.Json))).Id;

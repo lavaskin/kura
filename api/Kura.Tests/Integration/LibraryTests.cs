@@ -5,16 +5,11 @@ using Kura.Models;
 
 namespace Kura.Tests.Integration;
 
-public sealed class LibraryTests : IAsyncLifetime
+public sealed class LibraryTests : LibraryFolderTest
 {
-	private readonly TempFolder _folders = new();
-	private readonly TempFolder _config = new();
 	private readonly KuraApp _kura;
 
-	public LibraryTests()
-	{
-		_kura = new KuraApp(_config.Path);
-	}
+	public LibraryTests() => _kura = Start();
 
 	[Fact]
 	public async Task Adding_a_folder_makes_its_kura_folder_and_lists_it_under_its_name()
@@ -28,7 +23,7 @@ public sealed class LibraryTests : IAsyncLifetime
 		Assert.True(File.Exists(Path.Combine(folder, ".kura", "library.db")));
 		var listed = await _kura.Client.GetFromJsonAsync<List<LibraryResponse>>("/api/libraries", KuraApp.Json);
 		Assert.Equal(["my-pictures"], listed!.Select(l => l.Id));
-		Assert.Contains(folder, await File.ReadAllTextAsync(Path.Combine(_config.Path, "libraries.json")));
+		Assert.Contains(folder, await File.ReadAllTextAsync(Path.Combine(ConfigFolder, "libraries.json")));
 	}
 
 	[Fact]
@@ -64,12 +59,9 @@ public sealed class LibraryTests : IAsyncLifetime
 	{
 		await _kura.AddLibrary(Folder("library"));
 		Folder("library/inside");
-		File.WriteAllText(Path.Combine(_folders.Path, "a-file.png"), "");
+		File.WriteAllText(Path.Combine(LibraryFolder, "a-file.png"), "");
 
-		var response = await _kura.Add(path.Replace("{root}", _folders.Path));
-
-		Assert.Equal(status, response.StatusCode);
-		Assert.False(string.IsNullOrWhiteSpace((await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Error));
+		await KuraApp.Refused(await _kura.Add(path.Replace("{root}", LibraryFolder)), status);
 	}
 
 	[Fact]
@@ -78,11 +70,11 @@ public sealed class LibraryTests : IAsyncLifetime
 		string library = Folder("library");
 		Folder("library/inside");
 		await _kura.AddLibrary(library);
-		Directory.CreateSymbolicLink(Path.Combine(_folders.Path, "link"), library);
-		Directory.CreateSymbolicLink(Path.Combine(_folders.Path, "link-inside"), Path.Combine(library, "inside"));
+		Directory.CreateSymbolicLink(Path.Combine(LibraryFolder, "link"), library);
+		Directory.CreateSymbolicLink(Path.Combine(LibraryFolder, "link-inside"), Path.Combine(library, "inside"));
 
-		Assert.Equal(HttpStatusCode.Conflict, (await _kura.Add(Path.Combine(_folders.Path, "link"))).StatusCode);
-		Assert.Equal(HttpStatusCode.Conflict, (await _kura.Add(Path.Combine(_folders.Path, "link-inside"))).StatusCode);
+		await KuraApp.Refused(await _kura.Add(Path.Combine(LibraryFolder, "link")), HttpStatusCode.Conflict);
+		await KuraApp.Refused(await _kura.Add(Path.Combine(LibraryFolder, "link-inside")), HttpStatusCode.Conflict);
 	}
 
 	[Fact]
@@ -93,9 +85,7 @@ public sealed class LibraryTests : IAsyncLifetime
 		File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
 		try
 		{
-			var response = await _kura.Add(folder);
-
-			Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+			await KuraApp.Refused(await _kura.Add(folder), HttpStatusCode.BadRequest);
 			Assert.False(Directory.Exists(Path.Combine(folder, ".kura")));
 		}
 		finally
@@ -105,13 +95,8 @@ public sealed class LibraryTests : IAsyncLifetime
 	}
 
 	[Fact]
-	public async Task An_unknown_library_is_a_404_with_an_error_body()
-	{
-		var response = await _kura.Client.GetAsync("/api/libraries/nothing/images");
-
-		Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-		Assert.False(string.IsNullOrWhiteSpace((await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Error));
-	}
+	public async Task An_unknown_library_is_a_404_with_an_error_body() =>
+		await KuraApp.Refused(await _kura.Client.GetAsync("/api/libraries/nothing/images"), HttpStatusCode.NotFound);
 
 	[Fact]
 	public async Task Removing_a_library_takes_it_off_the_list_and_keeps_its_kura_folder()
@@ -155,14 +140,5 @@ public sealed class LibraryTests : IAsyncLifetime
 		Assert.False(File.Exists(list));
 	}
 
-	public Task InitializeAsync() => Task.CompletedTask;
-
-	public async Task DisposeAsync()
-	{
-		await _kura.DisposeAsync();
-		_folders.Dispose();
-		_config.Dispose();
-	}
-
-	private string Folder(string relativePath) => Directory.CreateDirectory(Path.Combine(_folders.Path, relativePath)).FullName;
+	private string Folder(string relativePath) => Directory.CreateDirectory(Path.Combine(LibraryFolder, relativePath)).FullName;
 }

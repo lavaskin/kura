@@ -20,8 +20,6 @@ public sealed class StandInDanbooru : IAsyncDisposable
 
 	public int Requests => Volatile.Read(ref _requests);
 
-	public int Status { get; set; } = StatusCodes.Status200OK;
-
 	public Func<int, int>? StatusFor { get; set; }
 
 	public string? Html { get; set; }
@@ -62,7 +60,7 @@ public sealed class StandInDanbooru : IAsyncDisposable
 	{
 		int request = Interlocked.Increment(ref _requests);
 		string[] md5s = context.Request.Query["tags"].ToString().Split(' ')[0]["md5:".Length..].Split(',');
-		int status = StatusFor?.Invoke(request) ?? Status;
+		int status = StatusFor?.Invoke(request) ?? StatusCodes.Status200OK;
 		context.Response.StatusCode = status;
 		if (status != StatusCodes.Status200OK)
 		{

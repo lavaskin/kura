@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using Kura.Libraries;
 using Kura.Models;
 
 namespace Kura.Tests.Integration;
@@ -81,7 +80,7 @@ public sealed class FolderLevelTests : LibraryFolderTest
 		int both = (await kura.Images(library.Id)).Single(i => i.FileName == "minah-chaerin.png").Id;
 		await kura.Tag(library.Id, both, "character:kotone");
 		await kura.Tag(library.Id, both, "character:chaerin");
-		await TidyAsync(kura, library.Id);
+		await kura.Tidy(library.Id);
 
 		Assert.Equal(["_tosort/new.png", "genshin/hutao/hutao.png", "unsorted/minah-chaerin.png", "unsorted/solo.png"], OnDisk());
 
@@ -91,13 +90,13 @@ public sealed class FolderLevelTests : LibraryFolderTest
 
 		await KuraApp.Succeeded<List<CategoryResponse>>(
 			await SaveAsync(kura, library.Id, new FolderLevelsRequest([ids["series"], ids["character"]], true, ids["artist"])));
-		var summary = (await kura.Client.GetFromJsonAsync<TidyResponse>($"/api/libraries/{library.Id}/tidy", KuraApp.Json))!;
+		var summary = await kura.TidyOf(library.Id);
 
 		Assert.False((await kura.Library(library.Id)).KeepSorted);
 		Assert.Equal(2, summary.Plan.Files);
 		Assert.Equal(["minah"], summary.Plan.NewFolders);
 
-		await TidyAsync(kura, library.Id);
+		await kura.Tidy(library.Id);
 
 		Assert.Equal(["_tosort/new.png", "genshin/hutao/hutao.png", "minah/minah-chaerin.png", "minah/solo.png"], OnDisk());
 
@@ -105,16 +104,12 @@ public sealed class FolderLevelTests : LibraryFolderTest
 		var deleted = await kura.Library(library.Id);
 
 		Assert.Equal((false, null), (deleted.KeepSorted, deleted.FallbackCategoryId));
-		Assert.Equal(2, (await kura.Client.GetFromJsonAsync<TidyResponse>($"/api/libraries/{library.Id}/tidy", KuraApp.Json))!.Plan.Files);
+		Assert.Equal(2, (await kura.TidyOf(library.Id)).Plan.Files);
 	}
 
 	private async Task<(KuraApp Kura, LibraryResponse Library)> AddedAsync()
 	{
-		int seed = 0;
-		foreach (string file in Files)
-		{
-			TestMedia.Image(LibraryFolder, file, ++seed);
-		}
+		MakeImages(Files);
 
 		var kura = Start();
 		var library = await kura.AddLibrary(LibraryFolder);
@@ -124,19 +119,4 @@ public sealed class FolderLevelTests : LibraryFolderTest
 
 	private static Task<HttpResponseMessage> SaveAsync(KuraApp kura, string libraryId, FolderLevelsRequest request) =>
 		kura.Client.PutAsJsonAsync($"/api/libraries/{libraryId}/folder-levels", request, KuraApp.Json);
-
-	private static async Task TidyAsync(KuraApp kura, string libraryId)
-	{
-		var response = await kura.Client.PostAsync($"/api/libraries/{libraryId}/tidy", null);
-		Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
-		await KuraApp.Eventually(() => kura.Library(libraryId), library => library.Tidying is null, "the library tidied");
-	}
-
-	private List<string> OnDisk() =>
-	[
-		.. Directory.GetFiles(LibraryFolder, "*.png", SearchOption.AllDirectories)
-			.Select(path => Path.GetRelativePath(LibraryFolder, path))
-			.Where(path => !path.StartsWith(Library.KuraFolderName, StringComparison.Ordinal))
-			.Order(StringComparer.Ordinal),
-	];
 }

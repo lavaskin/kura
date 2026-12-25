@@ -21,8 +21,7 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 		var library = await kura.AddLibrary(LibraryFolder);
 		await kura.Indexed(library.Id, 1);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
-		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted && l.TidiedAt is not null, "the library tidied");
+		await kura.Tidy(library.Id);
 
 		var open = kura.Service<LibraryService>().Find(library.Id);
 		using (BeginImmediateLock(open.DatabasePath))
@@ -100,8 +99,7 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 		var library = await kura.AddLibrary(LibraryFolder);
 		await kura.Indexed(library.Id, 1);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
-		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted, "tidy to finish");
+		await kura.Tidy(library.Id);
 		await KuraApp.Succeeded<LibraryResponse>(
 			await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(true, false), KuraApp.Json));
 
@@ -174,8 +172,7 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 		Assert.True((await kura.Library(library.Id)).Ratings);
 
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
-		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted, "tidy to finish");
+		await kura.Tidy(library.Id);
 		await KuraApp.Succeeded<LibraryResponse>(
 			await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(true, false), KuraApp.Json));
 
@@ -234,8 +231,7 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 		await kura.Indexed(library.Id, 1);
 		var ids = await kura.CategoryIds(library.Id);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
-		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted, "tidy to finish");
+		await kura.Tidy(library.Id);
 
 		var release = new TaskCompletionSource();
 		var changing = await HoldTurnAsync(kura.Service<LibraryService>().Find(library.Id), release.Task);

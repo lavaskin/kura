@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Kura.Libraries;
 using Kura.Models;
 using static Kura.Tests.Integration.Adding;
@@ -138,8 +137,7 @@ public sealed class AddingFilesTests : LibraryFolderTest
 		var kura = Start();
 		var library = await kura.AddLibrary(LibraryFolder);
 		var images = (await kura.ImagesWhen(library.Id, images => images.Count == 2, "both indexed")).ToDictionary(i => i.FileName, i => i.Id);
-		var deleted = await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/delete", new DeleteImagesRequest([images["gone.png"]]), KuraApp.Json);
-		Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+		await kura.DeleteImages(library.Id, [images["gone.png"]]);
 
 		var batch = await StartAsync(kura, library.Id);
 		var again = await AddAsync(kura, library.Id, batch.Id, "copy.png", kept);
