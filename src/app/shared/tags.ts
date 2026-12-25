@@ -1,5 +1,6 @@
 import { CategoryColour } from '@app/models/category';
 import { Rating } from '@app/models/library-image';
+import { ImageTag } from '@app/models/tag';
 
 export const TAG_COLOURS = [
 	'orange',
@@ -64,6 +65,10 @@ export function categoryWords(name: string): string {
 export function categoryLabel(name: string): string {
 	const words = categoryWords(name);
 	return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+export function comesOff(tag: ImageTag): boolean {
+	return tag.source !== null && tag.impliedBy.length === 0;
 }
 
 export interface TagGroup<T> {
