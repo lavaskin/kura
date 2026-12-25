@@ -38,13 +38,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-nuget-
 
-      - name: Install system dependencies
-        id: deps
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg dbus
-
       - name: Install
         id: install
         run: npm ci
+
+      - name: Install system dependencies
+        id: deps
+        if: ${{ !cancelled() }}
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg dbus
 
       - name: Cache Chromium
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}

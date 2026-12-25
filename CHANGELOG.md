@@ -10,7 +10,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Changed
 
-- A library's header shows how many images match the current search and filters rather than the library's total, and on a phone the page starts straight with the search box (#159).
+- A library's header shows how many images match the current search and filters rather than the library's total (#159).
+- At phone width a library's page starts straight with the search box, without its name, count or More menu (#159).
 
 ### Fixed
 
