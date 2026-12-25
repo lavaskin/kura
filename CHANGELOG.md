@@ -13,6 +13,9 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 - On the tags page and in a tag's parents and children, a tag's name opens its page and its image count opens its images (#130).
 - The tags page lists each tag's name, category, image count and Delete, in that order (#130).
+- An image's rating is above its tags in the viewer, triage, buckets and the grid's selection panel (#131).
+- A tag another of an image's tags implies shows what implies it in place of its ×, even when it was added too, and Backspace passes over it (#131).
+- Tags an image got from its folders are no longer marked with a folder icon (#131).
 
 ### Fixed
 

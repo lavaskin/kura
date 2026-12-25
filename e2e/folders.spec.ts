@@ -82,9 +82,11 @@ test("adding a library imports its folders as tags after a review with a name de
 	await page.getByRole('link', { name: 'zhongli.png Archived' }).click({ timeout: 15_000 });
 	await expect(viewer.getByRole('link', { name: 'zhongli', exact: true })).toBeVisible();
 	const genshinImpact = viewer.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'genshin_impact', exact: true }) });
-	await genshinImpact.getByRole('button', { name: 'Remove genshin_impact' }).click();
 	await genshinImpact.getByRole('img', { name: /^Implied by/ }).hover();
 	await expect(page.getByRole('tooltip')).toHaveText('Implied by zhongli');
+	await expect(genshinImpact.getByRole('button', { name: 'Remove genshin_impact' })).toHaveCount(0);
+	await viewer.getByRole('button', { name: 'Remove zhongli' }).click();
+	await expect(genshinImpact.getByRole('button', { name: 'Remove genshin_impact' })).toBeVisible();
 });
 
 test("an import that fails partway says so in the top bar, and Import from folders there opens the review starting from that import's choices, whose import then tags the images and clears it", async ({ page, kura }) => {

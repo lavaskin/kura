@@ -186,6 +186,59 @@ test("taking tags off with the keyboard in the viewer moves the focus to the nex
 	await expect(viewer.getByRole('link', { name: 'ahoge', exact: true })).toHaveCount(0);
 });
 
+test("a tag given to an image that another of its tags implies can't be removed until that one goes, in the viewer, with Backspace and in the grid's selection panel, and the rating is above the tags (regression: its × seemed to do nothing)", async ({ page, kura }) => {
+	const folder = await kura.folder('beach');
+	await kura.image(folder, 'beach.png', 'teal', '300x200');
+	const libraryId = await addLibrary(page, folder, 1);
+	const made = await page.request.post(`/api/libraries/${libraryId}/tags`, { data: { name: 'bikini' } });
+	expect(made.ok()).toBe(true);
+	const bikini = (await (await page.request.get(`/api/libraries/${libraryId}/tags/find?name=bikini`)).json()) as { id: number };
+	expect((await page.request.post(`/api/libraries/${libraryId}/tags/${bikini.id}/parents`, { data: { name: 'swimsuit' } })).ok()).toBe(true);
+	await page.goto(`/libraries/${libraryId}`);
+	await page.getByRole('link', { name: 'beach.png' }).click();
+	const viewer = page.getByRole('dialog');
+	const panel = page.getByRole('complementary', { name: 'Selected images' });
+	const add = async (name: string): Promise<void> => {
+		const added = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/tags'));
+		await page.keyboard.type(name);
+		await page.keyboard.press('Enter');
+		await added;
+	};
+	await expect(viewer.getByRole('heading', { name: 'beach.png' })).toBeVisible();
+	const rating = await viewer.getByRole('heading', { name: 'Rating', exact: true }).boundingBox();
+	const tags = await viewer.getByRole('heading', { name: 'Tags', exact: true }).boundingBox();
+	expect(rating?.y).toBeLessThan(tags?.y ?? 0);
+
+	await page.keyboard.press('t');
+	await add('swimsuit');
+	await expect(viewer.getByRole('button', { name: 'Remove swimsuit' })).toBeVisible();
+	await add('bikini');
+	await expect(viewer.getByRole('img', { name: 'Implied by bikini' })).toBeVisible();
+	await expect(viewer.getByRole('button', { name: 'Remove swimsuit' })).toHaveCount(0);
+	await viewer.getByRole('button', { name: 'Remove bikini' }).click();
+	await expect(viewer.getByRole('img', { name: 'Implied by bikini' })).toHaveCount(0);
+	await viewer.getByRole('button', { name: 'Remove swimsuit' }).click();
+	await expect(viewer.getByRole('listitem').filter({ hasText: 'swimsuit' })).toHaveCount(0);
+
+	await viewer.getByRole('combobox', { name: 'Add a tag' }).click();
+	await add('bikini');
+	await add('swimsuit');
+	await page.keyboard.press('Backspace');
+	await expect(viewer.getByRole('link', { name: 'bikini', exact: true })).toHaveCount(0);
+	await expect(viewer.getByRole('button', { name: 'Remove swimsuit' })).toBeVisible();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(viewer.getByRole('img', { name: 'Implied by bikini' })).toBeVisible();
+
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Escape');
+	await expect(viewer).toHaveCount(0);
+	await page.getByRole('link', { name: 'beach.png' }).click({ modifiers: ['ControlOrMeta'] });
+	await expect(panel.getByRole('img', { name: 'Implied by bikini' })).toBeVisible();
+	await expect(panel.getByRole('button', { name: 'Remove swimsuit' })).toHaveCount(0);
+	await panel.getByRole('button', { name: 'Remove bikini' }).click();
+	await expect(panel.getByRole('button', { name: 'Remove swimsuit' })).toBeVisible();
+});
+
 test("on the tags page, the parent and child fields leave out what can't be added, an implication gives images the tag it implies, renaming onto another tag merges them, deleting takes a tag off its images, and a new tag goes in the category chosen", async ({ page, kura }) => {
 	const folder = await kura.folder('teyvat');
 	await kura.image(folder, 'first.png', 'maroon', '300x200');

@@ -82,7 +82,7 @@ export class ImageEdits {
 		const at = this.details();
 		const added = at ? (this.added.get(at.image.id) ?? []) : [];
 		for (let i = added.length - 1; i >= 0; i--) {
-			const tag = at?.tags.find((candidate) => candidate.id === added[i] && candidate.source !== null);
+			const tag = at?.tags.find((candidate) => candidate.id === added[i] && candidate.source !== null && candidate.impliedBy.length === 0);
 			if (tag) return this.untag(tag);
 		}
 	}

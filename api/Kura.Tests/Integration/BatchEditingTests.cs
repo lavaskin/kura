@@ -103,7 +103,12 @@ public sealed class BatchEditingTests : LibraryFolderTest
 		Assert.Equal(genshinImpact, given.TagId);
 		Assert.Equal([.. new[] { a, c }.Order()], given.Ids);
 		Assert.Equal(TagSource.Hand, (await kura.Details(library.Id, a)).Tags.Single(t => t.Name == "genshin_impact").Source);
-		Assert.Equal([("genshin_impact", 3, 3), ("hu_tao", 1, 1)], (await Selection(kura, library.Id, all)).Tags.Select(t => (t.Name, t.Count, t.Given)));
+		Assert.Equal(
+			[("genshin_impact", 3, 3, 2, "hu_tao"), ("hu_tao", 1, 1, 1, "")],
+			(await Selection(kura, library.Id, all)).Tags.Select(t => (t.Name, t.Count, t.Given, t.Removable, string.Join(",", t.ImpliedBy))));
+		Assert.Equal(
+			[("genshin_impact", 1, 1, 0, "hu_tao"), ("hu_tao", 1, 1, 1, "")],
+			(await Selection(kura, library.Id, new ImageChoiceRequest([a]))).Tags.Select(t => (t.Name, t.Count, t.Given, t.Removable, string.Join(",", t.ImpliedBy))));
 
 		var taken = await RemoveTag(kura, library.Id, new UntagImagesRequest(null, genshinImpact, Everything with { Search = "genshin_impact" }));
 
