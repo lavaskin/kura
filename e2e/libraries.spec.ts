@@ -86,6 +86,7 @@ test('removing a library asks first, then takes it off kura and leaves its .kura
 
 	await expect(page.getByRole('heading', { name: 'No libraries yet' })).toBeVisible();
 	await page.getByRole('banner').getByRole('button', { name: 'Libraries' }).click();
+	await expect(page.getByRole('menuitem', { name: 'All libraries' })).toBeVisible();
 	await expect(page.getByRole('menuitem', { name: 'scans' })).toHaveCount(0);
 	expect(existsSync(path.join(folder, '.kura', 'library.db'))).toBe(true);
 });

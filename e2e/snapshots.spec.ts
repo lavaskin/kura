@@ -1,34 +1,10 @@
-import { type Locator, type Page } from '@playwright/test';
 import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { addLibrary, expect, test } from './fixtures';
-
-function imageTiles(page: Page): Locator {
-	return page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
-}
+import { addLibrary, expect, imageTiles, test } from './fixtures';
 
 function localDate(date: Date): string {
 	return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
 }
-
-test("a library's settings list the snapshot kura made of its database when it opened", async ({ page, kura }) => {
-	const folder = await kura.folder('sketches');
-	await kura.image(folder, 'cat.png', 'gray');
-	const today = localDate(new Date());
-	expect((await page.request.post('/api/libraries', { data: { path: folder } })).status()).toBe(201);
-	await page.goto('/libraries/sketches');
-
-	await page.getByRole('link', { name: 'Settings' }).click();
-
-	await expect(page).toHaveURL('/libraries/sketches/settings');
-	await expect(page).toHaveTitle('sketches settings | kura');
-	await expect(page.getByText(`library-${today}.db`)).toBeVisible();
-	await expect(page.getByText(path.join(folder, '.kura', 'backups'))).toBeVisible();
-
-	await page.getByRole('main').getByRole('link', { name: 'sketches' }).click();
-
-	await expect(page).toHaveURL('/libraries/sketches');
-});
 
 test("restoring a snapshot from a library's settings puts its images back as they were, in a grid open in another tab too, and restoring the snapshot it made first puts them back again", async ({ page, kura }) => {
 	const folder = await kura.folder('drawings');
@@ -48,6 +24,7 @@ test("restoring a snapshot from a library's settings puts its images back as the
 	await expect(grid.getByRole('heading', { name: 'The inbox is empty' })).toBeVisible();
 	await page.goto('/libraries/drawings/settings');
 	const snapshots = page.getByRole('region', { name: 'Snapshots' });
+	await expect(snapshots.getByText(path.join(folder, '.kura', 'backups'))).toBeVisible();
 
 	const restoreToday = snapshots.getByRole('listitem').filter({ hasText: today }).getByRole('button', { name: /^Restore/ });
 	await restoreToday.click();

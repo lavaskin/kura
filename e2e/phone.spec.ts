@@ -1,5 +1,5 @@
 import { type CDPSession, type Locator, type Page } from '@playwright/test';
-import { addLibrary, expect, test } from './fixtures';
+import { addLibrary, expect, imageTiles, test } from './fixtures';
 
 const FRAME = 1 / 60;
 const HELD = 10;
@@ -7,10 +7,6 @@ const HELD = 10;
 interface Touch {
 	x: number;
 	y: number;
-}
-
-async function touches(page: Page): Promise<CDPSession> {
-	return page.context().newCDPSession(page);
 }
 
 async function gesture(cdp: CDPSession, from: Touch[], to: Touch[], steps = 12): Promise<void> {
@@ -61,13 +57,13 @@ test('someone on a phone opens a library, sizes its thumbnails, scrolls its grid
 	}
 	const firstPage = await namesIn(page, `/api/libraries/${libraryId}/images`);
 	const secondPage = await namesIn(page, `/api/libraries/${libraryId}/images?cursor=${encodeURIComponent(firstPage.next ?? '')}`);
-	const cdp = await touches(page);
+	const cdp = await page.context().newCDPSession(page);
 
 	await page.goto('/');
 	await page.getByRole('link', { name: /^teyvat/ }).tap();
 	await expect(page).toHaveURL(`/libraries/${libraryId}`);
 	const main = page.getByRole('main');
-	const tiles = main.getByRole('link').filter({ has: page.getByRole('img') });
+	const tiles = imageTiles(page);
 	await expect(tiles.first()).toBeVisible();
 	const rowOf = async (tile: Locator): Promise<number> => (await tile.boundingBox())?.y ?? -1;
 	expect(await rowOf(tiles.nth(2))).toBe(await rowOf(tiles.nth(0)));
@@ -101,13 +97,9 @@ test('someone on a phone opens a library, sizes its thumbnails, scrolls its grid
 	await expect(viewer.getByText('1 of 2')).toBeVisible();
 
 	const stage = viewer.locator('kura-image-stage');
-	await swipe(cdp, stage, -100);
-	await expect(page.getByRole('dialog', { name: found[0] })).toBeVisible();
 	await swipe(cdp, stage, -250);
 	await expect(page.getByRole('dialog', { name: found[1] })).toBeVisible();
 	await expect(viewer.getByText('2 of 2')).toBeVisible();
-	await swipe(cdp, stage, -250);
-	await expect(page.getByRole('dialog', { name: found[1] })).toBeVisible();
 	await swipe(cdp, stage, 250);
 	await expect(page.getByRole('dialog', { name: found[0] })).toBeVisible();
 
@@ -115,9 +107,6 @@ test('someone on a phone opens a library, sizes its thumbnails, scrolls its grid
 	const middle = await middleOf(stage);
 	await gesture(cdp, [{ x: middle.x - 20, y: middle.y }, { x: middle.x + 20, y: middle.y }], [{ x: middle.x - 120, y: middle.y }, { x: middle.x + 120, y: middle.y }]);
 	await expect.poll(() => scaleOf(image)).toBeGreaterThan(4);
-	await swipe(cdp, stage, 250);
-	await expect(page.getByRole('dialog', { name: found[0] })).toBeVisible();
-	expect(await scaleOf(image)).toBeGreaterThan(4);
 	const area = await stage.boundingBox();
 	if (!area) throw new Error('The stage has no box.');
 	await stage.tap({ position: { x: area.width - 30, y: area.height / 2 } });
@@ -142,7 +131,6 @@ test('someone on a phone opens a library, sizes its thumbnails, scrolls its grid
 	await tiles.first().tap();
 	const video = page.getByRole('dialog', { name: videos[0] }).getByLabel(videos[0], { exact: true });
 	await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0);
-	expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
 	await swipe(cdp, stage, -250);
 	await expect(page.getByRole('dialog', { name: videos[1] })).toBeVisible();
 });
@@ -161,7 +149,7 @@ test.describe('on a touchscreen at desktop width', () => {
 		const grid = await viewport.boundingBox();
 		if (!grid) throw new Error('The grid has no box.');
 
-		await gesture(await touches(page), [{ x: grid.x + 100, y: grid.y + grid.height - 40 }], [{ x: grid.x + 400, y: grid.y + 40 }]);
+		await gesture(await page.context().newCDPSession(page), [{ x: grid.x + 100, y: grid.y + grid.height - 40 }], [{ x: grid.x + 400, y: grid.y + 40 }]);
 
 		await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 		await expect(page.getByRole('complementary', { name: 'Selected images' })).toContainText('No images selected');

@@ -1,11 +1,23 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { type Page, type Request } from '@playwright/test';
-import { addLibrary, expect, test } from './fixtures';
+import { addLibrary, expect, expectTiles, imageIds, test } from './fixtures';
 
-async function expectTiles(page: Page, fileNames: string[]): Promise<void> {
-	await expect(page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') })).toHaveCount(fileNames.length);
-	for (const fileName of fileNames) await expect(page.getByRole('link', { name: new RegExp(`^${fileName}`) })).toBeVisible();
+async function holdNext(page: Page, matches: (url: URL) => boolean): Promise<{ sent: Promise<Request>; release: () => void }> {
+	let release = (): void => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	let send = (_: Request): void => {};
+	const sent = new Promise<Request>((resolve) => (send = resolve));
+	await page.route(
+		matches,
+		async (route) => {
+			send(route.request());
+			await released;
+			await route.continue();
+		},
+		{ times: 1 },
+	);
+	return { sent, release };
 }
 
 test('triaging an inbox from the keyboard: presets, a typed tag, a rating, copying the previous image, deleting and undoing it, and the results in the grid', async ({ page, kura }) => {
@@ -112,25 +124,13 @@ test('triage keys pressed faster than it loads: a preset pressed twice comes off
 	await expect(triage.getByRole('button', { name: /long_hair/, pressed: false })).toBeVisible();
 	await expect(triage.getByRole('link', { name: 'long_hair', exact: true })).toBeHidden();
 
-	let release = (): void => {};
-	const held = new Promise<void>((resolve) => (release = resolve));
-	let heldRequest = (_: Request): void => {};
-	const nextLoading = new Promise<Request>((resolve) => (heldRequest = resolve));
-	await page.route(
-		(url) => /\/images\/\d+$/.test(url.pathname) && url.searchParams.has('remaining'),
-		async (route) => {
-			heldRequest(route.request());
-			await held;
-			await route.continue();
-		},
-		{ times: 1 },
-	);
+	const next = await holdNext(page, (url) => /\/images\/\d+$/.test(url.pathname) && url.searchParams.has('remaining'));
 	const unarchived = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.request().postDataJSON()?.archived === false);
 	await page.keyboard.press('Enter');
 	await page.keyboard.press('ControlOrMeta+z');
 	await unarchived;
-	release();
-	await (await nextLoading).response();
+	next.release();
+	await (await next.sent).response();
 
 	await expect(triage.getByRole('img', { name: 'a.png' })).toBeVisible();
 	await expect(triage.getByText('0 done, 2 left')).toBeVisible();
@@ -162,44 +162,20 @@ test('triage keys pressed while a change is still being sent: Enter after closin
 	await expect(triage.getByText('1 done, 2 left')).toBeVisible();
 	await expect(presets).toBeHidden();
 
-	let releaseTag = (): void => {};
-	const tagHeld = new Promise<void>((resolve) => (releaseTag = resolve));
-	let tagSent = (): void => {};
-	const tagSending = new Promise<void>((resolve) => (tagSent = resolve));
-	await page.route(
-		(url) => /\/images\/\d+\/tags$/.test(url.pathname),
-		async (route) => {
-			tagSent();
-			await tagHeld;
-			await route.continue();
-		},
-		{ times: 1 },
-	);
+	const tagging = await holdNext(page, (url) => /\/images\/\d+\/tags$/.test(url.pathname));
 	await page.keyboard.press('1');
-	await tagSending;
+	await tagging.sent;
 	await page.keyboard.press('ArrowRight');
-	releaseTag();
+	tagging.release();
 	await expect(triage.getByRole('img', { name: 'c.png' })).toBeVisible();
 	await page.keyboard.press('c');
 	await expect(longHair).toBeVisible();
 
-	let releaseUndo = (): void => {};
-	const undoHeld = new Promise<void>((resolve) => (releaseUndo = resolve));
-	let undoSent = (): void => {};
-	const undoSending = new Promise<void>((resolve) => (undoSent = resolve));
-	await page.route(
-		(url) => /\/images\/\d+\/tags\/\d+$/.test(url.pathname),
-		async (route) => {
-			undoSent();
-			await undoHeld;
-			await route.continue();
-		},
-		{ times: 1 },
-	);
+	const undoing = await holdNext(page, (url) => /\/images\/\d+\/tags\/\d+$/.test(url.pathname));
 	await page.keyboard.press('ControlOrMeta+z');
-	await undoSending;
+	await undoing.sent;
 	await page.keyboard.press('Enter');
-	releaseUndo();
+	undoing.release();
 	await expect(longHair).toBeHidden();
 	const tagged = page.waitForResponse((response) => response.request().method() === 'POST' && /\/images\/\d+\/tags$/.test(response.url()));
 	await page.keyboard.press('1');
@@ -295,9 +271,8 @@ test('triage with no search goes through what the grid shows, oldest first: ever
 	await kura.image(folder, 'b.png', 'blue', '300x200');
 	await kura.image(folder, 'c.png', 'green', '200x200');
 	const libraryId = await addLibrary(page, folder, 3);
-	const { images } = (await (await page.request.get(`/api/libraries/${libraryId}/images`)).json()) as { images: { id: number; fileName: string }[] };
-	const archived = images.find((image) => image.fileName === 'c.png')!.id;
-	expect((await page.request.patch(`/api/libraries/${libraryId}/images`, { data: { ids: [archived], archived: true } })).ok()).toBe(true);
+	const ids = await imageIds(page, libraryId);
+	expect((await page.request.patch(`/api/libraries/${libraryId}/images`, { data: { ids: [ids['c.png']], archived: true } })).ok()).toBe(true);
 	const triage = page.getByRole('dialog', { name: 'Triage' });
 
 	await page.goto(`/libraries/${libraryId}?show=archived`);
@@ -318,6 +293,8 @@ test('triage with no search goes through what the grid shows, oldest first: ever
 	await page.goto(`/libraries/${libraryId}`);
 	await page.getByRole('link', { name: 'Triage' }).click();
 	await expect(triage.getByText('0 done, 3 left')).toBeVisible();
+	const [oldest] = Object.keys(ids).sort((a, b) => ids[a] - ids[b]);
+	await expect(triage.getByRole('img', { name: oldest })).toBeVisible();
 });
 
 test('triage under safe mode goes through only the general and sensitive images, and its end says safe mode hides the others rather than that the inbox is empty', async ({ page, kura }) => {
@@ -326,11 +303,9 @@ test('triage under safe mode goes through only the general and sensitive images,
 	await kura.image(folder, 'b.png', 'blue', '300x200');
 	await kura.image(folder, 'c.png', 'green', '200x200');
 	const libraryId = await addLibrary(page, folder, 3);
-	const { images } = (await (await page.request.get(`/api/libraries/${libraryId}/images`)).json()) as { images: { id: number; fileName: string }[] };
-	const general = images.find((image) => image.fileName === 'a.png')!.id;
-	const explicit = images.find((image) => image.fileName === 'b.png')!.id;
-	expect((await page.request.patch(`/api/libraries/${libraryId}/images`, { data: { ids: [general], rating: 'general' } })).ok()).toBe(true);
-	expect((await page.request.patch(`/api/libraries/${libraryId}/images`, { data: { ids: [explicit], rating: 'explicit' } })).ok()).toBe(true);
+	const ids = await imageIds(page, libraryId);
+	expect((await page.request.patch(`/api/libraries/${libraryId}/images`, { data: { ids: [ids['a.png']], rating: 'general' } })).ok()).toBe(true);
+	expect((await page.request.patch(`/api/libraries/${libraryId}/images`, { data: { ids: [ids['b.png']], rating: 'explicit' } })).ok()).toBe(true);
 	await page.goto(`/libraries/${libraryId}?show=inbox`);
 	await page.getByRole('switch', { name: 'Safe mode' }).click();
 	await expectTiles(page, ['a.png']);

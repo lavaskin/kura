@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { addLibrary, expect, test } from './fixtures';
+import { addLibrary, expect, importFolders, test } from './fixtures';
 
 test("tidying a library from its settings shows what it would do, keeping a folder's name as its tag's alias rather than renaming it, then moves each archived image into its character's folder once confirmed and turns Keep sorted on, and an image archived from the inbox in triage is moved into its character's folder by itself, then Undo the last Tidy puts back what it moved and turns Keep sorted off", async ({ page, kura }) => {
 	const folder = await kura.folder('anime');
@@ -10,22 +10,14 @@ test("tidying a library from its settings shows what it would do, keeping a fold
 	await kura.image(folder, 'horses/agnes.png', 'teal', '300x300');
 	await kura.image(folder, '_tosort/new.png', 'olive', '100x100');
 	const id = await addLibrary(page, folder, 5);
-	const imported = await page.request.post(`/api/libraries/${id}/import`, {
-		data: {
-			levels: null,
-			nested: null,
-			names: [{ name: '_lewd', same: true, gives: { tags: [], ratings: ['questionable', 'explicit'], inbox: false } }],
-			folders: [
-				{ path: '_tosort', gives: { tags: [], ratings: [], inbox: true } },
-				{ path: 'horses', gives: { tags: [{ name: 'series:umamusume', categoryId: null }], ratings: [], inbox: false } },
-			],
-			implications: true,
-		},
+	await importFolders(page, id, {
+		names: [{ name: '_lewd', same: true, gives: { tags: [], ratings: ['questionable', 'explicit'], inbox: false } }],
+		folders: [
+			{ path: '_tosort', gives: { tags: [], ratings: [], inbox: true } },
+			{ path: 'horses', gives: { tags: [{ name: 'series:umamusume', categoryId: null }], ratings: [], inbox: false } },
+		],
+		implications: true,
 	});
-	expect(imported.status()).toBe(202);
-	await expect
-		.poll(async () => ((await (await page.request.get(`/api/libraries/${id}`)).json()) as { importedAt: string | null }).importedAt)
-		.not.toBeNull();
 	await page.goto(`/libraries/${id}/settings`);
 	const keepSorted = page.getByRole('switch', { name: 'Keep sorted' });
 	await expect(keepSorted).toBeDisabled();
@@ -85,23 +77,13 @@ test("changing a library's folder levels in its settings while it's kept sorted 
 	await kura.image(folder, 'genshin/raiden/raiden.png', 'navy', '200x300');
 	await kura.image(folder, 'minah/minah.png', 'teal', '300x300');
 	const id = await addLibrary(page, folder, 3);
-	const imported = await page.request.post(`/api/libraries/${id}/import`, {
-		data: {
-			levels: null,
-			nested: null,
-			names: null,
-			folders: [{ path: 'minah', gives: { tags: [{ name: 'artist:minah', categoryId: null }], ratings: [], inbox: false } }],
-			implications: false,
-		},
+	await importFolders(page, id, {
+		folders: [{ path: 'minah', gives: { tags: [{ name: 'artist:minah', categoryId: null }], ratings: [], inbox: false } }],
 	});
-	expect(imported.status()).toBe(202);
-	const status = async (): Promise<{ importedAt: string | null; keepSorted: boolean; tidying: unknown }> =>
-		(await page.request.get(`/api/libraries/${id}`)).json();
-	await expect.poll(async () => (await status()).importedAt).not.toBeNull();
 	expect((await page.request.post(`/api/libraries/${id}/tidy`)).status()).toBe(202);
 	await expect
 		.poll(async () => {
-			const library = await status();
+			const library = (await (await page.request.get(`/api/libraries/${id}`)).json()) as { keepSorted: boolean; tidying: unknown };
 			return library.keepSorted && library.tidying === null;
 		})
 		.toBe(true);

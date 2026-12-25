@@ -1,9 +1,4 @@
-import { type Locator, type Page } from '@playwright/test';
-import { addLibrary, expect, imageIds, test } from './fixtures';
-
-function imageTiles(page: Page): Locator {
-	return page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
-}
+import { addLibrary, expect, imageIds, imageTiles, test } from './fixtures';
 
 test('searching with suggestions, excluding a tag, stepping through the results, a tag in the viewer searching for it in the same sort, Back, safe mode hiding unrated and explicit images, a term kura refuses and a recent search', async ({ page, kura }) => {
 	const folder = await kura.folder('teyvat');

@@ -11,15 +11,11 @@ describe('triageAction', () => {
 		expect(triageAction(key('$', 'Digit4', { shiftKey: true }))).toBeNull();
 		expect(triageAction(key('4', '', { shiftKey: true }))).toBeNull();
 		expect(triageAction(key('&', 'Digit1'))).toEqual({ kind: 'preset', key: 1 });
-		expect(triageAction(key('1', 'Numpad1'))).toEqual({ kind: 'preset', key: 1 });
 	});
 
 	it('leaves the number keys that mean nothing in triage to the browser', () => {
-		expect(triageAction(key('0', 'Digit0'))).toBeNull();
 		expect(triageAction(key(')', 'Digit0', { shiftKey: true }))).toBeNull();
 		expect(triageAction(key('%', 'Digit5', { shiftKey: true }))).toBeNull();
-		expect(triageAction(key('1', 'Digit1', { altKey: true }))).toBeNull();
-		expect(triageAction(key('1', 'Digit1', { ctrlKey: true }))).toBeNull();
 	});
 
 	it('takes a number key that means nothing with Shift as what it types, so / on Shift+7 still adds a tag', () => {

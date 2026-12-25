@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { addLibrary, expect, test } from './fixtures';
 
-test("looking up suggestions from the settings, then adding, aliasing, dismissing and undoing them in triage, leaves no image with suggestions, and the alias names the next image's tag", async ({ page, kura }) => {
+test("looking up suggestions from the settings, then adding, aliasing, dismissing and undoing them in triage, leaves only the next image with suggestions, where the alias names its tag, and Suggest only existing tags takes Add existing tags away", async ({ page, kura }) => {
 	const folder = await kura.folder('inbox');
 	const md5 = async (file: string): Promise<string> => createHash('md5').update(await readFile(file)).digest('hex');
 	const first = await kura.image(folder, 'a.png', 'red', '400x300');

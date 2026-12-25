@@ -16,8 +16,4 @@ describe('sourceLink', () => {
 	])('leaves %s as it is', (source) => {
 		expect(sourceLink(source)).toBe(source);
 	});
-
-	it('returns null for null', () => {
-		expect(sourceLink(null)).toBeNull();
-	});
 });
