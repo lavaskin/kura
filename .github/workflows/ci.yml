@@ -16,7 +16,7 @@ concurrency:
 jobs:
   ci:
     name: CI
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -24,22 +24,41 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          package-manager-cache: false
+          cache: npm
 
       - uses: actions/setup-dotnet@v6
-        env:
-          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           dotnet-version: 10.0.1xx
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('api/**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Install system dependencies
+        id: deps
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg dbus
 
       - name: Install
         id: install
         run: npm ci
 
+      - name: Cache Chromium
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
       - name: Install Chromium
         id: chromium
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npx playwright install chromium
+        run: npx playwright install --with-deps chromium
 
       - name: Type-check the end-to-end tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -55,7 +74,7 @@ jobs:
         run: npm test -- --watch=false
 
       - name: API tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: dotnet test api -c Release
 
       - name: Publish the app
@@ -65,7 +84,7 @@ jobs:
 
       - name: End-to-end tests
         id: e2e
-        if: ${{ !cancelled() && steps.publish.outcome == 'success' && steps.chromium.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.publish.outcome == 'success' && steps.chromium.outcome == 'success' && steps.deps.outcome == 'success' }}
         run: npm run e2e
 
       - name: Upload the end-to-end report
@@ -80,8 +99,6 @@ jobs:
 
       - name: Deploy script test
         if: ${{ !cancelled() }}
-        env:
-          KURA_TEST_PORT: 4830
         run: bash deploy/test-deploy.sh
 
       - name: Check the design system
