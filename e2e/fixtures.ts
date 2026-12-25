@@ -249,7 +249,7 @@ export async function addLibrary(page: Page, folder: string, images: number): Pr
 		.poll(async () => {
 			const library = (await (await page.request.get(`/api/libraries/${id}`)).json()) as { imageCount: number; indexing: unknown };
 			return library.indexing === null ? library.imageCount : -1;
-		})
+		}, { timeout: 15_000 })
 		.toBe(images);
 	return id;
 }

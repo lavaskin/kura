@@ -331,6 +331,8 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 					refreshedAt = time.GetTimestamp();
 				}
 			}
+
+			await library.RefreshAsync(db, cancellation);
 		}
 		finally
 		{

@@ -16,6 +16,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 ### Fixed
 
 - Opening a dropdown menu by clicking or tapping no longer highlights its first item (#159).
+- A library no longer shows too low an image count for a moment after it finishes indexing (#162).
 
 ## [0.11.0] - 2026-12-25
 
