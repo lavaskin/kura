@@ -29,20 +29,14 @@ export class SheetSwipe {
 	private startAt: Point = { x: 0, y: 0 };
 	private lastAt: Point = { x: 0, y: 0 };
 	private lastTime = 0;
-	private fromHandle = false;
 	private offset = 0;
 	private velocity = 0;
 
-	get dragging(): boolean {
-		return this.mode === 'dragging';
-	}
-
-	start(at: Point, time: number, fromHandle: boolean): void {
+	start(at: Point, time: number): void {
 		this.mode = 'pending';
 		this.startAt = at;
 		this.lastAt = at;
 		this.lastTime = time;
-		this.fromHandle = fromHandle;
 		this.offset = 0;
 		this.velocity = 0;
 	}
@@ -53,7 +47,7 @@ export class SheetSwipe {
 		const dy = at.y - this.startAt.y;
 		if (this.mode === 'pending') {
 			if (Math.hypot(dx, dy) < SLOP) return NONE;
-			if (dy > 0 && Math.abs(dy) >= Math.abs(dx) && (this.fromHandle || atScrollTop)) {
+			if (dy > 0 && Math.abs(dy) >= Math.abs(dx) && atScrollTop) {
 				this.mode = 'dragging';
 			} else {
 				this.mode = 'scrolling';
@@ -68,27 +62,16 @@ export class SheetSwipe {
 		return { kind: 'offset', offset: this.offset };
 	}
 
-	end(height: number, time: number, cancelled = false): SheetSwipeAction {
-		if (this.mode !== 'dragging') {
-			this.reset();
-			return NONE;
-		}
-		const offset = this.offset;
+	end(height: number, time: number): SheetSwipeAction {
 		const velocity = time - this.lastTime > FLICK_PAUSE_MS ? 0 : this.velocity;
-		this.reset();
-		if (!cancelled && shouldDismissSheet(offset, height, velocity)) return { kind: 'dismiss' };
-		return { kind: 'springBack' };
+		const dismisses = this.mode === 'dragging' && shouldDismissSheet(this.offset, height, velocity);
+		const released = this.cancel();
+		return dismisses ? { kind: 'dismiss' } : released;
 	}
 
 	cancel(): SheetSwipeAction {
-		const wasDragging = this.mode === 'dragging' && this.offset > 0;
-		this.reset();
-		return wasDragging ? { kind: 'springBack' } : NONE;
-	}
-
-	reset(): void {
+		const wasDragging = this.mode === 'dragging';
 		this.mode = 'idle';
-		this.offset = 0;
-		this.velocity = 0;
+		return wasDragging ? { kind: 'springBack' } : NONE;
 	}
 }
