@@ -49,21 +49,21 @@ export class BucketsDialog {
 		return `${tag.name} is on ${key} already.`;
 	};
 	private readonly chips = viewChildren(RemovableChip);
-	private readonly doneButton = viewChild<ElementRef<HTMLButtonElement>>('done');
+	private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('close');
 	protected readonly error = signal<string | null>(null);
 
 	constructor() {
 		effect(() => {
-			if (this.buckets.ready()) untracked(() => this.focusField());
+			if (this.buckets.ready()) untracked(() => this.focusNext());
 		});
 	}
 
 	protected async add(name: string): Promise<void> {
-		if ((await this.change(() => this.buckets.add(name))) && this.buckets.full()) this.focusField();
+		if ((await this.change(() => this.buckets.add(name))) && this.buckets.full()) this.focusNext();
 	}
 
 	protected async remove(tagId: number): Promise<void> {
-		if (await this.change(() => this.buckets.remove(tagId))) this.focusField();
+		if (await this.change(() => this.buckets.remove(tagId))) this.focusNext();
 	}
 
 	protected start(): void {
@@ -71,9 +71,9 @@ export class BucketsDialog {
 		void this.router.navigate(['/libraries', this.libraryId, 'buckets'], { queryParamsHandling: 'preserve', state: CLOSE_GOES_BACK });
 	}
 
-	private focusField(): void {
+	private focusNext(): void {
 		afterNextRender(
-			() => (this.document.getElementById(FIELD_ID) ?? this.chips().at(-1) ?? this.doneButton()?.nativeElement)?.focus(),
+			() => (this.document.getElementById(FIELD_ID) ?? this.chips().at(-1) ?? this.closeButton()?.nativeElement)?.focus(),
 			{ injector: this.injector },
 		);
 	}

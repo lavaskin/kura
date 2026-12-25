@@ -1,5 +1,5 @@
 import { DatePipe, DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, inject, Injector, input, resource, signal, untracked } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, input, resource, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
@@ -13,6 +13,7 @@ import { injectBackLink } from '@app/shared/back-to-settings';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
+import { focusLost } from '@app/shared/removal-focus';
 import { Selection } from '@app/shared/selection';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -31,12 +32,7 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 
 type FileAction = (libraryId: string, ids: number[]) => Promise<void>;
 
-const BACK_ID = 'unreadable-back';
 const SELECT_ALL_ID = 'unreadable-select-all';
-const RETRY_ID = 'unreadable-retry';
-const IGNORE_ID = 'unreadable-ignore';
-const STOP_IGNORING_ID = 'unreadable-stop-ignoring';
-const DELETE_ID = 'unreadable-delete';
 
 @Component({
 	selector: 'kura-unreadable-files-page',
@@ -70,12 +66,8 @@ export class UnreadableFilesPage {
 	private readonly document = inject(DOCUMENT);
 	private readonly injector = inject(Injector);
 
-	protected readonly backId = BACK_ID;
+	private readonly backLink = viewChild<ElementRef<HTMLAnchorElement>>('backLink');
 	protected readonly selectAllId = SELECT_ALL_ID;
-	protected readonly retryId = RETRY_ID;
-	protected readonly ignoreId = IGNORE_ID;
-	protected readonly stopIgnoringId = STOP_IGNORING_ID;
-	protected readonly deleteId = DELETE_ID;
 
 	protected readonly library = injectOpenLibrary(this.id);
 	protected readonly back = injectBackLink(this.library);
@@ -131,16 +123,16 @@ export class UnreadableFilesPage {
 		}
 	}
 
-	protected retry(): Promise<void> {
-		return this.act(RETRY_ID, (id, ids) => this.service.retry(id, ids), (file) => file.retryable);
+	protected retry(control: HTMLButtonElement): Promise<void> {
+		return this.act(control, (id, ids) => this.service.retry(id, ids), (file) => file.retryable);
 	}
 
-	protected ignore(ignored: boolean): Promise<void> {
-		return this.act(ignored ? IGNORE_ID : STOP_IGNORING_ID, (id, ids) => this.service.ignore(id, ids, ignored), (file) => file.ignored !== ignored);
+	protected ignore(ignored: boolean, control: HTMLButtonElement): Promise<void> {
+		return this.act(control, (id, ids) => this.service.ignore(id, ids, ignored), (file) => file.ignored !== ignored);
 	}
 
-	protected delete(): Promise<void> {
-		return this.act(DELETE_ID, (id, ids) => this.service.delete(id, ids), () => true, true);
+	protected delete(control: HTMLButtonElement): Promise<void> {
+		return this.act(control, (id, ids) => this.service.delete(id, ids), () => true, true);
 	}
 
 	protected focusLeft(event: FocusEvent): void {
@@ -148,9 +140,7 @@ export class UnreadableFilesPage {
 		const target = event.target;
 		if (!(target instanceof HTMLElement) || event.relatedTarget !== null) return;
 		queueMicrotask(() => {
-			if (this.acting()) return;
-			const active = this.document.activeElement;
-			if (active !== null && active !== this.document.body) return;
+			if (this.acting() || !focusLost(this.document)) return;
 			if (!target.isConnected || target.matches(':disabled')) this.focusFallback();
 		});
 	}
@@ -166,7 +156,7 @@ export class UnreadableFilesPage {
 		}
 	}
 
-	private async act(control: string, action: FileAction, appliesTo: (file: UnreadableFile) => boolean, remove = false): Promise<void> {
+	private async act(control: HTMLButtonElement, action: FileAction, appliesTo: (file: UnreadableFile) => boolean, remove = false): Promise<void> {
 		const id = this.libraryId();
 		const ids = this.selected().filter(appliesTo).map((file) => file.id);
 		if (id === undefined || ids.length === 0 || this.acting()) return;
@@ -190,18 +180,15 @@ export class UnreadableFilesPage {
 		afterNextRender(() => this.refocus(control, succeeded), { injector: this.injector });
 	}
 
-	private refocus(control: string, succeeded: boolean): void {
-		if (!succeeded) {
-			const button = this.document.getElementById(control);
-			if (button && !button.matches(':disabled')) {
-				button.focus();
-				return;
-			}
+	private refocus(control: HTMLButtonElement, succeeded: boolean): void {
+		if (!succeeded && control.isConnected && !control.matches(':disabled')) {
+			control.focus();
+			return;
 		}
 		this.focusFallback();
 	}
 
 	private focusFallback(): void {
-		(this.document.getElementById(SELECT_ALL_ID) ?? this.document.getElementById(BACK_ID))?.focus();
+		(this.document.getElementById(SELECT_ALL_ID) ?? this.backLink()?.nativeElement)?.focus();
 	}
 }
