@@ -23,6 +23,10 @@ public sealed class SuggestionsController(SuggestionService suggestions) : Contr
 	public Task<AcceptedSuggestionsResponse> Accept(string libraryId, int imageId, AcceptSuggestionsRequest request, CancellationToken cancellation) =>
 		suggestions.AcceptAsync(libraryId, imageId, request, cancellation);
 
+	[HttpPost("images/{imageId:int}/suggestions/undo")]
+	public Task<UndoneSuggestionsResponse> Undo(string libraryId, int imageId, UndoSuggestionsRequest request, CancellationToken cancellation) =>
+		suggestions.UndoAsync(libraryId, imageId, request, cancellation);
+
 	[HttpPost("images/{imageId:int}/suggestions/dismiss")]
 	public Task<ImageSuggestionsResponse> Dismiss(string libraryId, int imageId, DismissSuggestionsRequest request, CancellationToken cancellation) =>
 		suggestions.DismissAsync(libraryId, imageId, request, cancellation);

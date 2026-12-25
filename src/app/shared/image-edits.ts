@@ -9,6 +9,8 @@ import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage, isNotFound } from '@app/shared/api';
 import { anySuggestions, everySuggestion, waitingSuggestions } from '@app/shared/suggestions';
 
+type AcceptedEdit = { kind: 'accepted'; imageId: number; given: number[]; created: number[]; rating: Rating | null };
+
 type Edit =
 	| { kind: 'tagged'; imageId: number; tagId: number }
 	| { kind: 'untagged'; imageId: number; tagId: number }
@@ -16,8 +18,9 @@ type Edit =
 	| { kind: 'archived'; imageId: number; archived: boolean }
 	| { kind: 'deleted'; imageId: number }
 	| { kind: 'sourced'; imageId: number; source: string | null }
-	| { kind: 'copied' | 'accepted'; imageId: number; edits: Edit[] }
-	| { kind: 'aliased'; imageId: number; tagId: number; alias: string; edits: Edit[] }
+	| { kind: 'copied'; imageId: number; edits: Edit[] }
+	| AcceptedEdit
+	| { kind: 'aliased'; imageId: number; tagId: number; alias: string; accepted: AcceptedEdit | null }
 	| { kind: 'dismissed'; imageId: number; choice: SuggestionChoice }
 	| { kind: 'bucketed'; imageId: number; tagId: number; edits: Edit[] };
 
@@ -206,8 +209,8 @@ export class ImageEdits {
 		await this.run(async () => {
 			const waiting = waitingSuggestions(this.shown(at));
 			if (!choice && !anySuggestions(waiting)) return;
-			const edits = await this.accepted(at, choice ?? everySuggestion(waiting));
-			if (edits.length > 0) this.history.push({ kind: 'accepted', imageId: at.image.id, edits });
+			const edit = await this.accepted(at, choice ?? everySuggestion(waiting));
+			if (edit) this.history.push(edit);
 		});
 	}
 
@@ -222,9 +225,9 @@ export class ImageEdits {
 				return false;
 			}
 			await this.tags.addAlias(this.libraryId(), tag.id, alias);
-			const aliased: Edit = { kind: 'aliased', imageId, tagId: tag.id, alias, edits: [] };
+			const aliased: Edit = { kind: 'aliased', imageId, tagId: tag.id, alias, accepted: null };
 			this.history.push(aliased);
-			aliased.edits.push(...(await this.accepted(at, { suggestions: [suggestionId], rating: false })));
+			aliased.accepted = await this.accepted(at, { suggestions: [suggestionId], rating: false });
 			return true;
 		});
 		return accepted ?? false;
@@ -283,33 +286,42 @@ export class ImageEdits {
 			case 'dismissed':
 				this.apply(edit.imageId, { suggestions: await this.suggestions.dismiss(this.libraryId(), edit.imageId, edit.choice, false) });
 				return undefined;
+			case 'accepted': {
+				const result = await this.suggestions.undo(this.libraryId(), edit.imageId, {
+					given: edit.given,
+					created: edit.created,
+					rating: edit.rating,
+				});
+				for (const tagId of edit.given) this.forget(edit.imageId, tagId);
+				if (edit.rating !== null) this.list?.rated([edit.imageId], result.rating);
+				this.apply(edit.imageId, { tags: result.tags, rating: result.rating, suggestions: result.suggestions });
+				return undefined;
+			}
 			case 'aliased':
-				for (const part of [...edit.edits].reverse()) await this.revert(part);
+				if (edit.accepted) await this.revert(edit.accepted);
 				await this.tags.removeAlias(this.libraryId(), edit.tagId, edit.alias);
 				this.apply(edit.imageId, {
 					suggestions: await this.suggestions.ofImage(this.libraryId(), edit.imageId),
 				});
 				return undefined;
 			case 'copied':
-			case 'accepted':
 			case 'bucketed':
 				for (const part of [...edit.edits].reverse()) await this.revert(part);
 				return undefined;
 		}
 	}
 
-	private async accepted(at: ImageDetails, choice: SuggestionChoice): Promise<Edit[]> {
+	private async accepted(at: ImageDetails, choice: SuggestionChoice): Promise<AcceptedEdit | null> {
 		const imageId = at.image.id;
-		const rating = this.shown(at).image.rating;
+		const previous = this.shown(at).image.rating;
 		const result = await this.suggestions.accept(this.libraryId(), imageId, choice);
-		const edits: Edit[] = result.given.map((tagId) => ({ kind: 'tagged', imageId, tagId }));
 		this.added.set(imageId, [...(this.added.get(imageId) ?? []), ...result.given]);
-		if (result.rating !== rating) {
-			edits.push({ kind: 'rated', imageId, rating });
-			this.list?.rated([imageId], result.rating);
-		}
+		const rating = result.rating !== previous ? previous : null;
+		if (rating !== null) this.list?.rated([imageId], result.rating);
 		this.apply(imageId, { tags: result.tags, rating: result.rating, suggestions: result.suggestions });
-		return edits;
+		return result.given.length > 0 || rating !== null
+			? { kind: 'accepted', imageId, given: result.given, created: result.created, rating }
+			: null;
 	}
 
 	private async archiving(at: ImageDetails): Promise<Edit> {

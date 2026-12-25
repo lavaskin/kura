@@ -21,6 +21,19 @@ export interface SuggestionChoice {
 
 export interface AcceptedSuggestions {
 	given: number[];
+	created: number[];
+	rating: Rating;
+	tags: ImageTag[];
+	suggestions: ImageSuggestions;
+}
+
+export interface UndoSuggestions {
+	given: number[];
+	created: number[];
+	rating: Rating | null;
+}
+
+export interface UndoneSuggestions {
 	rating: Rating;
 	tags: ImageTag[];
 	suggestions: ImageSuggestions;

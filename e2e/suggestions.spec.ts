@@ -60,7 +60,15 @@ test("looking up suggestions from the settings, then adding, aliasing, dismissin
 	await expect(triage.getByRole('button', { name: 'Sensitive', exact: true, pressed: true })).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(suggestions.getByRole('button', { name: 'Add genshin_impact' })).toBeVisible();
+	await expect(suggestions.getByRole('button', { name: 'Use another tag for genshin_impact' })).toBeVisible();
 	await expect(triage.getByRole('button', { name: 'Sensitive', exact: true, pressed: false })).toBeVisible();
+	const tagsAfterUndo = ((await (await page.request.get(`/api/libraries/${id}/tags`)).json()) as { tags: { name: string }[] }).tags.map((tag) => tag.name);
+	expect(tagsAfterUndo).toContain('smile');
+	expect(tagsAfterUndo).not.toContain('genshin_impact');
+	await existing.click();
+	await expect(triage.getByRole('link', { name: 'smile', exact: true })).toBeVisible();
+	await expect(suggestions.getByRole('button', { name: 'Add genshin_impact' })).toBeVisible();
+	await expect(existing).toBeDisabled();
 	await suggestions.getByRole('button', { name: 'Add all', exact: true }).click();
 	await expect(suggestions).toBeHidden();
 	await page.keyboard.press('Enter');
