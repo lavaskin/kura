@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { FolderImportService } from '@app/services/folder-import.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
-import { injectHoldOpenWhile } from '@app/shared/hold-open';
+import { injectDialogRequest } from '@app/shared/dialog-request';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideFolderOpen } from '@ng-icons/lucide';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
@@ -24,6 +24,7 @@ import { firstValueFrom } from 'rxjs';
 })
 export class AddLibraryDialog {
 	protected readonly dialog = inject(BrnDialogRef);
+	private readonly request = injectDialogRequest<string[]>();
 	private readonly libraries = inject(LibrariesService);
 	private readonly imports = inject(FolderImportService);
 	private readonly router = inject(Router);
@@ -31,13 +32,9 @@ export class AddLibraryDialog {
 	private readonly addButton = viewChild.required<ElementRef<HTMLButtonElement>>('addButton');
 
 	protected readonly path = signal('');
-	protected readonly error = signal<string | null>(null);
-	protected readonly adding = signal(false);
+	protected readonly error = this.request.error;
+	protected readonly adding = this.request.busy;
 	protected readonly choosing = signal(false);
-
-	constructor() {
-		injectHoldOpenWhile(this.adding);
-	}
 
 	protected edit(event: Event): void {
 		this.path.set((event.target as HTMLInputElement).value);
@@ -62,17 +59,12 @@ export class AddLibraryDialog {
 
 	protected async add(event: Event): Promise<void> {
 		event.preventDefault();
-		this.adding.set(true);
-		try {
+		const opens = await this.request.run(async () => {
 			const library = await this.libraries.add(this.path());
 			const offer = await this.imports.offered(library.id).catch(() => false);
-			this.dialog.close(library);
-			await this.router.navigate(offer ? ['/libraries', library.id, 'import'] : ['/libraries', library.id]);
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-		} finally {
-			this.adding.set(false);
-		}
+			return offer ? ['/libraries', library.id, 'import'] : ['/libraries', library.id];
+		});
+		if (opens) await this.router.navigate(opens);
 	}
 }
 

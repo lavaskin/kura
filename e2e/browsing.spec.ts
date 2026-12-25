@@ -2,7 +2,7 @@ import { type Locator, type Page, type Response } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
 import path from 'node:path';
-import { addLibrary, expect, holdNext, imageIds, imageTiles, test } from './fixtures';
+import { addLibrary, expect, expectStaysOpen, expectTiles, holdNext, holdNextAnswer, imageIds, imageTiles, test } from './fixtures';
 
 test('sorting and filtering the grid keeps the choice in its address', async ({ page, kura }) => {
 	const folder = await kura.folder('mixed');
@@ -251,7 +251,7 @@ test('deleting images moves their files to the trash, and one that comes back is
 	await deleting.sent;
 	await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
 	await page.keyboard.press('Escape');
-	await expect(page.locator('hlm-dialog-content')).toHaveAttribute('data-state', 'open');
+	await expectStaysOpen(dialog);
 	deleting.release();
 
 	await expect(page.getByRole('link', { name: 'first.png' })).toHaveCount(0);
@@ -266,6 +266,29 @@ test('deleting images moves their files to the trash, and one that comes back is
 
 	await page.getByRole('link', { name: 'first again.png' }).getByLabel('Deleted before').hover({ timeout: 15_000 });
 	await expect(page.getByRole('tooltip')).toHaveText('Deleted before');
+});
+
+test('going back from the viewer while its image is being deleted takes the image out of the grid and stays there (regression: the deleted image stayed in the grid)', async ({ page, kura }) => {
+	const folder = await kura.folder('leaving');
+	await kura.image(folder, 'a.png', 'red', '400x300');
+	await kura.image(folder, 'b.png', 'blue', '300x200');
+	await kura.image(folder, 'c.png', 'green', '200x200');
+	await addLibrary(page, folder, 3);
+	await page.goto('/libraries/leaving?sort=resolution');
+	await page.getByRole('link', { name: 'a.png' }).click();
+	await expect(page.getByRole('dialog').getByRole('heading', { name: 'a.png' })).toBeVisible();
+	const deleting = await holdNext(page, 'POST', (url) => url.pathname === '/api/libraries/leaving/images/delete');
+	await page.keyboard.press('Delete');
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+	await deleting.sent;
+
+	await page.goBack();
+	await expect(page.getByRole('alertdialog')).toBeHidden();
+	await expectTiles(page, ['a.png', 'b.png', 'c.png']);
+	deleting.release();
+
+	await expectTiles(page, ['b.png', 'c.png']);
+	await expect(page).toHaveURL('/libraries/leaving?sort=resolution');
 });
 
 test("the viewer's delete and undo while it steps: a refused delete says why, Ctrl+Z straight after → goes back to the image it undoes, and an image deleted straight after → is gone from the next one's ← (regression: the refusal was cleared at once, the undo was left out of sight, and ← opened the deleted image)", async ({ page, kura }) => {
@@ -354,26 +377,13 @@ test("changes made in the viewer that are saved after it has moved on: a rating 
 	await page.keyboard.press('ArrowRight');
 	await expect(heading('b.png')).toBeVisible();
 
-	let release = (): void => {};
-	const released = new Promise<void>((resolve) => (release = resolve));
-	let read = (): void => {};
-	const loaded = new Promise<void>((resolve) => (read = resolve));
-	await page.route(
-		(url) => url.pathname === `/api/libraries/${libraryId}/images/${ids['a.png']}`,
-		async (route) => {
-			const response = await route.fetch();
-			read();
-			await released;
-			await route.fulfill({ response });
-		},
-		{ times: 1 },
-	);
+	const loadingA = await holdNextAnswer(page, (url) => url.pathname === `/api/libraries/${libraryId}/images/${ids['a.png']}`);
 	await page.keyboard.press('ControlOrMeta+z');
-	await loaded;
+	await loadingA.answered;
 	const undone = page.waitForResponse(isSave);
 	await page.keyboard.press('ControlOrMeta+z');
 	await undone;
-	release();
+	loadingA.release();
 	await expect(heading('a.png')).toBeVisible();
 	await expect(rating('Sensitive', false)).toBeVisible();
 	await expect(rating('Questionable', false)).toBeVisible();

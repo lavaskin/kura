@@ -1,14 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Tag, TagDetails } from '@app/models/tag';
 import { TagsService } from '@app/services/tags.service';
-import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
-import { injectHoldOpenWhile } from '@app/shared/hold-open';
-import { BRN_ALERT_DIALOG_DEFAULT_OPTIONS } from '@spartan-ng/brain/alert-dialog';
+import { injectDialogRequest, injectRequestDialog } from '@app/shared/dialog-request';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
-import { firstValueFrom } from 'rxjs';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 
 export type MergeTagsResult = { merged: TagDetails } | { error: string } | undefined;
 
@@ -46,35 +43,21 @@ export class MergeTagsDialog {
 	protected readonly dialog = inject<BrnDialogRef<MergeTagsResult>>(BrnDialogRef);
 	private readonly service = inject(TagsService);
 	private readonly context = injectBrnDialogContext<MergeTagsContext>();
+	private readonly request = injectDialogRequest<MergeTagsResult>();
 
 	protected readonly tag = this.context.tag;
 	protected readonly into = this.context.into;
-	protected readonly merging = signal(false);
-
-	constructor() {
-		injectHoldOpenWhile(this.merging);
-	}
+	protected readonly merging = this.request.busy;
 
 	protected async merge(): Promise<void> {
-		this.merging.set(true);
-		try {
-			const merged = await this.service.change(this.context.libraryId, this.tag.id, { name: this.context.name, merge: true });
-			this.dialog.close({ merged });
-		} catch (error) {
-			this.dialog.close({ error: apiErrorMessage(error) });
-		}
+		await this.request.run(
+			async () => ({ merged: await this.service.change(this.context.libraryId, this.tag.id, { name: this.context.name, merge: true }) }),
+			(error) => ({ error }),
+		);
 	}
 }
 
 export function injectMergeTags(): (libraryId: string, tag: Tag, into: Tag, name: string) => Promise<MergeTagsResult> {
-	const dialogs = inject(HlmDialogService);
-	return (libraryId, tag, into, name) =>
-		firstValueFrom(
-			dialogs.open<MergeTagsResult, MergeTagsContext>(MergeTagsDialog, {
-				...BRN_ALERT_DIALOG_DEFAULT_OPTIONS,
-				context: { libraryId, tag, into, name },
-				showCloseButton: false,
-			}).closed$,
-			{ defaultValue: undefined },
-		);
+	const open = injectRequestDialog<MergeTagsResult, MergeTagsContext>(MergeTagsDialog);
+	return (libraryId, tag, into, name) => open({ libraryId, tag, into, name });
 }

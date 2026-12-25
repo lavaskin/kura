@@ -195,7 +195,7 @@ export class GridEdits {
 			const result = await this.deleteImages({ count: selected.count, files: selected.files, name: one?.fileName ?? null }, () =>
 				this.service.deleteMany(libraryId, choice),
 			);
-			if (result === undefined) return;
+			if (result === undefined || this.list.libraryId() !== libraryId) return;
 			if ('error' in result) {
 				this.error.set(result.error);
 				await this.list.reload();

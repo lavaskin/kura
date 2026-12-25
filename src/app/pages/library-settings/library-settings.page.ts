@@ -203,7 +203,7 @@ export class LibrarySettingsPage {
 	protected async restore(library: Library, snapshot: Snapshot): Promise<void> {
 		this.restored.set(null);
 		const restored = await this.confirmRestore(library, snapshot);
-		if (restored) this.restored.set({ madeAt: snapshot.madeAt, movedAside: restored.movedAside });
+		if (restored && this.libraryId() === library.id) this.restored.set({ madeAt: snapshot.madeAt, movedAside: restored.movedAside });
 	}
 
 	protected async setKeepSorted(id: string, keepSorted: boolean): Promise<void> {

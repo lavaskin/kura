@@ -1,13 +1,10 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { apiErrorMessage } from '@app/shared/api';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { CountPipe } from '@app/shared/count-pipe';
-import { injectHoldOpenWhile } from '@app/shared/hold-open';
-import { BRN_ALERT_DIALOG_DEFAULT_OPTIONS } from '@spartan-ng/brain/alert-dialog';
+import { injectDialogRequest, injectRequestDialog } from '@app/shared/dialog-request';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
-import { firstValueFrom } from 'rxjs';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 
 const REMEMBERED_DELETES = 200;
 
@@ -59,34 +56,21 @@ interface DeleteContext {
 export class DeleteImagesDialog {
 	protected readonly dialog = inject<BrnDialogRef<DeleteResult<unknown>>>(BrnDialogRef);
 	private readonly context = injectBrnDialogContext<DeleteContext>();
+	private readonly request = injectDialogRequest<DeleteResult<unknown>>();
 
 	protected readonly images = this.context.images;
 	protected readonly remembered = REMEMBERED_DELETES;
-	protected readonly deleting = signal(false);
-
-	constructor() {
-		injectHoldOpenWhile(this.deleting);
-	}
+	protected readonly deleting = this.request.busy;
 
 	protected async delete(): Promise<void> {
-		this.deleting.set(true);
-		try {
-			this.dialog.close({ deleted: await this.context.delete() });
-		} catch (error) {
-			this.dialog.close({ error: apiErrorMessage(error) });
-		}
+		await this.request.run(
+			async () => ({ deleted: await this.context.delete() }),
+			(error) => ({ error }),
+		);
 	}
 }
 
 export function injectDeleteImages(): <T>(images: ImagesToDelete, deleting: () => Promise<T>) => Promise<DeleteResult<T>> {
-	const dialogs = inject(HlmDialogService);
-	return <T>(images: ImagesToDelete, deleting: () => Promise<T>) =>
-		firstValueFrom(
-			dialogs.open<DeleteResult<T>, DeleteContext>(DeleteImagesDialog, {
-				...BRN_ALERT_DIALOG_DEFAULT_OPTIONS,
-				context: { images, delete: deleting },
-				showCloseButton: false,
-			}).closed$,
-			{ defaultValue: undefined },
-		);
+	const open = injectRequestDialog<DeleteResult<unknown>, DeleteContext>(DeleteImagesDialog);
+	return <T>(images: ImagesToDelete, deleting: () => Promise<T>) => open({ images, delete: deleting }) as Promise<DeleteResult<T>>;
 }

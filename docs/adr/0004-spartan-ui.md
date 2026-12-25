@@ -28,7 +28,11 @@ They're full of bracket values and selectors (`rounded-[min(var(--radius-md),10p
 
 ## A dialog whose request is under way can't be closed
 
-A dialog closed while its request runs would drop the answer: a delete that went through would leave its images in the grid with nothing to undo, and a library added after Cancel would still open its page. So a dialog that closes on its answer disables Cancel and holds itself open until the answer comes. spartan has no way to say that for a while only: `disableClose` is fixed as the dialog opens, and its own × closes whatever that says. So `injectHoldOpenWhile` stops Escape and every click (the ×, the page behind, a right or middle click there) at the document, before spartan or the CDK hears them. `src/app/shared/hold-open.ts`
+A dialog closed while its request runs would drop the answer: a delete that went through would leave its images in the grid with nothing to undo, a refusal would never be seen, and a library added after Cancel would still open its page. So a dialog that closes on its answer sends its request through `injectDialogRequest`, which holds it open until the answer comes, and disables Cancel while it's `busy`. spartan has no way to say that for a while only: `disableClose` is fixed as the dialog opens, and its own × closes whatever that says. So the hold stops Escape and every click (the ×, the page behind, a right or middle click there) at the document, before spartan or the CDK hears them. `src/app/shared/dialog-request.ts` (`injectDialogRequest`)
+
+## Going back closes a dialog, but doesn't lose its answer
+
+The browser's Back can't be held: the CDK closes every dialog as the page changes, whatever its request is doing, and a dialog left open over another page would be worse. So a dialog opened with `injectRequestDialog` gives whoever opened it the request's answer, not what the dialog closed with, waiting for it when Back closed the dialog first: an image deleted from the viewer leaves the grid Back went to. The page may have changed by then, so what's done with the answer checks it's still for the library or tag shown, and nothing opens a page once its own has been left. `src/app/shared/dialog-request.ts` (`injectRequestDialog`), `src/app/pages/image/image.page.ts` (`delete`), `src/app/pages/library/grid-edits.ts` (`delete`), `src/app/pages/tag/tag.page.ts` (`showing`)
 
 ## `cn`, not clsx and tailwind-merge
 

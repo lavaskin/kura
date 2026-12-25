@@ -207,6 +207,7 @@ export class ImagePage {
 	});
 
 	private readonly injector = inject(Injector);
+	private readonly destroyRef = inject(DestroyRef);
 	private readonly refocusIfLost = injectRefocusIfLost();
 	private readonly movedAt = computed(() => this.library()?.movedAt ?? null);
 	private seenMovedAt: string | null | undefined;
@@ -361,20 +362,22 @@ export class ImagePage {
 		const details = this.details();
 		if (!details) return;
 		this.actionError.set(null);
+		const libraryId = this.id();
 		const { image, set } = details;
 		const setIndex = set ? set.images.findIndex((item) => item.id === image.id) : -1;
 		const setTarget = set && setIndex >= 0 ? (set.images[setIndex + 1] ?? set.images[setIndex - 1]) : undefined;
 		const result = await this.deleteImages({ count: 1, files: image.fileCount, name: image.fileName }, () =>
-			this.service.delete(this.id(), [image.id]),
+			this.service.delete(libraryId, [image.id]),
 		);
-		if (result === undefined) return;
+		if (result === undefined || this.list.libraryId() !== libraryId) return;
 		if ('error' in result) {
 			this.actionError.set(result.error);
 			void this.list.reload();
-			this.reload();
+			if (!this.destroyRef.destroyed) this.reload();
 			return;
 		}
 		this.list.removed([image.id], result.deleted.endedSets);
+		if (this.destroyRef.destroyed) return;
 		if (this.imageId() !== image.id) {
 			this.reload();
 			return;

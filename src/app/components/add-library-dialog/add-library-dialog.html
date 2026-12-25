@@ -19,7 +19,7 @@
 				[attr.aria-describedby]="error() ? 'library-folder-error' : null"
 				(input)="edit($event)"
 			/>
-			<button hlmBtn variant="outline" type="button" [disabled]="choosing()" (click)="choose()">
+			<button hlmBtn variant="outline" type="button" [disabled]="choosing() || adding()" (click)="choose()">
 				<ng-icon name="lucideFolderOpen" aria-hidden="true" />
 				Choose…
 			</button>

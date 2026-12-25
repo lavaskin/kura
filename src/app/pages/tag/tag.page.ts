@@ -2,6 +2,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	DestroyRef,
 	effect,
 	inject,
 	input,
@@ -32,6 +33,7 @@ import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { RemovalFocusImports } from '@app/shared/removal-focus';
+import { injectReload } from '@app/shared/reload';
 import { SafeMode } from '@app/shared/safe-mode';
 import { searchTermFor } from '@app/shared/search';
 import { tileImages } from '@app/shared/tiles';
@@ -82,6 +84,7 @@ export class TagPage {
 	private readonly images = inject(ImagesService);
 	private readonly router = inject(Router);
 	private readonly title = inject(Title);
+	private readonly destroyRef = inject(DestroyRef);
 	private readonly mergeTags = injectMergeTags();
 	private readonly deleteTag = injectDeleteTag();
 	private readonly categoriesService = inject(CategoriesService);
@@ -98,6 +101,7 @@ export class TagPage {
 		},
 		loader: ({ params }) => this.tags.details(params.libraryId, params.tagId),
 	});
+	private readonly reloadDetails = injectReload(this.details);
 	protected readonly current = computed(() => (this.details.hasValue() ? this.details.value() : undefined));
 	protected readonly notFound = computed(() => isNotFound(this.details.error()));
 	protected readonly preview = resource({
@@ -188,6 +192,7 @@ export class TagPage {
 			const into = name === details.tag.name ? null : await this.existing(libraryId, name);
 			if (into && into.id !== details.tag.id) {
 				const result = await this.mergeTags(libraryId, details.tag, into, name);
+				if (!this.showing(libraryId, details.tag)) return;
 				if (result && 'error' in result) this.saveError.set(result.error);
 				if (result && 'merged' in result) this.show(result.merged, true);
 				return;
@@ -241,6 +246,7 @@ export class TagPage {
 		if (!details || libraryId === undefined) return;
 		this.actionError.set(null);
 		const result = await this.deleteTag(libraryId, details.tag);
+		if (!this.showing(libraryId, details.tag)) return;
 		if (result && 'error' in result) this.actionError.set(result.error);
 		if (result && 'deleted' in result) await this.router.navigate(['/libraries', libraryId, 'tags'], { replaceUrl: true });
 	}
@@ -265,6 +271,10 @@ export class TagPage {
 		}
 	}
 
+	private showing(libraryId: string, tag: Tag): boolean {
+		return !this.destroyRef.destroyed && this.libraryId() === libraryId && this.tagId() === tag.id;
+	}
+
 	private show(details: TagDetails, moved: boolean): void {
 		this.title.setTitle(pageTitle(details.tag.name));
 		if (moved) {
@@ -287,7 +297,7 @@ export class TagPage {
 		error.set(null);
 		try {
 			await action(libraryId, details.tag);
-			this.details.reload();
+			this.reloadDetails();
 		} catch (caught) {
 			error.set(apiErrorMessage(caught));
 		}
