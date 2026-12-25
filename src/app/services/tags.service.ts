@@ -63,6 +63,10 @@ export class TagsService {
 		await firstValueFrom(this.http.delete(`${libraryUrl(libraryId)}/tags/${tagId}`));
 	}
 
+	async deleteUnused(libraryId: string, tagId: number): Promise<void> {
+		await firstValueFrom(this.http.delete(`${libraryUrl(libraryId)}/tags/${tagId}`, { params: { unused: true } }));
+	}
+
 	async addAlias(libraryId: string, tagId: number, name: string): Promise<void> {
 		await firstValueFrom(this.http.post(`${libraryUrl(libraryId)}/tags/${tagId}/aliases`, { name }));
 	}

@@ -206,7 +206,7 @@ test("on the tags page, the parent and child fields leave out what can't be adde
 	await expect(tags).toHaveCount(1);
 	await expect(tags.first()).toContainText('hutao');
 	await page.getByRole('searchbox', { name: 'Search tags' }).fill('');
-	await page.getByRole('link', { name: 'Edit hu_tao' }).click();
+	await tags.getByRole('link', { name: 'hu_tao', exact: true }).click();
 	await expect(page).toHaveTitle('hu_tao | kura');
 	await page.getByRole('combobox', { name: 'Add a parent' }).click();
 	await page.keyboard.type('hu');
@@ -231,7 +231,7 @@ test("on the tags page, the parent and child fields leave out what can't be adde
 	await page.keyboard.press('Escape');
 	await expect(page).toHaveTitle('hu_tao | kura');
 	await page.getByRole('link', { name: 'Tags', exact: true }).click();
-	await page.getByRole('link', { name: 'Edit hutao' }).click();
+	await tags.getByRole('link', { name: 'hutao', exact: true }).click();
 	await page.getByLabel('Name').fill('hu_tao');
 	await page.getByRole('button', { name: 'Save' }).click();
 	const merging = page.getByRole('alertdialog');
@@ -331,4 +331,162 @@ test("a tag's unsaved changes stay while its aliases and implications change, an
 
 	await expect(page).toHaveTitle('ichinose_asuna | kura');
 	await expect(page.getByRole('main')).toContainText('Character · 1 image');
+});
+
+test("the tags page and a tag's parents and children open a tag by its name and its images by their count, and Least images lists unused tags first", async ({ page, kura }) => {
+	const folder = await kura.folder('teyvat');
+	await kura.image(folder, 'first.png', 'maroon', '300x200');
+	await kura.image(folder, 'second.png', 'olive', '200x200');
+	const libraryId = await addLibrary(page, folder, 2);
+	const images = await imageIds(page, libraryId);
+	for (const [file, name] of [['first.png', 'hu_tao'], ['first.png', 'smile'], ['second.png', 'smile']]) {
+		expect((await page.request.post(`/api/libraries/${libraryId}/images/${images[file]}/tags`, { data: { name } })).status()).toBe(200);
+	}
+	const huTao = (await (await page.request.get(`/api/libraries/${libraryId}/tags/find?name=hu_tao`)).json()) as { id: number };
+	expect((await page.request.post(`/api/libraries/${libraryId}/tags/${huTao.id}/parents`, { data: { name: 'genshin_impact' } })).ok()).toBe(true);
+	expect((await page.request.post(`/api/libraries/${libraryId}/tags/${huTao.id}/children`, { data: { name: 'boo_tao' } })).ok()).toBe(true);
+	await page.goto('/libraries/teyvat/tags');
+	const tags = page.getByRole('main').getByRole('listitem');
+	const row = (name: string) => tags.filter({ has: page.getByRole('link', { name, exact: true }) });
+	await expect(tags.first()).toContainText('smile');
+
+	await page.getByRole('button', { name: 'Most images' }).click();
+	await page.getByRole('menuitemradio', { name: 'Least images' }).click();
+
+	await expect(tags.first()).toContainText('boo_tao');
+	await expect(tags.last()).toContainText('smile');
+	await expect(page).toHaveURL(/sort=least/);
+	await expect(row('boo_tao')).toContainText('0 images');
+	await expect(row('boo_tao').getByRole('link')).toHaveCount(1);
+	await row('hu_tao').getByRole('link', { name: '1 image' }).click();
+	await expect(page).toHaveURL(/\/libraries\/teyvat\?q=hu_tao$/);
+	await expect(page.getByRole('link', { name: 'first.png' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'second.png' })).toHaveCount(0);
+	await page.goBack();
+	await row('hu_tao').getByRole('link', { name: 'hu_tao', exact: true }).click();
+	await expect(page).toHaveTitle('hu_tao | kura');
+
+	const parents = page.getByRole('region', { name: 'Parents' });
+	const children = page.getByRole('region', { name: 'Children' });
+	await expect(children.getByRole('listitem').getByRole('link')).toHaveCount(1);
+	await children.getByRole('link', { name: 'boo_tao', exact: true }).click();
+	await expect(page).toHaveTitle('boo_tao | kura');
+	await parents.getByRole('link', { name: 'hu_tao', exact: true }).click();
+	await expect(page).toHaveTitle('hu_tao | kura');
+	await parents.getByRole('link', { name: '1 image' }).click();
+	await expect(page).toHaveURL(/\/libraries\/teyvat\?q=genshin_impact$/);
+});
+
+test("deleting from the tags page: an unused tag goes at once and one with images is asked about, the focus moves to the next tag's Delete, a failure keeps the tag and the focus, and the second click of a double-click doesn't delete the tag that moved up", async ({ page, kura }) => {
+	const folder = await kura.folder('teyvat');
+	await kura.image(folder, 'first.png', 'maroon', '300x200');
+	const libraryId = await addLibrary(page, folder, 1);
+	const images = await imageIds(page, libraryId);
+	for (const name of ['ahoge', 'bow', 'cape', 'dress']) {
+		expect((await page.request.post(`/api/libraries/${libraryId}/tags`, { data: { name } })).ok()).toBe(true);
+	}
+	expect((await page.request.post(`/api/libraries/${libraryId}/images/${images['first.png']}/tags`, { data: { name: 'smile' } })).status()).toBe(200);
+	await page.goto('/libraries/teyvat/tags?sort=least');
+	const tags = page.getByRole('main').getByRole('listitem');
+	const remove = (name: string) => page.getByRole('button', { name: `Delete ${name}` });
+	const dialog = page.getByRole('alertdialog');
+	await expect(tags).toHaveCount(5);
+	let fail = true;
+	await page.route('**/api/libraries/*/tags/*', async (route) => {
+		if (route.request().method() !== 'DELETE') return route.continue();
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		if (fail) return route.fulfill({ status: 500, json: { error: "Couldn't delete the tag." } });
+		return route.continue();
+	});
+
+	await remove('ahoge').focus();
+	await page.keyboard.press('Enter');
+	await expect(remove('ahoge')).toBeDisabled();
+	await expect(page.getByText("Couldn't delete the tag.")).toBeVisible();
+	await expect(remove('ahoge')).toBeFocused();
+	fail = false;
+	await page.keyboard.press('Enter');
+
+	await expect(remove('bow')).toBeFocused();
+	await expect(tags).toHaveCount(4);
+	await expect(dialog).toHaveCount(0);
+	await expect(page.getByText("Couldn't delete the tag.")).toHaveCount(0);
+	await expect(page.getByText('4 tags')).toBeVisible();
+
+	const box = await remove('bow').boundingBox();
+	if (!box) throw new Error('Delete has no box');
+	const spot = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+	await page.mouse.click(spot.x, spot.y);
+	await expect(tags).toHaveCount(3);
+	await page.mouse.down({ clickCount: 2 });
+	await page.mouse.up({ clickCount: 2 });
+	await expect(remove('cape')).toBeEnabled();
+	await page.mouse.click(spot.x, spot.y);
+	await expect(remove('cape')).toHaveCount(0);
+	await expect(tags).toHaveCount(2);
+
+	await remove('smile').focus();
+	await page.keyboard.press('Enter');
+	await expect(dialog).toContainText('Delete smile?');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(remove('smile')).toBeFocused();
+	await page.keyboard.press('Enter');
+	await dialog.getByRole('button', { name: 'Delete' }).click();
+	await expect(dialog).toHaveCount(0);
+	await expect(remove('smile')).toHaveCount(0);
+	await expect(remove('dress')).toBeFocused();
+	await page.keyboard.press('Enter');
+
+	await expect(page.getByText('No tags yet')).toBeVisible();
+	await expect(page.getByRole('searchbox', { name: 'Search tags' })).toBeFocused();
+});
+
+test("on the tags page a held Enter deletes one tag, a tag given to an image since the list loaded is asked about, and deleting a tag brings the counts of those it implied up to date, even if Esc is pressed as it's deleted", async ({ page, kura }) => {
+	const folder = await kura.folder('teyvat');
+	await kura.image(folder, 'first.png', 'maroon', '300x200');
+	const libraryId = await addLibrary(page, folder, 1);
+	const images = await imageIds(page, libraryId);
+	const give = async (name: string) => {
+		expect((await page.request.post(`/api/libraries/${libraryId}/images/${images['first.png']}/tags`, { data: { name } })).status()).toBe(200);
+	};
+	for (const name of ['ahoge', 'bow', 'cape']) {
+		expect((await page.request.post(`/api/libraries/${libraryId}/tags`, { data: { name } })).ok()).toBe(true);
+	}
+	await give('hu_tao');
+	const huTao = (await (await page.request.get(`/api/libraries/${libraryId}/tags/find?name=hu_tao`)).json()) as { id: number };
+	expect((await page.request.post(`/api/libraries/${libraryId}/tags/${huTao.id}/parents`, { data: { name: 'genshin_impact' } })).ok()).toBe(true);
+	await page.goto('/libraries/teyvat/tags?sort=name');
+	const tags = page.getByRole('main').getByRole('listitem');
+	const row = (name: string) => tags.filter({ has: page.getByRole('link', { name, exact: true }) });
+	const remove = (name: string) => page.getByRole('button', { name: `Delete ${name}` });
+	const dialog = page.getByRole('alertdialog');
+	await expect(row('genshin_impact')).toContainText('1 image');
+
+	await remove('ahoge').focus();
+	await page.keyboard.down('Enter');
+	await expect(remove('bow')).toBeFocused();
+	await page.keyboard.down('Enter');
+	await page.keyboard.down('Enter');
+	await page.keyboard.up('Enter');
+	await give('bow');
+	await page.keyboard.press('Enter');
+
+	await expect(dialog).toContainText('Delete bow?');
+	await expect(dialog).toContainText('It comes off its image');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(remove('bow')).toBeFocused();
+	await expect(row('bow')).toContainText('1 image');
+
+	await page.route('**/api/libraries/*/tags/*', async (route) => {
+		if (route.request().method() === 'DELETE') await new Promise((resolve) => setTimeout(resolve, 300));
+		return route.continue();
+	});
+	await remove('hu_tao').click();
+	await dialog.getByRole('button', { name: 'Delete' }).click();
+	await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+	await page.keyboard.press('Escape');
+
+	await expect(row('hu_tao')).toHaveCount(0);
+	await expect(row('genshin_impact')).toContainText('0 images');
+	await expect(tags).toHaveCount(3);
 });

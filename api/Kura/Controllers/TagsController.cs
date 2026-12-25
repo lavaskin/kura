@@ -43,9 +43,9 @@ public sealed class TagsController(TagService tags) : ControllerBase
 		tags.ChangeAsync(libraryId, tagId, request, cancellation);
 
 	[HttpDelete("{tagId:int}")]
-	public async Task<IActionResult> Delete(string libraryId, int tagId, CancellationToken cancellation)
+	public async Task<IActionResult> Delete(string libraryId, int tagId, bool unused, CancellationToken cancellation)
 	{
-		await tags.DeleteAsync(libraryId, tagId, cancellation);
+		await tags.DeleteAsync(libraryId, tagId, unused, cancellation);
 		return NoContent();
 	}
 

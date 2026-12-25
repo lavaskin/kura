@@ -1,5 +1,5 @@
 @if (library(); as library) {
-	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6" [kuraRemovalFocus]="searchBox">
 		<div class="flex flex-col items-start gap-2">
 			<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id]">
 				<ng-icon name="lucideArrowLeft" aria-hidden="true" />
@@ -9,7 +9,7 @@
 				<h1 class="text-title font-semibold">Tags</h1>
 				<div class="flex items-center gap-4">
 					@if (ready()) {
-						<p class="text-sm text-muted-foreground">{{ total() | count: 'tag' }}</p>
+						<p class="text-sm text-muted-foreground">{{ list.total() | count: 'tag' }}</p>
 					}
 					<button hlmBtn type="button" [disabled]="!categories().ready()" (click)="makeTag()">
 						<ng-icon name="lucidePlus" aria-hidden="true" />
@@ -20,6 +20,7 @@
 		</div>
 		<div class="flex items-center gap-4">
 			<input
+				#searchBox
 				hlmInput
 				class="w-64"
 				type="search"
@@ -47,6 +48,9 @@
 				{{ sortLabel() }}
 			</button>
 		</div>
+		@if (actionError()) {
+			<p class="text-sm text-destructive">{{ actionError() }}</p>
+		}
 		@if (loadError()) {
 			<kura-load-error title="Couldn't load the tags" [error]="loadError()" [level]="2" (retry)="reload()" />
 		} @else if (!ready()) {
@@ -55,7 +59,7 @@
 					<hlm-skeleton class="h-9 w-full" />
 				}
 			</div>
-		} @else if (tags().length === 0) {
+		} @else if (list.tags().length === 0) {
 			@if (filtered()) {
 				<kura-empty-state
 					icon="lucideTags"
@@ -73,16 +77,30 @@
 			}
 		} @else {
 			<ul class="flex flex-col divide-y rounded-lg border bg-card">
-				@for (tag of tags(); track tag.id) {
+				@for (tag of list.tags(); track tag.id) {
 					<li class="flex items-center gap-4 px-4 py-2 text-sm">
-						<kura-tag-link class="flex-1" [libraryId]="library.id" [tag]="tag" />
+						<kura-tag-page-link class="flex-1" [libraryId]="library.id" [tag]="tag" />
 						<span class="w-32 shrink-0 truncate text-muted-foreground">{{ categories().label(tag.categoryId) }}</span>
-						<span class="w-28 shrink-0 text-right text-muted-foreground">{{ tag.count | count: 'image' }}</span>
+						<kura-tag-images-link class="w-28 text-right" [libraryId]="library.id" [tag]="tag" />
+						<button
+							hlmBtn
+							kuraRemovable
+							variant="ghost"
+							size="icon-xs"
+							type="button"
+							[attr.aria-label]="'Delete ' + tag.name"
+							[hlmTooltip]="'Delete ' + tag.name"
+							[disabled]="deleting().has(tag.id)"
+							(keydown.enter)="ignoreHeldKey($event)"
+							(click)="delete(tag, $event)"
+						>
+							<ng-icon name="lucideTrash2" aria-hidden="true" />
+						</button>
 					</li>
 				}
 			</ul>
-			@if (more()) {
-				<button hlmBtn class="self-center" variant="outline" type="button" [disabled]="loadingMore()" (click)="loadMore()">
+			@if (list.more()) {
+				<button hlmBtn class="self-center" variant="outline" type="button" [disabled]="list.loadingMore()" (click)="list.loadMore()">
 					Show more
 				</button>
 			}

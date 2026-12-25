@@ -3,6 +3,7 @@ import { Tag } from '@app/models/tag';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
+import { injectHoldEscapeWhile } from '@app/shared/hold-escape';
 import { BRN_ALERT_DIALOG_DEFAULT_OPTIONS } from '@spartan-ng/brain/alert-dialog';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -34,7 +35,7 @@ interface DeleteTagContext {
 			</p>
 		</hlm-dialog-header>
 		<hlm-dialog-footer>
-			<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
+			<button hlmBtn variant="outline" type="button" [disabled]="deleting()" (click)="dialog.close()">Cancel</button>
 			<button hlmBtn variant="destructive" type="button" [disabled]="deleting()" (click)="delete()">Delete</button>
 		</hlm-dialog-footer>
 	`,
@@ -46,6 +47,10 @@ export class DeleteTagDialog {
 
 	protected readonly tag = this.context.tag;
 	protected readonly deleting = signal(false);
+
+	constructor() {
+		injectHoldEscapeWhile(this.deleting);
+	}
 
 	protected async delete(): Promise<void> {
 		this.deleting.set(true);

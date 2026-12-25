@@ -14,13 +14,15 @@ import {
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { CategoryPicker } from '@app/components/category-picker/category-picker';
+import { injectDeleteTag } from '@app/components/delete-tag-dialog/delete-tag-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { SetBadge } from '@app/components/set-badge/set-badge';
 import { TagField } from '@app/components/tag-field/tag-field';
-import { TagLink } from '@app/components/tag-link/tag-link';
+import { TagImagesLink } from '@app/components/tag-images-link/tag-images-link';
+import { TagPageLink } from '@app/components/tag-page-link/tag-page-link';
 import { Tag, TagDetails } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { ImagesService } from '@app/services/images.service';
@@ -40,7 +42,6 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
-import { injectDeleteTag } from './delete-tag-dialog';
 import { injectMergeTags } from './merge-tags-dialog';
 
 const PREVIEW = 24;
@@ -59,7 +60,8 @@ const PREVIEW = 24;
 		RemovalFocusImports,
 		SetBadge,
 		TagField,
-		TagLink,
+		TagImagesLink,
+		TagPageLink,
 		HlmButtonImports,
 		HlmInputImports,
 		HlmLabelImports,

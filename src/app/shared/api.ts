@@ -18,6 +18,10 @@ export function apiErrorMessage(error: unknown): string {
 	return error.status === 0 ? UNREACHABLE : UNEXPECTED;
 }
 
+export function isConflict(error: unknown): boolean {
+	return error instanceof HttpErrorResponse && error.status === HttpStatusCode.Conflict;
+}
+
 export function isNotFound(error: unknown): boolean {
 	return error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound;
 }
