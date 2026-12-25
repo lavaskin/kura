@@ -1,5 +1,7 @@
 using System.Globalization;
+using Kura.Data;
 using Kura.Http;
+using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Libraries;
 
@@ -31,6 +33,16 @@ public static class ImageSource
 		return IsWebAddress(address)
 			? address
 			: throw RefusedException.BadRequest("Couldn't save the source: it needs to be a web address, starting with http:// or https://.");
+	}
+
+	public static async Task FillAsync(LibraryDb db, int imageId, string? source, CancellationToken cancellation)
+	{
+		if (source is not null)
+		{
+			await db.Images
+				.Where(i => i.ImageId == imageId && i.Source == null)
+				.ExecuteUpdateAsync(set => set.SetProperty(i => i.Source, source), cancellation);
+		}
 	}
 
 	private static bool IsWebAddress(string address) =>
