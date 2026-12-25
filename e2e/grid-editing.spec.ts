@@ -294,12 +294,15 @@ test('archiving some of the inbox counts the rest again for Select all, and undo
 	const tiles = imageTiles(page);
 	const panel = page.getByRole('complementary', { name: 'Selected images' });
 	const selectAll = (count: number) => panel.getByRole('button', { name: `Select all ${count}` });
+	const headerCount = (count: number) => page.getByRole('main').getByText(`${count} images`, { exact: true });
 	await expect(selectAll(130)).toBeVisible();
+	await expect(headerCount(130)).toBeVisible();
 
 	await tiles.nth(0).click({ modifiers: ['ControlOrMeta'] });
 	await tiles.nth(1).click({ modifiers: ['ControlOrMeta'] });
 	await panel.getByRole('button', { name: 'Archive', exact: true }).click();
 	await expect(selectAll(128)).toBeVisible();
+	await expect(headerCount(128)).toBeVisible();
 
 	await page.locator('#library-search').fill('inbox');
 	await page.keyboard.press('Enter');

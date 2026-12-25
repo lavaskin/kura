@@ -22,6 +22,7 @@ import { GridEdits } from './grid-edits';
 import { GridToolbar } from './grid-toolbar';
 import { ImageGrid } from './image-grid';
 import { ImageList } from './image-list';
+import { MatchingImages } from './matching-images';
 import { SearchBox } from './search-box';
 import { SelectionPanel } from './selection-panel';
 import { SelectionSummary } from './selection-summary';
@@ -48,6 +49,7 @@ import { SelectionSummary } from './selection-summary';
 	],
 	providers: [
 		ImageList,
+		MatchingImages,
 		SelectionSummary,
 		GridEdits,
 		provideIcons({ lucideArrowUp, lucideFilePlus, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags }),
@@ -60,7 +62,8 @@ export class LibraryPage {
 	readonly id = input.required<string>();
 
 	protected readonly list = inject(ImageList);
-	protected readonly count = inject(SelectionSummary).matchingCount;
+	private readonly matching = inject(MatchingImages);
+	protected readonly matchingCount = this.matching.count;
 	protected readonly library = injectOpenLibrary(this.id);
 	protected readonly openTidy = injectTidyDialog();
 	protected readonly accept = ADDABLE_ACCEPT;
@@ -72,6 +75,7 @@ export class LibraryPage {
 	constructor() {
 		const categories = inject(CategoriesService);
 		effect(() => categories.of(this.id()));
+		effect(() => this.matching.wanted.set(!this.phone()));
 	}
 
 	protected picked(libraryId: string, picker: HTMLInputElement): void {

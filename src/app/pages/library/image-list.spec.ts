@@ -8,6 +8,7 @@ import { LibrariesService } from '@app/services/libraries.service';
 import { BrowseQuery } from '@app/shared/browse-query';
 import { of } from 'rxjs';
 import { ImageList } from './image-list';
+import { MatchingImages } from './matching-images';
 import { SelectionSummary } from './selection-summary';
 
 const PAGE = 100;
@@ -55,6 +56,7 @@ function setUp(count: number, params: Record<string, string> = {}, ratings = fal
 	TestBed.configureTestingModule({
 		providers: [
 			ImageList,
+			MatchingImages,
 			SelectionSummary,
 			{ provide: ImagesService, useValue: service },
 			{ provide: LibrariesService, useValue: { open: library } },
@@ -215,6 +217,53 @@ describe('ImageList', () => {
 
 		expect(await looking).toBe(false);
 		expect(requests.length).toBe(before);
+	});
+});
+
+describe('MatchingImages', () => {
+	it('gives no count once the grid fails to load, even with every image selected', async () => {
+		const { list, state, held, loaded } = setUp(700);
+		const matching = TestBed.inject(MatchingImages);
+		const summary = TestBed.inject(SelectionSummary);
+		await loaded();
+		await vi.waitFor(() => {
+			TestBed.tick();
+			expect(matching.count()).toMatchObject({ kind: 'counted', total: 700 });
+		});
+		summary.selectAll();
+		expect(matching.count()).toMatchObject({ kind: 'counted', total: 700 });
+
+		state.hold = true;
+		const loading = list.loadMore();
+		await vi.waitFor(() => expect(held.length).toBe(1));
+		held[0].fail();
+		await loading;
+
+		expect(matching.count()).toEqual({ kind: 'none' });
+	});
+
+	it('keeps a count while a selection of every image that no longer matches is loaded again', async () => {
+		const { list, kept, state, held, release, loaded } = setUp(700, { show: 'inbox' });
+		const matching = TestBed.inject(MatchingImages);
+		const summary = TestBed.inject(SelectionSummary);
+		await loaded();
+		await vi.waitFor(() => {
+			TestBed.tick();
+			expect(matching.count().kind).toBe('counted');
+		});
+		summary.selectAll();
+		TestBed.tick();
+		for (const image of kept) image.archived = true;
+		state.hold = true;
+		summary.reload();
+		await vi.waitFor(() => {
+			TestBed.tick();
+			expect(held.length).toBe(1);
+			expect(matching.count()).toMatchObject({ kind: 'counted', total: 0 });
+		});
+		expect(list.loadingFirstPage()).toBe(true);
+		expect(summary.selectAllState()).toEqual({ kind: 'none' });
+		release(() => true);
 	});
 });
 

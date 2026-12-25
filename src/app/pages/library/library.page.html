@@ -35,7 +35,7 @@
 						<p class="truncate text-sm text-muted-foreground">{{ library.path }}</p>
 					</div>
 					<div class="flex shrink-0 items-center gap-4">
-						@let matching = count();
+						@let matching = matchingCount();
 						@if (matching.kind === 'counted') {
 							<p class="text-sm text-muted-foreground">{{ matching.total | count: 'image' }}</p>
 						} @else if (matching.kind === 'counting') {

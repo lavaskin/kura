@@ -34,6 +34,7 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { GridEdits } from './grid-edits';
 import { GRID_KEYS } from './grid-keys';
 import { ImageList } from './image-list';
+import { MatchingImages } from './matching-images';
 import { SelectionSummary } from './selection-summary';
 
 const FOCUSABLE = 'button, a[href], input, [tabindex]:not([tabindex="-1"])';
@@ -78,6 +79,7 @@ export class SelectionPanel {
 	protected readonly list = inject(ImageList);
 	protected readonly edits = inject(GridEdits);
 	protected readonly summary = inject(SelectionSummary);
+	protected readonly matching = inject(MatchingImages);
 	private readonly categories = inject(CategoriesService);
 	private readonly dialogs = inject(Dialog);
 	private readonly document = inject(DOCUMENT);
