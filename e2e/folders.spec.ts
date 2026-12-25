@@ -1,4 +1,4 @@
-import { addLibrary, expect, failOn, test } from './fixtures';
+import { addLibrary, expect, failOn, holdNext, test } from './fixtures';
 
 test("adding a library imports its folders as tags after a review with a name decided once and a correction, a file saved later into a folder whose images share tags gets them, and importing again from the review opened in settings starts from the import's choices and tags a folder added since, whose series is implied by its character", async ({ page, kura }) => {
 	const folder = await kura.folder('anime');
@@ -155,4 +155,23 @@ test("a review of the folders that fails after a change offers Try again, which 
 	await expect(page.getByRole('list', { name: 'Folders' })).toContainText('toyota');
 	await expect(page.getByText("Couldn't import: it's busy.")).toHaveCount(0);
 	await expect(importing).toBeEnabled();
+});
+
+test("an import answered after its page is left doesn't open the library's images (regression: it took the person off the page they'd gone to)", async ({ page, kura }) => {
+	const folder = await kura.folder('anime');
+	await kura.image(folder, 'genshin/hutao/hu-tao.png', 'maroon');
+	const id = await addLibrary(page, folder, 1);
+	await page.goto(`/libraries/${id}/import`);
+	const asking = await holdNext(page, 'POST', (url) => url.pathname.endsWith('/import'));
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+	const sent = await asking.sent;
+
+	await page.getByRole('link', { name: 'kura', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
+	const left = page.url();
+	asking.release();
+	await (await sent.response())!.finished();
+	await expect.poll(async () => ((await (await page.request.get(`/api/libraries/${id}`)).json()) as { importedAt: string | null }).importedAt).not.toBeNull();
+
+	expect(page.url()).toBe(left);
 });

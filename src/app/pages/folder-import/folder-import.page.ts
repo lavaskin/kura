@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FolderLevels } from '@app/components/folder-levels/folder-levels';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
@@ -13,6 +13,7 @@ import { CountPipe } from '@app/shared/count-pipe';
 import { injectRefocusIfLost } from '@app/shared/focus-lost';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { categoryWords } from '@app/shared/tags';
+import { injectVisit } from '@app/shared/visit';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -62,15 +63,16 @@ export class FolderImportPage {
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
 	protected readonly back = injectBackLink(this.library);
 
-	private readonly levels = signal<number[] | null>(null);
-	private readonly nested = signal<boolean | null>(null);
-	private readonly names = signal<ReadonlyMap<string, NameChoice> | null>(null);
-	private readonly corrections = signal<ReadonlyMap<string, FolderGives> | null>(null);
-	protected readonly implications = signal(true);
+	private readonly visit = injectVisit(() => [this.id()]);
+	private readonly levels = this.visit.state<number[] | null>(null);
+	private readonly nested = this.visit.state<boolean | null>(null);
+	private readonly names = this.visit.state<ReadonlyMap<string, NameChoice> | null>(null);
+	private readonly corrections = this.visit.state<ReadonlyMap<string, FolderGives> | null>(null);
+	protected readonly implications = this.visit.state(true);
 
-	protected readonly review = signal<ImportReview | null>(null);
-	protected readonly reviewing = signal(false);
-	private readonly error = signal<unknown>(null);
+	protected readonly review = this.visit.state<ImportReview | null>(null);
+	protected readonly reviewing = this.visit.state(false);
+	private readonly error = this.visit.state<unknown>(null);
 	protected readonly ready = computed(() => this.review() !== null && this.categories().ready());
 	protected readonly loadError = computed(() => (this.review() === null ? this.error() : null) ?? this.categories().failed());
 	protected readonly reviewError = computed(() => (this.review() !== null ? this.error() : null));
@@ -87,26 +89,15 @@ export class FolderImportPage {
 		const [parent, child] = levels.map((level) => this.categories().byId().get(level));
 		return parent && child ? `Make each ${categoryWords(child.name)} tag imply the ${categoryWords(parent.name)} tag of the folder above it` : null;
 	});
-	protected readonly importing = signal(false);
-	protected readonly importError = signal<string | null>(null);
+	protected readonly importing = this.visit.state(false);
+	protected readonly importError = this.visit.state<string | null>(null);
 	protected readonly placeholders = [0, 1, 2, 3, 4, 5];
 	private generation = 0;
 
 	constructor() {
 		effect(() => {
 			const libraryId = this.libraryId();
-			if (libraryId === undefined) return;
-			untracked(() => {
-				this.levels.set(null);
-				this.nested.set(null);
-				this.names.set(null);
-				this.corrections.set(null);
-				this.implications.set(true);
-				this.review.set(null);
-				this.importing.set(false);
-				this.importError.set(null);
-				void this.load(libraryId);
-			});
+			if (libraryId !== undefined) untracked(() => void this.load(libraryId));
 		});
 	}
 
@@ -117,8 +108,9 @@ export class FolderImportPage {
 	}
 
 	protected async reviewAgain(libraryId: string): Promise<void> {
+		const here = this.visit.begin();
 		await this.load(libraryId);
-		this.refocusIfLost(() => (this.reviewErrorLine() ?? this.importButton()?.nativeElement)?.focus());
+		if (here()) this.refocusIfLost(() => (this.reviewErrorLine() ?? this.importButton()?.nativeElement)?.focus());
 	}
 
 	protected changeLevels(libraryId: string, levels: number[]): void {
@@ -157,15 +149,16 @@ export class FolderImportPage {
 	}
 
 	protected async import(libraryId: string): Promise<void> {
+		const here = this.visit.begin();
 		this.importing.set(true);
 		this.importError.set(null);
 		try {
 			await this.service.import(libraryId, this.choices());
-			if (this.libraryId() === libraryId) await this.router.navigate(['/libraries', libraryId]);
+			if (here()) await this.router.navigate(['/libraries', libraryId]);
 		} catch (error) {
-			if (this.libraryId() === libraryId) this.importError.set(apiErrorMessage(error));
+			if (here()) this.importError.set(apiErrorMessage(error));
 		} finally {
-			if (this.libraryId() === libraryId) this.importing.set(false);
+			if (here()) this.importing.set(false);
 		}
 	}
 
@@ -182,12 +175,14 @@ export class FolderImportPage {
 	}
 
 	private async load(libraryId: string): Promise<void> {
+		const here = this.visit.begin();
 		const generation = ++this.generation;
+		const newest = (): boolean => here() && generation === this.generation;
 		this.reviewing.set(true);
 		this.error.set(null);
 		try {
 			const review = await this.service.review(libraryId, this.choices());
-			if (generation !== this.generation) return;
+			if (!newest()) return;
 			this.names.update(
 				(names) =>
 					names ??
@@ -199,9 +194,9 @@ export class FolderImportPage {
 			);
 			this.review.set(review);
 		} catch (error) {
-			if (generation === this.generation) this.error.set(error);
+			if (newest()) this.error.set(error);
 		} finally {
-			if (generation === this.generation) this.reviewing.set(false);
+			if (newest()) this.reviewing.set(false);
 		}
 	}
 }

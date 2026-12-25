@@ -31,6 +31,9 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - A tag's images no longer flash when its aliases, parents or children change (#115).
 - A half-typed alias, or an error from a change still under way, no longer carries over to the next tag's page (#115).
 - Merging into a tag that was renamed or deleted in the meantime shows the tag's new name (#115).
+- Opening another tag while a rename is being saved no longer gives the renamed tag the other one's category and description, or holds up saving the other (#115).
+- Leaving Import from folders straight after pressing Import no longer brings you back to that library (#115).
+- What you type in Add an alias while another alias is being added is kept (#115).
 
 ## [0.11.0] - 2026-12-25
 

@@ -684,3 +684,77 @@ test("a tag's images stay shown while its aliases change, a half-typed alias and
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('main')).toContainText('Character · 1 image');
 });
+
+test("a rename still being looked up when another tag opens saves what was chosen for the first tag, leaves the second one's Save working, and an error from the first visit stays off the tag when it's opened again (regression: the first tag was given the second one's category and description)", async ({ page, kura }) => {
+	const libraryId = await addLibrary(page, await kura.folder('empty'), 0);
+	const ids: Record<string, number> = {};
+	for (const name of ['hutao', 'genshin_impact']) {
+		const made = await page.request.post(`/api/libraries/${libraryId}/tags`, { data: { name } });
+		ids[name] = ((await made.json()) as { id: number }).id;
+	}
+	const hutao = `/api/libraries/${libraryId}/tags/${ids['hutao']}`;
+	expect((await page.request.post(`${hutao}/parents`, { data: { name: 'genshin_impact' } })).ok()).toBe(true);
+	await page.goto(`/libraries/${libraryId}/tags/${ids['hutao']}`);
+	const alias = page.getByRole('textbox', { name: 'Add an alias' });
+	const save = page.getByRole('button', { name: 'Save' });
+	const parent = page.getByRole('region', { name: 'Parents' }).getByRole('link', { name: 'genshin_impact', exact: true });
+	const child = page.getByRole('region', { name: 'Children' }).getByRole('link', { name: /^hu_?tao$/ });
+
+	const adding = await holdNext(page, 'POST', (url) => url.pathname.endsWith('/aliases'));
+	await alias.fill('genshin_impact');
+	await page.keyboard.press('Enter');
+	const refused = await adding.sent;
+	await parent.click();
+	await expect(page).toHaveTitle('genshin_impact | kura');
+	await child.click();
+	await expect(page).toHaveTitle('hutao | kura');
+	await alias.fill('walnut');
+	adding.release();
+	await (await refused.response())!.finished();
+	await page.getByLabel('Description').fill('Director of the funeral parlor');
+	await expect(alias).toHaveValue('walnut');
+	await expect(page.getByText("Couldn't")).toHaveCount(0);
+
+	const finding = await holdNext(page, 'GET', (url) => url.pathname.endsWith('/tags/find'));
+	await page.getByLabel('Name').fill('hu_tao');
+	await save.click();
+	await finding.sent;
+	await parent.click();
+	await expect(page).toHaveTitle('genshin_impact | kura');
+	await page.getByLabel('Description').fill('A game');
+	await expect(save).toBeEnabled();
+	finding.release();
+
+	await expect
+		.poll(async () => {
+			const details = (await (await page.request.get(hutao)).json()) as { tag: { name: string }; description: string };
+			return [details.tag.name, details.description];
+		})
+		.toEqual(['hu_tao', 'Director of the funeral parlor']);
+	await expect(page).toHaveTitle('genshin_impact | kura');
+	await expect(page.getByLabel('Description')).toHaveValue('A game');
+});
+
+test("a tag's images stay shown while the ones a new child brings load (regression: they flashed to placeholders)", async ({ page, kura }) => {
+	const folder = await kura.folder('teyvat');
+	await kura.image(folder, 'first.png', 'maroon');
+	await kura.image(folder, 'second.png', 'navy');
+	const libraryId = await addLibrary(page, folder, 2);
+	const images = await imageIds(page, libraryId);
+	const tagged = await page.request.post(`/api/libraries/${libraryId}/images/${images['first.png']}/tags`, { data: { name: 'genshin_impact' } });
+	const { tagId } = (await tagged.json()) as { tagId: number };
+	expect((await page.request.post(`/api/libraries/${libraryId}/images/${images['second.png']}/tags`, { data: { name: 'zhongli' } })).ok()).toBe(true);
+	await page.goto(`/libraries/${libraryId}/tags/${tagId}`);
+	const shown = page.getByRole('region', { name: 'Images' }).getByRole('img');
+	await expect(shown).toHaveCount(1);
+	const loading = await holdNext(page, 'GET', (url) => url.pathname.endsWith('/images') && url.searchParams.has('tag'));
+
+	await page.getByLabel('Add a child').fill('zhongli');
+	await page.keyboard.press('Enter');
+	await loading.sent;
+
+	await expect(page.getByRole('main')).toContainText('2 images');
+	await expect(shown).toHaveCount(1);
+	loading.release();
+	await expect(shown).toHaveCount(2);
+});
