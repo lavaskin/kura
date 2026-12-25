@@ -25,7 +25,7 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		t.CategoryId,
 		db.ImageTags.Count(shown => shown.TagId == t.TagId && shown.Image!.Files.Any(f => !f.Missing))));
 
-	public IQueryable<TagResponse> MostUsed(IQueryable<Tag> tags, int skip, int take)
+	public IQueryable<TagResponse> ByCount(IQueryable<Tag> tags, bool least, int skip, int take)
 	{
 		var shown = db.Files.Where(f => !f.Missing && f.ImageId != null).Select(f => f.ImageId!.Value);
 		var counts = db.ImageTags
@@ -37,8 +37,8 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 			join count in counts on tag.TagId equals count.TagId into matched
 			from count in matched.DefaultIfEmpty()
 			select new { tag.TagId, tag.Name, tag.CategoryId, Count = (int?)count.Count ?? 0 };
-		return counted
-			.OrderByDescending(t => t.Count)
+		var ordered = least ? counted.OrderBy(t => t.Count) : counted.OrderByDescending(t => t.Count);
+		return ordered
 			.ThenBy(t => t.Name)
 			.Skip(skip)
 			.Take(take)

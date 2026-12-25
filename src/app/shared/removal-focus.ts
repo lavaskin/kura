@@ -1,6 +1,6 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, DestroyRef, Directive, ElementRef, inject, Injector, input } from '@angular/core';
+import { afterEveryRender, afterNextRender, AfterRenderRef, DestroyRef, Directive, ElementRef, inject, Injector, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 function inOrder(elements: Iterable<HTMLElement>): HTMLElement[] {
@@ -22,6 +22,7 @@ export class RemovalFocus {
 	private readonly injector = inject(Injector);
 	private readonly controls = new Set<HTMLElement>();
 	private pending: (() => void) | null = null;
+	private waiting: AfterRenderRef | null = null;
 
 	constructor() {
 		this.dialogs.afterAllClosed.pipe(takeUntilDestroyed()).subscribe(() => {
@@ -62,8 +63,24 @@ export class RemovalFocus {
 			return;
 		}
 		queueMicrotask(() => {
-			if (!control.isConnected && focusLost(this.document)) refocus();
+			if (!focusLost(this.document)) return;
+			if (!control.isConnected) refocus();
+			else if (control.matches(':disabled')) this.refocusOnceSettled(control, refocus);
 		});
+	}
+
+	private refocusOnceSettled(control: HTMLElement, refocus: () => void): void {
+		this.waiting?.destroy();
+		const waiting = afterEveryRender(
+			() => {
+				const lost = focusLost(this.document);
+				if (lost && control.isConnected && control.matches(':disabled')) return;
+				waiting.destroy();
+				if (lost) refocus();
+			},
+			{ injector: this.injector },
+		);
+		this.waiting = waiting;
 	}
 
 	private refocusFrom(control: HTMLElement): () => void {

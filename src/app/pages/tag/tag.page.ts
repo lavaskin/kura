@@ -20,7 +20,8 @@ import { LoadError } from '@app/components/load-error/load-error';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { SetBadge } from '@app/components/set-badge/set-badge';
 import { TagField } from '@app/components/tag-field/tag-field';
-import { TagLink } from '@app/components/tag-link/tag-link';
+import { TagImagesLink } from '@app/components/tag-images-link/tag-images-link';
+import { TagPageLink } from '@app/components/tag-page-link/tag-page-link';
 import { Tag, TagDetails } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { ImagesService } from '@app/services/images.service';
@@ -59,7 +60,8 @@ const PREVIEW = 24;
 		RemovalFocusImports,
 		SetBadge,
 		TagField,
-		TagLink,
+		TagImagesLink,
+		TagPageLink,
 		HlmButtonImports,
 		HlmInputImports,
 		HlmLabelImports,

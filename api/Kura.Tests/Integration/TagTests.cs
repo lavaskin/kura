@@ -44,6 +44,21 @@ public sealed class TagTests : LibraryFolderTest
 		Assert.Equal(["long_hair"], page.Tags.Select(t => t.Name));
 		Assert.Equal(3, page.Total);
 
+		foreach (string unused in new[] { "zebra", "artist:apple" })
+		{
+			var made = await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags", new CreateTagRequest(unused, null), KuraApp.Json);
+			Assert.True(made.IsSuccessStatusCode);
+		}
+
+		Assert.Equal(
+			[("apple", 0), ("zebra", 0), ("minah", 1), ("long_hair", 2), ("hu_tao", 3)],
+			(await kura.Tags(library.Id, "sort=least")).Tags.Select(t => (t.Name, t.Count)));
+		Assert.Equal(["apple", "minah"], (await kura.Tags(library.Id, $"sort=least&category={categories["artist"]}")).Tags.Select(t => t.Name));
+		Assert.Equal(["zebra", "minah", "long_hair", "hu_tao"], (await kura.Tags(library.Id, "sort=least&search=a&offset=1")).Tags.Select(t => t.Name));
+		var leastPage = await kura.Tags(library.Id, "sort=least&offset=1&limit=2");
+		Assert.Equal(["zebra", "minah"], leastPage.Tags.Select(t => t.Name));
+		Assert.Equal(5, leastPage.Total);
+
 		Assert.Equal(
 			[("hu_tao", (string?)null)],
 			await Completions(kura, library.Id, "hu"));

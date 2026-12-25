@@ -103,8 +103,8 @@
 						<ul class="flex flex-col gap-1">
 							@for (parent of details.parents; track parent.id) {
 								<li class="flex min-h-6 items-center gap-2 text-sm">
-									<kura-tag-link class="flex-1" [libraryId]="library.id" [tag]="parent" />
-									<span class="text-xs text-muted-foreground">{{ parent.count | count: 'image' }}</span>
+									<kura-tag-page-link class="flex-1" [libraryId]="library.id" [tag]="parent" />
+									<kura-tag-images-link class="text-xs" [libraryId]="library.id" [tag]="parent" />
 									<button hlmBtn kuraRemovable variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Stop implying ' + parent.name" (click)="removeParent(parent)">
 										<ng-icon name="lucideX" aria-hidden="true" />
 									</button>
@@ -136,8 +136,8 @@
 						<ul class="flex flex-col gap-1">
 							@for (child of details.children; track child.id) {
 								<li class="flex min-h-6 items-center gap-2 text-sm">
-									<kura-tag-link class="flex-1" [libraryId]="library.id" [tag]="child" />
-									<span class="text-xs text-muted-foreground">{{ child.count | count: 'image' }}</span>
+									<kura-tag-page-link class="flex-1" [libraryId]="library.id" [tag]="child" />
+									<kura-tag-images-link class="text-xs" [libraryId]="library.id" [tag]="child" />
 									<button hlmBtn kuraRemovable variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Stop ' + child.name + ' implying it'" (click)="removeChild(child)">
 										<ng-icon name="lucideX" aria-hidden="true" />
 									</button>

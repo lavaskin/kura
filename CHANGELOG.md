@@ -4,6 +4,16 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Sort the tags page by Least images, to find tags nothing uses (#130).
+- Delete tags from the tags page, without being asked for one no image has (#130).
+
+### Changed
+
+- On the tags page and in a tag's parents and children, a tag's name opens its page and its image count opens its images (#130).
+- The tags page lists each tag's name, category, image count and Delete, in that order (#130).
+
 ### Fixed
 
 - Undoing accepted tag suggestions deletes the new tags they created when nothing else uses them, and shows them as new suggestions again (#128).

@@ -1,5 +1,5 @@
 export type TagSource = 'hand' | 'folder' | 'suggestion';
-export type TagSort = 'count' | 'name';
+export type TagSort = 'count' | 'least' | 'name';
 
 export interface Tag {
 	id: number;
