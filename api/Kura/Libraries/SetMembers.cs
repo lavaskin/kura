@@ -1,4 +1,5 @@
 using Kura.Data;
+using Kura.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Libraries;
@@ -62,6 +63,25 @@ public static class SetMembers
 				.Select(i => new { SetId = i.ImageSetId!.Value, i.ImageId })
 				.ToListAsync(cancellation))
 				.ToLookup(i => i.SetId, i => i.ImageId);
+
+	public static async Task<ILookup<int, FoldedImageResponse>> FoldedBySetAsync(
+		this IQueryable<Image> images,
+		IReadOnlyCollection<int> setIds,
+		CancellationToken cancellation) =>
+		setIds.Count == 0
+			? Array.Empty<FoldedImageResponse>().ToLookup(i => i.Id)
+			: (await images.InSets(setIds)
+				.InSetOrder()
+				.Select(i => new
+				{
+					SetId = i.ImageSetId!.Value,
+					Image = new FoldedImageResponse(
+						i.ImageId,
+						i.Sha256,
+						Path.GetFileName(i.Files.Where(f => !f.Missing).OrderBy(f => f.FileId).Select(f => f.Path).First())),
+				})
+				.ToListAsync(cancellation))
+				.ToLookup(i => i.SetId, i => i.Image);
 
 	public static async Task<ILookup<int, PlacedImage>> PlacedBySetAsync(
 		this IQueryable<Image> images,

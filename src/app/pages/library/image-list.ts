@@ -1,13 +1,13 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { ImageChoice, ImagesChange, ImageSet, LibraryImage, Rating } from '@app/models/library-image';
+import { FoldedImage, ImageChoice, ImagesChange, ImageSet, LibraryImage, Rating } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { browseFilter, browseFilterKey, browseQueryKey, filterLeavesOut, injectBrowseQuery, orderOf } from '@app/shared/browse-query';
 import { safeModeHides } from '@app/shared/safe-mode';
 import { Selection } from '@app/shared/selection';
-import { tileIds } from '@app/shared/tiles';
+import { tileIds, tileImages } from '@app/shared/tiles';
 import { RecentSearches } from './recent-searches';
 
 const CATCH_UP_PAGE = 500;
@@ -49,12 +49,12 @@ export class ImageList {
 	private readonly next = signal<string | null>(null);
 	readonly more = computed(() => this.next() !== null);
 	private readonly loadedIds = computed(() => new Set(this.images().flatMap(tileIds)));
-	readonly loadedImageCount = computed(() => this.images().reduce((sum, image) => sum + (image.set?.ids.length ?? 1), 0));
+	readonly loadedImageCount = computed(() => this.images().reduce((sum, image) => sum + (image.set?.images.length ?? 1), 0));
 	readonly newestLoaded = computed(() =>
 		this.images().reduce((newest, image) => Math.max(newest, ...tileIds(image)), 0),
 	);
 
-	private readonly selection = new Selection(() => this.images().map((image) => image.set?.ids ?? image.id));
+	private readonly selection = new Selection(() => this.images().map(tileIds));
 	readonly everything = signal<{ count: number; through: number } | null>(null);
 	readonly selectedCount = computed(() => this.everything()?.count ?? this.selection.ids().size);
 	readonly choice = computed<ImageChoice | null>(
@@ -226,6 +226,14 @@ export class ImageList {
 		return tile ? tileIds(tile).some((memberId) => memberId <= everything.through) : id <= everything.through;
 	}
 
+	selectedFrom(first: LibraryImage): FoldedImage[] {
+		const through = this.everything()?.through;
+		const selected = this.selection.ids();
+		return [first, ...this.images().filter((tile) => tile.id !== first.id)]
+			.flatMap(tileImages)
+			.filter(({ id }) => (through === undefined ? selected.has(id) : id <= through));
+	}
+
 	toggleSelected(id: number): void {
 		this.leaveEverything();
 		this.selection.toggle(id);
@@ -297,7 +305,7 @@ export class ImageList {
 
 	tileFor(imageId: number): LibraryImage | undefined {
 		return this.images().find(
-			(image) => image.id === imageId || image.set?.ids.includes(imageId) === true || image.set?.hiddenIds.includes(imageId) === true,
+			(image) => image.id === imageId || tileIds(image).includes(imageId) || image.set?.hiddenIds.includes(imageId) === true,
 		);
 	}
 
@@ -328,9 +336,10 @@ export class ImageList {
 		this.remember(set);
 		const members = new Set(set.images.map((image) => image.id));
 		const loaded = this.loadedIds();
-		const ids = set.images.map((image) => image.id).filter((id) => loaded.has(id));
-		if (ids.length === 0) return;
-		const firstIsTile = this.images().some((tile) => tile.id === ids[0]);
+		const folded = set.images.filter((image) => loaded.has(image.id));
+		if (folded.length === 0) return;
+		const first = folded[0].id;
+		const firstIsTile = this.images().some((tile) => tile.id === first);
 		const isMember = (tile: LibraryImage): boolean => tileIds(tile).some((id) => members.has(id));
 		const hiddenIds = this.images()
 			.filter(isMember)
@@ -338,9 +347,9 @@ export class ImageList {
 		let placed = false;
 		this.retile((tile) => {
 			if (!isMember(tile)) return [tile];
-			if (placed || (firstIsTile && tile.id !== ids[0])) return [];
+			if (placed || (firstIsTile && tile.id !== first)) return [];
 			placed = true;
-			return [this.tileOf(tile, ids, set.id, hiddenIds)];
+			return [this.tileOf(tile, folded, set.id, hiddenIds)];
 		});
 	}
 
@@ -349,8 +358,8 @@ export class ImageList {
 		const ended = new Set(endedSets);
 		this.retile((tile) => {
 			if (!tile.set) return [tile];
-			const popped = tile.set.ids.flatMap((id) => byId.get(id) ?? []);
-			const staying = tile.set.ids.filter((id) => !byId.has(id));
+			const popped = tile.set.images.flatMap((image) => byId.get(image.id) ?? []);
+			const staying = tile.set.images.filter((image) => !byId.has(image.id));
 			if (staying.length === 0) return popped;
 			const hiddenIds = tile.set.hiddenIds.filter((id) => !byId.has(id));
 			return [this.tileOf(tile, staying, ended.has(tile.set.id) ? null : tile.set.id, hiddenIds), ...popped];
@@ -359,12 +368,12 @@ export class ImageList {
 
 	private reorder(set: ImageSet): void {
 		this.remember(set);
-		const order = set.images.map((image) => image.id);
+		const ordered = new Set(set.images.map((image) => image.id));
 		this.retile((tile) => {
 			if (tile.set?.id !== set.id) return [tile];
-			const folded = new Set(tile.set.ids);
-			const ids = [...order.filter((id) => folded.has(id)), ...tile.set.ids.filter((id) => !order.includes(id))];
-			return [this.tileOf(tile, ids, set.id)];
+			const folded = new Set(tileIds(tile));
+			const images = [...set.images.filter((image) => folded.has(image.id)), ...tile.set.images.filter((image) => !ordered.has(image.id))];
+			return [this.tileOf(tile, images, set.id)];
 		});
 	}
 
@@ -403,10 +412,10 @@ export class ImageList {
 		const ended = new Set(endedSets);
 		this.retile((tile) => {
 			if (!tile.set) return gone.has(tile.id) ? [] : [tile];
-			const staying = tile.set.ids.filter((id) => !gone.has(id));
+			const staying = tile.set.images.filter((image) => !gone.has(image.id));
 			if (staying.length === 0) return [];
 			const hiddenIds = hidden
-				? [...tile.set.hiddenIds, ...tile.set.ids.filter((id) => gone.has(id))]
+				? [...tile.set.hiddenIds, ...tileIds(tile).filter((id) => gone.has(id))]
 				: tile.set.hiddenIds.filter((id) => !gone.has(id));
 			return [this.tileOf(tile, staying, ended.has(tile.set.id) ? null : tile.set.id, hiddenIds)];
 		});
@@ -421,13 +430,15 @@ export class ImageList {
 		for (const id of unfilled) void this.fillTile(id);
 	}
 
-	private tileOf(tile: LibraryImage, ids: number[], setId: number | null, hiddenIds = tile.set?.hiddenIds ?? []): LibraryImage {
-		const set = setId === null ? null : { id: setId, ids, hiddenIds };
-		if (ids[0] === tile.id) return { ...tile, set };
-		const known = this.known.get(ids[0]);
+	private tileOf(tile: LibraryImage, folded: readonly FoldedImage[], setId: number | null, hiddenIds = tile.set?.hiddenIds ?? []): LibraryImage {
+		const images = folded.map(({ id, sha256, fileName }) => ({ id, sha256, fileName }));
+		const [first] = images;
+		const set = setId === null ? null : { id: setId, images, hiddenIds };
+		if (first.id === tile.id) return { ...tile, set };
+		const known = this.known.get(first.id);
 		if (known) return { ...known, set };
-		this.unfilled.push(ids[0]);
-		return { ...tile, id: ids[0], set };
+		this.unfilled.push(first.id);
+		return { ...tile, ...first, set };
 	}
 
 	private async fillTile(imageId: number): Promise<void> {

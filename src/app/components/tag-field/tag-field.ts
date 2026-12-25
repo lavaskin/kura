@@ -40,6 +40,7 @@ export class TagField {
 	readonly parentOf = input<number>();
 	readonly childOf = input<number>();
 	readonly existingOnly = input(false, { transform: booleanAttribute });
+	readonly disabled = input(false, { transform: booleanAttribute });
 	readonly except = input<readonly LeftOutTag[]>([]);
 	readonly thereAlready = input<(tag: LeftOutTag) => string>();
 	readonly added = output<string>();

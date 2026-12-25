@@ -46,10 +46,10 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 			Assert.Equal(expectedTiles.Order(), paged.Select(i => i.Id).Order());
 			var s1Tile = paged.Single(i => i.Id == byName["s1_1.png"]);
 			Assert.Equal(set1.Id, s1Tile.Set?.Id);
-			Assert.Equal([byName["s1_1.png"], byName["s1_2.png"], byName["s1_3.png"]], s1Tile.Set?.Ids);
+			Assert.Equal([byName["s1_1.png"], byName["s1_2.png"], byName["s1_3.png"]], s1Tile.Set?.Images.Select(i => i.Id));
 			var s2Tile = paged.Single(i => i.Id == byName["s2_1.png"]);
 			Assert.Equal(set2.Id, s2Tile.Set?.Id);
-			Assert.Equal([byName["s2_1.png"], byName["s2_2.png"]], s2Tile.Set?.Ids);
+			Assert.Equal([byName["s2_1.png"], byName["s2_2.png"]], s2Tile.Set?.Images.Select(i => i.Id));
 			Assert.Null(paged.Single(i => i.Id == byName["solo_a.png"]).Set);
 		}
 
@@ -57,10 +57,13 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		Assert.Equal(2, bikini.Count);
 		var bikini1 = bikini.Single(i => i.Id == byName["s1_2.png"]);
 		Assert.Equal(set1.Id, bikini1.Set?.Id);
-		Assert.Equal([byName["s1_2.png"], byName["s1_3.png"]], bikini1.Set?.Ids);
+		Assert.Equal([byName["s1_2.png"], byName["s1_3.png"]], bikini1.Set?.Images.Select(i => i.Id));
+		Assert.Equal(["s1_2.png", "s1_3.png"], bikini1.Set?.Images.Select(i => i.FileName));
+		var member = (await kura.Details(library.Id, byName["s1_3.png"])).Image;
+		Assert.Equal(member.Sha256, bikini1.Set?.Images[1].Sha256);
 		var bikini2 = bikini.Single(i => i.Id == byName["s2_2.png"]);
 		Assert.Equal(set2.Id, bikini2.Set?.Id);
-		Assert.Equal([byName["s2_2.png"]], bikini2.Set?.Ids);
+		Assert.Equal([byName["s2_2.png"]], bikini2.Set?.Images.Select(i => i.Id));
 	}
 
 	[Fact]
@@ -98,7 +101,7 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 
 		var safeGrid = await kura.Images(library.Id, "&sort=resolution&safe=true");
 		var safeTile = safeGrid.Single(i => i.Id == byName["set_1.png"]);
-		Assert.Equal([byName["set_1.png"], byName["set_3.png"]], safeTile.Set?.Ids);
+		Assert.Equal([byName["set_1.png"], byName["set_3.png"]], safeTile.Set?.Images.Select(i => i.Id));
 	}
 
 	[Fact]
@@ -126,11 +129,11 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 			(await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["2.png"], byName["4.png"]], Archived: null, Rating: Rating.General))).StatusCode);
 
 		var plain = (await kura.Images(library.Id, "&q=bikini")).Single();
-		Assert.Equal([byName["2.png"], byName["3.png"], byName["4.png"]], plain.Set?.Ids);
+		Assert.Equal([byName["2.png"], byName["3.png"], byName["4.png"]], plain.Set?.Images.Select(i => i.Id));
 		Assert.Empty(plain.Set!.HiddenIds);
 
 		var safe = (await kura.Images(library.Id, "&q=bikini&safe=true")).Single();
-		Assert.Equal([byName["2.png"], byName["4.png"]], safe.Set?.Ids);
+		Assert.Equal([byName["2.png"], byName["4.png"]], safe.Set?.Images.Select(i => i.Id));
 		Assert.Equal([byName["3.png"]], safe.Set?.HiddenIds);
 	}
 
@@ -149,7 +152,7 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 
 		var inSets = await kura.Images(library.Id, "&q=set:any");
 		Assert.Equal([byName["a.png"]], inSets.Select(i => i.Id));
-		Assert.Equal([byName["a.png"], byName["b.png"]], inSets[0].Set?.Ids);
+		Assert.Equal([byName["a.png"], byName["b.png"]], inSets[0].Set?.Images.Select(i => i.Id));
 
 		var outOfSets = await kura.Images(library.Id, "&q=set:none");
 		Assert.Equal([byName["c.png"]], outOfSets.Select(i => i.Id));
@@ -240,11 +243,11 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		var inbox = Assert.Single(await kura.Images(library.Id, "&archived=false"));
 		Assert.Equal(byName["2.png"], inbox.Id);
 		Assert.Equal(set.Id, inbox.Set?.Id);
-		Assert.Equal([byName["2.png"], byName["3.png"], byName["4.png"]], inbox.Set?.Ids);
+		Assert.Equal([byName["2.png"], byName["3.png"], byName["4.png"]], inbox.Set?.Images.Select(i => i.Id));
 
 		var archived = Assert.Single(await kura.Images(library.Id, "&archived=true"));
 		Assert.Equal(byName["1.png"], archived.Id);
-		Assert.Equal([byName["1.png"]], archived.Set?.Ids);
+		Assert.Equal([byName["1.png"]], archived.Set?.Images.Select(i => i.Id));
 	}
 
 	[Fact]

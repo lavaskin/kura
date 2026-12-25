@@ -1,4 +1,5 @@
 import { type Locator, type Page } from '@playwright/test';
+import path from 'node:path';
 import { addLibrary, expect, test } from './fixtures';
 
 function imageTiles(page: Page): Locator {
@@ -189,3 +190,59 @@ test('a set badge under safe mode counts the images it hides, which it once left
 	await expect(tiles).toHaveCount(1);
 	await expect(tiles.first().getByLabel('Set of 3 images')).toHaveText('3');
 });
+
+test("dragging a selected set out of the grid carries every image in it, as it's made and after a reload (regression: only the set's first image was copied)", async ({ page, kura }) => {
+	const folder = await kura.folder('dragged');
+	await kura.image(folder, 'group/1.png', 'red');
+	await kura.image(folder, 'group/2.png', 'green');
+	await kura.image(folder, 'group/3.png', 'blue');
+	await kura.image(folder, 'outside.png', 'purple');
+	await addLibrary(page, folder, 4);
+	await page.goto('/libraries/dragged?q=folder:group');
+	const tiles = imageTiles(page);
+	await expect(tiles).toHaveCount(3);
+	const panel = page.getByRole('complementary', { name: 'Selected images' });
+	await panel.getByRole('button', { name: 'Select all 3' }).click();
+	await panel.getByRole('button', { name: 'Make a set' }).click();
+	const set = tiles.filter({ has: page.getByLabel('Set of 3 images') });
+	await expect(set).toHaveCount(1);
+	await expect(panel.getByRole('heading', { name: '3 images selected' })).toBeVisible();
+
+	expect(await dragOut(page, set)).toEqual({ files: ['1.png', '2.png', '3.png'], download: '' });
+
+	await page.goto('/libraries/dragged');
+	await expect(tiles).toHaveCount(2);
+	const outside = tiles.filter({ has: page.getByRole('img', { name: 'outside.png' }) });
+	await set.click({ modifiers: ['ControlOrMeta'] });
+	expect(await dragOut(page, set)).toEqual({ files: ['1.png', '2.png', '3.png'], download: '' });
+	await outside.click({ modifiers: ['ControlOrMeta'] });
+	expect(await dragOut(page, outside)).toEqual({ files: ['outside.png', '1.png', '2.png', '3.png'], download: '' });
+	await set.click({ modifiers: ['ControlOrMeta'] });
+	const alone = await dragOut(page, outside);
+	expect(alone.files).toEqual(['outside.png']);
+	expect(alone.download).toMatch(/^application\/octet-stream:outside\.png:http/);
+});
+
+async function dragOut(page: Page, tile: Locator): Promise<{ files: string[]; download: string }> {
+	const box = await tile.boundingBox();
+	if (!box) throw new Error('The tile is not on the page.');
+	const dragged = page.evaluate(
+		() =>
+			new Promise<{ urls: string; download: string }>((resolve) =>
+				document.addEventListener(
+					'dragstart',
+					(event) =>
+						resolve({ urls: event.dataTransfer?.getData('text/uri-list') ?? '', download: event.dataTransfer?.getData('DownloadURL') ?? '' }),
+					{ once: true },
+				),
+			),
+	);
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2 + 40, { steps: 5 });
+	await page.mouse.up();
+	const { urls, download } = await dragged;
+	const addresses = urls.split('\r\n');
+	for (const url of addresses) expect((await page.request.get(url)).ok()).toBe(true);
+	return { files: addresses.map((url) => path.basename(new URL(url).pathname)), download };
+}

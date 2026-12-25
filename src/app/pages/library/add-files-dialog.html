@@ -2,7 +2,7 @@
 	<h2 hlmDialogTitle>Add files</h2>
 	<p hlmDialogDescription>kura copies them into the library's inbox folder, so the files you chose stay where they are.</p>
 </hlm-dialog-header>
-@if (stage() === 'choosing' || stage() === 'starting') {
+@if (stage() === 'choosing' || starting()) {
 	<div class="flex flex-col gap-1">
 		<p class="text-sm">{{ files.length | count: 'file' }}, {{ size | bytes }}</p>
 		@if (context.folders > 0) {
@@ -18,7 +18,7 @@
 			@if (tags().length > 0) {
 				<ul class="flex flex-wrap gap-2" aria-label="Their tags">
 					@for (chosen of tags(); track chosen.tag.name) {
-						<li kura-removable-chip [removeLabel]="'Remove ' + chosen.tag.name" (removed)="removeTag(chosen)">
+						<li kura-removable-chip [removeLabel]="'Remove ' + chosen.tag.name" [disabled]="starting()" (removed)="removeTag(chosen)">
 							<kura-typed-tag-name [libraryId]="context.libraryId" [tag]="chosen.tag" />
 						</li>
 					}
@@ -31,6 +31,7 @@
 				[libraryId]="context.libraryId"
 				[except]="existingTags()"
 				[thereAlready]="oneOfTheirTags"
+				[disabled]="starting()"
 				(added)="addTag($event)"
 				(removeLast)="removeLastTag()"
 			/>
@@ -50,6 +51,7 @@
 				aria-labelledby="add-files-archive"
 				aria-describedby="add-files-archive-hint"
 				[checked]="archive()"
+				[disabled]="starting()"
 				(checkedChange)="archive.set($event)"
 			/>
 		</div>
@@ -65,6 +67,7 @@
 					aria-labelledby="add-files-set"
 					aria-describedby="add-files-set-hint"
 					[checked]="makeSet()"
+					[disabled]="starting()"
 					(checkedChange)="makeSet.set($event)"
 				/>
 			</div>
@@ -75,7 +78,7 @@
 	}
 	<hlm-dialog-footer>
 		<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
-		<button hlmBtn type="button" [disabled]="files.length === 0 || stage() === 'starting'" (click)="start()">
+		<button hlmBtn type="button" [disabled]="files.length === 0 || starting()" (click)="start()">
 			Add {{ files.length | count: 'file' }}
 		</button>
 	</hlm-dialog-footer>

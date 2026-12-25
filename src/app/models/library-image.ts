@@ -4,9 +4,15 @@ import { ImageTag, SelectedTag } from '@app/models/tag';
 export type MediaType = 'image' | 'animation' | 'video';
 export type Rating = 'unrated' | 'general' | 'sensitive' | 'questionable' | 'explicit';
 
+export interface FoldedImage {
+	id: number;
+	sha256: string;
+	fileName: string;
+}
+
 export interface FoldedSet {
 	id: number;
-	ids: number[];
+	images: FoldedImage[];
 	hiddenIds: number[];
 }
 

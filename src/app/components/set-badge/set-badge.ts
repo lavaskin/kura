@@ -14,7 +14,7 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'absolute right-1.5 bottom-1.5' },
 	template: `
-		@let size = set().ids.length + set().hiddenIds.length;
+		@let size = set().images.length + set().hiddenIds.length;
 		@let label = size === 1 ? 'In a set' : 'Set of ' + (size | count: 'image');
 		<span hlmBadge variant="secondary" [hlmTooltip]="label" [attr.aria-label]="label">
 			<ng-icon name="lucideLayers" aria-hidden="true" />

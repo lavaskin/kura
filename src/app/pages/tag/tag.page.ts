@@ -112,7 +112,7 @@ export class TagPage {
 	protected readonly previewShown = computed(() => {
 		const count = this.current()?.tag.count ?? 0;
 		const tiles = this.preview.hasValue() ? this.preview.value().images : [];
-		const shown = tiles.reduce((sum, image) => sum + (image.set?.ids.length ?? 1), 0);
+		const shown = tiles.reduce((sum, image) => sum + (image.set?.images.length ?? 1), 0);
 		if (shown === 0 || shown >= count) return null;
 		return { shown, hidden: this.safe() && tiles.length < PREVIEW ? count - shown : null };
 	});

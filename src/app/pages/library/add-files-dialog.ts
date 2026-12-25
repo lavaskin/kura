@@ -17,6 +17,7 @@ import { BackgroundWork } from '@app/shared/background-work';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { RemovalFocus } from '@app/shared/removal-focus';
+import { quoted } from '@app/shared/search';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideHistory } from '@ng-icons/lucide';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
@@ -101,6 +102,7 @@ export class AddFilesDialog {
 	protected readonly archive = signal(false);
 	protected readonly makeSet = signal(false);
 	protected readonly stage = signal<Stage>('choosing');
+	protected readonly starting = computed(() => this.stage() === 'starting');
 	protected readonly error = signal<string | null>(null);
 	protected readonly results = signal<FileResult[]>([]);
 	protected readonly stopped = signal(false);
@@ -187,12 +189,13 @@ export class AddFilesDialog {
 			this.stage.set('choosing');
 			return;
 		}
+		const archive = this.archive();
 		const makeSet = this.canMakeSet && this.makeSet();
 		let addition: Addition;
 		try {
 			addition = await this.additions.start(this.context.libraryId, {
 				tags: this.tags().map((chosen) => chosen.typed),
-				archive: this.archive(),
+				archive,
 				makeSet,
 			});
 		} catch (error) {
@@ -202,7 +205,7 @@ export class AddFilesDialog {
 		}
 		if (this.destroyed) return;
 		this.addition.set(addition);
-		this.archived.set(this.archive());
+		this.archived.set(archive);
 		this.madeSet.set(makeSet);
 		this.stage.set('adding');
 		const unaddable = this.files.filter((file) => !isAddable(file.name));
@@ -249,7 +252,7 @@ export class AddFilesDialog {
 
 	protected triage(): void {
 		const folder = this.addition()?.folder ?? '';
-		const q = folder === '' ? 'inbox' : `folder:"${folder}" inbox`;
+		const q = folder === '' ? 'inbox' : `folder:${quoted(folder)} inbox`;
 		this.dialog.close();
 		void this.router.navigate(['/libraries', this.context.libraryId, 'triage'], { queryParams: { q }, state: CLOSE_GOES_BACK });
 	}
