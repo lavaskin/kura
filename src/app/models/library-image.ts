@@ -26,9 +26,7 @@ export interface RemovedFromSet {
 	endedSets: number[];
 }
 
-export interface LibraryImage {
-	id: number;
-	sha256: string;
+export interface LibraryImage extends FoldedImage {
 	md5: string;
 	size: number;
 	width: number;
@@ -40,7 +38,6 @@ export interface LibraryImage {
 	rating: Rating;
 	dateAdded: string;
 	modified: string;
-	fileName: string;
 	fileCount: number;
 	tagCount: number;
 	set: FoldedSet | null;

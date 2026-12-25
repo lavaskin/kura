@@ -49,7 +49,7 @@ export class ImageList {
 	private readonly next = signal<string | null>(null);
 	readonly more = computed(() => this.next() !== null);
 	private readonly loadedIds = computed(() => new Set(this.images().flatMap(tileIds)));
-	readonly loadedImageCount = computed(() => this.images().reduce((sum, image) => sum + (image.set?.images.length ?? 1), 0));
+	readonly loadedImageCount = computed(() => this.images().reduce((sum, image) => sum + tileImages(image).length, 0));
 	readonly newestLoaded = computed(() =>
 		this.images().reduce((newest, image) => Math.max(newest, ...tileIds(image)), 0),
 	);
@@ -220,18 +220,17 @@ export class ImageList {
 	}
 
 	isSelected(id: number): boolean {
-		const everything = this.everything();
-		if (everything === null) return this.selection.ids().has(id);
-		const tile = this.images().find((image) => image.id === id);
-		return tile ? tileIds(tile).some((memberId) => memberId <= everything.through) : id <= everything.through;
+		const tile = this.everything() === null ? undefined : this.images().find((image) => image.id === id);
+		return tile ? tileIds(tile).some((memberId) => this.selects(memberId)) : this.selects(id);
 	}
 
 	selectedFrom(first: LibraryImage): FoldedImage[] {
-		const through = this.everything()?.through;
-		const selected = this.selection.ids();
-		return [first, ...this.images().filter((tile) => tile.id !== first.id)]
-			.flatMap(tileImages)
-			.filter(({ id }) => (through === undefined ? selected.has(id) : id <= through));
+		return [first, ...this.images().filter((tile) => tile.id !== first.id)].flatMap(tileImages).filter((image) => this.selects(image.id));
+	}
+
+	private selects(imageId: number): boolean {
+		const everything = this.everything();
+		return everything === null ? this.selection.ids().has(imageId) : imageId <= everything.through;
 	}
 
 	toggleSelected(id: number): void {
@@ -305,7 +304,7 @@ export class ImageList {
 
 	tileFor(imageId: number): LibraryImage | undefined {
 		return this.images().find(
-			(image) => image.id === imageId || tileIds(image).includes(imageId) || image.set?.hiddenIds.includes(imageId) === true,
+			(image) => tileIds(image).includes(imageId) || image.set?.hiddenIds.includes(imageId) === true,
 		);
 	}
 
