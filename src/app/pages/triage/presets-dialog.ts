@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, signal, viewChild, viewChildren } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { CategoriesService } from '@app/services/categories.service';
@@ -38,6 +38,7 @@ export class PresetsDialog {
 		const key = this.presets.list().find((preset) => preset.tag.id === tag.id)?.key;
 		return `${tag.name} is on ${key} already. Enter moves it here.`;
 	};
+	private readonly chips = viewChildren(RemovableChip);
 	private readonly doneButton = viewChild<ElementRef<HTMLButtonElement>>('done');
 	protected readonly error = signal<string | null>(null);
 
@@ -73,7 +74,11 @@ export class PresetsDialog {
 
 	private focusChip(key: number): void {
 		afterNextRender(
-			() => (this.document.getElementById(`preset-remove-${key}`) ?? this.doneButton()?.nativeElement)?.focus(),
+			() => {
+				const index = NUMBER_KEYS.filter((other) => this.byKey().has(other)).indexOf(key);
+				const chip = index >= 0 ? this.chips()[index] : undefined;
+				(chip ?? this.doneButton()?.nativeElement)?.focus();
+			},
 			{ injector: this.injector },
 		);
 	}

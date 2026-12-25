@@ -1,4 +1,4 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
 import { LibrariesService } from '@app/services/libraries.service';
@@ -7,7 +7,7 @@ import { SessionService } from '@app/services/session.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BackgroundFailure as Failure } from '@app/shared/background-work';
 import { PhoneWidth } from '@app/shared/phone-width';
-import { Removable, RemovalFocus } from '@app/shared/removal-focus';
+import { Removable } from '@app/shared/removal-focus';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 
 const ACTIONS = { indexing: 'Try again', import: 'Import from folders', tidy: 'Tidy', lookUp: 'Try again' } as const;
@@ -28,8 +28,6 @@ export class BackgroundFailure {
 	private readonly suggestions = inject(SuggestionsService);
 	private readonly router = inject(Router);
 	private readonly openTidy = injectTidyDialog();
-	private readonly removals = inject(RemovalFocus, { optional: true });
-	private readonly button = viewChild<ElementRef<HTMLElement>>('button');
 	protected readonly thisPc = inject(SessionService).thisPc;
 	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
 
@@ -42,7 +40,7 @@ export class BackgroundFailure {
 		if (work === 'import') {
 			await this.router.navigate(['/libraries', library.id, 'import']);
 		} else if (work === 'tidy') {
-			this.openTidy(library.id, this.restoreFocus());
+			this.openTidy(library.id);
 		} else if (!this.pending()) {
 			this.pending.set(true);
 			this.retryError.set(null);
@@ -54,15 +52,5 @@ export class BackgroundFailure {
 				this.pending.set(false);
 			}
 		}
-	}
-
-	private restoreFocus(): (() => void) | undefined {
-		const removals = this.removals;
-		const button = this.button()?.nativeElement;
-		if (!removals || !button) return undefined;
-		const refocus = removals.refocusFrom(button);
-		return () => {
-			if (removals.focusLost()) refocus();
-		};
 	}
 }

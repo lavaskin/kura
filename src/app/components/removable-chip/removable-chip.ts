@@ -20,7 +20,6 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 			variant="ghost"
 			[size]="buttonSize('icon-xs')"
 			type="button"
-			[attr.id]="buttonId()"
 			[attr.aria-label]="removeLabel()"
 			(click)="removed.emit()"
 		>
@@ -30,7 +29,6 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 })
 export class RemovableChip {
 	readonly removeLabel = input.required<string>();
-	readonly buttonId = input<string | null>(null);
 	readonly removed = output();
 
 	private readonly button = viewChild.required<ElementRef<HTMLButtonElement>>('remove');

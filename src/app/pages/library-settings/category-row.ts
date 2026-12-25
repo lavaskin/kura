@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, signal } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { Category, CategoryColour } from '@app/models/category';
 import { LibraryCategories } from '@app/services/categories.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
 import { folderLevelLabel } from '@app/shared/folder-levels';
-import { RemovalFocus, RemovalFocusImports } from '@app/shared/removal-focus';
+import { RemovalFocusImports } from '@app/shared/removal-focus';
 import { categoryLabel, COLOUR_TEXT, normaliseName } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowDown, lucideArrowUp, lucideTrash2 } from '@ng-icons/lucide';
@@ -32,8 +32,6 @@ export class CategoryRow {
 	readonly deleteDisabled = input(false);
 
 	private readonly deleteCategory = injectDeleteCategory();
-	private readonly removals = inject(RemovalFocus, { optional: true });
-	private readonly deleteButton = viewChild<ElementRef<HTMLElement>>('deleteButton');
 
 	protected readonly label = computed(() => categoryLabel(this.category().name));
 	protected readonly colour = computed(() => COLOUR_TEXT[this.category().colour]);
@@ -92,12 +90,8 @@ export class CategoryRow {
 
 	protected async delete(): Promise<void> {
 		this.error.set(null);
-		const removals = this.removals;
-		const button = this.deleteButton()?.nativeElement;
-		const refocus = removals && button ? removals.refocusFrom(button) : undefined;
 		const result = await this.deleteCategory(this.categories(), this.category());
 		if (result && 'error' in result) this.error.set(result.error);
-		if (removals && refocus && removals.focusLost()) refocus();
 	}
 
 	private async act(action: () => Promise<void>): Promise<void> {
