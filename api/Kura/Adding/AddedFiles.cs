@@ -19,6 +19,7 @@ public static class AddedFiles
 		}
 
 		image.Archived |= addition.Archive;
+		image.Source ??= added.Source;
 		db.AddedFiles.Remove(added);
 		await db.SaveChangesAsync(cancellation);
 		if (addition.Tags.Count > 0)

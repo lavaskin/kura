@@ -18,7 +18,7 @@ public static class Adding
 	public static async Task<AdditionResponse> StartAsync(KuraApp kura, string libraryId, IReadOnlyList<string>? tags = null, bool archive = false, bool makeSet = false) =>
 		await KuraApp.Succeeded<AdditionResponse>(await PostStart(kura, libraryId, tags, archive, makeSet));
 
-	public static Task<HttpResponseMessage> PostFile(KuraApp kura, string libraryId, int additionId, string name, byte[] contents, string? contentType = "application/octet-stream")
+	public static Task<HttpResponseMessage> PostFile(KuraApp kura, string libraryId, int additionId, string name, byte[] contents, string? contentType = "application/octet-stream", string? source = null)
 	{
 		var content = new ByteArrayContent(contents);
 		if (contentType is not null)
@@ -26,11 +26,12 @@ public static class Adding
 			content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
 		}
 
-		return kura.Client.PostAsync($"/api/libraries/{libraryId}/additions/{additionId}/files?name={Uri.EscapeDataString(name)}", content);
+		string from = source is null ? "" : $"&source={Uri.EscapeDataString(source)}";
+		return kura.Client.PostAsync($"/api/libraries/{libraryId}/additions/{additionId}/files?name={Uri.EscapeDataString(name)}{from}", content);
 	}
 
-	public static async Task<AddedFileResponse> AddAsync(KuraApp kura, string libraryId, int additionId, string name, byte[] contents) =>
-		await KuraApp.Succeeded<AddedFileResponse>(await PostFile(kura, libraryId, additionId, name, contents));
+	public static async Task<AddedFileResponse> AddAsync(KuraApp kura, string libraryId, int additionId, string name, byte[] contents, string? source = null) =>
+		await KuraApp.Succeeded<AddedFileResponse>(await PostFile(kura, libraryId, additionId, name, contents, source: source));
 
 	public static async Task<AdditionResponse> BatchAsync(KuraApp kura, string libraryId, int additionId) =>
 		(await kura.Client.GetFromJsonAsync<AdditionResponse>($"/api/libraries/{libraryId}/additions/{additionId}", KuraApp.Json))!;
