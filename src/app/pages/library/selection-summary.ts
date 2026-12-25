@@ -2,6 +2,7 @@ import { computed, effect, inject, Injectable, signal, untracked } from '@angula
 import { ImageChoice, SelectedImages } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { BrowseQuery, browseFilterKey } from '@app/shared/browse-query';
+import { PhoneWidth } from '@app/shared/phone-width';
 import { ImageList } from './image-list';
 
 interface Counting {
@@ -13,6 +14,12 @@ interface Counting {
 }
 
 type Counted = { for: Counting; count: number; through: number } | { for: Counting; error: unknown };
+
+export type MatchingCount =
+	| { kind: 'none' }
+	| { kind: 'counting' }
+	| { kind: 'counted'; total: number }
+	| { kind: 'failed'; error: unknown };
 
 export type SelectAll =
 	| { kind: 'none' }
@@ -34,6 +41,7 @@ function sameImages(a: Counting, b: Counting): boolean {
 export class SelectionSummary {
 	private readonly list = inject(ImageList);
 	private readonly service = inject(ImagesService);
+	private readonly phone = inject(PhoneWidth).phone;
 
 	private readonly version = signal(0);
 	private loading: { key: string; selected: Promise<SelectedImages> } | null = null;
@@ -57,7 +65,7 @@ export class SelectionSummary {
 	private readonly countFor = computed<Counting | null>(
 		() => {
 			const library = this.list.library();
-			if (!library || this.everythingSelected() || !this.list.more()) return null;
+			if (this.phone() || !library || this.everythingSelected() || !this.list.more()) return null;
 			const through = Math.max(library.newestImageId, this.list.newestLoaded());
 			return { libraryId: library.id, query: this.list.query(), through, images: library.imageCount, version: this.version() };
 		},
@@ -73,22 +81,25 @@ export class SelectionSummary {
 		return counting !== null && counted !== null && sameImages(counted.for, counting) ? counted : null;
 	});
 
-	readonly selectAllState = computed<SelectAll>(() => {
+	readonly matchingCount = computed<MatchingCount>(() => {
 		const everything = this.list.everything();
-		if (everything !== null && everything.count > 0) return { kind: 'all', total: everything.count };
+		if (everything !== null && everything.count > 0) return { kind: 'counted', total: everything.count };
 		if (everything !== null && this.list.loadingFirstPage()) return { kind: 'none' };
 		if (this.list.error() !== null) return { kind: 'none' };
 		if (!this.list.loaded()) return { kind: 'counting' };
-		const selected = this.list.selectedCount();
-		let total = this.list.loadedImageCount();
-		if (this.list.more()) {
-			const matching = this.matching();
-			if (matching === null) return { kind: 'counting' };
-			if ('error' in matching) return { kind: 'failed', error: matching.error };
-			total = matching.count;
-		}
-		if (total === 0) return { kind: 'none' };
-		return { kind: selected < total ? 'offer' : 'all', total };
+		if (!this.list.more()) return { kind: 'counted', total: this.list.loadedImageCount() };
+		const matching = this.matching();
+		if (matching === null) return { kind: 'counting' };
+		if ('error' in matching) return { kind: 'failed', error: matching.error };
+		return { kind: 'counted', total: matching.count };
+	});
+
+	readonly selectAllState = computed<SelectAll>(() => {
+		const counted = this.matchingCount();
+		if (counted.kind !== 'counted') return counted;
+		if (counted.total === 0) return { kind: 'none' };
+		if (this.everythingSelected()) return { kind: 'all', total: counted.total };
+		return { kind: this.list.selectedCount() < counted.total ? 'offer' : 'all', total: counted.total };
 	});
 
 	constructor() {

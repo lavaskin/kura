@@ -4,6 +4,18 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Swipe down on the viewer's info sheet on a phone to close it (#159).
+
+### Changed
+
+- A library's header shows how many images match the current search and filters rather than the library's total, and on a phone the page starts straight with the search box (#159).
+
+### Fixed
+
+- Opening a dropdown menu by clicking or tapping no longer highlights its first item (#159).
+
 ## [0.11.0] - 2026-12-25
 
 ### Added

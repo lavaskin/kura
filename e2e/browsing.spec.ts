@@ -12,8 +12,10 @@ test('sorting and filtering the grid keeps the choice in its address', async ({ 
 	await kura.video(folder, 'clip.webm', 1);
 	await addLibrary(page, folder, 4);
 	await page.goto('/libraries/mixed');
+	const main = page.getByRole('main');
 	const tiles = imageTiles(page);
 	await expect(tiles).toHaveCount(4);
+	await expect(main.getByText('4 images', { exact: true })).toBeVisible();
 
 	await page.getByRole('button', { name: 'Newest added' }).click();
 	await page.getByRole('menuitemradio', { name: 'Highest resolution' }).click();
@@ -29,9 +31,11 @@ test('sorting and filtering the grid keeps the choice in its address', async ({ 
 
 	await expect(page).toHaveURL('/libraries/mixed?sort=resolution&media=video');
 	await expect(tiles).toHaveCount(1);
+	await expect(main.getByText('1 image', { exact: true })).toBeVisible();
 	await expect(tiles.first()).toHaveAccessibleName(/^clip\.webm/);
 	await page.getByRole('button', { name: 'Animations' }).click();
 	await expect(tiles).toHaveCount(2);
+	await expect(main.getByText('2 images', { exact: true })).toBeVisible();
 	await page.reload();
 	await expect(tiles).toHaveCount(2);
 
@@ -39,6 +43,7 @@ test('sorting and filtering the grid keeps the choice in its address', async ({ 
 
 	await expect(page).toHaveURL('/libraries/mixed?sort=resolution&media=animation,video&show=archived');
 	await expect(page.getByRole('heading', { name: 'No images match' })).toBeVisible();
+	await expect(main.getByText('0 images', { exact: true })).toBeVisible();
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'No images match' })).toBeVisible();
 });

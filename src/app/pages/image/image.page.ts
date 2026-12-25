@@ -61,6 +61,7 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { injectIdle } from './idle';
 import { ImageInfo, SetControl } from './image-info';
 import { SetMove, SetStrip } from './set-strip';
+import { SheetSwipe } from './sheet-swipe';
 import { changesImage, showsControls, viewerAction } from './viewer-keys';
 
 const INFO_KEY = 'kura.viewerInfo';
@@ -140,6 +141,11 @@ export class ImagePage {
 	private readonly stage = viewChild.required(ImageStage);
 	private readonly info = viewChild(ImageInfo);
 	private readonly infoSheet = viewChild(HlmSheet);
+	private readonly sheetBody = viewChild<ElementRef<HTMLElement>>('sheetBody');
+	private readonly sheetSwipe = new SheetSwipe();
+	protected readonly sheetOffset = signal(0);
+	protected readonly sheetDragging = signal(false);
+	protected readonly sheetTranslate = computed(() => (this.sheetOffset() === 0 ? null : `0 ${this.sheetOffset()}px`));
 
 	protected readonly details = signal<ImageDetails | null>(null);
 	protected readonly edits = injectImageEdits(this.id, this.details);
@@ -255,7 +261,47 @@ export class ImagePage {
 	}
 
 	protected openInfo(): void {
-		if (this.details()) this.infoSheet()?.open();
+		if (!this.details()) return;
+		this.sheetSwipe.reset();
+		this.sheetDragging.set(false);
+		this.sheetOffset.set(0);
+		this.infoSheet()?.open();
+	}
+
+	protected sheetTouchStart(event: TouchEvent): void {
+		if (event.touches.length !== 1) {
+			if (this.sheetSwipe.cancel().kind === 'springBack') {
+				this.sheetDragging.set(false);
+				this.sheetOffset.set(0);
+			}
+			return;
+		}
+		const target = event.target instanceof Element ? event.target : null;
+		if (target?.closest('input, textarea')) return;
+		const [touch] = event.touches;
+		this.sheetSwipe.start({ x: touch.clientX, y: touch.clientY }, event.timeStamp, target?.closest('[data-sheet-handle]') !== null);
+	}
+
+	protected sheetTouchMove(event: TouchEvent): void {
+		if (event.touches.length !== 1) return;
+		const [touch] = event.touches;
+		const atTop = (this.sheetBody()?.nativeElement.scrollTop ?? 0) <= 0;
+		const action = this.sheetSwipe.move({ x: touch.clientX, y: touch.clientY }, event.timeStamp, atTop);
+		if (action.kind !== 'offset') return;
+		event.preventDefault();
+		this.sheetDragging.set(true);
+		this.sheetOffset.set(action.offset);
+	}
+
+	protected sheetTouchEnd(event: TouchEvent, cancelled = false): void {
+		const target = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+		const action = this.sheetSwipe.end(target?.clientHeight ?? 0, event.timeStamp, cancelled);
+		this.sheetDragging.set(false);
+		if (action.kind === 'dismiss') {
+			this.infoSheet()?.close();
+		} else if (action.kind === 'springBack') {
+			this.sheetOffset.set(0);
+		}
 	}
 
 	protected reload(): void {

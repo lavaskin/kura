@@ -1,5 +1,5 @@
 import { CdkVirtualScrollableElement } from '@angular/cdk/scrolling';
-import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input, viewChild } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
@@ -12,10 +12,10 @@ import { injectOpenLibrary } from '@app/shared/open-library';
 import { PhoneWidth } from '@app/shared/phone-width';
 import { RemovalFocusImports } from '@app/shared/removal-focus';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowUp, lucideEllipsis, lucideFilePlus, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags } from '@ng-icons/lucide';
+import { lucideArrowUp, lucideFilePlus, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { injectAddFilesDialog } from './add-files-dialog';
 import { DroppedFiles, FileDrop } from './file-drop';
 import { GridEdits } from './grid-edits';
@@ -32,7 +32,6 @@ import { SelectionSummary } from './selection-summary';
 		CdkVirtualScrollableElement,
 		CountPipe,
 		DecimalPipe,
-		NgTemplateOutlet,
 		RouterLink,
 		RouterOutlet,
 		NgIcon,
@@ -45,13 +44,13 @@ import { SelectionSummary } from './selection-summary';
 		RemovalFocusImports,
 		HlmBadgeImports,
 		HlmButtonImports,
-		HlmDropdownMenuImports,
+		HlmSkeletonImports,
 	],
 	providers: [
 		ImageList,
 		SelectionSummary,
 		GridEdits,
-		provideIcons({ lucideArrowUp, lucideEllipsis, lucideFilePlus, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags }),
+		provideIcons({ lucideArrowUp, lucideFilePlus, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags }),
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-0 flex-1 flex-col' },
@@ -61,6 +60,7 @@ export class LibraryPage {
 	readonly id = input.required<string>();
 
 	protected readonly list = inject(ImageList);
+	protected readonly count = inject(SelectionSummary).matchingCount;
 	protected readonly library = injectOpenLibrary(this.id);
 	protected readonly openTidy = injectTidyDialog();
 	protected readonly accept = ADDABLE_ACCEPT;

@@ -8,11 +8,9 @@
 	>
 		@if (phone()) {
 			@let scrolledDown = grid()?.scrolledDown();
-			<div cdkVirtualScrollingElement class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-4">
-				<div class="pt-4">
-					<ng-container *ngTemplateOutlet="header" />
-				</div>
-				<div class="sticky top-0 z-10 -my-2 flex items-start bg-background py-2">
+			<div cdkVirtualScrollingElement class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-4 pt-2">
+				<h1 class="sr-only">{{ library.name }}</h1>
+				<div class="sticky top-0 z-10 -mb-2 flex items-start bg-background py-2">
 					<kura-search-box class="min-w-0 flex-1" [libraryId]="library.id" />
 					<div
 						class="flex shrink-0 justify-end overflow-hidden transition-all duration-200"
@@ -31,7 +29,59 @@
 			</div>
 		} @else {
 			<div class="flex min-h-0 min-w-0 flex-1 flex-col gap-6 px-6 pt-6">
-				<ng-container *ngTemplateOutlet="header" />
+				<div class="flex items-end justify-between gap-4">
+					<div class="flex min-w-0 flex-col gap-1">
+						<h1 class="truncate text-title font-semibold">{{ library.name }}</h1>
+						<p class="truncate text-sm text-muted-foreground">{{ library.path }}</p>
+					</div>
+					<div class="flex shrink-0 items-center gap-4">
+						@let matching = count();
+						@if (matching.kind === 'counted') {
+							<p class="text-sm text-muted-foreground">{{ matching.total | count: 'image' }}</p>
+						} @else if (matching.kind === 'counting') {
+							<hlm-skeleton class="h-4 w-20" />
+						}
+						@if (thisPc()) {
+							<div class="flex items-center gap-4" [kuraRemovalFocus]="tagsLink">
+								@if (library.unreadableCount > 0) {
+									<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'unreadable']">
+										<ng-icon name="lucideFileWarning" aria-hidden="true" />
+										Unreadable files
+										<span hlmBadge variant="destructive">{{ library.unreadableCount | number }}</span>
+									</a>
+								}
+								@if (library.unmovedCount > 0) {
+									<button
+										id="files-not-moved"
+										hlmBtn
+										kuraRemovable
+										variant="ghost"
+										size="sm"
+										type="button"
+										(click)="openTidy(library.id, '#files-not-moved, #library-tags')"
+									>
+										<ng-icon name="lucideFolderX" aria-hidden="true" />
+										Files not moved
+										<span hlmBadge variant="destructive">{{ library.unmovedCount | number }}</span>
+									</button>
+								}
+								<button hlmBtn variant="ghost" size="sm" type="button" (click)="picker.click()">
+									<ng-icon name="lucideFilePlus" aria-hidden="true" />
+									Add files
+								</button>
+								<input #picker class="hidden" type="file" multiple [accept]="accept" (change)="picked(library.id, picker)" />
+								<a #tagsLink id="library-tags" hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'tags']">
+									<ng-icon name="lucideTags" aria-hidden="true" />
+									Tags
+								</a>
+								<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'settings']">
+									<ng-icon name="lucideSettings" aria-hidden="true" />
+									Settings
+								</a>
+							</div>
+						}
+					</div>
+				</div>
 				<div class="flex min-h-0 flex-1 flex-col gap-4">
 					<kura-search-box [libraryId]="library.id" />
 					<kura-grid-toolbar />
@@ -39,99 +89,6 @@
 				</div>
 			</div>
 		}
-		<ng-template #header>
-			<div class="flex items-end justify-between gap-4 max-md:items-center">
-				<div class="flex min-w-0 flex-col gap-1">
-					<h1 class="truncate text-title font-semibold">{{ library.name }}</h1>
-					<p class="truncate text-sm text-muted-foreground max-md:hidden">{{ library.path }}</p>
-				</div>
-				<div class="flex shrink-0 items-center gap-4 max-md:gap-2">
-					<p class="text-sm text-muted-foreground">{{ library.imageCount | count: 'image' }}</p>
-					@if (thisPc()) {
-						<button
-							id="library-more"
-							hlmBtn
-							class="md:hidden"
-							variant="ghost"
-							size="icon-lg"
-							type="button"
-							aria-label="More"
-							[hlmDropdownMenuTrigger]="more"
-							align="end"
-						>
-							<ng-icon name="lucideEllipsis" aria-hidden="true" />
-						</button>
-						<div class="flex items-center gap-4 max-md:hidden" [kuraRemovalFocus]="tagsLink">
-							@if (library.unreadableCount > 0) {
-								<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'unreadable']">
-									<ng-icon name="lucideFileWarning" aria-hidden="true" />
-									Unreadable files
-									<span hlmBadge variant="destructive">{{ library.unreadableCount | number }}</span>
-								</a>
-							}
-							@if (library.unmovedCount > 0) {
-								<button
-									id="files-not-moved"
-									hlmBtn
-									kuraRemovable
-									variant="ghost"
-									size="sm"
-									type="button"
-									(click)="openTidy(library.id, '#files-not-moved, #library-tags')"
-								>
-									<ng-icon name="lucideFolderX" aria-hidden="true" />
-									Files not moved
-									<span hlmBadge variant="destructive">{{ library.unmovedCount | number }}</span>
-								</button>
-							}
-							<button hlmBtn variant="ghost" size="sm" type="button" (click)="picker.click()">
-								<ng-icon name="lucideFilePlus" aria-hidden="true" />
-								Add files
-							</button>
-							<input #picker class="hidden" type="file" multiple [accept]="accept" (change)="picked(library.id, picker)" />
-							<a #tagsLink id="library-tags" hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'tags']">
-								<ng-icon name="lucideTags" aria-hidden="true" />
-								Tags
-							</a>
-							<a hlmBtn variant="ghost" size="sm" [routerLink]="['/libraries', library.id, 'settings']">
-								<ng-icon name="lucideSettings" aria-hidden="true" />
-								Settings
-							</a>
-						</div>
-						<ng-template #more>
-							<hlm-dropdown-menu class="w-56">
-								<button hlmDropdownMenuItem type="button" (triggered)="picker.click()">
-									<ng-icon name="lucideFilePlus" aria-hidden="true" />
-									Add files
-								</button>
-								<a hlmDropdownMenuItem [routerLink]="['/libraries', library.id, 'tags']">
-									<ng-icon name="lucideTags" aria-hidden="true" />
-									Tags
-								</a>
-								<a hlmDropdownMenuItem [routerLink]="['/libraries', library.id, 'settings']">
-									<ng-icon name="lucideSettings" aria-hidden="true" />
-									Settings
-								</a>
-								@if (library.unreadableCount > 0) {
-									<a hlmDropdownMenuItem [routerLink]="['/libraries', library.id, 'unreadable']">
-										<ng-icon name="lucideFileWarning" aria-hidden="true" />
-										Unreadable files
-										<span hlmBadge class="ml-auto" variant="destructive">{{ library.unreadableCount | number }}</span>
-									</a>
-								}
-								@if (library.unmovedCount > 0) {
-									<button hlmDropdownMenuItem type="button" (triggered)="openTidy(library.id, '#library-more')">
-										<ng-icon name="lucideFolderX" aria-hidden="true" />
-										Files not moved
-										<span hlmBadge class="ml-auto" variant="destructive">{{ library.unmovedCount | number }}</span>
-									</button>
-								}
-							</hlm-dropdown-menu>
-						</ng-template>
-					}
-				</div>
-			</div>
-		</ng-template>
 		@if (thisPc() && !phone()) {
 			<kura-selection-panel />
 		}
