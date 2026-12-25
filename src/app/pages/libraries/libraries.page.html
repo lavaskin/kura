@@ -6,7 +6,7 @@
 				title="No libraries yet"
 				description="A library is a folder of images. Add one, and kura indexes everything in it."
 			>
-				<button hlmBtn type="button" (click)="add()">
+				<button #emptyAdd hlmBtn type="button" (click)="add()">
 					<ng-icon name="lucideFolderPlus" aria-hidden="true" />
 					Add a library
 				</button>
@@ -28,7 +28,7 @@
 							<ng-icon name="lucideSmartphone" aria-hidden="true" />
 							Other devices
 						</button>
-						<button hlmBtn [size]="buttonSize('default')" type="button" (click)="add()">
+						<button #addButton hlmBtn [size]="buttonSize('default')" type="button" (click)="add()">
 							<ng-icon name="lucideFolderPlus" aria-hidden="true" />
 							Add a library
 						</button>
@@ -38,10 +38,10 @@
 			@if (removeError()) {
 				<p class="text-sm text-destructive">{{ removeError() }}</p>
 			}
-			<ul class="flex flex-col gap-2">
+			<ul #list class="flex flex-col gap-2" [kuraRemovalFocus]="addFallback">
 				@for (library of libraries.value(); track library.id) {
 					@if (thisPc()) {
-						<li class="flex items-center gap-4 rounded-lg border bg-card p-4 max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-3" [kuraRemovalFocus]="removeButton">
+						<li class="flex items-center gap-4 rounded-lg border bg-card p-4 max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-3">
 							<a
 								class="flex min-w-0 flex-1 flex-col gap-1 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 								[routerLink]="['/libraries', library.id]"
@@ -49,15 +49,16 @@
 								<span class="truncate text-sm font-semibold">{{ library.name }}</span>
 								<span class="truncate text-xs text-muted-foreground">{{ library.path }}</span>
 							</a>
-							<kura-library-summary class="max-md:order-last max-md:w-full" [library]="library" />
+							<kura-library-summary class="max-md:order-last max-md:w-full" [library]="library" [kuraRemovalFocus]="removeButton" />
 							<button
 								#removeButton
 								hlmBtn
+								kuraRemovable
 								variant="ghost"
 								[size]="buttonSize('sm')"
 								type="button"
 								[attr.aria-label]="'Remove ' + library.name + ' from kura'"
-								(click)="remove(library)"
+								(click)="remove(library, removeButton)"
 							>
 								Remove
 							</button>

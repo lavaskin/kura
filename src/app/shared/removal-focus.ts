@@ -27,11 +27,12 @@ export class RemovalFocus {
 	}
 
 	refocusFrom(control: HTMLElement): () => void {
-		const index = inOrder(new Set([...this.controls, control])).indexOf(control);
+		const enabled = [...this.controls].filter((other) => other === control || (other.isConnected && !other.matches(':disabled')));
+		const index = inOrder(new Set([...enabled, control])).indexOf(control);
 		return () => {
-			if (control.isConnected) return control.focus();
-			const left = inOrder([...this.controls].filter((other) => other.isConnected));
-			(left[index] ?? left[index - 1] ?? this.fallback())?.focus();
+			if (control.isConnected && !control.matches(':disabled')) return control.focus();
+			const left = inOrder([...this.controls].filter((other) => other.isConnected && !other.matches(':disabled')));
+			(left[index] ?? left.at(-1) ?? this.fallback())?.focus();
 		};
 	}
 

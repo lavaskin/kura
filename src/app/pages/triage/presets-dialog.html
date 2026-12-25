@@ -8,7 +8,7 @@
 			<span class="w-4 shrink-0 text-sm text-muted-foreground">{{ key }}</span>
 			@if (byKey().get(key); as preset) {
 				<ul class="flex min-w-0 flex-1">
-					<li kura-removable-chip [removeLabel]="'Take ' + preset.tag.name + ' off ' + key" (removed)="remove(key)">
+					<li kura-removable-chip [buttonId]="'preset-remove-' + key" [removeLabel]="'Take ' + preset.tag.name + ' off ' + key" (removed)="remove(key)">
 						<span class="break-all" [class]="categories.colour(preset.tag.categoryId)">{{ preset.tag.name }}</span>
 					</li>
 				</ul>
@@ -31,5 +31,5 @@
 	<p class="text-sm text-destructive">{{ error() }}</p>
 }
 <hlm-dialog-footer>
-	<button hlmBtn type="button" (click)="dialog.close()">Done</button>
+	<button #done hlmBtn type="button" (click)="dialog.close()">Done</button>
 </hlm-dialog-footer>

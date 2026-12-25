@@ -348,3 +348,23 @@ test('triage under safe mode goes through only the general and sensitive images,
 	await page.getByRole('switch', { name: 'Safe mode' }).click();
 	await expectTiles(page, ['b.png', 'c.png']);
 });
+
+test('filling the last empty preset key with the keyboard moves focus to its remove button (regression: swapping the input for a chip dropped focus to the page)', async ({ page, kura }) => {
+	const folder = await kura.folder('presets');
+	await kura.image(folder, 'a.png', 'red');
+	const libraryId = await addLibrary(page, folder, 1);
+	for (let key = 1; key <= 8; key++) {
+		expect((await page.request.put(`/api/libraries/${libraryId}/presets/${key}`, { data: { name: `preset_${key}` } })).status()).toBe(200);
+	}
+	await page.goto('/libraries/presets/triage');
+	const triage = page.getByRole('dialog', { name: 'Triage' });
+	await expect(triage.getByRole('img', { name: 'a.png' })).toBeVisible();
+
+	await triage.getByRole('button', { name: 'Edit presets' }).click();
+	const presets = page.getByRole('dialog', { name: 'Presets' });
+	await presets.getByRole('combobox', { name: 'Tag on 9' }).focus();
+	await page.keyboard.type('preset_9');
+	await page.keyboard.press('Enter');
+
+	await expect(presets.getByRole('button', { name: 'Take preset_9 off 9' })).toBeFocused();
+});

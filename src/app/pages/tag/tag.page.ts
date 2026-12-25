@@ -29,6 +29,7 @@ import { apiErrorMessage, isNotFound } from '@app/shared/api';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
+import { RemovalFocusImports } from '@app/shared/removal-focus';
 import { SafeMode } from '@app/shared/safe-mode';
 import { searchTermFor } from '@app/shared/search';
 import { pageTitle } from '@app/shared/title-strategy';
@@ -55,6 +56,7 @@ const PREVIEW = 24;
 		LibraryFallback,
 		LoadError,
 		RemovableChip,
+		RemovalFocusImports,
 		SetBadge,
 		TagField,
 		TagLink,

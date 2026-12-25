@@ -120,3 +120,24 @@ test("an import that fails partway says so in the top bar, and Import from folde
 	await expect(page.getByRole('link', { name: 'hu-tao.png Archived' })).toBeVisible();
 	await expect(topBar).not.toContainText("Couldn't finish importing");
 });
+
+test('removing tags in the folder import dialog with the keyboard moves focus to the next chip then the tag field (regression: focus fell to the page)', async ({ page, kura }) => {
+	const folder = await kura.folder('anime');
+	await kura.image(folder, 'genshin/hu-tao.png', 'maroon');
+	const id = await addLibrary(page, folder, 1);
+	await page.goto(`/libraries/${id}/import`);
+
+	await page.getByRole('button', { name: 'Correct genshin', exact: true }).click();
+	const dialog = page.getByRole('dialog');
+	const field = dialog.getByRole('combobox', { name: 'Tags' });
+	await expect(field).toBeFocused();
+	await page.keyboard.type('liyue');
+	await page.keyboard.press('Enter');
+	await expect(dialog.getByRole('button', { name: 'Remove liyue' })).toBeVisible();
+
+	await dialog.getByRole('button', { name: 'Remove genshin' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(dialog.getByRole('button', { name: 'Remove liyue' })).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(field).toBeFocused();
+});

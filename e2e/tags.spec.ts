@@ -316,3 +316,44 @@ test("a tag's unsaved changes stay while its aliases and implications change, an
 	await expect(page).toHaveTitle('ichinose_asuna | kura');
 	await expect(page.getByRole('main')).toContainText('Character · 1 image');
 });
+
+test("removing aliases, parents and children with the keyboard on a tag's page moves focus to the next button, then the add input (regression: focus fell to the page)", async ({ page, kura }) => {
+	const folder = await kura.folder('genshin');
+	await kura.image(folder, 'hu-tao.png', 'maroon');
+	const libraryId = await addLibrary(page, folder, 1);
+	const made = await page.request.post(`/api/libraries/${libraryId}/tags`, { data: { name: 'character:hu_tao' } });
+	expect(made.status()).toBe(201);
+	const { id: tagId } = (await made.json()) as { id: number };
+	for (const name of ['hutao', 'director']) {
+		expect((await page.request.post(`/api/libraries/${libraryId}/tags/${tagId}/aliases`, { data: { name } })).status()).toBe(204);
+	}
+	for (const name of ['series:genshin_impact', 'series:liyue']) {
+		expect((await page.request.post(`/api/libraries/${libraryId}/tags/${tagId}/parents`, { data: { name } })).status()).toBe(204);
+	}
+	for (const name of ['hu_tao_hat', 'hu_tao_ghost']) {
+		expect((await page.request.post(`/api/libraries/${libraryId}/tags/${tagId}/children`, { data: { name } })).status()).toBe(204);
+	}
+	await page.goto(`/libraries/genshin/tags/${tagId}`);
+
+	const aliases = page.getByRole('region', { name: 'Aliases' });
+	await expect(aliases.getByRole('button', { name: 'Remove the alias director' })).toBeVisible();
+	await aliases.getByRole('button', { name: 'Remove the alias director' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(aliases.getByRole('button', { name: 'Remove the alias hutao' })).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(aliases.getByRole('textbox', { name: 'Add an alias' })).toBeFocused();
+
+	const parents = page.getByRole('region', { name: 'Parents' });
+	await parents.getByRole('button', { name: 'Stop implying genshin_impact' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(parents.getByRole('button', { name: 'Stop implying liyue' })).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(parents.getByRole('combobox', { name: 'Add a parent' })).toBeFocused();
+
+	const children = page.getByRole('region', { name: 'Children' });
+	await children.getByRole('button', { name: 'Stop hu_tao_ghost implying it' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(children.getByRole('button', { name: 'Stop hu_tao_hat implying it' })).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(children.getByRole('combobox', { name: 'Add a child' })).toBeFocused();
+});
