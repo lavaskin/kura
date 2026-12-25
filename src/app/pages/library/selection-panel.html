@@ -86,7 +86,7 @@
 			<kura-load-error title="Couldn't load the selected images' tags" [error]="error" [level]="2" (retry)="summary.reload()" />
 		} @else {
 			@if (ratings()) {
-				<kura-rating-picker [rating]="edits.rating()" (rated)="edits.rate($event)" />
+				<kura-rating-picker [rating]="edits.rating()" (pressed)="edits.toggleRating($event)" />
 			}
 			<section class="flex flex-col gap-4" aria-labelledby="selection-tags-heading" [kuraRemovalFocus]="tagField">
 				<div class="flex flex-col gap-2">

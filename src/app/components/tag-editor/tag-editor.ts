@@ -30,7 +30,7 @@ export class TagEditor {
 	readonly removeLast = output<void>();
 	readonly undo = output<void>();
 	readonly left = output<void>();
-	readonly rated = output<Rating>();
+	readonly ratingPressed = output<Rating>();
 
 	private readonly field = viewChild(TagField);
 	private readonly categories = inject(CategoriesService);

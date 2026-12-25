@@ -62,6 +62,9 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - The tag field recognises a tag that's there already with a space beside its category's colon (`character: hu tao`) (#113).
 - Tags that couldn't be loaded while typing say so, rather than "No tags match" (#113).
 - Editing triage's presets before they've loaded no longer shows every key as empty (#113).
+- A rating pressed twice in the viewer just before `→` is cleared, rather than saved twice (#113).
+- `Ctrl+Z` pressed twice in the viewer while an image loads shows both changes undone (#113).
+- When Try again fails in the buckets dialog, the keyboard focus stays on it (#113).
 
 ## [0.9.1] - 2026-12-24
 

@@ -1,4 +1,4 @@
-import { type Locator, type Page } from '@playwright/test';
+import { type Locator, type Page, type Response } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -306,4 +306,65 @@ test("the viewer's delete and undo while it steps: a refused delete says why, Ct
 	await page.keyboard.press('ArrowLeft');
 	await page.keyboard.press('ArrowRight');
 	await expect(heading('c.png')).toBeVisible();
+});
+
+test("changes made in the viewer that are saved after it has moved on: a rating pressed twice before → is cleared, and two undone while their image loads both show (regression: the second press saved the rating again, and the load put back the change undone last)", async ({ page, kura }) => {
+	const folder = await kura.folder('leaving');
+	await kura.image(folder, 'a.png', 'red', '400x300');
+	await kura.image(folder, 'b.png', 'blue', '300x200');
+	const libraryId = await addLibrary(page, folder, 2);
+	const ids = await imageIds(page, libraryId);
+	const viewer = page.getByRole('dialog');
+	const heading = (name: string): Locator => viewer.getByRole('heading', { name });
+	const rating = (name: string, pressed: boolean): Locator => viewer.getByRole('button', { name, pressed });
+	const saved = async (): Promise<string> =>
+		((await (await page.request.get(`/api/libraries/${libraryId}/images/${ids['a.png']}`)).json()) as { image: { rating: string } }).image.rating;
+	const saves = (url: URL): boolean => url.pathname === `/api/libraries/${libraryId}/images`;
+	const isSave = (response: Response): boolean => response.request().method() === 'PATCH' && saves(new URL(response.url()));
+	await page.goto(`/libraries/${libraryId}/images/${ids['a.png']}?sort=resolution`);
+	await expect(heading('a.png')).toBeVisible();
+
+	const saving = await holdNext(page, 'PATCH', saves);
+	await page.keyboard.press('e');
+	await saving.sent;
+	await page.keyboard.press('e');
+	await page.keyboard.press('ArrowRight');
+	await expect(heading('b.png')).toBeVisible();
+	saving.release();
+	await (await saving.sent).response();
+	await expect.poll(saved).toBe('unrated');
+
+	await page.keyboard.press('ArrowLeft');
+	await expect(heading('a.png')).toBeVisible();
+	await page.keyboard.press('s');
+	await expect(rating('Sensitive', true)).toBeVisible();
+	await page.keyboard.press('q');
+	await expect(rating('Questionable', true)).toBeVisible();
+	await page.keyboard.press('ArrowRight');
+	await expect(heading('b.png')).toBeVisible();
+
+	let release = (): void => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	let read = (): void => {};
+	const loaded = new Promise<void>((resolve) => (read = resolve));
+	await page.route(
+		(url) => url.pathname === `/api/libraries/${libraryId}/images/${ids['a.png']}`,
+		async (route) => {
+			const response = await route.fetch();
+			read();
+			await released;
+			await route.fulfill({ response });
+		},
+		{ times: 1 },
+	);
+	await page.keyboard.press('ControlOrMeta+z');
+	await loaded;
+	const undone = page.waitForResponse(isSave);
+	await page.keyboard.press('ControlOrMeta+z');
+	await undone;
+	release();
+	await expect(heading('a.png')).toBeVisible();
+	await expect(rating('Sensitive', false)).toBeVisible();
+	await expect(rating('Questionable', false)).toBeVisible();
+	expect(await saved()).toBe('unrated');
 });

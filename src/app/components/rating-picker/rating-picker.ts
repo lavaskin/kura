@@ -32,7 +32,7 @@ let pickers = 0;
 })
 export class RatingPicker {
 	readonly rating = input.required<Rating | null>();
-	readonly rated = output<Rating>();
+	readonly pressed = output<Rating>();
 
 	private readonly group = viewChild.required(BrnToggleGroup);
 	protected readonly shown = computed(() => {
@@ -48,6 +48,6 @@ export class RatingPicker {
 		const shown = this.shown();
 		this.group().value.set(shown);
 		const pressed = typeof value === 'string' ? value : shown;
-		if (pressed !== null) this.rated.emit(pressed);
+		if (pressed !== null) this.pressed.emit(pressed);
 	}
 }

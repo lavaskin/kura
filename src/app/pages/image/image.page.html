@@ -140,7 +140,7 @@
 					[hiddenIds]="hiddenInSet()"
 					[busy]="setBusy()"
 					[reorderable]="thisPc() && !phone()"
-					(selected)="selectFromSet($event)"
+					(selected)="goTo($event)"
 					(reordered)="reorderSet($event)"
 				/>
 			}
@@ -187,7 +187,7 @@
 		(removeLast)="edits.untagLast()"
 		(undo)="undo()"
 		(left)="inSheet || host.focus()"
-		(rated)="edits.rate($event)"
+		(ratingPressed)="edits.toggleRating($event)"
 	>
 		<kura-image-suggestions [libraryId]="id()" [details]="details" [edits]="edits" (left)="inSheet || host.focus()" />
 	</kura-tag-editor>

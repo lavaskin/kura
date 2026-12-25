@@ -1,6 +1,6 @@
-import { typedTagName } from './tags';
+import { nameWithoutPrefix } from './tags';
 
-describe('typedTagName', () => {
+describe('nameWithoutPrefix', () => {
 	const categories = [
 		{ name: 'character', prefixes: ['char'] },
 		{ name: 'body_style', prefixes: [] },
@@ -14,13 +14,13 @@ describe('typedTagName', () => {
 		['re:zero', 're:zero'],
 		[':d', ':d'],
 	])('reads %s as %s', (typed, name) => {
-		expect(typedTagName(typed, categories)).toBe(name);
+		expect(nameWithoutPrefix(typed, categories)).toBe(name);
 	});
 
 	it.each(['character: hu tao', 'character :hu_tao', ' Character : Hu Tao '])(
 		"reads %s as hu_tao (regression: a space beside the prefix's colon became part of the name or the prefix)",
 		(typed) => {
-			expect(typedTagName(typed, categories)).toBe('hu_tao');
+			expect(nameWithoutPrefix(typed, categories)).toBe('hu_tao');
 		},
 	);
 });

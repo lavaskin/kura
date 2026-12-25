@@ -58,7 +58,7 @@ export function normaliseName(typed: string): string {
 	return typed.trim().toLowerCase().replace(/\s+/g, '_');
 }
 
-export function typedTagName(typed: string, categories: readonly Pick<Category, 'name' | 'prefixes'>[]): string {
+export function nameWithoutPrefix(typed: string, categories: readonly Pick<Category, 'name' | 'prefixes'>[]): string {
 	const colon = typed.indexOf(':');
 	const prefix = normaliseName(typed.slice(0, Math.max(colon, 0)));
 	const prefixed = categories.some((category) => category.name === prefix || category.prefixes.includes(prefix));
