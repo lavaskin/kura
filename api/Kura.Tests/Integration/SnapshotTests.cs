@@ -42,8 +42,8 @@ public sealed class SnapshotTests : LibraryFolderTest
 
 		var nextDay = await KuraApp.Eventually(
 			() => ListSnapshots(kura, library.Id),
-			list => list.Snapshots.Any(s => s.FileName == "library-2026-06-16.db"),
-			"the next day's snapshot");
+			list => list.Snapshots.Any(s => s.FileName == "library-2026-06-16.db") && list.Snapshots.Count == 14,
+			"the next day's snapshot in place of the oldest");
 		Assert.Equal(
 			[.. new[] { 16, 15 }.Concat(Enumerable.Range(2, 12).Reverse()).Select(day => $"library-2026-06-{day:00}.db")],
 			nextDay.Snapshots.Select(s => s.FileName));

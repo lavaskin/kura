@@ -222,19 +222,26 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			_ = RequestLaterAsync(settling, cancellation);
 		}
 
-		if (toRead.Count > 0)
+		try
 		{
-			await ReadAllAsync(db, root, [.. toRead.OrderBy(file => file.Modified)], cancellation);
-		}
+			if (toRead.Count > 0)
+			{
+				await ReadAllAsync(db, root, [.. toRead.OrderBy(file => file.Modified)], cancellation);
+			}
 
-		bool similar = library.Status.State == LibraryState.Ready && await SimilarImages.FindAsync(db, library, work, reader, cancellation);
-		if ((gone || toRead.Count > 0) && library.Status.State == LibraryState.Ready)
-		{
-			await library.RefreshAfterPassAsync(db, cancellation);
+			bool similar = library.Status.State == LibraryState.Ready && await SimilarImages.FindAsync(db, library, work, reader, cancellation);
+			if ((gone || toRead.Count > 0) && library.Status.State == LibraryState.Ready)
+			{
+				await library.RefreshAfterPassAsync(db, cancellation);
+			}
+			else if (similar && library.Status.State == LibraryState.Ready)
+			{
+				await library.RefreshAsync(db, cancellation);
+			}
 		}
-		else if (similar && library.Status.State == LibraryState.Ready)
+		finally
 		{
-			await library.RefreshAsync(db, cancellation);
+			library.SetProgress(null);
 		}
 
 		library.LookUpIfAutomatic();
@@ -336,7 +343,6 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		{
 			await pass.CancelAsync();
 			await Task.WhenAll(reads.Cast<Task>()).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-			library.SetProgress(null);
 			Malloc.Trim();
 		}
 	}

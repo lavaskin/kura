@@ -241,7 +241,7 @@ wait_until_up() {
 	local deadline=$((SECONDS + START_TIMEOUT))
 	while ((SECONDS < deadline)); do
 		curl -fsS --max-time 2 -o /dev/null "http://127.0.0.1:$PORT/api/status" 2> /dev/null && return 0
-		sleep 1
+		sleep 0.2
 	done
 	return 1
 }

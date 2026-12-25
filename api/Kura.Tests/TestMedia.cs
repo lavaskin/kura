@@ -5,13 +5,15 @@ namespace Kura.Tests;
 
 public static class TestMedia
 {
+	private static readonly TimeSpan Settled = TimeSpan.FromSeconds(5);
+
 	public static string Image(string folder, string relativePath, int seed, int width = 64, int height = 48)
 	{
 		string path = Prepare(folder, relativePath);
 		using var colour = NetVips.Image.Black(width, height, bands: 3) + new double[] { seed * 37 % 256, seed * 91 % 256, seed * 53 % 256 };
 		using var image = colour.Cast(Enums.BandFormat.Uchar);
 		image.WriteToFile(path);
-		return path;
+		return Settle(path);
 	}
 
 	public static string Picture(string folder, string relativePath, int seed, int width = 320, int height = 240)
@@ -27,7 +29,7 @@ public static class TestMedia
 			band.Dispose();
 		}
 
-		return path;
+		return Settle(path);
 	}
 
 	public static string AnimatedGif(string folder, string relativePath, int frames = 3) =>
@@ -47,14 +49,14 @@ public static class TestMedia
 		string path = Image(folder, relativePath, seed, 256, 256);
 		byte[] bytes = File.ReadAllBytes(path);
 		File.WriteAllBytes(path, bytes[..(bytes.Length / 2)]);
-		return path;
+		return Settle(path);
 	}
 
 	public static string Garbage(string folder, string relativePath)
 	{
 		string path = Prepare(folder, relativePath);
 		File.WriteAllBytes(path, [.. Enumerable.Range(0, 4096).Select(i => (byte)(i * 7))]);
-		return path;
+		return Settle(path);
 	}
 
 	private static string Ffmpeg(string folder, string relativePath, params string[] input)
@@ -70,6 +72,12 @@ public static class TestMedia
 		string errors = process.StandardError.ReadToEnd();
 		process.WaitForExit();
 		Assert.True(process.ExitCode == 0, $"ffmpeg couldn't make {relativePath}: {errors}");
+		return Settle(path);
+	}
+
+	private static string Settle(string path)
+	{
+		File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path) - Settled);
 		return path;
 	}
 
