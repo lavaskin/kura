@@ -1,7 +1,6 @@
 <h2 class="sr-only">{{ name() }}</h2>
-@if (tags().failed()) {
-	<p class="min-w-0 truncate text-sm text-destructive" [title]="failure()">Couldn't load the {{ noun() }}. {{ failure() }}</p>
-	<button hlmBtn variant="ghost" size="sm" type="button" (click)="tags().reload()">Try again</button>
+@if (tags().failed(); as error) {
+	<kura-load-error-line shortened [title]="`Couldn't load the ${noun()}`" [error]="error" (retry)="tags().reload()" />
 } @else if (!tags().ready()) {
 	<hlm-skeleton class="h-8 w-24" />
 	<hlm-skeleton class="h-8 w-24" />

@@ -2,11 +2,8 @@
 	<h2 hlmDialogTitle>Presets</h2>
 	<p hlmDialogDescription>In triage, each number key puts its tag on the image, or takes it off again.</p>
 </hlm-dialog-header>
-@if (presets.failed()) {
-	<div class="flex items-center gap-2">
-		<p class="min-w-0 text-sm text-destructive">Couldn't load the presets. {{ failure() }}</p>
-		<button #retry hlmBtn variant="ghost" size="sm" type="button" (click)="reload()">Try again</button>
-	</div>
+@if (presets.failed(); as error) {
+	<kura-load-error-line title="Couldn't load the presets" [error]="error" (retry)="reload()" />
 } @else if (!presets.ready()) {
 	<div class="flex flex-col gap-2">
 		@for (key of keys; track key) {

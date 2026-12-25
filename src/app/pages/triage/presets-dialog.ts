@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import { LoadErrorLine } from '@app/components/load-error-line/load-error-line';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { CategoriesService } from '@app/services/categories.service';
@@ -19,7 +20,7 @@ interface PresetsContext {
 
 @Component({
 	selector: 'kura-presets-dialog',
-	imports: [RemovableChip, TagField, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSkeletonImports],
+	imports: [LoadErrorLine, RemovableChip, TagField, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSkeletonImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './presets-dialog.html',
@@ -35,10 +36,6 @@ export class PresetsDialog {
 	protected readonly keys = NUMBER_KEYS;
 	protected readonly presets = inject(PresetsService).of(this.libraryId);
 	protected readonly byKey = this.presets.byKey;
-	protected readonly failure = computed(() => {
-		const error = this.presets.failed();
-		return error ? apiErrorMessage(error) : '';
-	});
 	protected readonly presetTags = computed(() => this.presets.list().map((preset) => preset.tag));
 	protected readonly onAKey = (tag: LeftOutTag): string => {
 		const key = this.presets.list().find((preset) => preset.tag.id === tag.id)?.key;
@@ -46,7 +43,7 @@ export class PresetsDialog {
 	};
 	private readonly chips = viewChildren(RemovableChip);
 	private readonly doneButton = viewChild<ElementRef<HTMLButtonElement>>('done');
-	private readonly retryButton = viewChild<ElementRef<HTMLButtonElement>>('retry');
+	private readonly loadError = viewChild(LoadErrorLine);
 	private readonly refocusIfLost = injectRefocusIfLost();
 	protected readonly error = signal<string | null>(null);
 
@@ -59,7 +56,7 @@ export class PresetsDialog {
 
 	protected async reload(): Promise<void> {
 		await this.presets.reload();
-		if (this.presets.failed()) this.refocusIfLost(() => this.retryButton()?.nativeElement.focus());
+		if (this.presets.failed()) this.refocusIfLost(() => this.loadError()?.focus());
 	}
 
 	protected async set(key: number, name: string): Promise<void> {
