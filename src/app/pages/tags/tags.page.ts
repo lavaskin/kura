@@ -131,8 +131,10 @@ export class TagsPage {
 
 	protected makeTag(): void {
 		const libraryId = this.library()?.id;
-		const categories = this.query().categories;
-		if (libraryId !== undefined) this.newTag(libraryId, categories.length === 1 ? categories[0] : this.categories().default()?.id);
+		if (libraryId === undefined) return;
+		const chosen = this.query().categories;
+		const only = chosen.length === 1 ? this.categories().byId().get(chosen[0]) : undefined;
+		this.newTag(libraryId, (only ?? this.categories().default())?.id);
 	}
 
 	protected ignoreHeldKey(event: Event): void {

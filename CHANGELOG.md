@@ -25,6 +25,15 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - The similar images cut-off is saved when you leave the page straight after moving it (#114).
 - A category's colour that couldn't be saved goes back to the one it had, and can be chosen again (#114).
 - Tidy's description shows a category's name with spaces rather than underscores (#114).
+- Import from folders no longer shows an error from another library's import (#115).
+- When Import from folders can't review the folders again after a change, it says so and offers Try again (#115).
+- New tag starts in the default category when the tags page is filtered by a category that's been deleted (#115).
+- A tag's images no longer flash when its aliases, parents or children change (#115).
+- A half-typed alias, or an error from a change still under way, no longer carries over to the next tag's page (#115).
+- Merging into a tag that was renamed or deleted in the meantime shows the tag's new name (#115).
+- Opening another tag while a rename is being saved no longer gives the renamed tag the other one's category and description, or holds up saving the other (#115).
+- Leaving Import from folders straight after pressing Import no longer brings you back to that library (#115).
+- What you type in Add an alias while another alias is being added is kept (#115).
 
 ## [0.11.0] - 2026-12-25
 
