@@ -8,7 +8,7 @@ import { ImageTag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { SessionService } from '@app/services/session.service';
 import { BrowseQuery } from '@app/shared/browse-query';
-import { RATING_LABELS, tagGroups } from '@app/shared/tags';
+import { comesOff, RATING_LABELS, tagGroups } from '@app/shared/tags';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 
 @Component({
@@ -41,6 +41,7 @@ export class TagEditor {
 		return tagGroups(this.tags(), (categoryId) => categories.label(categoryId));
 	});
 
+	protected readonly comesOff = comesOff;
 	protected readonly ratingLabels = RATING_LABELS;
 	protected readonly fieldFocus = { focus: (): void => this.focus() };
 

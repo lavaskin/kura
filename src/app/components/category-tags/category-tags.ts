@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
-import { FolderMark } from '@app/components/folder-mark/folder-mark';
 import { ImpliedMark } from '@app/components/implied-mark/implied-mark';
 import { TagLink } from '@app/components/tag-link/tag-link';
 import { Tag } from '@app/models/tag';
@@ -34,15 +33,12 @@ export class CategoryTags {
 
 @Component({
 	selector: 'li[kura-category-tag]',
-	imports: [NgIcon, FolderMark, ImpliedMark, TagLink, Removable, HlmButtonImports],
+	imports: [NgIcon, ImpliedMark, TagLink, Removable, HlmButtonImports],
 	providers: [provideIcons({ lucideX })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-6 items-center gap-2 text-sm' },
 	template: `
 		<kura-tag-link class="flex-1" [libraryId]="libraryId()" [tag]="tag()" [browsing]="browsing()" />
-		@if (fromFolder()) {
-			<kura-folder-mark />
-		}
 		<ng-content />
 		@if (removable()) {
 			@if (thisPc()) {
@@ -68,7 +64,6 @@ export class CategoryTag {
 	readonly tag = input.required<Pick<Tag, 'id' | 'name' | 'categoryId'> & { impliedBy: readonly string[] }>();
 	readonly browsing = input.required<BrowseQuery>();
 	readonly removable = input.required<boolean>();
-	readonly fromFolder = input(false);
 	readonly removed = output();
 
 	protected readonly thisPc = inject(SessionService).thisPc;
