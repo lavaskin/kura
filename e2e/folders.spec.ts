@@ -1,6 +1,4 @@
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { addLibrary, expect, test } from './fixtures';
+import { addLibrary, expect, failOn, test } from './fixtures';
 
 test("adding a library imports its folders as tags after a review with a name decided once and a correction, a file saved later into a folder whose images share tags gets them, and importing again from the review opened in settings starts from the import's choices and tags a folder added since, whose series is implied by its character", async ({ page, kura }) => {
 	const folder = await kura.folder('anime');
@@ -91,8 +89,7 @@ test("an import that fails partway says so in the top bar, and Import from folde
 	await kura.image(folder, 'genshin/hutao/hu-tao.png', 'maroon', '300x200');
 	await kura.image(folder, '_tosort/unsorted.png', 'olive', '100x100');
 	const id = await addLibrary(page, folder, 2);
-	const database = new DatabaseSync(path.join(folder, '.kura', 'library.db'));
-	database.exec("CREATE TRIGGER failing BEFORE INSERT ON image_tag BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
+	const letImportWork = failOn(folder, 'INSERT ON image_tag');
 	await page.goto(`/libraries/${id}/import`);
 	const dialog = page.getByRole('dialog');
 	const folders = page.getByRole('list', { name: 'Folders' }).getByRole('listitem');
@@ -108,8 +105,7 @@ test("an import that fails partway says so in the top bar, and Import from folde
 	await expect(topBar).toContainText("Couldn't finish importing from folders: something went wrong in kura.");
 	await expect(page.getByRole('link', { name: 'hu-tao.png Archived' })).toBeHidden();
 
-	database.exec('DROP TRIGGER failing;');
-	database.close();
+	letImportWork();
 	await topBar.getByRole('button', { name: 'Import from folders' }).click();
 
 	await expect(page).toHaveURL(`/libraries/${id}/import`);
@@ -125,9 +121,7 @@ test("a review of the folders that fails after a change offers Try again, which 
 	const failing = await kura.folder('cars');
 	await kura.image(failing, 'toyota/gr86.png', 'red');
 	const failingId = await addLibrary(page, failing, 1);
-	const database = new DatabaseSync(path.join(failing, '.kura', 'library.db'));
-	database.exec("CREATE TRIGGER failing BEFORE INSERT ON image_tag BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
-	database.close();
+	failOn(failing, 'INSERT ON image_tag');
 	const choices = { levels: null, nested: null, names: null, folders: null, implications: false };
 	expect((await page.request.post(`/api/libraries/${failingId}/import`, { data: choices })).status()).toBe(202);
 	const folder = await kura.folder('anime');

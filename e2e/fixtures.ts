@@ -5,6 +5,7 @@ import { createServer, type Server } from 'node:http';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { networkInterfaces, tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 export { expect };
 
@@ -279,6 +280,17 @@ export async function importFolders(page: Page, libraryId: string, choices: Impo
 	await expect
 		.poll(async () => ((await (await page.request.get(`/api/libraries/${libraryId}`)).json()) as { importedAt: string | null }).importedAt)
 		.not.toBeNull();
+}
+
+export function failOn(folder: string, change: string): () => void {
+	const trigger = `failing_${change.replace(/\W+/g, '_')}`;
+	const run = (sql: string): void => {
+		const database = new DatabaseSync(path.join(folder, '.kura', 'library.db'), { timeout: 5_000 });
+		database.exec(sql);
+		database.close();
+	};
+	run(`CREATE TRIGGER ${trigger} BEFORE ${change} BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;`);
+	return () => run(`DROP TRIGGER ${trigger};`);
 }
 
 export function imageTiles(page: Page): Locator {
