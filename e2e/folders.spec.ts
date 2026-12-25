@@ -120,3 +120,45 @@ test("an import that fails partway says so in the top bar, and Import from folde
 	await expect(page.getByRole('link', { name: 'hu-tao.png Archived' })).toBeVisible();
 	await expect(topBar).not.toContainText("Couldn't finish importing");
 });
+
+test("a review of the folders that fails after a change offers Try again, which keeps the change and lets it be imported, and a refused import's error goes when another library's review opens (regression: there was no way to try again, and the error stayed on the other library)", async ({ page, kura }) => {
+	const failing = await kura.folder('cars');
+	await kura.image(failing, 'toyota/gr86.png', 'red');
+	const failingId = await addLibrary(page, failing, 1);
+	const database = new DatabaseSync(path.join(failing, '.kura', 'library.db'));
+	database.exec("CREATE TRIGGER failing BEFORE INSERT ON image_tag BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;");
+	database.close();
+	const choices = { levels: null, nested: null, names: null, folders: null, implications: false };
+	expect((await page.request.post(`/api/libraries/${failingId}/import`, { data: choices })).status()).toBe(202);
+	const folder = await kura.folder('anime');
+	await kura.image(folder, 'genshin/hutao/hu-tao.png', 'maroon');
+	const id = await addLibrary(page, folder, 1);
+	await page.goto(`/libraries/${id}/import`);
+	const importing = page.getByRole('button', { name: 'Import', exact: true });
+	const tryAgain = page.getByRole('main').getByRole('button', { name: 'Try again' });
+	const nested = page.getByRole('switch', { name: /belong/i });
+	await expect(importing).toBeEnabled();
+	await page.route('**/import/review', (route) => route.fulfill({ status: 500, json: { error: 'The disk is asleep.' } }), { times: 2 });
+
+	await nested.click();
+
+	await expect(page.getByText("Couldn't review the folders. The disk is asleep.")).toBeVisible();
+	await expect(importing).toBeDisabled();
+	await tryAgain.focus();
+	await page.keyboard.press('Enter');
+	await expect(tryAgain).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(importing).toBeFocused();
+	await expect(tryAgain).toHaveCount(0);
+	await expect(nested).not.toBeChecked();
+
+	await page.route(`**/api/libraries/${id}/import`, (route) => route.fulfill({ status: 409, json: { error: "Couldn't import: it's busy." } }), { times: 1 });
+	await importing.click();
+	await expect(page.getByText("Couldn't import: it's busy.")).toBeVisible();
+	await page.getByRole('banner').getByRole('button', { name: 'Import from folders' }).click();
+
+	await expect(page).toHaveURL(`/libraries/${failingId}/import`);
+	await expect(page.getByRole('list', { name: 'Folders' })).toContainText('toyota');
+	await expect(page.getByText("Couldn't import: it's busy.")).toHaveCount(0);
+	await expect(importing).toBeEnabled();
+});

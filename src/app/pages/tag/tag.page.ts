@@ -104,14 +104,18 @@ export class TagPage {
 	private readonly reloadDetails = injectReload(this.details);
 	protected readonly current = computed(() => (this.details.hasValue() ? this.details.value() : undefined));
 	protected readonly notFound = computed(() => isNotFound(this.details.error()));
-	protected readonly preview = resource({
-		params: () => {
+	private readonly previewOf = computed(
+		() => {
 			const details = this.current();
 			const libraryId = this.libraryId();
 			return details && libraryId !== undefined
 				? { libraryId, tagId: details.tag.id, count: details.tag.count, safe: this.safe() }
 				: undefined;
 		},
+		{ equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+	);
+	protected readonly preview = resource({
+		params: () => this.previewOf(),
 		loader: ({ params }) => this.images.tagged(params.libraryId, params.tagId, PREVIEW, params.safe),
 	});
 	protected readonly previewShown = computed(() => {
@@ -151,9 +155,11 @@ export class TagPage {
 
 	constructor() {
 		effect(() => {
+			this.id();
 			this.tagId();
 			this.saveError.set(null);
 			this.actionError.set(null);
+			this.alias.set('');
 			this.aliasError.set(null);
 			this.parentError.set(null);
 			this.childError.set(null);
@@ -194,19 +200,20 @@ export class TagPage {
 				const result = await this.mergeTags(libraryId, details.tag, into, name);
 				if (!this.showing(libraryId, details.tag)) return;
 				if (result && 'error' in result) this.saveError.set(result.error);
-				if (result && 'merged' in result) this.show(result.merged, true);
+				if (result && 'merged' in result) this.showMerged(libraryId, details.tag, result.merged);
 				return;
 			}
-			this.show(
-				await this.tags.change(libraryId, details.tag.id, {
-					name,
-					categoryId: this.categoryId(),
-					description: this.description(),
-				}),
-				false,
-			);
+			const saved = await this.tags.change(libraryId, details.tag.id, {
+				name,
+				categoryId: this.categoryId(),
+				description: this.description(),
+			});
+			if (!this.showing(libraryId, details.tag)) return;
+			this.showRenamed(saved);
+			this.categoryId.set(saved.tag.categoryId);
+			this.description.set(saved.description);
 		} catch (error) {
-			this.saveError.set(apiErrorMessage(error));
+			if (this.showing(libraryId, details.tag)) this.saveError.set(apiErrorMessage(error));
 		} finally {
 			this.saving.set(false);
 		}
@@ -216,27 +223,27 @@ export class TagPage {
 		event.preventDefault();
 		const name = this.alias().trim();
 		if (!name) return;
-		await this.act(this.aliasError, (libraryId, tag) => this.tags.addAlias(libraryId, tag.id, name));
-		if (this.aliasError() === null) this.alias.set('');
+		const added = await this.act(this.aliasError, (libraryId, tag) => this.tags.addAlias(libraryId, tag.id, name));
+		if (added) this.alias.set('');
 	}
 
-	protected removeAlias(name: string): Promise<void> {
+	protected removeAlias(name: string): Promise<boolean> {
 		return this.act(this.aliasError, (libraryId, tag) => this.tags.removeAlias(libraryId, tag.id, name));
 	}
 
-	protected addParent(name: string): Promise<void> {
+	protected addParent(name: string): Promise<boolean> {
 		return this.act(this.parentError, (libraryId, tag) => this.tags.addParent(libraryId, tag.id, name));
 	}
 
-	protected removeParent(parent: Tag): Promise<void> {
+	protected removeParent(parent: Tag): Promise<boolean> {
 		return this.act(this.parentError, (libraryId, tag) => this.tags.removeParent(libraryId, tag.id, parent.id));
 	}
 
-	protected addChild(name: string): Promise<void> {
+	protected addChild(name: string): Promise<boolean> {
 		return this.act(this.childError, (libraryId, tag) => this.tags.addChild(libraryId, tag.id, name));
 	}
 
-	protected removeChild(child: Tag): Promise<void> {
+	protected removeChild(child: Tag): Promise<boolean> {
 		return this.act(this.childError, (libraryId, tag) => this.tags.removeChild(libraryId, tag.id, child.id));
 	}
 
@@ -275,31 +282,33 @@ export class TagPage {
 		return !this.destroyRef.destroyed && this.libraryId() === libraryId && this.tagId() === tag.id;
 	}
 
-	private show(details: TagDetails, moved: boolean): void {
+	private showMerged(libraryId: string, tag: Tag, merged: TagDetails): void {
+		if (merged.tag.id === tag.id) this.showRenamed(merged);
+		else void this.router.navigate(['/libraries', libraryId, 'tags', merged.tag.id], { replaceUrl: true });
+	}
+
+	private showRenamed(details: TagDetails): void {
 		this.title.setTitle(pageTitle(details.tag.name));
-		if (moved) {
-			void this.router.navigate(['/libraries', this.id(), 'tags', details.tag.id], { replaceUrl: true });
-		} else {
-			this.details.set(details);
-			this.name.set(details.tag.name);
-			this.categoryId.set(details.tag.categoryId);
-			this.description.set(details.description);
-		}
+		this.details.set(details);
+		this.name.set(details.tag.name);
 	}
 
 	private async act(
 		error: WritableSignal<string | null>,
 		action: (libraryId: string, tag: Tag) => Promise<void>,
-	): Promise<void> {
+	): Promise<boolean> {
 		const details = this.current();
 		const libraryId = this.libraryId();
-		if (!details || libraryId === undefined) return;
+		if (!details || libraryId === undefined) return false;
 		error.set(null);
 		try {
 			await action(libraryId, details.tag);
+			if (!this.showing(libraryId, details.tag)) return false;
 			this.reloadDetails();
+			return true;
 		} catch (caught) {
-			error.set(apiErrorMessage(caught));
+			if (this.showing(libraryId, details.tag)) error.set(apiErrorMessage(caught));
+			return false;
 		}
 	}
 }

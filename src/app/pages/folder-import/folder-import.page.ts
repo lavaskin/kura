@@ -1,14 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FolderLevels } from '@app/components/folder-levels/folder-levels';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
+import { LoadErrorLine } from '@app/components/load-error-line/load-error-line';
 import { FolderGives, ImportChoices, ImportFolder, ImportName, ImportReview, NameChoice } from '@app/models/folder';
 import { CategoriesService } from '@app/services/categories.service';
 import { FolderImportService } from '@app/services/folder-import.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { injectBackLink } from '@app/shared/back-to-settings';
 import { CountPipe } from '@app/shared/count-pipe';
+import { injectRefocusIfLost } from '@app/shared/focus-lost';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { categoryWords } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -29,6 +31,7 @@ import { RepeatedNames } from './repeated-names';
 		NgIcon,
 		LibraryFallback,
 		LoadError,
+		LoadErrorLine,
 		FolderLevels,
 		FolderList,
 		RepeatedNames,
@@ -49,6 +52,10 @@ export class FolderImportPage {
 	private readonly router = inject(Router);
 	private readonly categoriesService = inject(CategoriesService);
 	private readonly openDialog = injectFolderDialog();
+	private readonly refocusIfLost = injectRefocusIfLost();
+
+	private readonly reviewErrorLine = viewChild(LoadErrorLine);
+	private readonly importButton = viewChild<ElementRef<HTMLButtonElement>>('importButton');
 
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
@@ -66,7 +73,7 @@ export class FolderImportPage {
 	private readonly error = signal<unknown>(null);
 	protected readonly ready = computed(() => this.review() !== null && this.categories().ready());
 	protected readonly loadError = computed(() => (this.review() === null ? this.error() : null) ?? this.categories().failed());
-	protected readonly reviewError = computed(() => (this.review() !== null && this.error() ? apiErrorMessage(this.error()) : null));
+	protected readonly reviewError = computed(() => (this.review() !== null ? this.error() : null));
 	protected readonly shownLevels = computed(() => this.levels() ?? this.review()?.levels ?? []);
 	protected readonly shownNested = computed(() => this.nested() ?? this.review()?.nested ?? true);
 	protected readonly shownNames = computed(() =>
@@ -96,6 +103,8 @@ export class FolderImportPage {
 				this.corrections.set(null);
 				this.implications.set(true);
 				this.review.set(null);
+				this.importing.set(false);
+				this.importError.set(null);
 				void this.load(libraryId);
 			});
 		});
@@ -105,6 +114,11 @@ export class FolderImportPage {
 		const libraryId = this.libraryId();
 		if (libraryId !== undefined) void this.load(libraryId);
 		if (this.categories().failed()) void this.categories().reload();
+	}
+
+	protected async reviewAgain(libraryId: string): Promise<void> {
+		await this.load(libraryId);
+		this.refocusIfLost(() => (this.reviewErrorLine() ?? this.importButton()?.nativeElement)?.focus());
 	}
 
 	protected changeLevels(libraryId: string, levels: number[]): void {
@@ -147,11 +161,11 @@ export class FolderImportPage {
 		this.importError.set(null);
 		try {
 			await this.service.import(libraryId, this.choices());
-			await this.router.navigate(['/libraries', libraryId]);
+			if (this.libraryId() === libraryId) await this.router.navigate(['/libraries', libraryId]);
 		} catch (error) {
-			this.importError.set(apiErrorMessage(error));
+			if (this.libraryId() === libraryId) this.importError.set(apiErrorMessage(error));
 		} finally {
-			this.importing.set(false);
+			if (this.libraryId() === libraryId) this.importing.set(false);
 		}
 	}
 

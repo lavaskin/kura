@@ -612,3 +612,75 @@ test("tags that can't be loaded as one is typed say so in the search box and the
 	await page.keyboard.type('_');
 	await expect(page.getByRole('option', { name: /long_hair/ })).toBeVisible();
 });
+
+test("New tag from the tags page filtered by a category that's been deleted starts in the default one (regression: it had no category and couldn't be made)", async ({ page, kura }) => {
+	const libraryId = await addLibrary(page, await kura.folder('empty'), 0);
+	const categories = (await (await page.request.get(`/api/libraries/${libraryId}/categories`)).json()) as { id: number; name: string; default: boolean }[];
+	const artist = categories.find((category) => category.name === 'artist')!;
+	const general = categories.find((category) => category.default)!;
+	expect((await page.request.delete(`/api/libraries/${libraryId}/categories/${artist.id}?moveTagsTo=${general.id}`)).ok()).toBe(true);
+	await page.goto(`/libraries/${libraryId}/tags?category=${artist.id}`);
+
+	await page.getByRole('button', { name: 'New tag' }).click();
+	await page.getByRole('dialog').getByLabel('Name').fill('smile');
+	await page.getByRole('dialog').getByRole('button', { name: 'Make tag' }).click();
+
+	await expect(page).toHaveTitle('smile | kura');
+	await expect(page.getByRole('main')).toContainText('General · 0 images');
+});
+
+test("a tag's images stay shown while its aliases change, a half-typed alias and the error of one still being added stay off the next tag's page, and a merge into a tag renamed since renames this one, keeping its unsaved category (regression: the images flashed to placeholders, the alias carried over, and the page kept the old name)", async ({ page, kura }) => {
+	const folder = await kura.folder('teyvat');
+	await kura.image(folder, 'first.png', 'maroon');
+	const libraryId = await addLibrary(page, folder, 1);
+	const image = (await imageIds(page, libraryId))['first.png'];
+	const ids: Record<string, number> = {};
+	for (const name of ['hutao', 'hu_tao']) {
+		const tagged = await page.request.post(`/api/libraries/${libraryId}/images/${image}/tags`, { data: { name } });
+		ids[name] = ((await tagged.json()) as { tagId: number }).tagId;
+	}
+	const parent = await page.request.post(`/api/libraries/${libraryId}/tags/${ids['hutao']}/parents`, { data: { name: 'genshin_impact' } });
+	expect(parent.ok()).toBe(true);
+	await page.goto(`/libraries/${libraryId}/tags/${ids['hutao']}`);
+	const alias = page.getByRole('textbox', { name: 'Add an alias' });
+	const tile = await page.getByRole('region', { name: 'Images' }).getByRole('img', { name: 'first.png' }).elementHandle();
+
+	await alias.fill('walnut');
+	await page.keyboard.press('Enter');
+	await page.getByRole('button', { name: 'Remove the alias walnut' }).click();
+	await expect(page.getByRole('button', { name: 'Remove the alias walnut' })).toHaveCount(0);
+
+	expect(await tile!.evaluate((element) => element.isConnected)).toBe(true);
+	const adding = await holdNext(page, 'POST', (url) => url.pathname.endsWith('/aliases'));
+	await alias.fill('hu_tao');
+	await page.keyboard.press('Enter');
+	await adding.sent;
+	await page.getByRole('region', { name: 'Parents' }).getByRole('link', { name: 'genshin_impact', exact: true }).click();
+	await expect(page).toHaveTitle('genshin_impact | kura');
+	await expect(alias).toHaveValue('');
+	await alias.fill('genshin');
+	const refused = page.waitForResponse((response) => response.url().endsWith('/aliases') && response.status() === 409);
+	adding.release();
+	await (await refused).finished();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('button', { name: 'Remove the alias genshin' })).toBeVisible();
+	await expect(page.getByText("Couldn't")).toHaveCount(0);
+
+	await page.getByRole('region', { name: 'Children' }).getByRole('link', { name: 'hutao', exact: true }).click();
+	await expect(page).toHaveTitle('hutao | kura');
+	await page.getByRole('region', { name: 'Tag', exact: true }).getByRole('button', { name: 'Category' }).click();
+	await page.getByRole('menuitemradio', { name: 'Character' }).click();
+	await page.getByLabel('Name').fill('hu_tao');
+	await page.getByRole('button', { name: 'Save' }).click();
+	const merging = page.getByRole('alertdialog');
+	await expect(merging).toContainText('Merge hutao into hu_tao?');
+	const renamed = await page.request.patch(`/api/libraries/${libraryId}/tags/${ids['hu_tao']}`, { data: { name: 'walnut_girl' } });
+	expect(renamed.ok()).toBe(true);
+	await merging.getByRole('button', { name: 'Merge' }).click();
+
+	await expect(page.getByRole('heading', { name: 'hu_tao', level: 1 })).toBeVisible();
+	await expect(page).toHaveTitle('hu_tao | kura');
+	await expect(page.getByRole('main')).toContainText('General · 1 image');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('main')).toContainText('Character · 1 image');
+});
