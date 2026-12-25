@@ -126,6 +126,7 @@ public sealed class SearchParserTests
 	[InlineData("hu_tao -", "-")]
 	[InlineData("\"\"", "\"\"")]
 	[InlineData("--swimsuit", "--swimsuit")]
+	[InlineData("-~swimsuit", "-~swimsuit")]
 	public void A_term_kura_cant_read_is_refused_naming_it(string typed, string named)
 	{
 		var refused = Assert.Throws<RefusedException>(() => SearchParser.Parse(typed));

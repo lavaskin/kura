@@ -246,17 +246,17 @@ public sealed class TidyTests : LibraryFolderTest
 	[Theory]
 	[InlineData("UPDATE image SET Archived = 0;", false)]
 	[InlineData("DELETE FROM import_choice_tag; DELETE FROM import_choice;", true)]
-	public async Task A_library_imported_before_kura_kept_when_it_was_imported_can_still_be_tidied_by_its_choices_or_its_archived_images_alone(string withoutTheOther, bool archived)
+	public async Task A_library_imported_before_kura_kept_when_it_was_imported_can_still_be_tidied_by_its_choices_or_its_archived_images_alone(string sql, bool moves)
 	{
 		var (kura, library) = await ImportedAsync();
 		await StopAsync(kura);
-		RollBackBefore("_Tidy", withoutTheOther);
+		RollBackBefore("_Tidy", sql);
 		var again = Start();
 		await again.Indexed(library.Id, Unsorted.Length);
 
 		Assert.NotNull((await again.Library(library.Id)).ImportedAt);
 		await again.Tidy(library.Id);
-		Assert.Equal((archived ? Tidied : Unsorted).Order(StringComparer.Ordinal), OnDisk());
+		Assert.Equal((moves ? Tidied : Unsorted).Order(StringComparer.Ordinal), OnDisk());
 	}
 
 	[Fact]

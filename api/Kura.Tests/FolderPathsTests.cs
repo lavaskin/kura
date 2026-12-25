@@ -6,6 +6,7 @@ public sealed class FolderPathsTests
 	[InlineData("~", "/home/someone")]
 	[InlineData("~/Pictures", "/home/someone/Pictures")]
 	[InlineData("~someone/Pictures", "~someone/Pictures")]
+	[InlineData("/srv/~/Pictures", "/srv/~/Pictures")]
 	public void Only_a_leading_tilde_on_its_own_or_before_a_slash_is_the_home_folder(string path, string expanded) =>
 		Assert.Equal(expanded, FolderPaths.ExpandHome(path, "/home/someone"));
 

@@ -78,11 +78,7 @@ public sealed class SourceTests : LibraryFolderTest
 
 	private async Task<(KuraApp Kura, string Library, Dictionary<string, ImageResponse> Images)> StartAsync(StandInDanbooru? danbooru, params string[] names)
 	{
-		for (int i = 0; i < names.Length; i++)
-		{
-			TestMedia.Image(LibraryFolder, names[i], i + 1);
-		}
-
+		MakeImages(names);
 		var kura = Start(services: danbooru is null ? null : danbooru.Use);
 		string library = (await kura.AddLibrary(LibraryFolder)).Id;
 		await kura.Indexed(library, names.Length);

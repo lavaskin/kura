@@ -273,7 +273,9 @@ public sealed class KuraApp : IAsyncDisposable
 	{
 		var response = await Client.PostAsync($"/api/libraries/{libraryId}/tidy", null);
 		Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
-		return await Eventually(() => Library(libraryId), library => library.Tidying is null, "the library tidied");
+		var tidied = await Eventually(() => Library(libraryId), library => library.Tidying is null, "the library tidied");
+		Assert.True(tidied.TidyError is null, tidied.TidyError);
+		return tidied;
 	}
 
 	public static async Task<T> Succeeded<T>(HttpResponseMessage response)
