@@ -34,6 +34,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Opening another tag while a rename is being saved no longer gives the renamed tag the other one's category and description, or holds up saving the other (#115).
 - Leaving Import from folders straight after pressing Import no longer brings you back to that library (#115).
 - What you type in Add an alias while another alias is being added is kept (#115).
+- Installing kura with the network on shows the right address for other devices when the machine's name includes a domain (#116).
 
 ## [0.11.0] - 2026-12-25
 

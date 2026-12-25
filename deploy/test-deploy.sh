@@ -198,6 +198,9 @@ KURA_PORT=$((KURA_PORT + 1)) "$ROOT/deploy/deploy.sh" install > /dev/null
 check "install run again applies a changed setting" equal "$(running "$((KURA_PORT + 1))")" 1
 env -u KURA_PORT "$ROOT/deploy/deploy.sh" install > /dev/null
 check "install run again without it keeps the setting it was installed with" equal "$(running "$((KURA_PORT + 1))")" 1
+HOSTNAME=Kura-PC.example.com KURA_NETWORK=on "$ROOT/deploy/deploy.sh" install > "$WORK/installed"
+check "install on the network says the address other devices open, by the machine's short name (regression: it kept the domain, which kura refuses)" \
+	grep -qF "http://kura-pc.local:$KURA_PORT " "$WORK/installed"
 "$ROOT/deploy/deploy.sh" install > /dev/null
 
 logs=$(log_count)
