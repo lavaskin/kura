@@ -8,6 +8,6 @@ import { classes } from '@spartan-ng/helm/utils';
 })
 export class HlmDropdownMenuShortcut {
 	constructor() {
-		classes(() => 'text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground ml-auto text-xs tracking-widest');
+		classes(() => 'text-muted-foreground group-focus-visible/dropdown-menu-item:text-accent-foreground ml-auto text-xs tracking-widest');
 	}
 }

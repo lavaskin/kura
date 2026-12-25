@@ -61,6 +61,7 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { injectIdle } from './idle';
 import { ImageInfo, SetControl } from './image-info';
 import { SetMove, SetStrip } from './set-strip';
+import { SwipeDismiss } from './swipe-dismiss';
 import { changesImage, showsControls, viewerAction } from './viewer-keys';
 
 const INFO_KEY = 'kura.viewerInfo';
@@ -79,6 +80,7 @@ const CONTROLS = '[data-control]';
 		ImageInfo,
 		ImageStage,
 		SetStrip,
+		SwipeDismiss,
 		ImageSuggestionsPanel,
 		TagEditor,
 		HlmButtonImports,
@@ -139,7 +141,7 @@ export class ImagePage {
 	private readonly tagEditor = viewChild(TagEditor);
 	private readonly stage = viewChild.required(ImageStage);
 	private readonly info = viewChild(ImageInfo);
-	private readonly infoSheet = viewChild(HlmSheet);
+	protected readonly infoSheet = viewChild(HlmSheet);
 
 	protected readonly details = signal<ImageDetails | null>(null);
 	protected readonly edits = injectImageEdits(this.id, this.details);

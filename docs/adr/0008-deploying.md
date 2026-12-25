@@ -4,7 +4,7 @@ kura runs on the machine that holds the images, as a systemd user service, and t
 
 ## The machine pulls; CI doesn't push
 
-The CI runner runs as a locked-down system account that can't see anyone's home folder (`ProtectHome`), which is what keeps a compromised package in a job away from personal files. Deploying from CI would mean giving that account a way into the account that owns the images. Instead the machine checks `main` every few minutes, as its owner, the way the owner's server builds its own apps. A release isn't needed: `main` only moves when a release is merged. `deploy/deploy.sh` (`deploy`), `deploy/units/kura-deploy.timer`
+CI runs on GitHub's hosted runners ([0006](0006-ci-and-releasing.md)), which can't reach the machine, and that keeps a compromised package in a job away from personal files. Deploying from CI would mean giving GitHub a way into the account that owns the images. Instead the machine checks `main` every few minutes, as its owner, the way the owner's server builds its own apps. A release isn't needed: `main` only moves when a release is merged. `deploy/deploy.sh` (`deploy`), `deploy/units/kura-deploy.timer`
 
 ## Each release carries its own deploy script and units
 

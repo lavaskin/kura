@@ -1,22 +1,22 @@
 # 0006: CI and releasing
 
-How the GitHub workflows check, release and link kura's work. The idea through all of them: `main` is what gets deployed, so everything reaching it is checked, a single run reports every failure at once, the self-hosted runner's own caches are used rather than GitHub's, and releasing is nothing more than merging a bumped version.
+How the GitHub workflows check, release and link kura's work. The idea through all of them: `main` is what gets deployed, so everything reaching it is checked, a single run reports every failure at once, GitHub's hosted runners keep public pull requests off personal machines, and releasing is nothing more than merging a bumped version.
 
 ## One check, CI, with every step
 
-CI is one job, so a pull request has one check to read, and each step runs whenever what it needs succeeded, so one run reports every failure rather than stopping at the first: publishing needs the site's build; the end-to-end tests need the published app and Chromium; the site's checks need Install; the API's tests, the deploy script's test, the design check, the API's comment check and both audits need nothing before them. A failed end-to-end run uploads its report and traces as the `playwright-report` artifact. `.github/workflows/ci.yml` (each step's `if`)
+CI is one job, so a pull request has one check to read, and each step runs whenever what it needs succeeded, so one run reports every failure rather than stopping at the first: publishing needs the site's build; the end-to-end tests need the published app, Chromium and the system packages (`ffmpeg` and `dbus`); the API's tests need those system packages too; the site's checks need Install; the deploy script's test, the design check, the API's comment check and both audits need nothing before them. A failed end-to-end run uploads its report and traces as the `playwright-report` artifact. `.github/workflows/ci.yml` (each step's `if`)
 
 ## CI runs on pushes to `main` too, and only cancels pull request runs
 
 CI runs on pushes to `main` as well as on pull requests, to catch anything pushed straight to `main`. A new push to a pull request cancels that pull request's older run, but runs on `main` all finish. `.github/workflows/ci.yml` (`on.push`, `concurrency`)
 
-## Every workflow runs on self-hosted runners
+## Every workflow runs on GitHub-hosted `ubuntu-latest` runners
 
-CI, Release and Link ticket run on self-hosted runners (`runs-on: [self-hosted, linux, x64]`, and `self-hosted: true` for Link ticket), which use none of the account's GitHub Actions minutes and are several times faster than GitHub's 2-CPU runners. A runner runs one job at a time, which is why CI is one job. With no runner online, jobs wait in the queue until one is. The deploy script's test uses ports 4830 and 4831 in CI (`KURA_TEST_PORT`), so a CI run on a developer's machine doesn't collide with a local run on 4820 and 4821; the end-to-end tests take a free port for each test ([0005](0005-testing.md)). The runner's machine needs ffmpeg, which kura and its tests use to read and make videos. `.github/workflows/ci.yml`
+CI, Release and Link ticket run on GitHub's `ubuntu-latest` runners. Since the repository is public, GitHub-hosted runners are free and unlimited, always available without depending on a personal machine staying awake, and isolated in fresh VMs rather than exposing a self-hosted machine to untrusted pull requests. The end-to-end tests take a free port for each test ([0005](0005-testing.md)), and the deploy script's test uses its default ports (`4820` and `4821`) in the runner's isolated VM. `.github/workflows/ci.yml`, `.github/workflows/link-ticket.yml`, `.github/workflows/release.yml`
 
-## CI leans on the runner's own caches
+## CI caches npm, NuGet and Playwright's Chromium
 
-`setup-node`'s `package-manager-cache` is off because npm's cache stays on the runner between runs. `setup-dotnet` installs into the runner's tool cache (`DOTNET_INSTALL_DIR`), and NuGet's packages (the self-contained publish's runtime packs among them) stay in the runner's NuGet cache. `npx playwright install chromium` only downloads when the version changes; it doesn't take `--with-deps`, which needs root, so the runner's machine has Chromium's system libraries already. Node is 24 and the .NET SDK `10.0.1xx`, matching the owner's other apps. `.github/workflows/ci.yml`
+`setup-node` caches npm's cache (`cache: npm`), and `actions/cache` caches `~/.nuget/packages` (keyed on the API's `.csproj` files) and `~/.cache/ms-playwright` (keyed on `package-lock.json`, with a prefix restore key so only a Playwright version bump redownloads Chromium). `npx playwright install --with-deps chromium` installs Chromium's system libraries on the fresh VM and reuses the cached browser when present, and `apt-get` installs `ffmpeg` (for test videos and AVIF animations) and `dbus` (`dbus-daemon`, for the folder picker tests). Node is 24 and the .NET SDK `10.0.1xx`. `.github/workflows/ci.yml`
 
 ## Where the type-checking happens
 

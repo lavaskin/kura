@@ -30,7 +30,7 @@ Playwright has two projects. `desktop` (Chromium at 1,440×900) runs every test 
 
 ## Vitest: one worker per spec file, a 15-second timeout
 
-`isolate` stays on, so each spec file gets a fresh worker and memory doesn't build up across the suite, and `maxWorkers` is every CPU the run is given. Tests time out at 15 seconds rather than Vitest's 5, since self-hosted runners can be several times slower than a desktop. `vitest-base.config.mts`
+`isolate` stays on, so each spec file gets a fresh worker and memory doesn't build up across the suite, and `maxWorkers` is every CPU the run is given. Tests time out at 15 seconds rather than Vitest's 5, since a CI runner can be several times slower than a desktop. `vitest-base.config.mts`
 
 ## A flaky test fails CI
 

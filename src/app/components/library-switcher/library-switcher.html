@@ -7,13 +7,14 @@
 		@if (libraries().length > 0) {
 			<hlm-dropdown-menu-label>Libraries</hlm-dropdown-menu-label>
 			@for (library of libraries(); track library.id) {
+				@let current = library.id === open()?.id;
 				<a
 					hlmDropdownMenuItem
 					[routerLink]="['/libraries', library.id]"
-					[attr.aria-current]="library.id === open()?.id ? 'page' : null"
+					[attr.aria-current]="current ? 'page' : null"
 				>
-					<span class="truncate">{{ library.name }}</span>
-					@if (library.id === open()?.id) {
+					<span class="truncate" [class.font-medium]="current">{{ library.name }}</span>
+					@if (current) {
 						<ng-icon name="lucideCheck" class="ml-auto" aria-hidden="true" />
 					}
 				</a>
