@@ -8,9 +8,9 @@
 	>
 		@if (phone()) {
 			@let scrolledDown = grid()?.scrolledDown();
-			<div cdkVirtualScrollingElement class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-4 pt-2">
+			<div cdkVirtualScrollingElement class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-4">
 				<h1 class="sr-only">{{ library.name }}</h1>
-				<div class="sticky top-0 z-10 -mb-2 flex items-start bg-background py-2">
+				<div class="sticky top-0 z-10 -mx-4 -mb-2 flex items-start bg-background px-4 pt-3 pb-2">
 					<kura-search-box class="min-w-0 flex-1" [libraryId]="library.id" />
 					<div
 						class="flex shrink-0 justify-end overflow-hidden transition-all duration-200"
