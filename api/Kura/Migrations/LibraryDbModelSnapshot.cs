@@ -30,6 +30,10 @@ namespace Kura.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Source")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Sha256");
 
                     b.HasIndex("AdditionId");

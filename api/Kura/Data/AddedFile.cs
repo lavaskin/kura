@@ -9,4 +9,6 @@ public sealed class AddedFile
 	public Addition? Addition { get; set; }
 
 	public required string Path { get; set; }
+
+	public string? Source { get; set; }
 }
