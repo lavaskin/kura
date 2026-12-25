@@ -20,6 +20,13 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ### Fixed
 
+- Closing the viewer on an image that no longer matches the grid's filter, such as one just archived out of the inbox, no longer loads the rest of the library (#111).
+- An image archived and moved back, or rated out of safe mode and back, in the viewer is in the grid again (#111).
+- An image archived, moved back or rated in the viewer so that it matches the grid's search is added to the grid (#111).
+- An image deleted or archived while the grid is loading no longer comes back into it (#111).
+- Undoing an archive while searching for `inbox` or `archived` puts the images back in the grid (#111).
+- Select all counts the images again after some are archived, and the panel no longer says "All 0 selected" (#111).
+- New images no longer go missing from the grid when they arrive while it's reloading (#111).
 - Undoing accepted tag suggestions deletes the new tags they created when nothing else uses them, and shows them as new suggestions again (#128).
 - Keyboard focus stays on the next control or fallback instead of dropping to the page when removing aliases, parents, children, category prefixes, categories, folder tags or libraries, acting on unreadable files, or filling the last bucket or triage preset (#110).
 - A saved "same everywhere" folder decision (such as an inbox folder) is still kept when only one folder with that name remains (#109).

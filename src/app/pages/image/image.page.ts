@@ -424,7 +424,7 @@ export class ImagePage {
 			if (generation !== this.generation) return;
 			this.details.set(details);
 			if (details.set) this.list.knowSet(details.set);
-			this.list.lastViewed.set({ id: details.image.id, query: browseQueryKey(query) });
+			this.list.lastViewed.set({ image: details.image, set: details.set?.images ?? [], query: browseQueryKey(query) });
 		} catch (error) {
 			if (generation !== this.generation) return;
 			this.details.set(null);

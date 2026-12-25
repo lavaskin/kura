@@ -249,8 +249,8 @@ export class ImageGrid {
 			const viewed = untracked(this.list.lastViewed);
 			if (viewed === null) return;
 			untracked(() => {
-				this.list.lastViewed.set(null);
-				if (viewed.query === browseQueryKey(this.list.query())) void this.reveal(viewed.id);
+				if (viewed.query === browseQueryKey(this.list.query())) void this.reveal(viewed.image.id);
+				else this.list.lastViewed.set(null);
 			});
 		});
 		afterRenderEffect(() => {
@@ -433,7 +433,10 @@ export class ImageGrid {
 
 	private async reveal(id: number): Promise<void> {
 		const loaded = this.list.images().length;
-		if (!(await this.list.loadThrough(id)) || this.list.viewerOpen()) return;
+		const found = await this.list.loadThrough(id);
+		if (this.list.viewerOpen() || this.list.lastViewed()?.image.id !== id) return;
+		this.list.lastViewed.set(null);
+		if (!found) return;
 		if (this.list.images().length !== loaded) await this.rendered();
 		const viewport = this.viewport();
 		const tile = this.list.tileFor(id);
