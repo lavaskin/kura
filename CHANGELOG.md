@@ -4,6 +4,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-25
+
 ### Added
 
 - A file added through the API can be sent with the web address it came from (#155).
@@ -281,7 +283,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.10.0...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.11.0...dev
+[0.11.0]: https://github.com/lavaskin/kura/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/lavaskin/kura/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/lavaskin/kura/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/lavaskin/kura/compare/v0.8.0...v0.9.0
