@@ -84,48 +84,14 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var image = await FindAsync(db, imageId, cancellation);
 		var tags = new LibraryTags(db, time);
-		var given = (request.Given ?? []).Distinct().ToList();
-		var rows = given.Count == 0
-			? []
-			: await db.ImageTags
-				.Where(t => t.ImageId == imageId && t.Source != null && given.Contains(t.TagId))
-				.ToListAsync(cancellation);
-		foreach (var row in rows)
-		{
-			row.Source = null;
-			if (!row.Implied)
-			{
-				db.ImageTags.Remove(row);
-			}
-		}
-
+		await tags.TakeGivenAsync(imageId, request.Given ?? [], cancellation);
 		if (request.Rating is { } rating && await db.RatingsOnAsync(cancellation))
 		{
 			image.Rating = rating;
+			await db.SaveChangesAsync(cancellation);
 		}
 
-		await db.SaveChangesAsync(cancellation);
-		if (rows.Count > 0)
-		{
-			await tags.RecomputeImpliedAsync(await tags.GraphAsync(cancellation), [imageId], cancellation);
-		}
-
-		var created = (request.Created ?? []).Distinct().ToList();
-		if (created.Count > 0)
-		{
-			await db.Tags
-				.Where(t => created.Contains(t.TagId)
-					&& t.Description == ""
-					&& !db.ImageTags.Any(it => it.TagId == t.TagId)
-					&& !db.TagAliases.Any(a => a.TagId == t.TagId)
-					&& !db.TagImplications.Any(i => i.TagId == t.TagId || i.ImpliedTagId == t.TagId)
-					&& !db.TriagePresets.Any(p => p.TagId == t.TagId)
-					&& !db.Buckets.Any(b => b.TagId == t.TagId)
-					&& !db.ImportChoiceTags.Any(c => c.TagId == t.TagId)
-					&& !db.AdditionTags.Any(a => a.TagId == t.TagId))
-				.ExecuteDeleteAsync(cancellation);
-		}
-
+		await tags.DeleteUnusedAsync(request.Created ?? [], cancellation);
 		await transaction.CommitAsync(cancellation);
 		library.ImagesChanged([imageId]);
 		return new UndoneSuggestionsResponse(

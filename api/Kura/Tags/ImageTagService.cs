@@ -43,14 +43,7 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 					$"Couldn't remove {row.Tag!.Name}: {Listed(implying)} {(implying.Count == 1 ? "implies" : "imply")} it.");
 			}
 
-			row.Source = null;
-			if (!row.Implied)
-			{
-				db.ImageTags.Remove(row);
-			}
-
-			await db.SaveChangesAsync(cancellation);
-			await tags.RecomputeImpliedAsync(graph, [imageId], cancellation);
+			await tags.TakeGivenAsync([row], graph, cancellation);
 		}
 
 		await transaction.CommitAsync(cancellation);
@@ -121,21 +114,8 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 			.Where(t => t.TagId == request.TagId && t.Source != null && ids.Contains(t.ImageId))
 			.OrderBy(t => t.ImageId)
 			.ToListAsync(cancellation);
-		foreach (var row in rows)
-		{
-			row.Source = null;
-			if (!row.Implied)
-			{
-				db.ImageTags.Remove(row);
-			}
-		}
-
-		await db.SaveChangesAsync(cancellation);
+		await tags.TakeGivenAsync(rows, cancellation);
 		var taken = rows.Select(r => r.ImageId).ToList();
-		if (taken.Count > 0)
-		{
-			await tags.RecomputeImpliedAsync(await tags.GraphAsync(cancellation), taken, cancellation);
-		}
 
 		await transaction.CommitAsync(cancellation);
 		library.ImagesChanged(taken);
