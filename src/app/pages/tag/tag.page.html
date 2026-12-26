@@ -180,15 +180,15 @@
 						</a>
 					</div>
 				</div>
-				@if (preview.hasValue()) {
-					@if (preview.value().images.length === 0 && safe() && details.tag.count > 0) {
+				@if (previewTiles(); as tiles) {
+					@if (tiles.length === 0 && safe() && details.tag.count > 0) {
 						<kura-empty-state
 							icon="lucideImages"
 							title="No images shown"
 							[level]="2"
 							description="Safe mode shows only general and sensitive images, and no image with this tag is rated either. Turn it off in the top bar to see them."
 						/>
-					} @else if (preview.value().images.length === 0) {
+					} @else if (tiles.length === 0) {
 						<kura-empty-state
 							icon="lucideImages"
 							title="No images yet"
@@ -197,7 +197,7 @@
 						/>
 					} @else {
 						<ul class="grid grid-cols-8 gap-2">
-							@for (image of preview.value().images; track image.id) {
+							@for (image of tiles; track image.id) {
 								<li>
 									<a
 										class="relative block aspect-square overflow-hidden rounded-md bg-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50"

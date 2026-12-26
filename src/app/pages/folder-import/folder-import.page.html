@@ -49,7 +49,9 @@
 				(edit)="editFolder(library.id, library.ratings, $event)"
 			/>
 			<div class="sticky bottom-0 flex items-center justify-end gap-2 border-t bg-background py-4">
-				@if (reviewError() ?? importError(); as error) {
+				@if (reviewError(); as error) {
+					<kura-load-error-line class="mr-auto" title="Couldn't review the folders" [error]="error" (retry)="reviewAgain(library.id)" />
+				} @else if (importError(); as error) {
 					<p class="mr-auto text-sm text-destructive">{{ error }}</p>
 				} @else if (undecided() > 0) {
 					<p class="mr-auto text-sm text-muted-foreground">
@@ -58,7 +60,7 @@
 					</p>
 				}
 				<a hlmBtn variant="outline" [routerLink]="['/libraries', library.id]">Skip</a>
-				<button hlmBtn type="button" [disabled]="importing() || reviewing() || reviewError() !== null" (click)="import(library.id)">
+				<button #importButton hlmBtn type="button" [disabled]="importing() || reviewing() || reviewError() !== null" (click)="import(library.id)">
 					Import
 				</button>
 			</div>

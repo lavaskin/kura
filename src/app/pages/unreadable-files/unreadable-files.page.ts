@@ -14,6 +14,7 @@ import { BytesPipe } from '@app/shared/bytes-pipe';
 import { CountPipe } from '@app/shared/count-pipe';
 import { focusLost, injectRefocusIfLost } from '@app/shared/focus-lost';
 import { injectOpenLibrary } from '@app/shared/open-library';
+import { injectReload } from '@app/shared/reload';
 import { Selection } from '@app/shared/selection';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -88,6 +89,7 @@ export class UnreadableFilesPage {
 		},
 		loader: ({ params }) => this.service.list(params.id),
 	});
+	private readonly reload = injectReload(this.files);
 	protected readonly placeholders = [1, 2, 3];
 	private readonly list = computed(() => (this.files.hasValue() ? this.files.value() : []));
 	protected readonly selection = new Selection(() => this.list().map((file) => file.id));
@@ -105,7 +107,7 @@ export class UnreadableFilesPage {
 		effect(() => {
 			const changes = this.listChanges();
 			if (changes === null) return;
-			if (seen?.id === changes.id && seen.version !== changes.version) untracked(() => this.files.reload());
+			if (seen?.id === changes.id && seen.version !== changes.version) untracked(() => this.reload());
 			seen = changes;
 		});
 		effect(() => {
@@ -175,7 +177,7 @@ export class UnreadableFilesPage {
 			this.actionError.set(apiErrorMessage(error));
 		} finally {
 			this.acting.set(false);
-			this.files.reload();
+			this.reload();
 		}
 		this.refocusIfLost(() => this.refocus(control, succeeded));
 	}

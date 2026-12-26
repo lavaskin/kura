@@ -1,14 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Tag } from '@app/models/tag';
 import { TagsService } from '@app/services/tags.service';
-import { apiErrorMessage } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
-import { injectHoldEscapeWhile } from '@app/shared/hold-escape';
-import { BRN_ALERT_DIALOG_DEFAULT_OPTIONS } from '@spartan-ng/brain/alert-dialog';
+import { injectDialogRequest, injectRequestDialog } from '@app/shared/dialog-request';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
-import { firstValueFrom } from 'rxjs';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 
 export type DeleteTagResult = { deleted: true } | { error: string } | undefined;
 
@@ -44,34 +41,23 @@ export class DeleteTagDialog {
 	protected readonly dialog = inject<BrnDialogRef<DeleteTagResult>>(BrnDialogRef);
 	private readonly service = inject(TagsService);
 	private readonly context = injectBrnDialogContext<DeleteTagContext>();
+	private readonly request = injectDialogRequest<DeleteTagResult>();
 
 	protected readonly tag = this.context.tag;
-	protected readonly deleting = signal(false);
-
-	constructor() {
-		injectHoldEscapeWhile(this.deleting);
-	}
+	protected readonly deleting = this.request.busy;
 
 	protected async delete(): Promise<void> {
-		this.deleting.set(true);
-		try {
-			await this.service.delete(this.context.libraryId, this.tag.id);
-			this.dialog.close({ deleted: true });
-		} catch (error) {
-			this.dialog.close({ error: apiErrorMessage(error) });
-		}
+		await this.request.run(
+			async () => {
+				await this.service.delete(this.context.libraryId, this.tag.id);
+				return { deleted: true };
+			},
+			(error) => ({ error }),
+		);
 	}
 }
 
 export function injectDeleteTag(): (libraryId: string, tag: Tag) => Promise<DeleteTagResult> {
-	const dialogs = inject(HlmDialogService);
-	return (libraryId, tag) =>
-		firstValueFrom(
-			dialogs.open<DeleteTagResult, DeleteTagContext>(DeleteTagDialog, {
-				...BRN_ALERT_DIALOG_DEFAULT_OPTIONS,
-				context: { libraryId, tag },
-				showCloseButton: false,
-			}).closed$,
-			{ defaultValue: undefined },
-		);
+	const open = injectRequestDialog<DeleteTagResult, DeleteTagContext>(DeleteTagDialog);
+	return (libraryId, tag) => open({ libraryId, tag });
 }

@@ -8,10 +8,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Indexing;
 
-public sealed class Indexer(Library library, BackgroundWork work, MediaReader reader, TimeProvider time, ILogger<Indexer> logger) : IAsyncDisposable
+public sealed class Indexer(Library library, BackgroundWork work, MediaReader reader, TimeProvider time, ILogger<Indexer> logger, TimeSpan? settle = null) : IAsyncDisposable
 {
-	private static readonly TimeSpan Settle = TimeSpan.FromSeconds(1);
+	private static readonly TimeSpan DefaultSettle = TimeSpan.FromSeconds(1);
 	private static readonly TimeSpan RefreshEvery = TimeSpan.FromMilliseconds(500);
+
+	private readonly TimeSpan _settle = settle ?? DefaultSettle;
 
 	private readonly CancellationTokenSource _stop = new();
 	private readonly SemaphoreSlim _wake = new(0);
@@ -222,19 +224,26 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 			_ = RequestLaterAsync(settling, cancellation);
 		}
 
-		if (toRead.Count > 0)
+		try
 		{
-			await ReadAllAsync(db, root, [.. toRead.OrderBy(file => file.Modified)], cancellation);
-		}
+			if (toRead.Count > 0)
+			{
+				await ReadAllAsync(db, root, [.. toRead.OrderBy(file => file.Modified)], cancellation);
+			}
 
-		bool similar = library.Status.State == LibraryState.Ready && await SimilarImages.FindAsync(db, library, work, reader, cancellation);
-		if ((gone || toRead.Count > 0) && library.Status.State == LibraryState.Ready)
-		{
-			await library.RefreshAfterPassAsync(db, cancellation);
+			bool similar = library.Status.State == LibraryState.Ready && await SimilarImages.FindAsync(db, library, work, reader, cancellation);
+			if ((gone || toRead.Count > 0) && library.Status.State == LibraryState.Ready)
+			{
+				await library.RefreshAfterPassAsync(db, cancellation);
+			}
+			else if (similar && library.Status.State == LibraryState.Ready)
+			{
+				await library.RefreshAsync(db, cancellation);
+			}
 		}
-		else if (similar && library.Status.State == LibraryState.Ready)
+		finally
 		{
-			await library.RefreshAsync(db, cancellation);
+			library.SetProgress(null);
 		}
 
 		library.LookUpIfAutomatic();
@@ -268,7 +277,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		foreach (var file in onDisk.Values.Where(file => NeedsReading(file, known.GetValueOrDefault(file.Path), full, readAgain)))
 		{
 			var age = now - file.Modified;
-			if (age >= TimeSpan.Zero && age < Settle)
+			if (age >= TimeSpan.Zero && age < _settle)
 			{
 				settling.Add(file.Path);
 			}
@@ -336,7 +345,6 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		{
 			await pass.CancelAsync();
 			await Task.WhenAll(reads.Cast<Task>()).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-			library.SetProgress(null);
 			Malloc.Trim();
 		}
 	}
@@ -454,7 +462,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	{
 		try
 		{
-			await Task.Delay(Settle, time, cancellation);
+			await Task.Delay(_settle, time, cancellation);
 			RequestExpectedPaths(paths);
 		}
 		catch (OperationCanceledException)

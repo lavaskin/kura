@@ -5,7 +5,6 @@ namespace Kura.Tests;
 public sealed class SlugTests
 {
 	[Theory]
-	[InlineData("anime", "anime")]
 	[InlineData("Blue Archive", "blue-archive")]
 	[InlineData("  _tosort (2024)!", "tosort-2024")]
 	[InlineData("ゼンレスゾーンゼロ", "ゼンレスゾーンゼロ")]

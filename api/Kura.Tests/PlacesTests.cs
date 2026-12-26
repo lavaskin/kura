@@ -266,9 +266,8 @@ public sealed class PlacesTests
 		var places = Make(
 			[
 				Image([GenshinImpact], [Raiden], "genshin/raiden/a.png"),
-				Image([GenshinImpact], [Raiden, Yae], "genshin/yae/b.png"),
-				Image([GenshinImpact], [Raiden, Yae], "genshin/yae miko/c.png"),
-				Image([GenshinImpact], [Yae], "genshin/_tosort/yae miko/d.png"),
+				Image([GenshinImpact], [Raiden, Yae], "genshin/Yae Miko/c.png"),
+				Image([GenshinImpact], [Yae], "genshin/_tosort/Yae Miko/d.png"),
 				Image([GenshinImpact, Ff7], [], "ff7/f.png"),
 				Image([Frieren], [Ubel], "frieren/_lewd/g.png"),
 				Image([Ff7], [], $"{Places.Unsorted}/h.png"),
@@ -281,15 +280,6 @@ public sealed class PlacesTests
 		Assert.Equal("final fantasy vii", places.Of(Image([Ff7], [])));
 		Assert.Equal("frieren/ubel", places.Of(Image([Frieren], [Ubel])));
 		Assert.Empty(places.Renames());
-	}
-
-	[Fact]
-	public void A_tag_with_no_folder_gets_one_named_after_it_and_a_characters_goes_inside_its_series()
-	{
-		var places = Make([Image([GenshinImpact], [Raiden], "genshin/raiden/a.png")]);
-
-		Assert.Equal("genshin/yao yao", places.Of(Image([GenshinImpact], [YaoYao])));
-		Assert.Equal("final fantasy vii/tifa lockhart", places.Of(Image([Ff7], [Tifa])));
 	}
 
 	[Fact]

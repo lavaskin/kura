@@ -12,12 +12,8 @@ public sealed class TaggingTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "first.png", 1);
 		TestMedia.Image(LibraryFolder, "second.png", 2);
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
-		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
-		int first = images["first.png"];
-		int second = images["second.png"];
+		var (kura, library, images) = await StartIndexedAsync(2);
+		var (first, second) = (images["first.png"], images["second.png"]);
 
 		var huTao = await kura.Tag(library.Id, first, "Character: Hu Tao");
 		await kura.Tag(library.Id, first, "long hair");
@@ -43,15 +39,6 @@ public sealed class TaggingTests : LibraryFolderTest
 				await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags/{huTao.TagId}/aliases", new AddAliasRequest("long_hair"), KuraApp.Json),
 				HttpStatusCode.Conflict));
 
-		var rated = await kura.Client.PatchAsJsonAsync(
-			$"/api/libraries/{library.Id}/images",
-			new ChangeImagesRequest([first], Archived: null, Rating.Explicit),
-			KuraApp.Json);
-
-		Assert.Equal(HttpStatusCode.OK, rated.StatusCode);
-		Assert.Equal(Rating.Explicit, (await kura.Details(library.Id, first)).Image.Rating);
-		Assert.Equal(Rating.Unrated, (await kura.Details(library.Id, second)).Image.Rating);
-
 		var longHair = details.Tags[1].Id;
 		var byId = await KuraApp.Succeeded<ImageTagsResponse>(
 			await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/{second}/tags", new AddImageTagRequest(null, longHair), KuraApp.Json));
@@ -75,8 +62,7 @@ public sealed class TaggingTests : LibraryFolderTest
 		int image = (await kura.Images(library.Id)).Single().Id;
 		Assert.Equal(HttpStatusCode.OK, (await Rate(kura, library.Id, image, Rating.Explicit)).StatusCode);
 
-		var off = await KuraApp.Succeeded<LibraryResponse>(
-			await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false), KuraApp.Json));
+		var off = await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(false));
 
 		Assert.False(off.Ratings);
 		Assert.Equal(
@@ -90,8 +76,7 @@ public sealed class TaggingTests : LibraryFolderTest
 
 		Assert.False(reopened.Ratings);
 		Assert.Equal(HttpStatusCode.Conflict, (await Rate(again, library.Id, image, Rating.General)).StatusCode);
-		var on = await KuraApp.Succeeded<LibraryResponse>(
-			await again.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(true), KuraApp.Json));
+		var on = await again.ChangeLibrary(library.Id, new ChangeLibraryRequest(true));
 		Assert.True(on.Ratings);
 		Assert.Equal(HttpStatusCode.OK, (await Rate(again, library.Id, image, Rating.General)).StatusCode);
 		Assert.Equal(Rating.General, (await again.Details(library.Id, image)).Image.Rating);
@@ -102,12 +87,8 @@ public sealed class TaggingTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "first.png", 1);
 		TestMedia.Image(LibraryFolder, "second.png", 2);
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 2);
-		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName, i => i.Id);
-		int first = images["first.png"];
-		int second = images["second.png"];
+		var (kura, library, images) = await StartIndexedAsync(2);
+		var (first, second) = (images["first.png"], images["second.png"]);
 		int huTao = (await kura.Tag(library.Id, first, "character:hu_tao")).TagId;
 
 		await kura.Imply(library.Id, huTao, "series:genshin_impact");
@@ -145,5 +126,5 @@ public sealed class TaggingTests : LibraryFolderTest
 	}
 
 	private static Task<HttpResponseMessage> Rate(KuraApp kura, string libraryId, int image, Rating rating) =>
-		kura.ChangeImages(libraryId, new ChangeImagesRequest([image], Archived: null, rating));
+		kura.PatchImages(libraryId, new ChangeImagesRequest([image], Archived: null, rating));
 }

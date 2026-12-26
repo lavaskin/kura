@@ -1,14 +1,16 @@
 import { expect, test as base, type Locator, type Page, type Request } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, utimesSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { networkInterfaces, tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 export { expect };
 
 const APP = path.resolve('artifacts/kura');
+const SETTLED_MS = 5_000;
 const LISTENING = /Now listening on: http:\/\/(?:127\.0\.0\.1|0\.0\.0\.0):(\d+)/;
 
 export interface DanbooruPost {
@@ -90,6 +92,10 @@ class KuraProcess implements Kura {
 			`test -e '${this.paused}'`,
 			'--Kura:PauseCheckEvery',
 			'00:00:00.1',
+			'--Kura:KeepSortedAfter',
+			'00:00:00.1',
+			'--Kura:FileSettle',
+			'00:00:00',
 			'--Kura:Network',
 			String(this.network),
 		];
@@ -191,7 +197,17 @@ class KuraProcess implements Kura {
 		const file = path.join(folder, relativePath);
 		await mkdir(path.dirname(file), { recursive: true });
 		execFileSync('ffmpeg', ['-v', 'error', '-nostdin', '-y', ...input, file]);
+		this.settle(file);
 		return file;
+	}
+
+	private settle(file: string): void {
+		const folder = path.dirname(file);
+		const made = file.includes('%') ? readdirSync(folder).map((name) => path.join(folder, name)) : [file];
+		for (const each of made) {
+			const { mtimeMs } = statSync(each);
+			if (Date.now() - mtimeMs < SETTLED_MS) utimesSync(each, new Date(), new Date(mtimeMs - SETTLED_MS));
+		}
 	}
 }
 
@@ -238,7 +254,7 @@ export async function addLibrary(page: Page, folder: string, images: number): Pr
 		.poll(async () => {
 			const library = (await (await page.request.get(`/api/libraries/${id}`)).json()) as { imageCount: number; indexing: unknown };
 			return library.indexing === null ? library.imageCount : -1;
-		})
+		}, { timeout: 15_000 })
 		.toBe(images);
 	return id;
 }
@@ -270,6 +286,17 @@ export async function importFolders(page: Page, libraryId: string, choices: Impo
 		.not.toBeNull();
 }
 
+export function failOn(folder: string, change: string): () => void {
+	const trigger = `failing_${change.replace(/\W+/g, '_')}`;
+	const run = (sql: string): void => {
+		const database = new DatabaseSync(path.join(folder, '.kura', 'library.db'), { timeout: 5_000 });
+		database.exec(sql);
+		database.close();
+	};
+	run(`CREATE TRIGGER ${trigger} BEFORE ${change} BEGIN SELECT RAISE(ABORT, 'failing on purpose'); END;`);
+	return () => run(`DROP TRIGGER ${trigger};`);
+}
+
 export function imageTiles(page: Page): Locator {
 	return page.getByRole('main').getByRole('link').filter({ has: page.getByRole('img') });
 }
@@ -277,6 +304,33 @@ export function imageTiles(page: Page): Locator {
 export async function expectTiles(page: Page, fileNames: string[]): Promise<void> {
 	await expect(imageTiles(page)).toHaveCount(fileNames.length);
 	for (const fileName of fileNames) await expect(page.getByRole('link', { name: new RegExp(`^${fileName}`) })).toBeVisible();
+}
+
+export async function holdNextAnswer(page: Page, matches: (url: URL) => boolean): Promise<{ answered: Promise<void>; release: () => void }> {
+	let release = (): void => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	let answer = (): void => {};
+	const answered = new Promise<void>((resolve) => (answer = resolve));
+	await page.route(
+		matches,
+		async (route) => {
+			const response = await route.fetch();
+			answer();
+			await released;
+			await route.fulfill({ response });
+		},
+		{ times: 1 },
+	);
+	return { answered, release };
+}
+
+export async function expectStaysOpen(dialog: Locator): Promise<void> {
+	await dialog.page().evaluate(async () => {
+		const ending = document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
+		await Promise.allSettled(ending.map((animation) => animation.finished));
+		for (let frame = 0; frame < 3; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
+	});
+	await expect(dialog).toBeVisible();
 }
 
 export async function holdNext(page: Page, method: string, matches: (url: URL) => boolean): Promise<{ sent: Promise<Request>; release: () => void }> {

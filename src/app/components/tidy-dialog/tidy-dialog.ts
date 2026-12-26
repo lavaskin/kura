@@ -22,7 +22,9 @@ import { TidyService } from '@app/services/tidy.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { tidyingWork } from '@app/shared/background-work';
 import { count, CountPipe } from '@app/shared/count-pipe';
+import { injectDialogRequest } from '@app/shared/dialog-request';
 import { placeOf } from '@app/shared/place';
+import { injectReload } from '@app/shared/reload';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
@@ -76,6 +78,7 @@ export class TidyDialog {
 		},
 		loader: () => this.service.summary(this.libraryId),
 	});
+	private readonly reloadSummary = injectReload(this.summary);
 	protected readonly shown = linkedSignal<TidySummary | null | undefined, TidySummary | undefined>({
 		source: () => (this.summary.error() ? null : this.summary.hasValue() ? this.summary.value() : undefined),
 		computation: (value, previous) => (value === null ? undefined : (value ?? previous?.value)),
@@ -97,8 +100,11 @@ export class TidyDialog {
 		return library?.state !== 'ready' || library.tidying !== null || library.importing !== null;
 	});
 	protected readonly canTidy = computed(() => !this.busy() && this.shown() !== undefined && this.hasLevels());
-	protected readonly pending = signal(false);
-	protected readonly error = signal<string | null>(null);
+	private readonly request = injectDialogRequest<void>();
+	private readonly keeping = signal(false);
+	protected readonly moving = this.request.busy;
+	protected readonly pending = computed(() => this.moving() || this.keeping());
+	protected readonly error = this.request.error;
 
 	protected retry(): void {
 		this.closeButton().nativeElement.focus();
@@ -106,20 +112,23 @@ export class TidyDialog {
 	}
 
 	protected async tidy(): Promise<void> {
-		if (!this.canTidy()) return;
-		await this.run(async () => {
-			await this.service.tidy(this.libraryId);
-			this.dialog.close();
-		});
+		if (!this.canTidy() || this.pending()) return;
+		await this.request.run(() => this.service.tidy(this.libraryId));
 	}
 
 	protected async keep(rename: TidyRename): Promise<void> {
 		if (this.pending()) return;
 		this.planRegion()?.nativeElement.focus();
-		await this.run(async () => {
+		this.keeping.set(true);
+		this.error.set(null);
+		try {
 			await this.tags.addAlias(this.libraryId, rename.tagId, rename.alias);
-			this.summary.reload();
-		});
+			this.reloadSummary();
+		} catch (error) {
+			this.error.set(apiErrorMessage(error));
+		} finally {
+			this.keeping.set(false);
+		}
 	}
 
 	protected async undo(files: number): Promise<void> {
@@ -129,24 +138,7 @@ export class TidyDialog {
 			description: `kura puts the ${count(files, this.locale, 'file')} it moved back where ${files === 1 ? 'it was' : 'they were'}, unless something else is there now, and the folders it removed back too. Keep sorted turns off until the library is tidied again.`,
 			confirm: 'Undo the last Tidy',
 		});
-		if (!confirmed) return;
-		await this.run(async () => {
-			await this.service.undo(this.libraryId);
-			this.dialog.close();
-		});
-	}
-
-	private async run(work: () => Promise<void>): Promise<void> {
-		if (this.pending()) return;
-		this.pending.set(true);
-		this.error.set(null);
-		try {
-			await work();
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-		} finally {
-			this.pending.set(false);
-		}
+		if (confirmed) await this.request.run(() => this.service.undo(this.libraryId));
 	}
 }
 

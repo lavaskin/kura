@@ -12,6 +12,5 @@ jobs:
     uses: lavaskin/workflows/.github/workflows/link-ticket.yml@main
     with:
       hub: kura
-      self-hosted: true
     secrets:
       token: ${{ secrets.TICKET_LINK_TOKEN }}

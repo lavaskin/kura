@@ -7,8 +7,7 @@ public sealed class WatchingTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "already.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 
 		TestMedia.Image(LibraryFolder, "new folder/arrived.png", 2);
 

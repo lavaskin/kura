@@ -18,11 +18,9 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
-		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted && l.TidiedAt is not null, "the library tidied");
+		await kura.Tidy(library.Id);
 
 		var open = kura.Service<LibraryService>().Find(library.Id);
 		using (BeginImmediateLock(open.DatabasePath))
@@ -42,7 +40,7 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 			Assert.Contains(
 				"importing",
 				await KuraApp.Refused(
-					await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(null, true), KuraApp.Json),
+					await kura.PatchLibrary(library.Id, new ChangeLibraryRequest(null, true)),
 					HttpStatusCode.Conflict));
 		}
 
@@ -54,10 +52,8 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
-		string snapshot = (await kura.Client.GetFromJsonAsync<SnapshotListResponse>($"/api/libraries/{library.Id}/snapshots", KuraApp.Json))!
-			.Snapshots.First().FileName;
+		var library = await kura.AddIndexed(LibraryFolder, 1);
+		string snapshot = (await kura.Snapshots(library.Id)).Snapshots.First().FileName;
 		var open = kura.Service<LibraryService>().Find(library.Id);
 
 		Task<HttpResponseMessage> importTask;
@@ -69,7 +65,7 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 			Assert.Contains(
 				"importing",
 				await KuraApp.Refused(
-					await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/snapshots/restore", new RestoreSnapshotRequest(snapshot), KuraApp.Json),
+					await kura.PostRestoreSnapshot(library.Id, snapshot),
 					HttpStatusCode.Conflict));
 		}
 
@@ -80,7 +76,7 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 		Task<HttpResponseMessage> restoreTask;
 		await using (open.OpenDb())
 		{
-			restoreTask = kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/snapshots/restore", new RestoreSnapshotRequest(snapshot), KuraApp.Json);
+			restoreTask = kura.PostRestoreSnapshot(library.Id, snapshot);
 			await KuraApp.Eventually(() => Task.FromResult(open.Status.State), state => state == LibraryState.Opening, "restore to start");
 			Assert.Contains(
 				"restoring",
@@ -97,20 +93,17 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
-		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted, "tidy to finish");
-		await KuraApp.Succeeded<LibraryResponse>(
-			await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(true, false), KuraApp.Json));
+		await kura.Tidy(library.Id);
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(true, false));
 
 		var open = kura.Service<LibraryService>().Find(library.Id);
 		Task<HttpResponseMessage> patchTask;
 		Task<HttpResponseMessage> importTask;
 		using (BeginImmediateLock(open.DatabasePath))
 		{
-			patchTask = kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false, true), KuraApp.Json);
+			patchTask = kura.PatchLibrary(library.Id, new ChangeLibraryRequest(false, true));
 			await Task.Delay(TimeSpan.FromMilliseconds(100));
 			importTask = kura.PostImport(library.Id, new ImportRequest(null, null, null, null, false));
 			await Task.Delay(TimeSpan.FromMilliseconds(100));
@@ -131,8 +124,7 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		var ids = await kura.CategoryIds(library.Id);
 		await KuraApp.Succeeded<List<CategoryResponse>>(await kura.Client.PutAsJsonAsync(
 			$"/api/libraries/{library.Id}/folder-levels",
@@ -165,22 +157,19 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 
 		await KuraApp.Refused(
-			await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false, true), KuraApp.Json),
+			await kura.PatchLibrary(library.Id, new ChangeLibraryRequest(false, true)),
 			HttpStatusCode.Conflict);
 		Assert.True((await kura.Library(library.Id)).Ratings);
 
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
-		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted, "tidy to finish");
-		await KuraApp.Succeeded<LibraryResponse>(
-			await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(true, false), KuraApp.Json));
+		await kura.Tidy(library.Id);
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(true, false));
 
 		await KuraApp.Refused(
-			await kura.Client.PatchAsJsonAsync($"/api/libraries/{library.Id}", new ChangeLibraryRequest(false, true, SimilarAlike: 50), KuraApp.Json),
+			await kura.PatchLibrary(library.Id, new ChangeLibraryRequest(false, true, SimilarAlike: 50)),
 			HttpStatusCode.BadRequest);
 		var afterAlike = await kura.Library(library.Id);
 		Assert.True(afterAlike.Ratings);
@@ -188,10 +177,7 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 		Assert.Equal(PerceptualHashes.DefaultAlike, afterAlike.SimilarAlike);
 
 		await KuraApp.Refused(
-			await kura.Client.PatchAsJsonAsync(
-				$"/api/libraries/{library.Id}",
-				new ChangeLibraryRequest(false, true, LookUpFrom: (LookUpFrom)999),
-				KuraApp.Json),
+			await kura.PatchLibrary(library.Id, new ChangeLibraryRequest(false, true, LookUpFrom: (LookUpFrom)999)),
 			HttpStatusCode.BadRequest);
 		var afterLookUp = await kura.Library(library.Id);
 		Assert.True(afterLookUp.Ratings);
@@ -230,12 +216,10 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "genshin/hutao/_lewd/a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		var ids = await kura.CategoryIds(library.Id);
 		await kura.Import(library.Id, new ImportRequest(null, null, null, null, false));
-		Assert.Equal(HttpStatusCode.Accepted, (await kura.Client.PostAsync($"/api/libraries/{library.Id}/tidy", null)).StatusCode);
-		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.Tidying is null && l.KeepSorted, "tidy to finish");
+		await kura.Tidy(library.Id);
 
 		var release = new TaskCompletionSource();
 		var changing = await HoldTurnAsync(kura.Service<LibraryService>().Find(library.Id), release.Task);
@@ -265,8 +249,7 @@ public sealed class ImportAndTidyConcurrencyTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		var ids = await kura.CategoryIds(library.Id);
 		var open = kura.Service<LibraryService>().Find(library.Id);
 

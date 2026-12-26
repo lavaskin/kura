@@ -4,6 +4,40 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-25
+
+### Added
+
+- Swipe down on the viewer's info sheet on a phone to close it (#159).
+
+### Changed
+
+- A library's header shows how many images match the current search and filters rather than the library's total (#159).
+- At phone width a library's page starts straight with the search box, without its name, count or More menu (#159).
+
+### Fixed
+
+- Opening a dropdown menu by clicking or tapping no longer highlights its first item (#159).
+- A library no longer shows too low an image count for a moment after it finishes indexing (#162).
+- The list of snapshots no longer fails to load if an old one is deleted while it's being read (#162).
+- A dialog can't be closed while what it was asked to do is under way, so images deleted leave the grid and can be brought back, and a library being added doesn't open after Cancel (#114).
+- The Other devices dialog no longer shows an old "Password changed" while a new password is typed (#114).
+- Going back while an image is being deleted takes it out of the grid, and going back while a library or tag is being added no longer opens its page (#114).
+- Duplicates, Unreadable files, the list of snapshots, a tag's page and Tidy no longer miss a change made while they're loading (#114).
+- The similar images cut-off is saved when you leave the page straight after moving it (#114).
+- A category's colour that couldn't be saved goes back to the one it had, and can be chosen again (#114).
+- Tidy's description shows a category's name with spaces rather than underscores (#114).
+- Import from folders no longer shows an error from another library's import (#115).
+- When Import from folders can't review the folders again after a change, it says so and offers Try again (#115).
+- New tag starts in the default category when the tags page is filtered by a category that's been deleted (#115).
+- A tag's images no longer flash when its aliases, parents or children change (#115).
+- A half-typed alias, or an error from a change still under way, no longer carries over to the next tag's page (#115).
+- Merging into a tag that was renamed or deleted in the meantime shows the tag's new name (#115).
+- Opening another tag while a rename is being saved no longer gives the renamed tag the other one's category and description, or holds up saving the other (#115).
+- Leaving Import from folders straight after pressing Import no longer brings you back to that library (#115).
+- What you type in Add an alias while another alias is being added is kept (#115).
+- Installing kura with the network on shows the right address for other devices when the machine's name includes a domain (#116).
+
 ## [0.11.0] - 2026-12-25
 
 ### Added
@@ -283,7 +317,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.11.0...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.12.0...dev
+[0.12.0]: https://github.com/lavaskin/kura/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/lavaskin/kura/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/lavaskin/kura/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/lavaskin/kura/compare/v0.9.0...v0.9.1

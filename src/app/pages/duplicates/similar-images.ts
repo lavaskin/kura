@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { SimilarPair } from '@app/models/duplicate';
 import { Library } from '@app/models/library';
@@ -54,6 +54,7 @@ export class SimilarImages {
 			const timer = setTimeout(() => void this.saveCutoff(), SAVE_CUTOFF_AFTER_MS);
 			onCleanup(() => clearTimeout(timer));
 		});
+		inject(DestroyRef).onDestroy(() => void this.saveCutoff());
 	}
 
 	controlAt(index: number, kind: 'keepSimilar' | 'notDuplicates'): string | null {

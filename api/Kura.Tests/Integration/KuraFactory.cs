@@ -31,6 +31,8 @@ public sealed class KuraFactory : WebApplicationFactory<Program>
 		builder.UseSetting("Kura:ConfigFolder", _config.Path);
 		builder.UseSetting("Kura:TrashFolder", _trash.Path);
 		builder.UseSetting("Kura:DanbooruUrl", "http://127.0.0.1:1");
+		builder.UseSetting("Kura:KeepSortedAfter", "00:00:00.1");
+		builder.UseSetting("Kura:FileSettle", "00:00:00");
 		builder.UseSetting(DesktopSession.BusSetting, "");
 		builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, OtherDevice.RemoteAddressFromHeader>());
 	}

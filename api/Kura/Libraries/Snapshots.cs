@@ -219,10 +219,27 @@ public sealed partial class Snapshots(string folder, string databasePath, TimePr
 		}
 
 		return [.. new DirectoryInfo(Folder).EnumerateFiles("*.db")
-			.Select(file => KindOf(file.Name) is { } kind ? new SnapshotResponse(file.Name, kind, file.LastWriteTimeUtc, file.Length, Upgrades(file.FullName)) : null)
+			.Select(Read)
 			.OfType<SnapshotResponse>()
 			.OrderByDescending(snapshot => snapshot.MadeAt)
 			.ThenByDescending(snapshot => snapshot.FileName, StringComparer.Ordinal)];
+	}
+
+	private SnapshotResponse? Read(FileInfo file)
+	{
+		if (KindOf(file.Name) is not { } kind)
+		{
+			return null;
+		}
+
+		try
+		{
+			return new SnapshotResponse(file.Name, kind, file.LastWriteTimeUtc, file.Length, Upgrades(file.FullName));
+		}
+		catch (FileNotFoundException)
+		{
+			return null;
+		}
 	}
 
 	private bool Upgrades(string path)
@@ -376,6 +393,7 @@ public sealed partial class Snapshots(string folder, string databasePath, TimePr
 				await db.Database.ExecuteSqlAsync($"VACUUM INTO {partial}", cancellation);
 			}
 
+			File.SetLastWriteTimeUtc(partial, time.GetUtcNow().UtcDateTime);
 			File.Move(partial, path);
 		}
 		catch
@@ -384,7 +402,6 @@ public sealed partial class Snapshots(string folder, string databasePath, TimePr
 			throw;
 		}
 
-		File.SetLastWriteTimeUtc(path, time.GetUtcNow().UtcDateTime);
 		Prune(kind, kept);
 	}
 

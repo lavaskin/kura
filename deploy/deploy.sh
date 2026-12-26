@@ -53,7 +53,7 @@ load_settings() {
 }
 
 install() {
-	local path tool script
+	local path tool script host="${HOSTNAME%%.*}"
 	path=$(systemctl --user show-environment | sed -n 's/^PATH=//p')
 	[[ -n "$path" ]] || fail "systemd gives user services no PATH, so kura's deploys couldn't find their tools."
 	PATH=$path
@@ -75,7 +75,7 @@ install() {
 	systemctl --user enable --now kura.service kura-deploy.timer
 	wait_until_up || fail "kura isn't answering on http://127.0.0.1:$PORT. Check: journalctl --user -u kura"
 	echo "kura is running on http://127.0.0.1:$PORT, and checks $BRANCH for a new commit every 5 minutes."
-	[[ "$NETWORK" == off ]] || echo "Other devices on the network can open it at http://$(hostname | tr '[:upper:]' '[:lower:]').local:$PORT once a password is set."
+	[[ "$NETWORK" == off ]] || echo "Other devices on the network can open it at http://${host,,}.local:$PORT once a password is set."
 }
 
 holding_lock() {
@@ -241,7 +241,7 @@ wait_until_up() {
 	local deadline=$((SECONDS + START_TIMEOUT))
 	while ((SECONDS < deadline)); do
 		curl -fsS --max-time 2 -o /dev/null "http://127.0.0.1:$PORT/api/status" 2> /dev/null && return 0
-		sleep 1
+		sleep 0.2
 	done
 	return 1
 }

@@ -36,7 +36,7 @@
 		(keydown.escape)="revert($event)"
 		(blur)="rename()"
 	/>
-	<kura-colour-picker [label]="'Colour of ' + label()" [colour]="category().colour" (colourChange)="recolour($event)" />
+	<kura-colour-picker [label]="'Colour of ' + label()" [colour]="chosenColour()" (colourChange)="recolour($event)" />
 	<span class="text-sm text-muted-foreground">{{ category().tagCount | count: 'tag' }}</span>
 	<div class="ml-auto flex shrink-0 items-center gap-2">
 		@if (category().default) {

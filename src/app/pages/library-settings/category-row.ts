@@ -40,6 +40,7 @@ export class CategoryRow {
 		return level !== null ? folderLevelLabel(level - 1) : this.fallback() ? 'Fallback' : null;
 	});
 	protected readonly name = linkedSignal(() => this.label());
+	protected readonly chosenColour = linkedSignal(() => this.category().colour);
 	protected readonly prefix = signal('');
 	protected readonly error = signal<string | null>(null);
 	protected readonly acting = signal(false);
@@ -64,15 +65,17 @@ export class CategoryRow {
 		(event.target as HTMLElement).blur();
 	}
 
-	protected recolour(colour: CategoryColour): Promise<void> {
-		return this.act(() => this.categories().change(this.category().id, { colour }));
+	protected async recolour(colour: CategoryColour): Promise<void> {
+		this.chosenColour.set(colour);
+		const saved = await this.act(() => this.categories().change(this.category().id, { colour }));
+		if (!saved && this.chosenColour() === colour) this.chosenColour.set(this.category().colour);
 	}
 
-	protected move(by: number): Promise<void> {
+	protected move(by: number): Promise<boolean> {
 		return this.act(() => this.categories().change(this.category().id, { position: this.index() + by }));
 	}
 
-	protected makeDefault(): Promise<void> {
+	protected makeDefault(): Promise<boolean> {
 		return this.act(() => this.categories().change(this.category().id, { default: true }));
 	}
 
@@ -80,11 +83,10 @@ export class CategoryRow {
 		event.preventDefault();
 		const prefix = this.prefix().trim();
 		if (!prefix) return;
-		await this.act(() => this.categories().addPrefix(this.category().id, prefix));
-		if (this.error() === null) this.prefix.set('');
+		if (await this.act(() => this.categories().addPrefix(this.category().id, prefix))) this.prefix.set('');
 	}
 
-	protected removePrefix(prefix: string): Promise<void> {
+	protected removePrefix(prefix: string): Promise<boolean> {
 		return this.act(() => this.categories().removePrefix(this.category().id, prefix));
 	}
 
@@ -94,13 +96,15 @@ export class CategoryRow {
 		if (result && 'error' in result) this.error.set(result.error);
 	}
 
-	private async act(action: () => Promise<void>): Promise<void> {
+	private async act(action: () => Promise<void>): Promise<boolean> {
 		this.acting.set(true);
 		this.error.set(null);
 		try {
 			await action();
+			return true;
 		} catch (error) {
 			this.error.set(apiErrorMessage(error));
+			return false;
 		} finally {
 			this.acting.set(false);
 		}

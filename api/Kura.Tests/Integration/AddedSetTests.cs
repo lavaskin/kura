@@ -11,8 +11,7 @@ public sealed class AddedSetTests : LibraryFolderTest
 		TestMedia.Image(LibraryFolder, "kept.png", 1);
 		byte[] kept = await File.ReadAllBytesAsync(Path.Combine(LibraryFolder, "kept.png"));
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 
 		var batch = await StartAsync(kura, library.Id, makeSet: true);
 		var skipped = await AddAsync(kura, library.Id, batch.Id, "0.png", kept);

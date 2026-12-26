@@ -1,0 +1,30 @@
+using Kura.Data;
+using Kura.Libraries;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kura.Tests.Integration;
+
+public abstract class SnapshotFolderTest : LibraryFolderTest
+{
+	protected string Backups => Path.Combine(LibraryFolder, Library.KuraFolderName, "backups");
+
+	protected string RollBackLastMigration()
+	{
+		string last;
+		using (var db = LibraryDb.Open(Database))
+		{
+			last = db.Database.GetMigrations().Last();
+		}
+
+		RollBackBefore(last);
+		return last;
+	}
+
+	protected static List<string> AppliedMigrations(string database)
+	{
+		using var db = LibraryDb.Open(database);
+		var applied = db.Database.GetAppliedMigrations().ToList();
+		ClearPool(database);
+		return applied;
+	}
+}

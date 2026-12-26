@@ -92,6 +92,14 @@ public sealed class KuraApp : IAsyncDisposable
 		return (await response.Content.ReadFromJsonAsync<LibraryResponse>(Json))!;
 	}
 
+	public async Task<LibraryResponse> AddIndexed(string path, int images) => await Indexed((await AddLibrary(path)).Id, images);
+
+	public Task<HttpResponseMessage> PatchLibrary(string libraryId, ChangeLibraryRequest change) =>
+		Client.PatchAsJsonAsync($"/api/libraries/{libraryId}", change, Json);
+
+	public async Task<LibraryResponse> ChangeLibrary(string libraryId, ChangeLibraryRequest change) =>
+		await Succeeded<LibraryResponse>(await PatchLibrary(libraryId, change));
+
 	public async Task<LibraryResponse> Library(string id) =>
 		(await Client.GetFromJsonAsync<LibraryResponse>($"/api/libraries/{id}", Json))!;
 
@@ -115,11 +123,20 @@ public sealed class KuraApp : IAsyncDisposable
 		return images;
 	}
 
+	public async Task<List<string>> Found(string libraryId, string search) =>
+		[.. (await Images(libraryId, $"&q={Uri.EscapeDataString(search)}")).Select(i => i.FileName).Order(StringComparer.Ordinal)];
+
+	public async Task<string> SearchRefused(string libraryId, string search) =>
+		await Refused(await Client.GetAsync($"/api/libraries/{libraryId}/images?q={Uri.EscapeDataString(search)}"), HttpStatusCode.BadRequest);
+
 	public async Task<ImageDetailsResponse> Details(string libraryId, int imageId, string query = "") =>
 		(await Client.GetFromJsonAsync<ImageDetailsResponse>($"/api/libraries/{libraryId}/images/{imageId}?{query}", Json))!;
 
-	public Task<HttpResponseMessage> ChangeImages(string libraryId, ChangeImagesRequest change) =>
+	public Task<HttpResponseMessage> PatchImages(string libraryId, ChangeImagesRequest change) =>
 		Client.PatchAsJsonAsync($"/api/libraries/{libraryId}/images", change, Json);
+
+	public async Task<ChangedImagesResponse> ChangeImages(string libraryId, ChangeImagesRequest change) =>
+		await Succeeded<ChangedImagesResponse>(await PatchImages(libraryId, change));
 
 	public Task<HttpResponseMessage> PutSource(string libraryId, int imageId, string? source) =>
 		Client.PutAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/source", new SetImageSourceRequest(source), Json);
@@ -154,9 +171,6 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<ImageSetResponse> MoveInSet(string libraryId, int setId, int imageId, int? before) =>
 		await Succeeded<ImageSetResponse>(await PatchSet(libraryId, setId, imageId, before));
 
-	public Task<HttpResponseMessage> PostRemoveFromSet(string libraryId, RemoveFromSetRequest request) =>
-		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/sets/remove", request, Json);
-
 	public async Task<DeletedImagesResponse> DeleteImages(string libraryId, IReadOnlyList<int> ids) =>
 		await Succeeded<DeletedImagesResponse>(
 			await Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/delete", new DeleteImagesRequest(ids), Json));
@@ -166,7 +180,8 @@ public sealed class KuraApp : IAsyncDisposable
 			await Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/restore", new RestoreImagesRequest(ids), Json));
 
 	public async Task<RemovedFromSetResponse> RemoveFromSet(string libraryId, IReadOnlyList<int> ids) =>
-		await Succeeded<RemovedFromSetResponse>(await PostRemoveFromSet(libraryId, new RemoveFromSetRequest(ids)));
+		await Succeeded<RemovedFromSetResponse>(
+			await Client.PostAsJsonAsync($"/api/libraries/{libraryId}/sets/remove", new RemoveFromSetRequest(ids), Json));
 
 	public async Task<List<UnreadableFileResponse>> Unreadable(string libraryId) =>
 		(await Client.GetFromJsonAsync<List<UnreadableFileResponse>>($"/api/libraries/{libraryId}/unreadable", Json))!;
@@ -262,6 +277,27 @@ public sealed class KuraApp : IAsyncDisposable
 			"the folders imported");
 	}
 
+	public async Task<TidyResponse> TidySummary(string libraryId) =>
+		(await Client.GetFromJsonAsync<TidyResponse>($"/api/libraries/{libraryId}/tidy", Json))!;
+
+	public async Task<LibraryResponse> Tidy(string libraryId)
+	{
+		var response = await Client.PostAsync($"/api/libraries/{libraryId}/tidy", null);
+		Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
+		var tidied = await Eventually(() => Library(libraryId), library => library.Tidying is null, "the library tidied");
+		Assert.True(tidied.TidyError is null, tidied.TidyError);
+		return tidied;
+	}
+
+	public async Task<SnapshotListResponse> Snapshots(string libraryId) =>
+		(await Client.GetFromJsonAsync<SnapshotListResponse>($"/api/libraries/{libraryId}/snapshots", Json))!;
+
+	public Task<HttpResponseMessage> PostRestoreSnapshot(string libraryId, string fileName) =>
+		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/snapshots/restore", new RestoreSnapshotRequest(fileName), Json);
+
+	public async Task<RestoredSnapshotResponse> RestoreSnapshot(string libraryId, string fileName) =>
+		await Succeeded<RestoredSnapshotResponse>(await PostRestoreSnapshot(libraryId, fileName));
+
 	public static async Task<T> Succeeded<T>(HttpResponseMessage response)
 	{
 		Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
@@ -272,7 +308,9 @@ public sealed class KuraApp : IAsyncDisposable
 	{
 		string body = await response.Content.ReadAsStringAsync();
 		Assert.True(response.StatusCode == status, $"Expected {status}, got {response.StatusCode}: {body}");
-		return JsonSerializer.Deserialize<ErrorResponse>(body, Json)!.Error;
+		string error = JsonSerializer.Deserialize<ErrorResponse>(body, Json)!.Error;
+		Assert.False(string.IsNullOrWhiteSpace(error), $"{status} without saying why: {body}");
+		return error;
 	}
 
 	public Task<LibraryResponse> Indexed(string libraryId, int images) =>

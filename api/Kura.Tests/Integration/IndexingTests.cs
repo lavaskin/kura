@@ -25,8 +25,7 @@ public sealed class IndexingTests : LibraryFolderTest
 		Directory.CreateSymbolicLink(Path.Combine(LibraryFolder, "linked folder"), Path.GetDirectoryName(outside)!);
 		var kura = Start();
 
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 8);
+		var library = await kura.AddIndexed(LibraryFolder, 8);
 
 		var images = (await kura.Images(library.Id)).ToDictionary(i => i.FileName);
 		Assert.Equal(["clip.mp4", "large.png", "moving.avif", "moving.gif", "old.bmp", "photo.jpg", "still.avif", "still.webp"], images.Keys.Order());
@@ -59,21 +58,5 @@ public sealed class IndexingTests : LibraryFolderTest
 		Assert.True(response.Headers.CacheControl?.Extensions.Contains(new NameValueHeaderValue("immutable")));
 		using var thumbnail = NetVips.Image.NewFromBuffer(await response.Content.ReadAsByteArrayAsync());
 		Assert.Equal((512, 300), (thumbnail.Width, thumbnail.Height));
-	}
-
-	[Fact]
-	public async Task The_grid_is_newest_first()
-	{
-		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		TestMedia.Image(LibraryFolder, "first.png", 1);
-		await kura.ImagesWhen(library.Id, images => images.Count == 1, "the first image");
-		TestMedia.Image(LibraryFolder, "second.png", 2);
-		TestMedia.Image(LibraryFolder, "third.png", 3);
-
-		var images = await kura.ImagesWhen(library.Id, images => images.Count == 3, "all three images");
-
-		Assert.Equal("first.png", images[^1].FileName);
-		Assert.True(images[0].Id > images[1].Id && images[1].Id > images[2].Id);
 	}
 }

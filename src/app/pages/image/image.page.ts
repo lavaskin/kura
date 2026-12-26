@@ -61,6 +61,7 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { injectIdle } from './idle';
 import { ImageInfo, SetControl } from './image-info';
 import { SetMove, SetStrip } from './set-strip';
+import { SwipeDismiss } from './swipe-dismiss';
 import { changesImage, showsControls, viewerAction } from './viewer-keys';
 
 const INFO_KEY = 'kura.viewerInfo';
@@ -79,6 +80,7 @@ const CONTROLS = '[data-control]';
 		ImageInfo,
 		ImageStage,
 		SetStrip,
+		SwipeDismiss,
 		ImageSuggestionsPanel,
 		TagEditor,
 		HlmButtonImports,
@@ -139,7 +141,7 @@ export class ImagePage {
 	private readonly tagEditor = viewChild(TagEditor);
 	private readonly stage = viewChild.required(ImageStage);
 	private readonly info = viewChild(ImageInfo);
-	private readonly infoSheet = viewChild(HlmSheet);
+	protected readonly infoSheet = viewChild(HlmSheet);
 
 	protected readonly details = signal<ImageDetails | null>(null);
 	protected readonly edits = injectImageEdits(this.id, this.details);
@@ -205,6 +207,7 @@ export class ImagePage {
 	});
 
 	private readonly injector = inject(Injector);
+	private readonly destroyRef = inject(DestroyRef);
 	private readonly refocusIfLost = injectRefocusIfLost();
 	private readonly movedAt = computed(() => this.library()?.movedAt ?? null);
 	private seenMovedAt: string | null | undefined;
@@ -359,20 +362,22 @@ export class ImagePage {
 		const details = this.details();
 		if (!details) return;
 		this.actionError.set(null);
+		const libraryId = this.id();
 		const { image, set } = details;
 		const setIndex = set ? set.images.findIndex((item) => item.id === image.id) : -1;
 		const setTarget = set && setIndex >= 0 ? (set.images[setIndex + 1] ?? set.images[setIndex - 1]) : undefined;
 		const result = await this.deleteImages({ count: 1, files: image.fileCount, name: image.fileName }, () =>
-			this.service.delete(this.id(), [image.id]),
+			this.service.delete(libraryId, [image.id]),
 		);
-		if (result === undefined) return;
+		if (result === undefined || this.list.libraryId() !== libraryId) return;
 		if ('error' in result) {
 			this.actionError.set(result.error);
 			void this.list.reload();
-			this.reload();
+			if (!this.destroyRef.destroyed) this.reload();
 			return;
 		}
 		this.list.removed([image.id], result.deleted.endedSets);
+		if (this.destroyRef.destroyed) return;
 		if (this.imageId() !== image.id) {
 			this.reload();
 			return;

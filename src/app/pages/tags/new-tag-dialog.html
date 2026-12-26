@@ -28,7 +28,7 @@
 		<kura-category-picker labelledBy="new-tag-category" [categories]="choices()" [(categoryId)]="categoryId" />
 	</div>
 	<hlm-dialog-footer>
-		<button hlmBtn variant="outline" type="button" (click)="dialog.close()">Cancel</button>
+		<button hlmBtn variant="outline" type="button" [disabled]="making()" (click)="dialog.close()">Cancel</button>
 		<button hlmBtn type="submit" [disabled]="making() || !name().trim()">Make tag</button>
 	</hlm-dialog-footer>
 </form>

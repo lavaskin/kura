@@ -4,7 +4,7 @@ kura runs on the machine that holds the images, as a systemd user service, and t
 
 ## The machine pulls; CI doesn't push
 
-The CI runner runs as a locked-down system account that can't see anyone's home folder (`ProtectHome`), which is what keeps a compromised package in a job away from personal files. Deploying from CI would mean giving that account a way into the account that owns the images. Instead the machine checks `main` every few minutes, as its owner, the way the owner's server builds its own apps. A release isn't needed: `main` only moves when a release is merged. `deploy/deploy.sh` (`deploy`), `deploy/units/kura-deploy.timer`
+CI runs on GitHub's hosted runners ([0006](0006-ci-and-releasing.md)), which can't reach the machine, and that keeps a compromised package in a job away from personal files. Deploying from CI would mean giving GitHub a way into the account that owns the images. Instead the machine checks `main` every few minutes, as its owner, the way the owner's server builds its own apps. A release isn't needed: `main` only moves when a release is merged. `deploy/deploy.sh` (`deploy`), `deploy/units/kura-deploy.timer`
 
 ## Each release carries its own deploy script and units
 
@@ -56,6 +56,10 @@ A deploy also waits while `KURA_PAUSE_COMMAND` exits 0, so a build doesn't start
 
 The timer counts its 5 minutes from when the last check finished (`OnUnitInactiveSec`), so a slow build never has the next check queued behind it. That also means a check that never finishes would stop the timer for good, so the deploy service gets an hour (`TimeoutStartSec`) before systemd stops it: a `git fetch` or `npm ci` can hang on the network. `deploy/units/`, `deploy/deploy.sh` (`deploy`, `paused`, `render_unit`)
 
+## Published compiled ahead of time
+
+`npm run publish` turns on ReadyToRun, so the app starts with its code already compiled rather than compiling it as it's first used. That makes the first library opened after a start, and every end-to-end test, which each start an app of their own, much quicker, for about 12 MB more on disk. It's set on the command rather than in the project, since it only applies to a publish for one platform. `package.json` (`publish`)
+
 ## Built with the machine's own tools
 
 A deploy builds with the Node and .NET SDK on the PATH systemd gives user services, which `install` checks rather than the PATH of the shell it's run from. They can be newer than CI's. CI pins the .NET SDK it tests with and warnings are errors (`api/Directory.Build.props`), so a warning that only a newer SDK raises fails a build that passed CI. The commit is then held, with the build's output in its log in `logs/`. `deploy/deploy.sh` (`install`, `build`)
@@ -66,4 +70,4 @@ A deploy builds with the Node and .NET SDK on the PATH systemd gives user servic
 
 ## The test runs the real script against a throwaway repo
 
-`deploy/test-deploy.sh` runs `deploy.sh` and the real unit templates against a git repo it makes, whose build and publish are a few shell commands and whose "app" is a tiny Python server answering `/api/status`. A stand-in for `systemctl`, first on `PATH`, starts that app. The test has its own `XDG_CONFIG_HOME` and `XDG_DATA_HOME`, so it never touches the machine's real units or settings. CI runs it. `deploy/test-deploy.sh`
+`deploy/test-deploy.sh` runs `deploy.sh` and the real unit templates against a git repo it makes, whose build and publish are a few shell commands and whose "app" is a tiny Python server answering `/api/status`. A stand-in for `systemctl`, first on `PATH`, starts that app. The test has its own `XDG_CONFIG_HOME` and `XDG_DATA_HOME`, so it never touches the machine's real units or settings. A stand-in for `date` moves on a second each time it's asked, since releases and logs are named and sorted by the second, and the test would otherwise have to wait one out between deploys. CI runs it. `deploy/test-deploy.sh`

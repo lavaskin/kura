@@ -1,12 +1,12 @@
 {
   "name": "kura",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
     "api": "dotnet run --project api/Kura",
     "build": "ng build",
-    "publish": "dotnet publish api/Kura -c Release -r linux-x64 --self-contained -o artifacts/kura",
+    "publish": "dotnet publish api/Kura -c Release -r linux-x64 --self-contained -p:PublishReadyToRun=true -o artifacts/kura",
     "test": "ng test",
     "test:api": "dotnet test api",
     "e2e": "playwright test",

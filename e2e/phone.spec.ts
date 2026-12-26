@@ -113,9 +113,29 @@ test('someone on a phone opens a library, sizes its thumbnails, scrolls its grid
 	await stage.tap({ position: { x: 30, y: area.height / 2 } });
 	await expect(page.getByRole('dialog', { name: found[0] })).toBeVisible();
 
-	await viewer.getByRole('button', { name: 'Info' }).tap();
 	const info = page.getByRole('dialog', { name: found[0] }).last();
-	await info.getByRole('link', { name: ownTags[found[0]], exact: true }).tap();
+	const infoHeading = info.getByRole('heading', { name: found[0], level: 3 });
+	const openInfo = async (): Promise<void> => {
+		await viewer.getByRole('button', { name: 'Info' }).tap();
+		await expect(infoHeading).toBeVisible();
+		await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+	};
+	await openInfo();
+	const heading = await middleOf(infoHeading);
+	await gesture(cdp, [heading], [{ x: heading.x, y: heading.y + 40 }]);
+	await expect(infoHeading).toBeVisible();
+	await expect.poll(async () => Math.round((await middleOf(infoHeading)).y)).toBe(Math.round(heading.y));
+	await gesture(cdp, [heading], [{ x: heading.x, y: heading.y + 220 }]);
+	await expect(infoHeading).toHaveCount(0);
+
+	await openInfo();
+	const ownTag = info.getByRole('link', { name: ownTags[found[0]], exact: true });
+	const inBody = await middleOf(ownTag);
+	await gesture(cdp, [inBody], [{ x: inBody.x, y: inBody.y + 220 }]);
+	await expect(infoHeading).toHaveCount(0);
+
+	await openInfo();
+	await ownTag.tap();
 	await expect(page).toHaveURL(`/libraries/${libraryId}?q=${ownTags[found[0]]}`);
 	await expect(viewer).toHaveCount(0);
 	await expect(tiles).toHaveCount(1);

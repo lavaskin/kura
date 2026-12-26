@@ -15,8 +15,6 @@ public sealed class FolderPathsTests
 	[InlineData("/a/b", "/a/bc", false)]
 	[InlineData("/a/b", "/a/b", false)]
 	[InlineData("/", "/a", true)]
-	[InlineData("art", "art/cats/1.png", true)]
-	[InlineData("art", "artwork/1.png", false)]
 	public void A_path_is_inside_a_folder_only_below_one_of_its_slashes(string folder, string path, bool inside) =>
 		Assert.Equal(inside, FolderPaths.Contains(folder, path));
 

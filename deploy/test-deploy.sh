@@ -23,8 +23,10 @@ export KURA_DATA="$WORK/data"
 export KURA_REPO="$ORIGIN"
 export KURA_BRANCH=main
 export KURA_PORT="${KURA_TEST_PORT:-4820}"
-export KURA_START_TIMEOUT=5
+export KURA_START_TIMEOUT=2
 export KURA_TEST_WORK="$WORK"
+KURA_TEST_DATE=$(type -P date)
+export KURA_TEST_DATE
 unset KURA_PAUSE_COMMAND KURA_NETWORK
 
 UNITS="$XDG_DATA_HOME/systemd/user"
@@ -66,7 +68,6 @@ commit() {
 	echo "$build" > "$ORIGIN/build.sh"
 	git -C "$ORIGIN" add -A
 	git -C "$ORIGIN" commit --quiet -m "$version"
-	sleep 1
 }
 
 make_fakes() {
@@ -104,6 +105,15 @@ case "$*" in
 esac
 EOF
 	chmod +x "$WORK/bin/systemctl"
+
+	cat > "$WORK/bin/date" << 'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+now=$(($(cat "$KURA_TEST_WORK/clock" 2> /dev/null || echo 1767225600) + 1))
+echo "$now" > "$KURA_TEST_WORK/clock"
+exec "$KURA_TEST_DATE" --date="@$now" "$@"
+EOF
+	chmod +x "$WORK/bin/date"
 
 	git init --quiet -b main "$ORIGIN"
 	git -C "$ORIGIN" config user.email test@example.com
@@ -188,6 +198,9 @@ KURA_PORT=$((KURA_PORT + 1)) "$ROOT/deploy/deploy.sh" install > /dev/null
 check "install run again applies a changed setting" equal "$(running "$((KURA_PORT + 1))")" 1
 env -u KURA_PORT "$ROOT/deploy/deploy.sh" install > /dev/null
 check "install run again without it keeps the setting it was installed with" equal "$(running "$((KURA_PORT + 1))")" 1
+HOSTNAME=Kura-PC.example.com KURA_NETWORK=on "$ROOT/deploy/deploy.sh" install > "$WORK/installed"
+check "install on the network says the address other devices open, by the machine's short name (regression: it kept the domain, which kura refuses)" \
+	grep -qF "http://kura-pc.local:$KURA_PORT " "$WORK/installed"
 "$ROOT/deploy/deploy.sh" install > /dev/null
 
 logs=$(log_count)
@@ -253,7 +266,7 @@ check "rolling back while the branch's commit is held keeps it held (regression:
 
 commit 8
 read -r -a unit_command <<< "$(sed -n 's/^ExecStart=//p' "$UNITS/kura-deploy.service")"
-env -i HOME="$HOME" PATH="$PATH" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" XDG_DATA_HOME="$XDG_DATA_HOME" KURA_TEST_WORK="$WORK" \
+env -i HOME="$HOME" PATH="$PATH" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" XDG_DATA_HOME="$XDG_DATA_HOME" KURA_TEST_WORK="$WORK" KURA_TEST_DATE="$KURA_TEST_DATE" \
 	"${unit_command[@]}" > /dev/null
 check "the deploy service deploys with none of the installer's settings in its environment" equal "$(running)" 8
 

@@ -2,10 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using Kura.Data;
 using Kura.Models;
-using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Kura.Tests.Integration;
 
@@ -16,8 +12,7 @@ public sealed class CategoryTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		int image = (await kura.Images(library.Id)).Single().Id;
 
 		Assert.Equal(
@@ -73,8 +68,7 @@ public sealed class CategoryTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		int image = (await kura.Images(library.Id)).Single().Id;
 		var categories = await kura.CategoryIds(library.Id);
 		await kura.Tag(library.Id, image, "re:zero");
@@ -127,8 +121,7 @@ public sealed class CategoryTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var kura = Start();
-		var library = await kura.AddLibrary(LibraryFolder);
-		await kura.Indexed(library.Id, 1);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
 		int image = (await kura.Images(library.Id)).Single().Id;
 		var categories = await kura.CategoryIds(library.Id);
 		await kura.Tag(library.Id, image, "meta:highres");
@@ -169,8 +162,7 @@ public sealed class CategoryTests : LibraryFolderTest
 	{
 		TestMedia.Image(LibraryFolder, "a.png", 1);
 		var first = Start();
-		var library = await first.AddLibrary(LibraryFolder);
-		await first.Indexed(library.Id, 1);
+		var library = await first.AddIndexed(LibraryFolder, 1);
 		int image = (await first.Images(library.Id)).Single().Id;
 		foreach (string tag in new[] { "minah", "genshin_impact", "hu_tao", "long_hair", "highres" })
 		{
@@ -181,7 +173,8 @@ public sealed class CategoryTests : LibraryFolderTest
 		await first.Imply(library.Id, huTao, "genshin_impact");
 		await first.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/tags/{huTao}/aliases", new AddAliasRequest("hutao"), KuraApp.Json);
 		await StopAsync(first);
-		RollBackToTags(
+		RollBackBefore(
+			"_Categories",
 			"""
 			UPDATE tag SET Category = CASE Name
 				WHEN 'minah' THEN 1
@@ -203,18 +196,6 @@ public sealed class CategoryTests : LibraryFolderTest
 			await TagsOf(second, library.Id, image));
 		Assert.Equal(huTao, (await second.FindTag(library.Id, "hutao")).Id);
 		Assert.Equal(["genshin_impact"], (await second.TagDetails(library.Id, huTao)).Parents.Select(t => t.Name));
-	}
-
-	private void RollBackToTags(string sql)
-	{
-		string database = Path.Combine(LibraryFolder, ".kura", "library.db");
-		using (var db = LibraryDb.Open(database))
-		{
-			db.GetService<IMigrator>().Migrate(db.Database.GetMigrations().Single(m => m.EndsWith("_Tags", StringComparison.Ordinal)));
-			db.Database.ExecuteSqlRaw(sql);
-		}
-
-		SqliteConnection.ClearPool(new SqliteConnection(LibraryDb.ConnectionString(database)));
 	}
 
 	private static Task<HttpResponseMessage> Add(KuraApp kura, string libraryId, string name, CategoryColour colour) =>

@@ -160,15 +160,18 @@
 	</div>
 </div>
 <hlm-sheet side="bottom">
-	<hlm-sheet-content *hlmSheetPortal="let ctx" [showCloseButton]="false">
+	<hlm-sheet-content *hlmSheetPortal="let ctx" [showCloseButton]="false" (kuraSwipeDismiss)="infoSheet()?.close()">
 		@if (details(); as details) {
-			<div class="flex items-center gap-2 pt-2 pr-2 pl-4">
-				<h3 hlmSheetTitle class="min-w-0 flex-1 truncate">{{ details.image.fileName }}</h3>
-				<button hlmBtn hlmSheetClose variant="ghost" size="icon-lg" type="button" aria-label="Close">
-					<ng-icon name="lucideX" aria-hidden="true" />
-				</button>
+			<div class="touch-none pt-2">
+				<div class="mx-auto mb-1 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden="true"></div>
+				<div class="flex items-center gap-2 pr-2 pl-4">
+					<h3 hlmSheetTitle class="min-w-0 flex-1 truncate">{{ details.image.fileName }}</h3>
+					<button hlmBtn hlmSheetClose variant="ghost" size="icon-lg" type="button" aria-label="Close">
+						<ng-icon name="lucideX" aria-hidden="true" />
+					</button>
+				</div>
 			</div>
-			<div class="info-sheet flex flex-col gap-6 overflow-y-auto px-4 pb-4">
+			<div class="info-sheet flex flex-col gap-6 overflow-y-auto overscroll-y-contain px-4 pb-4">
 				<ng-container *ngTemplateOutlet="info; context: { $implicit: details, inSheet: true }" />
 			</div>
 		}

@@ -1,10 +1,11 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import { LoadErrorLine } from '@app/components/load-error-line/load-error-line';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { CategoriesService } from '@app/services/categories.service';
 import { PresetsService } from '@app/services/presets.service';
+import { injectAfterRender } from '@app/shared/after-render';
 import { apiErrorMessage } from '@app/shared/api';
 import { injectRefocusIfLost } from '@app/shared/focus-lost';
 import { NUMBER_KEYS } from '@app/shared/keys';
@@ -28,7 +29,7 @@ interface PresetsContext {
 export class PresetsDialog {
 	protected readonly dialog = inject(BrnDialogRef);
 	private readonly document = inject(DOCUMENT);
-	private readonly injector = inject(Injector);
+	private readonly afterRender = injectAfterRender();
 	private readonly context = injectBrnDialogContext<PresetsContext>();
 
 	protected readonly libraryId = this.context.libraryId;
@@ -95,18 +96,15 @@ export class PresetsDialog {
 	}
 
 	private focusField(key: number): void {
-		afterNextRender(() => this.document.getElementById(`preset-field-${key}`)?.focus(), { injector: this.injector });
+		this.afterRender(() => this.document.getElementById(`preset-field-${key}`)?.focus());
 	}
 
 	private focusChip(key: number): void {
-		afterNextRender(
-			() => {
-				const index = NUMBER_KEYS.filter((other) => this.byKey().has(other)).indexOf(key);
-				const chip = index >= 0 ? this.chips()[index] : undefined;
-				(chip ?? this.doneButton()?.nativeElement)?.focus();
-			},
-			{ injector: this.injector },
-		);
+		this.afterRender(() => {
+			const index = NUMBER_KEYS.filter((other) => this.byKey().has(other)).indexOf(key);
+			const chip = index >= 0 ? this.chips()[index] : undefined;
+			(chip ?? this.doneButton()?.nativeElement)?.focus();
+		});
 	}
 }
 

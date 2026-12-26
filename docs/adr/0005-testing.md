@@ -20,6 +20,14 @@ The `kura` fixture starts the published app for each test, on a port the system 
 
 Stopping a test's app stops kura twice at once: `WebApplicationFactory` stops the host, and so does `app.Run()` as it ends. So every stop of the libraries waits for the same closing, or the second would return with a library's database still open, and a test that then writes over the file would have SQLite read the old one back from its `-wal`. `api/Kura/Libraries/LibraryService.cs` (`StopAsync`)
 
+## Test files are made to look a few seconds old, and test waits are shortened
+
+The indexer leaves a file changed in the last second for later, since it may still be being written, and Keep sorted waits three seconds after a change before moving files. Tests write complete files atomically and wait for Keep sorted's moves, so sitting out those defaults would add tens of seconds to each suite. Both helpers that make files set each one's modified time 5 seconds back (keeping the order they were made in), and both suites configure short test intervals through `Kura:FileSettle` (`00:00:00`) and `Kura:KeepSortedAfter` (`00:00:00.1`), leaving the production defaults untouched. `api/Kura/KuraOptions.cs`, `api/Kura/Indexing/Indexer.cs`, `api/Kura/Folders/Tidier.cs`, `api/Kura.Tests/Integration/KuraFactory.cs`, `api/Kura.Tests/TestMedia.cs` (`Settle`), `e2e/fixtures.ts` (`settle`)
+
+## More tests at once than there are cores
+
+The API's tests mostly wait: for the folder watcher, for Keep sorted, for a held request. One test class per core, xUnit's default, leaves a 4-core runner nearly idle, so it runs four per core. The end-to-end tests keep a browser and an app busy each, so in CI they get one worker per core, rather than Playwright's default of half of them. `api/Kura.Tests/xunit.runner.json`, `playwright.config.ts` (`workers`)
+
 ## A desktop project, and a phone project that runs one file
 
 Playwright has two projects. `desktop` (Chromium at 1,440×900) runs every test file but `e2e/phone.spec.ts`, and `phone` (Chromium as a Pixel 7: 412 wide, touch, `isMobile`) runs only that one. Most of kura is desktop only and laid out the same at any width from 1,280px, so running every flow again as a phone would double the suite to test pages that have no phone layout. The phone's file holds the flows that do: someone on a phone going through the libraries page, a grid and the viewer by touch, and a touch on a touchscreen at desktop width, which is the phone project's touch with a desktop's window (`test.use`). Touches are sent through CDP's `Input.dispatchTouchEvent`, since Playwright's own `tap` has no drag or second finger, with a timestamp a frame apart for each move and the finger held still before it lifts: sent all at once they make a fling, and Chromium swallows the tap that stops one, as it does a person's. `playwright.config.ts`, `e2e/phone.spec.ts`
@@ -30,7 +38,7 @@ Playwright has two projects. `desktop` (Chromium at 1,440×900) runs every test 
 
 ## Vitest: one worker per spec file, a 15-second timeout
 
-`isolate` stays on, so each spec file gets a fresh worker and memory doesn't build up across the suite, and `maxWorkers` is every CPU the run is given. Tests time out at 15 seconds rather than Vitest's 5, since self-hosted runners can be several times slower than a desktop. `vitest-base.config.mts`
+`isolate` stays on, so each spec file gets a fresh worker and memory doesn't build up across the suite, and `maxWorkers` is every CPU the run is given. Tests time out at 15 seconds rather than Vitest's 5, since a CI runner can be several times slower than a desktop. `vitest-base.config.mts`
 
 ## A flaky test fails CI
 

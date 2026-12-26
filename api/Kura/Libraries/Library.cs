@@ -7,6 +7,7 @@ using Kura.Search;
 using Kura.Suggestions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
+using Microsoft.Extensions.Options;
 
 namespace Kura.Libraries;
 
@@ -41,7 +42,7 @@ public sealed class Library : IAsyncDisposable
 	private bool _closedForRestore;
 	private TaskCompletionSource? _dbsClosed;
 
-	public Library(LibraryEntry entry, LibraryGate gate, BackgroundWork work, MediaReader reader, Danbooru danbooru, LibraryChanges changes, TimeProvider time, ILoggerFactory loggers)
+	public Library(LibraryEntry entry, LibraryGate gate, BackgroundWork work, MediaReader reader, Danbooru danbooru, LibraryChanges changes, IOptions<KuraOptions> options, TimeProvider time, ILoggerFactory loggers)
 	{
 		Entry = entry;
 		Gate = gate;
@@ -51,9 +52,9 @@ public sealed class Library : IAsyncDisposable
 		_time = time;
 		_logger = loggers.CreateLogger<Library>();
 		_watcherLogger = loggers.CreateLogger<FolderWatcher>();
-		_indexer = new Indexer(this, work, reader, time, loggers.CreateLogger<Indexer>());
+		_indexer = new Indexer(this, work, reader, time, loggers.CreateLogger<Indexer>(), options.Value.FileSettle);
 		_importer = new Importer(this, _indexer, time, loggers.CreateLogger<Importer>());
-		_tidier = new Tidier(this, time, loggers.CreateLogger<Tidier>());
+		_tidier = new Tidier(this, time, loggers.CreateLogger<Tidier>(), options.Value.KeepSortedAfter);
 		_suggester = new Suggester(this, danbooru, time, loggers.CreateLogger<Suggester>());
 		_checkThere = time.CreateTimer(_ => CheckThereEveryFewSeconds(), null, CheckThereEvery, CheckThereEvery);
 	}

@@ -4,7 +4,7 @@ import { addLibrary, expect, imageIds, imageTiles, test } from './fixtures';
 
 test.use({ network: true });
 
-test('another device on the network signs in with the password set on this PC, views the grid, a search and the viewer without changing anything, and is signed out when this PC signs every device out', async ({ page, kura }) => {
+test('another device on the network signs in with the password set on this PC, views the grid, a search and the viewer without changing anything, and is signed out when this PC signs every device out (regression: "Password set" showed again once a password that didn\'t match was typed over)', async ({ page, kura }) => {
 	const folder = await kura.folder('teyvat');
 	await kura.image(folder, 'hu-tao.png', 'red', '96x64');
 	await kura.image(folder, 'raiden.png', 'purple', '64x96');
@@ -20,6 +20,12 @@ test('another device on the network signs in with the password set on this PC, v
 	await settings.getByLabel('Type it again').fill('correct horse');
 	await settings.getByRole('button', { name: 'Set password' }).click();
 	await expect(settings.getByRole('status')).toHaveText('Password set. Other devices sign in with it.');
+	await settings.getByLabel('New password').fill('battery staple');
+	await settings.getByRole('button', { name: 'Change password' }).click();
+	await expect(settings.getByRole('alert')).toContainText("the two don't match");
+	await settings.getByLabel('Type it again').fill('battery');
+	await expect(settings.getByRole('alert')).toHaveCount(0);
+	await expect(settings.getByRole('status')).toHaveCount(0);
 	await settings.getByRole('button', { name: 'Close' }).first().click();
 
 	await page.goto(`${kura.onTheNetwork}/libraries/${libraryId}`);
