@@ -20,6 +20,12 @@ CI, Release and Link ticket run on GitHub's `ubuntu-latest` runners. Since the r
 
 `setup-node` caches npm's cache (`cache: npm`), and `actions/cache` caches `~/.nuget/packages` (keyed on the API's `.csproj` files, and on the job, since only publishing downloads the runtime and the ReadyToRun compiler) and `~/.cache/ms-playwright` (keyed on `package-lock.json`, with a prefix restore key so only a Playwright version bump redownloads Chromium). `npx playwright install chromium` runs only on a Chromium cache miss without `--with-deps`: `ubuntu-latest` already ships Chromium's shared libraries, whereas `--with-deps` re-ran `apt-get` on every run just to download extra font packages. `apt-get` installs `ffmpeg` (for test videos and AVIF animations) and, in the API job, `dbus` (`dbus-daemon`, for the folder picker tests). Node is 24 and the .NET SDK `10.0.1xx`. `.github/workflows/ci.yml`
 
+## Installing packages has a time limit, and overlapping commands label their output
+
+`apt-get` can stall on a slow mirror until the job's own time limit, so the two parts of an install that use the network, `update` and `install --download-only`, get 60 seconds each and up to three tries. Unpacking has a limit (120 seconds) but no second try: stopping it halfway can leave the package database needing repair, so it fails the step instead. The limit runs inside `sudo`, as root, so it can stop `apt-get`.
+
+The API's build and the package install run alongside other work, so each line of their output starts with whose it is, as it happens, and each says how long it took. Keeping the output in a file until the end would lose it when a stalled job is cancelled, which is when it's needed. `scripts/ci/install-packages.sh`, `scripts/ci/labelled.sh`
+
 ## Where the type-checking happens
 
 The end-to-end tests have their own step (`npx tsc -p e2e`), since Playwright runs them without checking types; the production build checks the site and its templates, and fails over the bundle budget in `angular.json`; the unit test step checks the specs; and the API's tests build the API with warnings as errors. `npm ci` fails if `package-lock.json` is out of step with `package.json`. `.github/workflows/ci.yml`, `e2e/tsconfig.json`

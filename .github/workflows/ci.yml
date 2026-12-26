@@ -98,23 +98,15 @@ jobs:
         id: prep
         if: ${{ !cancelled() }}
         run: |
-          (
-            sudo apt-get update &&
-              sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y --no-install-recommends ffmpeg dbus
-          ) > /tmp/apt.log 2>&1 &
-          apt_pid=$!
+          bash scripts/ci/labelled.sh packages bash scripts/ci/install-packages.sh ffmpeg dbus &
+          packages_pid=$!
 
           build_status=0
-          dotnet build api -c Release || build_status=$?
+          bash scripts/ci/labelled.sh api dotnet build api -c Release || build_status=$?
+          packages_status=0
+          wait "$packages_pid" || packages_status=$?
 
-          apt_status=0
-          wait "$apt_pid" || apt_status=$?
-          if [ "$apt_status" -ne 0 ]; then
-            echo "::group::System dependencies install log"
-            cat /tmp/apt.log
-            echo "::endgroup::"
-          fi
-          exit $(( build_status || apt_status ))
+          exit $(( build_status || packages_status ))
 
       - name: API tests
         if: ${{ !cancelled() && steps.prep.outcome == 'success' }}
@@ -169,14 +161,11 @@ jobs:
         id: prep
         if: ${{ !cancelled() }}
         run: |
-          (
-            sudo apt-get update &&
-              sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y --no-install-recommends ffmpeg
-          ) > /tmp/apt.log 2>&1 &
-          apt_pid=$!
+          bash scripts/ci/labelled.sh packages bash scripts/ci/install-packages.sh ffmpeg &
+          packages_pid=$!
 
-          dotnet build api/Kura -c Release -r linux-x64 --self-contained -p:PublishReadyToRun=true > /tmp/dotnet.log 2>&1 &
-          dotnet_pid=$!
+          bash scripts/ci/labelled.sh api dotnet build api/Kura -c Release -r linux-x64 --self-contained -p:PublishReadyToRun=true &
+          api_pid=$!
 
           site_status=0
           npm ci || site_status=$?
@@ -187,22 +176,12 @@ jobs:
             npm run build || site_status=$?
           fi
 
-          apt_status=0
-          wait "$apt_pid" || apt_status=$?
-          dotnet_status=0
-          wait "$dotnet_pid" || dotnet_status=$?
+          packages_status=0
+          wait "$packages_pid" || packages_status=$?
+          api_status=0
+          wait "$api_pid" || api_status=$?
 
-          if [ "$apt_status" -ne 0 ]; then
-            echo "::group::ffmpeg install log"
-            cat /tmp/apt.log
-            echo "::endgroup::"
-          fi
-          if [ "$dotnet_status" -ne 0 ]; then
-            echo "::group::API build log"
-            cat /tmp/dotnet.log
-            echo "::endgroup::"
-          fi
-          exit $(( site_status || apt_status || dotnet_status ))
+          exit $(( site_status || packages_status || api_status ))
 
       - name: Publish the app
         id: publish
