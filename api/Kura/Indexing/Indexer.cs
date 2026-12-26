@@ -8,10 +8,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kura.Indexing;
 
-public sealed class Indexer(Library library, BackgroundWork work, MediaReader reader, TimeProvider time, ILogger<Indexer> logger) : IAsyncDisposable
+public sealed class Indexer(Library library, BackgroundWork work, MediaReader reader, TimeProvider time, ILogger<Indexer> logger, TimeSpan? settle = null) : IAsyncDisposable
 {
-	private static readonly TimeSpan Settle = TimeSpan.FromSeconds(1);
+	private static readonly TimeSpan DefaultSettle = TimeSpan.FromSeconds(1);
 	private static readonly TimeSpan RefreshEvery = TimeSpan.FromMilliseconds(500);
+
+	private readonly TimeSpan _settle = settle ?? DefaultSettle;
 
 	private readonly CancellationTokenSource _stop = new();
 	private readonly SemaphoreSlim _wake = new(0);
@@ -275,7 +277,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 		foreach (var file in onDisk.Values.Where(file => NeedsReading(file, known.GetValueOrDefault(file.Path), full, readAgain)))
 		{
 			var age = now - file.Modified;
-			if (age >= TimeSpan.Zero && age < Settle)
+			if (age >= TimeSpan.Zero && age < _settle)
 			{
 				settling.Add(file.Path);
 			}
@@ -460,7 +462,7 @@ public sealed class Indexer(Library library, BackgroundWork work, MediaReader re
 	{
 		try
 		{
-			await Task.Delay(Settle, time, cancellation);
+			await Task.Delay(_settle, time, cancellation);
 			RequestExpectedPaths(paths);
 		}
 		catch (OperationCanceledException)
