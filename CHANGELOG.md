@@ -4,6 +4,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-25
+
 ### Added
 
 - Swipe down on the viewer's info sheet on a phone to close it (#159).
@@ -315,7 +317,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.11.0...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.12.0...dev
+[0.12.0]: https://github.com/lavaskin/kura/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/lavaskin/kura/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/lavaskin/kura/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/lavaskin/kura/compare/v0.9.0...v0.9.1
