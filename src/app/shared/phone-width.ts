@@ -16,7 +16,7 @@ const TAPPABLE = {
 } as const satisfies Record<ButtonSize, ButtonSize>;
 
 function matching(query: string): Signal<boolean> {
-	const media = inject(DOCUMENT).defaultView?.matchMedia(query);
+	const media = inject(DOCUMENT).defaultView?.matchMedia?.(query);
 	const matches = signal(media?.matches ?? false);
 	media?.addEventListener('change', (event) => matches.set(event.matches));
 	return matches.asReadonly();
