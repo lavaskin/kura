@@ -64,7 +64,7 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task Details_returns_every_image_of_a_set_under_safe_mode_and_previous_and_next_around_the_sets_tile()
+	public async Task Details_returns_every_image_of_a_set_under_safe_mode_and_previous_next_and_remaining_around_the_sets_tile()
 	{
 		TestMedia.Image(LibraryFolder, "top.png", 1, 400, 400);
 		TestMedia.Image(LibraryFolder, "set_1.png", 2, 300, 300);
@@ -77,13 +77,13 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_2.png"]], Archived: null, Rating: Rating.Explicit));
 		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_1.png"], byName["set_3.png"]], Archived: null, Rating: Rating.General));
 
-		var fromBase = await kura.Details(library.Id, byName["set_1.png"], "sort=resolution");
+		var fromBase = await kura.Details(library.Id, byName["set_1.png"], "sort=resolution&remaining=true");
 		Assert.Equal(set.Id, fromBase.Set?.Id);
 		Assert.Equal([byName["set_1.png"], byName["set_2.png"], byName["set_3.png"]], fromBase.Set?.Images.Select(i => i.Id));
-		Assert.Equal((byName["top.png"], byName["bottom.png"]), (fromBase.Previous?.Id, fromBase.Next?.Id));
+		Assert.Equal((byName["top.png"], byName["bottom.png"], 2), (fromBase.Previous?.Id, fromBase.Next?.Id, fromBase.Remaining));
 
-		var fromVariant = await kura.Details(library.Id, byName["set_3.png"], "sort=resolution");
-		Assert.Equal((byName["top.png"], byName["bottom.png"]), (fromVariant.Previous?.Id, fromVariant.Next?.Id));
+		var fromVariant = await kura.Details(library.Id, byName["set_3.png"], "sort=resolution&remaining=true");
+		Assert.Equal((byName["top.png"], byName["bottom.png"], 2), (fromVariant.Previous?.Id, fromVariant.Next?.Id, fromVariant.Remaining));
 
 		var safe = await kura.Details(library.Id, byName["set_1.png"], "sort=resolution&safe=true");
 		Assert.Equal([byName["set_1.png"], byName["set_2.png"], byName["set_3.png"]], safe.Set?.Images.Select(i => i.Id));
