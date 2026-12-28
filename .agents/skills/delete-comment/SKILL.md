@@ -17,14 +17,11 @@ The repo has no code comments: code says what it does, and a decision behind it 
 
 It reads every file git knows (tracked or new, not ignored), except `public/`: `//`, `/* */` and JSDoc in TS and JS (including HTML comments in inline `template:` strings and CSS comments in inline `styles:`), `<!-- -->` in HTML, comments in SCSS and CSS, `//` and `/* */` in JSON, and `#` in shell, YAML and Python (and Python docstrings). Comments on consecutive lines count as one. C# is the `check-comments` action's (`AGENTS.md`, Comments and ADRs).
 
-Not counted, and left alone (ADR 0001 says why):
-
-- `Not Tailwind: <why>` in a stylesheet or a component's `styles`: `npm run check:css` only skips a stylesheet rule with one over it (`docs/design.md`). Anywhere else it counts.
-- Tool directives: `@ts-expect-error`, `prettier-ignore`, `@vitest-environment`, `/// <reference`, shebangs and `shellcheck` (`TOOL_DIRECTIVES` in the script). `@ts-ignore` and `@ts-nocheck` count: turn one into `@ts-expect-error`, or fix the type.
+Two kinds of comment aren't counted, and are left alone: ADR 0001 lists them. `@ts-ignore` and `@ts-nocheck` do count: turn one into `@ts-expect-error`, or fix the type.
 
 ## The pass
 
-1. **Pick the scope.** `npm run check:comments -- --list [path-prefix]` prints every counted comment as `file:line: preview`. `jq -r 'to_entries | sort_by(-.value)[] | "\(.value) \(.key)"' scripts/comment-baseline.json` shows where most are left.
+1. **Pick the scope.** `npm run check:comments -- --list [path-prefix]` prints every counted comment as `file:line: preview`.
 2. **Sort every comment,** reading each file in full first, since a comment's category depends on the code around it:
 
    | Category | Meaning | Action |
@@ -42,7 +39,3 @@ Not counted, and left alone (ADR 0001 says why):
 5. **Excuses into tickets,** following the board's rules for tickets: type Task, label `tech debt`. Small ones are bundled by priority into one "Tech debt: …" ticket each, and anything around 2 points or more gets its own. Each item says where the hack is, what it does, and what a proper fix involves.
 6. **Lower the baseline:** `npm run check:comments -- --update`, then `npm run check:comments` to confirm.
 7. **Check nothing broke:** `npm run build`, `npm test -- --watch=false`, `npm run check:css` and `npx tsc -p e2e`, plus `npm run e2e` when e2e files changed.
-
-## Counting what's left
-
-`jq '[.[]] | add' scripts/comment-baseline.json` is the number of comments left, and `npm run check:comments -- --list | wc -l` the same from the files.

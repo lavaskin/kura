@@ -7,8 +7,7 @@
 | 4202 | `npm start`, Angular's dev server |
 | 5081 | `npm run api`, the API in development (`api/Kura/Properties/launchSettings.json`) |
 | 5080 | The published app (`api/Kura/appsettings.Production.json`), and the installed one |
-| 4820, 4821 | The deploy script test's stand-in app, locally, and the port it moves to when the test changes `KURA_PORT` (`KURA_TEST_PORT` changes the first) |
-| 4830, 4831 | The same in CI |
+| 4820, 4821 | The deploy script test's stand-in app, and the port it moves to when the test changes `KURA_PORT` (`KURA_TEST_PORT` changes the first) |
 
 They're chosen not to clash with the owner's other apps, which use 4200, 4201, 4400, 4410, 4600, 4610, 5071 and 5072. The end-to-end tests start an app for each test on a port the system picks.
 

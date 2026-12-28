@@ -92,4 +92,3 @@ To release, on `dev`, in one commit: bump the version, rename `[Unreleased]` to 
 ## Docs
 
 - **Repo docs are written for someone new to the project:** they name no one (say the role), and say what the code does and why, not its history. History is in tickets, pull requests and the changelog.
-- **The code has no comments.** A decision behind the code goes in the ADR for its topic (`docs/adr/`), and a hack gets a ticket. CI fails on a new comment.
