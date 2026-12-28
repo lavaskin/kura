@@ -1,6 +1,6 @@
 # 0010: Browsing and deleting
 
-A library's page is one grid of its images, sorted and filtered from its address, with a viewer over it for one image at a time. Deleting sends an image's files to the desktop's trash, and keeping one of a duplicate's files sends its others there. The endpoints are in [architecture.md](../architecture.md#libraries).
+A library's page is one grid of its images, sorted and filtered from its address, with a viewer over it for one image at a time. Deleting sends an image's files to the desktop's trash, and keeping one of a duplicate's files sends its others there. How it's laid out is in [architecture.md](../architecture.md#browsing) ([duplicates](../architecture.md#duplicates)).
 
 ## The grid pages by a cursor of the sort key and the image's id
 
