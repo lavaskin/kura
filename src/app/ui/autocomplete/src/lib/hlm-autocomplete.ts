@@ -11,7 +11,7 @@ import { classes } from '@spartan-ng/helm/utils';
 			align: 'start',
 			sideOffset: 6,
 		}),
-		provideBrnPopoverDefaultOptions({ role: null }),
+		provideBrnPopoverDefaultOptions({ role: null, restoreFocus: false }),
 	],
 	hostDirectives: [
 		{

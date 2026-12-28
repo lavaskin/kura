@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { addLibrary, expect, test } from './fixtures';
 
-test("looking up suggestions from the settings, then adding, aliasing, dismissing and undoing them in triage, leaves only the next image with suggestions, where the alias names its tag, and Suggest only existing tags takes Add existing tags away", async ({ page, kura }) => {
+test("looking up suggestions from the settings, then adding (existing tags with Y, every one with Shift+Y), aliasing, dismissing and undoing them in triage, leaves only the next image with suggestions, where the alias names its tag, and Suggest only existing tags takes Add existing tags away", async ({ page, kura }) => {
 	const folder = await kura.folder('inbox');
 	const md5 = async (file: string): Promise<string> => createHash('md5').update(await readFile(file)).digest('hex');
 	const first = await kura.image(folder, 'a.png', 'red', '400x300');
@@ -54,8 +54,25 @@ test("looking up suggestions from the settings, then adding, aliasing, dismissin
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(existing).toBeEnabled();
 
+	let accepts = 0;
+	page.on('request', (request) => {
+		if (request.url().endsWith('/suggestions/accept')) accepts++;
+	});
 	await page.keyboard.press('y');
+	await expect(triage.getByRole('link', { name: 'smile', exact: true })).toBeVisible();
+	await expect(triage.getByRole('button', { name: 'Sensitive', exact: true, pressed: true })).toBeVisible();
+	await expect(suggestions.getByRole('button', { name: 'Add genshin_impact' })).toBeVisible();
+	await page.keyboard.press('y');
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(existing).toBeEnabled();
+	await expect(triage.getByRole('link', { name: 'smile', exact: true })).toBeHidden();
+	await expect(triage.getByRole('button', { name: 'Sensitive', exact: true, pressed: false })).toBeVisible();
+	await expect(suggestions.getByRole('button', { name: 'Add genshin_impact' })).toBeVisible();
+	expect(accepts).toBe(1);
+
+	await page.keyboard.press('Shift+Y');
 	await expect(suggestions).toBeHidden();
+	await expect(triage.getByRole('link', { name: 'smile', exact: true })).toBeVisible();
 	await expect(triage.getByRole('link', { name: 'genshin_impact', exact: true })).toBeVisible();
 	await expect(triage.getByRole('button', { name: 'Sensitive', exact: true, pressed: true })).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+z');
@@ -88,7 +105,7 @@ test("looking up suggestions from the settings, then adding, aliasing, dismissin
 	await expect(existing).toHaveCount(0);
 });
 
-test('adding a library with ratings and suggestions off keeps both off in settings, hides safe mode and leaves out rating and Y key hints', async ({ page, kura }) => {
+test('adding a library with ratings and suggestions off keeps both off in settings, hides safe mode and leaves out the rating and suggestion key hints', async ({ page, kura }) => {
 	const folder = await kura.folder('Photos');
 	await kura.image(folder, 'sunset.png', 'orange');
 	await page.goto('/');
@@ -108,6 +125,7 @@ test('adding a library with ratings and suggestions off keeps both off in settin
 	const viewer = page.getByRole('dialog', { name: 'sunset.png' });
 	await expect(viewer.getByText('Back to the grid')).toBeVisible();
 	await expect(viewer.getByText('Rate general to explicit')).toHaveCount(0);
+	await expect(viewer.getByText('Add existing suggested tags')).toHaveCount(0);
 	await expect(viewer.getByText('Add every suggestion')).toHaveCount(0);
 
 	await page.goto('/libraries/photos/settings');
@@ -143,6 +161,7 @@ test('turning suggestions off and back on in settings hides and shows its contro
 	const viewer = page.getByRole('dialog', { name: 'a.png' });
 	await expect(viewer.getByText('Back to the grid')).toBeVisible();
 	await expect(viewer.getByRole('region', { name: 'Suggestions' })).toHaveCount(0);
+	await expect(viewer.getByText('Add existing suggested tags')).toHaveCount(0);
 	await expect(viewer.getByText('Add every suggestion')).toHaveCount(0);
 
 	await page.goto('/libraries/toggle/settings');
@@ -157,5 +176,6 @@ test('turning suggestions off and back on in settings hides and shows its contro
 	await page.goto('/libraries/toggle');
 	await page.getByRole('link', { name: /^a\.png/ }).click();
 	await expect(viewer.getByRole('region', { name: 'Suggestions' })).toBeVisible();
+	await expect(viewer.getByText('Add existing suggested tags')).toBeVisible();
 	await expect(viewer.getByText('Add every suggestion')).toBeVisible();
 });

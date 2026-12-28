@@ -115,7 +115,7 @@ export class QueueScreen {
 				this.tagEditor()?.focus();
 				return true;
 			case 'accept':
-				if (queue.ready()) void queue.edits.accept();
+				if (queue.ready()) void (action.all ? queue.edits.accept() : queue.edits.acceptExisting());
 				return true;
 			case 'undo':
 				void this.undo();

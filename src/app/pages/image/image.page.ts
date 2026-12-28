@@ -485,7 +485,7 @@ export class ImagePage {
 				void this.edits.toggleRating(action.rating);
 				return true;
 			case 'accept':
-				void this.edits.accept();
+				void (action.all ? this.edits.accept() : this.edits.acceptExisting());
 				return true;
 			case 'undo':
 				void this.undo();

@@ -11,7 +11,8 @@ export type PressedKey = Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey' | 'ctrl
 export type Zoom = 'in' | 'out' | 'fit';
 
 export type ImageAction =
-	| { kind: 'previous' | 'next' | 'close' | 'tag' | 'accept' | 'delete' | 'undo' }
+	| { kind: 'previous' | 'next' | 'close' | 'tag' | 'delete' | 'undo' }
+	| { kind: 'accept'; all: boolean }
 	| { kind: 'zoom'; zoom: Zoom }
 	| { kind: 'rate'; rating: Rating };
 
@@ -24,7 +25,7 @@ export const IMAGE_KEYS: Readonly<Record<string, ImageAction>> = {
 	'-': { kind: 'zoom', zoom: 'out' },
 	f: { kind: 'zoom', zoom: 'fit' },
 	t: { kind: 'tag' },
-	y: { kind: 'accept' },
+	y: { kind: 'accept', all: false },
 	Delete: { kind: 'delete' },
 	g: { kind: 'rate', rating: 'general' },
 	s: { kind: 'rate', rating: 'sensitive' },
@@ -34,7 +35,10 @@ export const IMAGE_KEYS: Readonly<Record<string, ImageAction>> = {
 
 export const RATING_HINT: KeyHint = { keys: 'G S Q E', does: 'Rate general to explicit' };
 
-export const ACCEPT_HINT: KeyHint = { keys: 'Y', does: 'Add every suggestion' };
+export const ACCEPT_HINTS: readonly KeyHint[] = [
+	{ keys: 'Y', does: 'Add existing suggested tags' },
+	{ keys: 'Shift+Y', does: 'Add every suggestion' },
+];
 
 export const ZOOM_HINT: KeyHint = { keys: '+ − F', does: 'Zoom in, out and fit' };
 
@@ -62,7 +66,7 @@ export function pressedNumber(event: PressedKey): number | null {
 }
 
 export function keysWith(hints: readonly KeyHint[], features: LibraryFeatures): readonly KeyHint[] {
-	return hints.filter((hint) => (features.ratings || hint !== RATING_HINT) && (features.suggestions || hint !== ACCEPT_HINT));
+	return hints.filter((hint) => (features.ratings || hint !== RATING_HINT) && (features.suggestions || !ACCEPT_HINTS.includes(hint)));
 }
 
 export function keyOff(action: { kind: string }, features: LibraryFeatures): boolean {
@@ -74,5 +78,6 @@ export function keyAction<A extends { kind: string }>(event: PressedKey, keys: R
 		return !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'z' ? { kind: 'undo' } : null;
 	}
 	if (event.altKey) return null;
-	return keys[event.key.length === 1 ? event.key.toLowerCase() : event.key] ?? null;
+	const action = keys[event.key.length === 1 ? event.key.toLowerCase() : event.key] ?? null;
+	return action?.kind === 'accept' ? { kind: 'accept', all: event.shiftKey } : action;
 }
