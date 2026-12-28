@@ -7,7 +7,7 @@ import { LoadErrorLine } from '@app/components/load-error-line/load-error-line';
 import { FolderGives, ImportChoices, ImportFolder, ImportName, ImportReview, NameChoice } from '@app/models/folder';
 import { CategoriesService } from '@app/services/categories.service';
 import { FolderImportService } from '@app/services/folder-import.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { injectBackLink } from '@app/shared/back-to-settings';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectRefocusIfLost } from '@app/shared/focus-lost';
@@ -149,16 +149,10 @@ export class FolderImportPage {
 
 	protected async import(libraryId: string): Promise<void> {
 		const here = this.visit.begin();
-		this.importing.set(true);
-		this.importError.set(null);
-		try {
+		await attempt({ busy: this.importing, error: this.importError, here }, async () => {
 			await this.service.import(libraryId, this.choices());
 			if (here()) await this.router.navigate(['/libraries', libraryId]);
-		} catch (error) {
-			if (here()) this.importError.set(apiErrorMessage(error));
-		} finally {
-			if (here()) this.importing.set(false);
-		}
+		});
 	}
 
 	private choices(): ImportChoices {

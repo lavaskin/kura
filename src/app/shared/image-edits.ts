@@ -6,7 +6,7 @@ import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
 import { SuggestionsService } from '@app/services/suggestions.service';
 import { TagsService } from '@app/services/tags.service';
-import { apiErrorMessage, isNotFound } from '@app/shared/api';
+import { apiErrorMessage, isNotFound, unlessNotFound } from '@app/shared/api';
 import { anySuggestions, everySuggestion, waitingSuggestions } from '@app/shared/suggestions';
 import { comesOff } from '@app/shared/tags';
 
@@ -164,7 +164,7 @@ export class ImageEdits {
 			try {
 				for (const tag of from.tags.filter((tag) => tag.source !== null)) {
 					if (tags.some((had) => had.id === tag.id && had.source !== null)) continue;
-					const added = await this.unlessGone(this.service.addTag(this.libraryId(), imageId, tag.id));
+					const added = await unlessNotFound(this.service.addTag(this.libraryId(), imageId, tag.id));
 					if (!added) continue;
 					const edit = this.remembered(imageId, added.tagId, tags);
 					if (edit) copied.edits.push(edit);
@@ -357,15 +357,6 @@ export class ImageEdits {
 		if (had.some((tag) => tag.id === tagId && tag.source !== null)) return undefined;
 		this.added.set(imageId, [...(this.added.get(imageId) ?? []), tagId]);
 		return { kind: 'tagged', imageId, tagId };
-	}
-
-	private async unlessGone<T>(request: Promise<T>): Promise<T | undefined> {
-		try {
-			return await request;
-		} catch (error) {
-			if (isNotFound(error)) return undefined;
-			throw error;
-		}
 	}
 
 	private shown(at: ImageDetails): ImageDetails {

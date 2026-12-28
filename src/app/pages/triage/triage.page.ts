@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
-import { QueueHost, QueuePanel, QueueScreen } from '@app/components/queue-screen/queue-screen';
+import { QueueHost, QueueScreen } from '@app/components/queue-screen/queue-screen';
 import { TagKeysBar } from '@app/components/tag-keys-bar/tag-keys-bar';
 import { Tag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
@@ -19,7 +19,7 @@ const RECENT_TAGS = 10;
 
 @Component({
 	selector: 'kura-triage-page',
-	imports: [NgIcon, LibraryFallback, QueuePanel, QueueScreen, TagKeysBar, HlmButtonImports],
+	imports: [NgIcon, LibraryFallback, QueueScreen, TagKeysBar, HlmButtonImports],
 	providers: [provideIcons({ lucideArchive })],
 	hostDirectives: [QueueHost],
 	templateUrl: './triage.page.html',

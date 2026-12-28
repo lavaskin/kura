@@ -13,7 +13,15 @@
 							{{ categories().label(details.tag.categoryId) }} · {{ details.tag.count | count: 'image' }}
 						</p>
 					</div>
-					<button hlmBtn class="shrink-0" variant="destructive" size="sm" type="button" (click)="delete()">
+					<button
+						hlmBtn
+						class="shrink-0 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+						variant="destructive"
+						size="sm"
+						type="button"
+						[attr.aria-disabled]="changing() || null"
+						(click)="delete()"
+					>
 						<ng-icon name="lucideTrash2" aria-hidden="true" />
 						Delete
 					</button>
@@ -49,7 +57,7 @@
 						<textarea hlmTextarea id="tag-description" [value]="description()" (input)="edit('description', $event)"></textarea>
 					</div>
 					<div class="flex items-center gap-4">
-						<button hlmBtn type="submit" [disabled]="!changed() || saving()">Save</button>
+						<button hlmBtn type="submit" [disabled]="!changed() || changing()">Save</button>
 						@if (saveError()) {
 							<p class="text-sm text-destructive">{{ saveError() }}</p>
 						} @else {

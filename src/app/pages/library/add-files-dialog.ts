@@ -11,7 +11,7 @@ import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { TagsService } from '@app/services/tags.service';
 import { isAddable, WHAT_KURA_READS } from '@app/shared/addable-files';
-import { apiErrorMessage } from '@app/shared/api';
+import { apiErrorMessage, attempt } from '@app/shared/api';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BackgroundWork } from '@app/shared/background-work';
 import { BytesPipe } from '@app/shared/bytes-pipe';
@@ -163,14 +163,11 @@ export class AddFilesDialog {
 	}
 
 	private async resolveTag(typed: string): Promise<void> {
-		this.error.set(null);
-		try {
+		await attempt({ error: this.error }, async () => {
 			const resolved = await this.tagsService.resolve(this.context.libraryId, typed);
 			const tag = { ...resolved, categoryId: resolved.categoryId ?? this.categories.default()?.id ?? null };
 			if (!this.tags().some((chosen) => chosen.tag.name === tag.name)) this.tags.update((tags) => [...tags, { typed, tag }]);
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-		}
+		});
 	}
 
 	protected removeTag(chosen: ChosenTag): void {

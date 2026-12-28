@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Locator } from '@playwright/test';
 import { addLibrary, expect, expectTiles, holdNext, imageIds, test } from './fixtures';
 
-test('triaging an inbox from the keyboard: presets, a typed tag, a rating, copying the previous image, deleting and undoing it, and the results in the grid', async ({ page, kura }) => {
+test('triaging an inbox from the keyboard: presets, a typed tag, a rating, copying the previous image, deleting and undoing it, the recent tags there from the first one typed and after going back from the end, and the results in the grid', async ({ page, kura }) => {
 	const folder = await kura.folder('inbox');
 	await kura.image(folder, 'a.png', 'red', '400x300');
 	await kura.image(folder, 'b.png', 'blue', '300x200');
@@ -35,6 +35,7 @@ test('triaging an inbox from the keyboard: presets, a typed tag, a rating, copyi
 	await page.keyboard.type('red eyes');
 	await page.keyboard.press('Enter');
 	await expect(triage.getByRole('link', { name: 'red_eyes', exact: true })).toBeVisible();
+	await expect(triage.getByRole('button', { name: 'Add red_eyes' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await page.keyboard.press('s');
 	await expect(triage.getByRole('button', { name: 'Sensitive', pressed: true })).toBeVisible();
@@ -77,6 +78,10 @@ test('triaging an inbox from the keyboard: presets, a typed tag, a rating, copyi
 	await expect(triage.getByRole('img', { name: 'c.png' })).toBeVisible();
 	await page.keyboard.press('Enter');
 	await expect(triage.getByRole('heading', { name: 'All done' })).toBeVisible();
+	await expect(triage.getByRole('button', { name: 'Add red_eyes' })).toHaveCount(0);
+	await page.keyboard.press('ArrowLeft');
+	await expect(triage.getByRole('heading', { name: 'All done' })).toHaveCount(0);
+	await expect(triage.getByRole('button', { name: 'Add red_eyes' })).toBeEnabled();
 	await page.keyboard.press('Escape');
 
 	await expect(page).toHaveURL(/\/libraries\/inbox\?q=inbox/);

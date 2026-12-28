@@ -2,13 +2,11 @@ import { DatePipe, DOCUMENT } from '@angular/common';
 import {
 	Component,
 	computed,
-	effect,
 	inject,
 	input,
 	LOCALE_ID,
 	resource,
 	signal,
-	untracked,
 	viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -21,12 +19,12 @@ import { Duplicate, DuplicateFile, SimilarPair } from '@app/models/duplicate';
 import { LibraryImage } from '@app/models/library-image';
 import { DuplicatesService } from '@app/services/duplicates.service';
 import { ImagesService } from '@app/services/images.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { injectRefocusIfLost } from '@app/shared/focus-lost';
-import { injectOpenLibrary } from '@app/shared/open-library';
+import { injectOpenLibrary, injectReloadWhenChanged } from '@app/shared/open-library';
 import { injectReload } from '@app/shared/reload';
 import { SafeMode, safeModeHides } from '@app/shared/safe-mode';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -102,14 +100,6 @@ export class DuplicatesPage {
 	private readonly safeMode = inject(SafeMode);
 	protected readonly safe = computed(() => this.safeMode.appliesTo(this.library()));
 	private readonly libraryId = computed(() => this.library()?.id);
-	private readonly listChanges = computed(() => {
-		const library = this.library();
-		if (!library) return null;
-		return {
-			id: library.id,
-			version: [library.state, library.duplicateCount, library.similarCount, library.imageCount, library.indexedAt, library.movedAt].join(':'),
-		};
-	});
 
 	protected readonly duplicates = resource({
 		params: () => {
@@ -142,13 +132,11 @@ export class DuplicatesPage {
 	protected readonly actionError = signal<string | null>(null);
 
 	constructor() {
-		let seen: { id: string; version: string } | null = null;
-		effect(() => {
-			const changes = this.listChanges();
-			if (changes === null) return;
-			if (seen?.id === changes.id && seen.version !== changes.version) untracked(() => this.reload());
-			seen = changes;
-		});
+		injectReloadWhenChanged(
+			this.library,
+			(library) => [library.state, library.duplicateCount, library.similarCount, library.imageCount, library.indexedAt, library.movedAt],
+			() => this.reload(),
+		);
 	}
 
 	protected reload(): void {
@@ -238,12 +226,7 @@ export class DuplicatesPage {
 	protected async showInFolder(file: DuplicateFile): Promise<void> {
 		const id = this.libraryId();
 		if (id === undefined) return;
-		this.actionError.set(null);
-		try {
-			await this.images.showInFolder(id, file.id);
-		} catch (error) {
-			this.actionError.set(apiErrorMessage(error));
-		}
+		await attempt({ error: this.actionError }, () => this.images.showInFolder(id, file.id));
 	}
 
 	private keepingSuggested(images: number, files: number): BigChange {
@@ -263,10 +246,8 @@ export class DuplicatesPage {
 	private async act(acted: Acted, action: (libraryId: string) => Promise<Outcome>): Promise<void> {
 		const id = this.libraryId();
 		if (id === undefined || this.acting()) return;
-		this.actionError.set(null);
-		this.acting.set(true);
 		let resolved = false;
-		try {
+		await attempt({ busy: this.acting, error: this.actionError }, async () => {
 			const outcome = await action(id);
 			this.actionError.set(outcome.warning);
 			const gone = new Set(outcome.resolved);
@@ -274,12 +255,8 @@ export class DuplicatesPage {
 			resolved = gone.size > 0 || pairsGone !== undefined;
 			this.duplicates.update((listed) => listed?.filter((duplicate) => !gone.has(duplicate.image.id)));
 			if (pairsGone) this.similar.update((listed) => listed?.filter((pair) => !pairsGone(pair)));
-		} catch (error) {
-			this.actionError.set(apiErrorMessage(error));
-		} finally {
-			this.acting.set(false);
-			this.reload();
-		}
+		});
+		this.reload();
 		this.refocusIfLost(() => this.refocus(acted, resolved));
 	}
 

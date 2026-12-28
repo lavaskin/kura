@@ -2,14 +2,12 @@ import { DatePipe, formatNumber } from '@angular/common';
 import {
 	Component,
 	computed,
-	effect,
 	inject,
 	input,
 	linkedSignal,
 	LOCALE_ID,
 	resource,
 	signal,
-	untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { injectConfirmBigChange } from '@app/components/big-change-dialog/big-change-dialog';
@@ -21,12 +19,12 @@ import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
 import { FolderLevelChoices, Library, Snapshot, SnapshotKind } from '@app/models/library';
 import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { saveChoice } from '@app/shared/api';
 import { BACK_TO_SETTINGS } from '@app/shared/back-to-settings';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { folderLevelsOf } from '@app/shared/folder-levels';
-import { injectOpenLibrary } from '@app/shared/open-library';
+import { injectOpenLibrary, injectReloadWhenChanged } from '@app/shared/open-library';
 import { placeOf } from '@app/shared/place';
 import { injectReload } from '@app/shared/reload';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -75,13 +73,6 @@ export class LibrarySettingsPage {
 
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
-	private readonly snapshotsChanged = computed(
-		() => {
-			const library = this.library();
-			return library ? { id: library.id, state: library.state, restoredAt: library.restoredAt } : null;
-		},
-		{ equal: (a, b) => a?.id === b?.id && a?.state === b?.state && a?.restoredAt === b?.restoredAt },
-	);
 
 	protected readonly snapshots = resource({
 		params: () => this.libraryId(),
@@ -142,24 +133,12 @@ export class LibrarySettingsPage {
 	protected readonly folderLevelsError = signal<string | null>(null);
 
 	constructor() {
-		let seen: { id: string; state: Library['state']; restoredAt: string | null } | null = null;
-		effect(() => {
-			const changed = this.snapshotsChanged();
-			if (changed === null) return;
-			if (seen?.id === changed.id) untracked(() => this.reloadSnapshots());
-			seen = changed;
-		});
+		injectReloadWhenChanged(this.library, (library) => [library.state, library.restoredAt], this.reloadSnapshots);
 	}
 
 	protected async setRatings(id: string, ratings: boolean): Promise<void> {
-		this.ratings.set(ratings);
-		this.ratingsError.set(null);
-		try {
-			await this.service.change(id, { ratings });
-		} catch (error) {
-			this.ratings.set(this.library()?.ratings ?? !ratings);
-			this.ratingsError.set(apiErrorMessage(error));
-		}
+		const saved = (): boolean => this.library()?.ratings ?? !ratings;
+		await saveChoice({ field: this.ratings, saved, error: this.ratingsError }, ratings, () => this.service.change(id, { ratings }));
 	}
 
 	protected changeLevels(id: string, levels: number[]): Promise<void> {
@@ -189,13 +168,10 @@ export class LibrarySettingsPage {
 				return;
 			}
 		}
-		try {
+		await saveChoice({ field: this.folderLevels, saved: this.savedLevels, error: this.folderLevelsError }, choices, async () => {
 			await this.categories.of(id).saveFolderLevels(choices);
 			this.service.folderLevelsSaved(id, choices);
-		} catch (error) {
-			this.folderLevels.set(this.savedLevels());
-			this.folderLevelsError.set(apiErrorMessage(error));
-		}
+		});
 	}
 
 	protected async restore(library: Library, snapshot: Snapshot): Promise<void> {
@@ -205,13 +181,7 @@ export class LibrarySettingsPage {
 	}
 
 	protected async setKeepSorted(id: string, keepSorted: boolean): Promise<void> {
-		this.keepSorted.set(keepSorted);
-		this.keepSortedError.set(null);
-		try {
-			await this.service.change(id, { keepSorted });
-		} catch (error) {
-			this.keepSorted.set(this.library()?.keepSorted ?? !keepSorted);
-			this.keepSortedError.set(apiErrorMessage(error));
-		}
+		const saved = (): boolean => this.library()?.keepSorted ?? !keepSorted;
+		await saveChoice({ field: this.keepSorted, saved, error: this.keepSortedError }, keepSorted, () => this.service.change(id, { keepSorted }));
 	}
 }

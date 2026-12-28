@@ -4,14 +4,15 @@ import {
 	inject,
 	input,
 	linkedSignal,
+	LOCALE_ID,
 	numberAttribute,
 	resource,
 	WritableSignal,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
+import { BigChange, injectConfirmBigChange } from '@app/components/big-change-dialog/big-change-dialog';
 import { CategoryPicker } from '@app/components/category-picker/category-picker';
-import { injectDeleteTag } from '@app/components/delete-tag-dialog/delete-tag-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
@@ -25,9 +26,9 @@ import { Tag, TagDetails } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { ImagesService } from '@app/services/images.service';
 import { TagsService } from '@app/services/tags.service';
-import { apiErrorMessage, isNotFound } from '@app/shared/api';
+import { attempt, isNotFound, unlessNotFound } from '@app/shared/api';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
-import { CountPipe } from '@app/shared/count-pipe';
+import { count, CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { RemovalFocusImports } from '@app/shared/removal-focus';
 import { injectReload } from '@app/shared/reload';
@@ -43,7 +44,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
-import { injectMergeTags } from './merge-tags-dialog';
+import { tagDeletion } from './tag-deletion';
 
 const PREVIEW = 24;
 
@@ -87,8 +88,8 @@ export class TagPage {
 	private readonly images = inject(ImagesService);
 	private readonly router = inject(Router);
 	private readonly title = inject(Title);
-	private readonly mergeTags = injectMergeTags();
-	private readonly deleteTag = injectDeleteTag();
+	private readonly confirm = injectConfirmBigChange();
+	private readonly locale = inject(LOCALE_ID);
 	private readonly categoriesService = inject(CategoriesService);
 	private readonly safeMode = inject(SafeMode);
 
@@ -157,7 +158,7 @@ export class TagPage {
 		);
 	});
 	private readonly visit = injectVisit(() => [this.id(), this.tagId()]);
-	protected readonly saving = this.visit.state(false);
+	protected readonly changing = this.visit.state(false);
 	protected readonly saveError = this.visit.state<string | null>(null);
 	protected readonly actionError = this.visit.state<string | null>(null);
 	protected readonly alias = this.visit.state('');
@@ -195,31 +196,23 @@ export class TagPage {
 		event.preventDefault();
 		const details = this.current();
 		const libraryId = this.libraryId();
-		if (!details || libraryId === undefined || this.saving()) return;
+		if (!details || libraryId === undefined || this.changing()) return;
 		const here = this.visit.begin();
 		const change = { name: this.name().trim(), categoryId: this.categoryId(), description: this.description() };
-		this.saving.set(true);
-		this.saveError.set(null);
-		try {
-			const into = change.name === details.tag.name ? null : await this.existing(libraryId, change.name);
+		await attempt({ busy: this.changing, error: this.saveError, here }, async () => {
+			const into = change.name === details.tag.name ? undefined : await unlessNotFound(this.tags.find(libraryId, change.name));
 			if (into && into.id !== details.tag.id) {
-				if (!here()) return;
-				const result = await this.mergeTags(libraryId, details.tag, into, change.name);
+				if (!here() || !(await this.confirm(this.merging(details.tag, into)))) return;
+				const merged = await this.tags.change(libraryId, details.tag.id, { name: change.name, merge: true });
 				if (!here()) return this.reloadIfOpen(details.tag);
-				if (result && 'error' in result) this.saveError.set(result.error);
-				if (result && 'merged' in result) this.showMerged(libraryId, details.tag, result.merged);
-				return;
+				return this.showMerged(libraryId, details.tag, merged);
 			}
 			const saved = await this.tags.change(libraryId, details.tag.id, change);
 			if (!here()) return this.reloadIfOpen(details.tag);
 			this.showNamed(saved);
 			this.categoryId.set(saved.tag.categoryId);
 			this.description.set(saved.description);
-		} catch (error) {
-			if (here()) this.saveError.set(apiErrorMessage(error));
-		} finally {
-			if (here()) this.saving.set(false);
-		}
+		});
 	}
 
 	protected async addAlias(event: Event): Promise<void> {
@@ -253,13 +246,25 @@ export class TagPage {
 	protected async delete(): Promise<void> {
 		const details = this.current();
 		const libraryId = this.libraryId();
-		if (!details || libraryId === undefined) return;
+		if (!details || libraryId === undefined || this.changing()) return;
 		this.actionError.set(null);
 		const here = this.visit.begin();
-		const result = await this.deleteTag(libraryId, details.tag);
+		if (!(await this.confirm(tagDeletion(details.tag, this.locale)))) return;
+		const deleted = await attempt({ busy: this.changing, error: this.actionError, here }, () =>
+			this.tags.delete(libraryId, details.tag.id),
+		);
 		if (!here()) return this.reloadIfOpen(details.tag);
-		if (result && 'error' in result) this.actionError.set(result.error);
-		if (result && 'deleted' in result) await this.router.navigate(['/libraries', libraryId, 'tags'], { replaceUrl: true });
+		if (deleted) await this.router.navigate(['/libraries', libraryId, 'tags'], { replaceUrl: true });
+	}
+
+	private merging(tag: Tag, into: Tag): BigChange {
+		const images = tag.count === 1 ? 'the image' : `the ${count(tag.count, this.locale, 'image')}`;
+		const gives = tag.count > 0 ? `gives ${images} tagged ${tag.name} the tag ${into.name} instead, ` : '';
+		return {
+			title: `Merge ${tag.name} into ${into.name}?`,
+			description: `There's already a tag called ${into.name}. Merging ${gives}moves its aliases and implications to ${into.name}, and makes ${tag.name} an alias of it. It can't be undone.`,
+			confirm: 'Merge',
+		};
 	}
 
 	private saved<T>(read: (details: TagDetails) => T, fallback: T): () => T {
@@ -271,15 +276,6 @@ export class TagPage {
 			{ equal: (a, b) => a.tagId === b.tagId && a.value === b.value },
 		);
 		return () => saved().value;
-	}
-
-	private async existing(libraryId: string, name: string): Promise<Tag | null> {
-		try {
-			return await this.tags.find(libraryId, name);
-		} catch (error) {
-			if (isNotFound(error)) return null;
-			throw error;
-		}
 	}
 
 	private reloadIfOpen(tag: Tag): void {
@@ -305,14 +301,8 @@ export class TagPage {
 		const libraryId = this.libraryId();
 		if (!details || libraryId === undefined) return false;
 		const here = this.visit.begin();
-		error.set(null);
-		try {
-			await action(libraryId, details.tag);
-			this.reloadIfOpen(details.tag);
-			return here();
-		} catch (caught) {
-			if (here()) error.set(apiErrorMessage(caught));
-			return false;
-		}
+		const done = await attempt({ error, here }, () => action(libraryId, details.tag));
+		if (done) this.reloadIfOpen(details.tag);
+		return done && here();
 	}
 }

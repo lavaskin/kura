@@ -326,7 +326,15 @@ test("on the tags page, the parent and child fields leave out what can't be adde
 	await page.getByRole('button', { name: 'Save' }).click();
 	const merging = page.getByRole('alertdialog');
 	await expect(merging).toContainText('Merge hutao into hu_tao?');
+	const deleteTag = page.getByRole('main').getByRole('button', { name: 'Delete' });
+	const merge = await holdNext(page, 'PATCH', (url) => /\/tags\/\d+$/.test(url.pathname));
 	await merging.getByRole('button', { name: 'Merge' }).click();
+	await merge.sent;
+	await expect(merging).toHaveCount(0);
+	await deleteTag.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('alertdialog')).toHaveCount(0);
+	merge.release();
 
 	await expect(page).toHaveTitle('hu_tao | kura');
 	await expect(page.getByRole('main')).toContainText('Character · 2 images');
@@ -347,10 +355,19 @@ test("on the tags page, the parent and child fields leave out what can't be adde
 	await children.getByRole('button', { name: 'Stop genshin_impact implying it' }).focus();
 	await page.keyboard.press('Enter');
 	await expect(children.getByRole('combobox', { name: 'Add a child' })).toBeFocused();
-	await page.getByRole('main').getByRole('button', { name: 'Delete' }).click();
+	const held = await holdNext(page, 'DELETE', (url) => /\/tags\/\d+$/.test(url.pathname));
+	await deleteTag.click();
 	const deleting = page.getByRole('alertdialog');
 	await expect(deleting).toContainText('It comes off its 2 images');
 	await deleting.getByRole('button', { name: 'Delete' }).click();
+	await held.sent;
+	await expect(deleting).toHaveCount(0);
+	await expect(deleteTag).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(deleting).toHaveCount(0);
+	await page.getByLabel('Description').fill('Typed as it goes.');
+	await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+	held.release();
 
 	await expect(page).toHaveTitle('teyvat tags | kura');
 	await expect(tags).toHaveCount(1);
@@ -531,7 +548,7 @@ test("deleting from the tags page: an unused tag goes at once and one with image
 	await expect(page.getByRole('searchbox', { name: 'Search tags' })).toBeFocused();
 });
 
-test("on the tags page a held Enter deletes one tag, a tag given to an image since the list loaded is asked about, and deleting a tag brings the counts of those it implied up to date, even if Esc is pressed as it's deleted", async ({ page, kura }) => {
+test("on the tags page a held Enter deletes one tag, a tag given to an image since the list loaded is asked about, and deleting a tag brings the counts of those it implied up to date", async ({ page, kura }) => {
 	const folder = await kura.folder('teyvat');
 	await kura.image(folder, 'first.png', 'maroon', '300x200');
 	const libraryId = await addLibrary(page, folder, 1);
@@ -567,14 +584,13 @@ test("on the tags page a held Enter deletes one tag, a tag given to an image sin
 	await expect(remove('bow')).toBeFocused();
 	await expect(row('bow')).toContainText('1 image');
 
-	await page.route('**/api/libraries/*/tags/*', async (route) => {
-		if (route.request().method() === 'DELETE') await new Promise((resolve) => setTimeout(resolve, 300));
-		return route.continue();
-	});
+	const deleting = await holdNext(page, 'DELETE', (url) => /\/tags\/\d+$/.test(url.pathname));
 	await remove('hu_tao').click();
 	await dialog.getByRole('button', { name: 'Delete' }).click();
-	await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-	await page.keyboard.press('Escape');
+	await deleting.sent;
+	await expect(dialog).toHaveCount(0);
+	await expect(remove('hu_tao')).toBeDisabled();
+	deleting.release();
 
 	await expect(row('hu_tao')).toHaveCount(0);
 	await expect(row('genshin_impact')).toContainText('0 images');

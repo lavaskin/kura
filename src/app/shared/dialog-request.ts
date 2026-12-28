@@ -1,10 +1,9 @@
 import { ComponentType } from '@angular/cdk/portal';
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, signal, Signal, WritableSignal } from '@angular/core';
+import { injectAlertDialog } from '@app/shared/alert-dialog';
 import { apiErrorMessage } from '@app/shared/api';
-import { BRN_ALERT_DIALOG_DEFAULT_OPTIONS } from '@spartan-ng/brain/alert-dialog';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
-import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { firstValueFrom } from 'rxjs';
 
 const CLICKS = ['click', 'auxclick', 'contextmenu'] as const;
@@ -74,14 +73,10 @@ export function injectDialogRequest<Result>(): DialogRequest<Result> {
 export function injectRequestDialog<Result, Context extends object>(
 	component: ComponentType<unknown>,
 ): (context: Context) => Promise<Result | undefined> {
-	const dialogs = inject(HlmDialogService);
+	const open = injectAlertDialog<Result, Context>(component);
 	return async (context) => {
-		const dialog = dialogs.open<Result, Context>(component, {
-			...BRN_ALERT_DIALOG_DEFAULT_OPTIONS,
-			context,
-			showCloseButton: false,
-		});
-		await firstValueFrom(dialog.closed$, { defaultValue: undefined });
+		const dialog = open(context);
+		await firstValueFrom(dialog.closed$);
 		return answers.get(dialog) as Promise<Result | undefined> | undefined;
 	};
 }

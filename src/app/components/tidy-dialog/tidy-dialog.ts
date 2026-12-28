@@ -18,7 +18,7 @@ import { CategoriesService } from '@app/services/categories.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { TagsService } from '@app/services/tags.service';
 import { TidyService } from '@app/services/tidy.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { tidyingWork } from '@app/shared/background-work';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { injectDialogRequest } from '@app/shared/dialog-request';
@@ -117,16 +117,10 @@ export class TidyDialog {
 	protected async keep(rename: TidyRename): Promise<void> {
 		if (this.pending()) return;
 		this.planRegion()?.nativeElement.focus();
-		this.keeping.set(true);
-		this.error.set(null);
-		try {
+		await attempt({ busy: this.keeping, error: this.error }, async () => {
 			await this.tags.addAlias(this.libraryId, rename.tagId, rename.alias);
 			this.reloadSummary();
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-		} finally {
-			this.keeping.set(false);
-		}
+		});
 	}
 
 	protected async undo(files: number): Promise<void> {

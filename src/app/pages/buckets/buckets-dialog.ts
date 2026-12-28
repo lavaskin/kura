@@ -7,7 +7,7 @@ import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { BucketsService } from '@app/services/buckets.service';
 import { CategoriesService } from '@app/services/categories.service';
 import { injectAfterRender } from '@app/shared/after-render';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { injectRefocusIfLost } from '@app/shared/focus-lost';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
@@ -64,11 +64,11 @@ export class BucketsDialog {
 	}
 
 	protected async add(name: string): Promise<void> {
-		if ((await this.change(() => this.buckets.add(name))) && this.buckets.full()) this.focusNext();
+		if ((await attempt({ error: this.error }, () => this.buckets.add(name))) && this.buckets.full()) this.focusNext();
 	}
 
 	protected async remove(tagId: number): Promise<void> {
-		if (await this.change(() => this.buckets.remove(tagId))) this.focusNext();
+		if (await attempt({ error: this.error }, () => this.buckets.remove(tagId))) this.focusNext();
 	}
 
 	protected start(): void {
@@ -80,17 +80,6 @@ export class BucketsDialog {
 		this.afterRender(() =>
 			(this.document.getElementById(FIELD_ID) ?? this.chips().at(-1) ?? this.closeButton()?.nativeElement)?.focus(),
 		);
-	}
-
-	private async change(request: () => Promise<void>): Promise<boolean> {
-		this.error.set(null);
-		try {
-			await request();
-			return true;
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-			return false;
-		}
 	}
 }
 
