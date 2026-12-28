@@ -170,6 +170,38 @@ public sealed class BatchEditingTests : LibraryFolderTest
 		Assert.Equal([one], some.Ids);
 	}
 
+	[Fact]
+	public async Task Tagging_many_says_whether_it_made_the_tag_and_taking_it_off_them_deletes_it_only_when_asked_and_unused()
+	{
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		TestMedia.Image(LibraryFolder, "b.png", 2);
+		TestMedia.Image(LibraryFolder, "c.png", 3);
+		var (kura, library, images) = await StartIndexedAsync(3);
+		var (a, b, c) = (images["a.png"], images["b.png"], images["c.png"]);
+
+		var made = await AddTag(kura, library.Id, new TagImagesRequest([a, b], "long_h"));
+		var again = await AddTag(kura, library.Id, new TagImagesRequest([b, c], "long_h"));
+		var byId = await AddTag(kura, library.Id, new TagImagesRequest([a], null, made.TagId));
+		Assert.True(made.Created);
+		Assert.False(again.Created);
+		Assert.False(byId.Created);
+
+		await RemoveTag(kura, library.Id, new UntagImagesRequest([a, b], made.TagId, DeleteIfUnused: true));
+		Assert.Equal(["long_h"], (await kura.Details(library.Id, c)).Tags.Select(t => t.Name));
+		await RemoveTag(kura, library.Id, new UntagImagesRequest([c], made.TagId));
+		Assert.Equal(["long_h"], (await kura.Tags(library.Id)).Tags.Select(t => t.Name));
+
+		await AddTag(kura, library.Id, new TagImagesRequest([a, b], null, made.TagId));
+		var taken = await RemoveTag(kura, library.Id, new UntagImagesRequest([a, b], made.TagId, DeleteIfUnused: true));
+		Assert.Equal([.. new[] { a, b }.Order()], taken.Ids);
+		Assert.Empty((await kura.Tags(library.Id)).Tags);
+
+		var described = await AddTag(kura, library.Id, new TagImagesRequest([a], "described"));
+		Assert.Equal(HttpStatusCode.OK, (await kura.ChangeTag(library.Id, described.TagId, new ChangeTagRequest(null, null, "Keep me", null))).StatusCode);
+		await RemoveTag(kura, library.Id, new UntagImagesRequest([a], described.TagId, DeleteIfUnused: true));
+		Assert.Equal(["described"], (await kura.Tags(library.Id)).Tags.Select(t => t.Name));
+	}
+
 	private static string Listed(params int[] ids) => string.Join(",", ids.Order());
 
 	private static async Task<SelectionResponse> Selection(KuraApp kura, string libraryId, ImageChoiceRequest choice) =>

@@ -70,8 +70,13 @@ public sealed class ImagesController(ImageService images, DeletionService deleti
 		imageTags.AddAsync(libraryId, imageId, request, cancellation);
 
 	[HttpDelete("images/{imageId:int}/tags/{tagId:int}")]
-	public Task<ImageTagsResponse> RemoveTag(string libraryId, int imageId, int tagId, CancellationToken cancellation) =>
-		imageTags.RemoveAsync(libraryId, imageId, tagId, cancellation);
+	public Task<ImageTagsResponse> RemoveTag(
+		string libraryId,
+		int imageId,
+		int tagId,
+		CancellationToken cancellation,
+		[FromQuery] bool deleteIfUnused = false) =>
+		imageTags.RemoveAsync(libraryId, imageId, tagId, deleteIfUnused, cancellation);
 
 	[HttpGet("originals/{sha256}/{fileName?}")]
 	public async Task<IActionResult> Original(string libraryId, string sha256, CancellationToken cancellation)

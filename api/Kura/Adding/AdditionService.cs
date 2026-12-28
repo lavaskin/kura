@@ -39,7 +39,8 @@ public sealed class AdditionService(LibraryService libraries, TimeProvider time,
 		var chosen = new HashSet<int>();
 		foreach (string name in request.Tags ?? [])
 		{
-			chosen.Add((await tags.FindOrCreateAsync(name, Refusal, cancellation)).TagId);
+			var (tag, _) = await tags.FindOrCreateAsync(name, Refusal, cancellation);
+			chosen.Add(tag.TagId);
 		}
 
 		string folder = inbox == LibraryFolders.Root ? inbox : await BatchFolderAsync(library, db, inbox, started, cancellation);

@@ -5,6 +5,7 @@ import { TagKeysBar } from '@app/components/tag-keys-bar/tag-keys-bar';
 import { Tag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { PresetsService } from '@app/services/presets.service';
+import { Undone } from '@app/shared/image-edits';
 import { injectImageQueue } from '@app/shared/image-queue';
 import { keysWith, repeatDropped } from '@app/shared/keys';
 import { featuresOf } from '@app/shared/library-features';
@@ -71,6 +72,10 @@ export class TriagePage {
 	protected remember(tag: Tag): void {
 		const { id, name, categoryId, count } = tag;
 		this.recent.update((recent) => [{ id, name, categoryId, count }, ...recent.filter((had) => had.id !== id)].slice(0, RECENT_TAGS));
+	}
+
+	protected forgetDeleted({ deletedTagId }: Undone): void {
+		if (deletedTagId !== undefined) this.recent.update((recent) => recent.filter((tag) => tag.id !== deletedTagId));
 	}
 
 	private async copyPrevious(): Promise<void> {

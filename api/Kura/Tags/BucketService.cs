@@ -29,7 +29,7 @@ public sealed class BucketService(LibraryService libraries, TimeProvider time)
 			throw RefusedException.Conflict($"{Refusal}: there are {MostBuckets} already, one on each number key.");
 		}
 
-		var tag = await new LibraryTags(db, time).FindOrCreateAsync(request.Name, Refusal, cancellation);
+		var (tag, _) = await new LibraryTags(db, time).FindOrCreateAsync(request.Name, Refusal, cancellation);
 		int had = buckets.FindIndex(b => b.TagId == tag.TagId);
 		if (had >= 0)
 		{

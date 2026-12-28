@@ -209,6 +209,7 @@ test("choosing images and leaving the grid: a double-click on Select all, Esc in
 	await expect(tiles.first()).toBeVisible();
 	await expect(heading('2 images selected')).toBeVisible();
 
+	expect((await page.request.post('/api/libraries/many/tags', { data: { name: 'kept' } })).ok()).toBe(true);
 	await panel.getByLabel('Add a tag to them all').fill('kept');
 	await page.keyboard.press('Enter');
 	await expect(panel.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'kept', exact: true }) })).toContainText('2/2');
@@ -226,6 +227,49 @@ test("choosing images and leaving the grid: a double-click on Select all, Esc in
 
 	await expect(page.getByRole('heading', { name: 'No images match' })).toBeVisible();
 	await expect.poll(async () => (await (await page.request.get('/api/libraries/many/images?q=kept')).json()).images.length).toBe(0);
+});
+
+test('undoing a tag added to the images selected deletes it when adding it made it, even while the grid is searching for it, and keeps one that was there already', async ({ page, kura }) => {
+	const folder = await kura.folder('undoing');
+	await kura.images(folder, 'frame-%03d.png', 2);
+	const libraryId = await addLibrary(page, folder, 2);
+	expect((await page.request.post(`/api/libraries/${libraryId}/tags`, { data: { name: 'long_hair' } })).ok()).toBe(true);
+	await page.goto(`/libraries/${libraryId}`);
+	const panel = page.getByRole('complementary', { name: 'Selected images' });
+	const tag = (name: string) => panel.getByRole('link', { name, exact: true });
+	const field = panel.getByLabel('Add a tag to them all');
+	await expect(imageTiles(page)).toHaveCount(2);
+	await page.keyboard.press('ControlOrMeta+a');
+	await expect(panel.getByRole('heading', { name: '2 images selected' })).toBeVisible();
+
+	await field.fill('long_hair');
+	await page.keyboard.press('Enter');
+	await expect(tag('long_hair')).toBeVisible();
+	await field.fill('long_h');
+	await page.keyboard.press('Enter');
+	await expect(tag('long_h')).toBeVisible();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(tag('long_h')).toHaveCount(0);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(tag('long_hair')).toHaveCount(0);
+
+	await field.fill('smil');
+	await page.keyboard.press('Enter');
+	await expect(tag('smil')).toBeVisible();
+	await page.locator('#library-search').fill('smil');
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/q=smil/);
+	await expect(imageTiles(page)).toHaveCount(2);
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(page.getByRole('heading', { name: "Couldn't search" })).toBeVisible();
+	await page.getByRole('link', { name: 'Clear the search' }).click();
+	await expect(imageTiles(page)).toHaveCount(2);
+
+	await page.goto(`/libraries/${libraryId}/tags`);
+	await expect(page.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'long_h', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'smil', exact: true })).toHaveCount(0);
 });
 
 test('letting go of the mouse just outside the grid before a box has started leaves no box to draw (regression: moving back over the grid drew one with no button held)', async ({ page, kura }) => {

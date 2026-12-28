@@ -73,16 +73,17 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		return (await FindAsync(read.Name, cancellation), read);
 	}
 
-	public async Task<Tag> FindOrCreateAsync(string? typed, string refusal, CancellationToken cancellation)
+	public async Task<(Tag Tag, bool Created)> FindOrCreateAsync(string? typed, string refusal, CancellationToken cancellation)
 	{
 		var (tag, read) = await ResolveAsync(typed, refusal, cancellation);
-		if (tag is null)
+		if (tag is not null)
 		{
-			tag = Add(read.Name, read.CategoryId ?? await db.DefaultCategoryIdAsync(cancellation));
-			await db.SaveChangesAsync(cancellation);
+			return (tag, false);
 		}
 
-		return tag;
+		var created = Add(read.Name, read.CategoryId ?? await db.DefaultCategoryIdAsync(cancellation));
+		await db.SaveChangesAsync(cancellation);
+		return (created, true);
 	}
 
 	public Task GiveFromFoldersAsync(IReadOnlyDictionary<int, IReadOnlySet<int>> given, CancellationToken cancellation) =>
@@ -161,15 +162,15 @@ public sealed class LibraryTags(LibraryDb db, TimeProvider time)
 		await RecomputeImpliedAsync(graph ?? await GraphAsync(cancellation), [.. rows.Select(r => r.ImageId).Distinct()], cancellation);
 	}
 
-	public async Task DeleteUnusedAsync(IReadOnlyCollection<int> tagIds, CancellationToken cancellation)
+	public async Task<int> DeleteUnusedAsync(IReadOnlyCollection<int> tagIds, CancellationToken cancellation)
 	{
 		var ids = tagIds.Distinct().ToList();
 		if (ids.Count == 0)
 		{
-			return;
+			return 0;
 		}
 
-		await db.Tags
+		return await db.Tags
 			.Where(t => ids.Contains(t.TagId)
 				&& t.Description == ""
 				&& !db.ImageTags.Any(it => it.TagId == t.TagId)

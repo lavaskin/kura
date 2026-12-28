@@ -9,6 +9,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - Turn Danbooru suggestions on or off per library in its settings, keeping existing suggestions when turned off (#178).
 - Choose whether ratings and suggestions are on when adding a library (#178).
 
+### Changed
+
+- Undoing a tag with Ctrl+Z deletes it if adding it made a new tag that nothing else uses (#179).
+
 ## [0.12.1] - 2026-12-27
 
 ### Changed

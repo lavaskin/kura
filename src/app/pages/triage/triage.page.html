@@ -7,6 +7,7 @@
 		[keys]="keys()"
 		[features]="features()"
 		(tagged)="remember($event)"
+		(undone)="forgetDeleted($event)"
 	>
 		<button queueActions hlmBtn variant="outline" size="sm" type="button" [disabled]="!queue.image()" (click)="archive()">
 			<ng-icon name="lucideArchive" aria-hidden="true" />

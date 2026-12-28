@@ -17,7 +17,8 @@ import { Chosen, SelectionSummary } from './selection-summary';
 const BIG_CHANGE = 100;
 
 type GridEdit =
-	| { kind: 'tagged' | 'untagged'; libraryId: string; tagId: number; ids: number[] }
+	| { kind: 'tagged'; libraryId: string; tagId: number; ids: number[]; created: boolean }
+	| { kind: 'untagged'; libraryId: string; tagId: number; ids: number[] }
 	| { kind: 'changed'; libraryId: string; before: ImagesBefore[] }
 	| { kind: 'deleted'; libraryId: string; ids: number[] };
 
@@ -226,7 +227,7 @@ export class GridEdits {
 		const here = edit.libraryId === this.list.libraryId();
 		switch (edit.kind) {
 			case 'tagged':
-				await this.service.untagMany(edit.libraryId, { ids: edit.ids }, edit.tagId);
+				await this.service.untagMany(edit.libraryId, { ids: edit.ids }, edit.tagId, edit.created);
 				if (here && this.list.query().search !== '') await this.searchedAgain(edit.ids);
 				return;
 			case 'untagged':
@@ -263,8 +264,8 @@ export class GridEdits {
 	}
 
 	private async tagged(libraryId: string, choice: ImageChoice, tag: string | number): Promise<void> {
-		const { tagId, ids } = await this.service.tagMany(libraryId, choice, tag);
-		if (ids.length > 0) this.remember({ kind: 'tagged', libraryId, tagId, ids });
+		const { tagId, ids, created } = await this.service.tagMany(libraryId, choice, tag);
+		if (ids.length > 0) this.remember({ kind: 'tagged', libraryId, tagId, ids, created });
 	}
 
 	private remember(edit: GridEdit): void {

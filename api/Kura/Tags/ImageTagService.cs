@@ -15,7 +15,7 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		await RefuseUnlessImageAsync(db, imageId, cancellation);
 		var tags = new LibraryTags(db, time);
-		var tag = await ToAddAsync(db, tags, request.Name, request.TagId, cancellation);
+		var (tag, created) = await ToAddAsync(db, tags, request.Name, request.TagId, cancellation);
 		var row = await db.ImageTags.SingleOrDefaultAsync(t => t.ImageId == imageId && t.TagId == tag.TagId, cancellation)
 			?? db.ImageTags.Add(new ImageTag { ImageId = imageId, TagId = tag.TagId }).Entity;
 		row.Source ??= TagSource.Hand;
@@ -23,10 +23,10 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 		await tags.RecomputeImpliedAsync(await tags.GraphAsync(cancellation), [imageId], cancellation);
 		await transaction.CommitAsync(cancellation);
 		library.ImagesChanged([imageId]);
-		return new ImageTagsResponse(tag.TagId, await tags.OfImageAsync(imageId, cancellation));
+		return new ImageTagsResponse(tag.TagId, await tags.OfImageAsync(imageId, cancellation), Created: created);
 	}
 
-	public async Task<ImageTagsResponse> RemoveAsync(string libraryId, int imageId, int tagId, CancellationToken cancellation)
+	public async Task<ImageTagsResponse> RemoveAsync(string libraryId, int imageId, int tagId, bool deleteIfUnused, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
@@ -46,9 +46,10 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 			await tags.TakeGivenAsync([row], graph, cancellation);
 		}
 
+		bool deleted = deleteIfUnused && await tags.DeleteUnusedAsync([tagId], cancellation) > 0;
 		await transaction.CommitAsync(cancellation);
 		library.ImagesChanged([imageId]);
-		return new ImageTagsResponse(tagId, await tags.OfImageAsync(imageId, cancellation));
+		return new ImageTagsResponse(tagId, await tags.OfImageAsync(imageId, cancellation), Deleted: deleted);
 	}
 
 	public async Task<TaggedImagesResponse> AddToManyAsync(string libraryId, TagImagesRequest request, CancellationToken cancellation)
@@ -65,7 +66,7 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 			throw RefusedException.NotFound("Couldn't find those images.");
 		}
 
-		var tag = await ToAddAsync(db, tags, request.Name, request.TagId, cancellation);
+		var (tag, created) = await ToAddAsync(db, tags, request.Name, request.TagId, cancellation);
 		var rows = await db.ImageTags.Where(t => t.TagId == tag.TagId && ids.Contains(t.ImageId)).ToDictionaryAsync(t => t.ImageId, cancellation);
 		var given = new List<int>();
 		foreach (int imageId in imageIds)
@@ -94,7 +95,7 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 
 		await transaction.CommitAsync(cancellation);
 		library.ImagesChanged(given);
-		return new TaggedImagesResponse(tag.TagId, given);
+		return new TaggedImagesResponse(tag.TagId, given, created);
 	}
 
 	public async Task<TaggedImagesResponse> RemoveFromManyAsync(string libraryId, UntagImagesRequest request, CancellationToken cancellation)
@@ -116,15 +117,19 @@ public sealed class ImageTagService(LibraryService libraries, TimeProvider time)
 			.ToListAsync(cancellation);
 		await tags.TakeGivenAsync(rows, cancellation);
 		var taken = rows.Select(r => r.ImageId).ToList();
+		if (request.DeleteIfUnused)
+		{
+			await tags.DeleteUnusedAsync([request.TagId], cancellation);
+		}
 
 		await transaction.CommitAsync(cancellation);
 		library.ImagesChanged(taken);
 		return new TaggedImagesResponse(request.TagId, taken);
 	}
 
-	private static async Task<Tag> ToAddAsync(LibraryDb db, LibraryTags tags, string? name, int? tagId, CancellationToken cancellation) =>
+	private static async Task<(Tag Tag, bool Created)> ToAddAsync(LibraryDb db, LibraryTags tags, string? name, int? tagId, CancellationToken cancellation) =>
 		tagId is { } id
-			? await db.Tags.SingleOrDefaultAsync(t => t.TagId == id, cancellation) ?? throw RefusedException.NotFound("Couldn't find that tag.")
+			? (await db.Tags.SingleOrDefaultAsync(t => t.TagId == id, cancellation) ?? throw RefusedException.NotFound("Couldn't find that tag."), false)
 			: await tags.FindOrCreateAsync(name, "Couldn't add the tag", cancellation);
 
 	private static async Task<IReadOnlyList<string>> ImplyingAsync(LibraryDb db, TagGraph graph, int imageId, int tagId, CancellationToken cancellation)
