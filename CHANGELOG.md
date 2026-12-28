@@ -4,6 +4,10 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+
+- Hide the Safe mode switch in the top bar for libraries with ratings off (#171).
+
 ## [0.12.0] - 2026-12-25
 
 ### Added
