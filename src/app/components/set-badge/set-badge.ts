@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { FoldedSet } from '@app/models/library-image';
 import { CountPipe } from '@app/shared/count-pipe';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -11,7 +11,6 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 	selector: 'kura-set-badge',
 	imports: [CountPipe, DecimalPipe, NgIcon, HlmBadgeImports, HlmTooltipImports],
 	providers: [provideIcons({ lucideLayers })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'absolute right-1.5 bottom-1.5' },
 	template: `
 		@let size = set().images.length + set().hiddenIds.length;

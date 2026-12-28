@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, input, linkedSignal, signal } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { Category, CategoryColour } from '@app/models/category';
 import { LibraryCategories } from '@app/services/categories.service';
@@ -19,7 +19,6 @@ import { injectDeleteCategory } from './delete-category-dialog';
 	selector: 'li[kura-category-row]',
 	imports: [CountPipe, NgIcon, ColourPicker, RemovableChip, RemovalFocusImports, HlmBadgeImports, HlmButtonImports, HlmInputImports],
 	providers: [provideIcons({ lucideArrowDown, lucideArrowUp, lucideTrash2 })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-3 py-4' },
 	templateUrl: './category-row.html',
 })

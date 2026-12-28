@@ -2,7 +2,6 @@
 .env.local
 
 /dist/
-/out-tsc/
 /node_modules/
 /.angular/cache/
 /coverage/
@@ -22,8 +21,6 @@ obj/
 
 .DS_Store
 Thumbs.db
-
-.cloudflare/
 
 /playwright-report/
 /test-results/

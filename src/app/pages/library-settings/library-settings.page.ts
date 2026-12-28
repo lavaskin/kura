@@ -1,6 +1,5 @@
 import { DatePipe, formatNumber } from '@angular/common';
 import {
-	ChangeDetectionStrategy,
 	Component,
 	computed,
 	effect,
@@ -64,7 +63,6 @@ const SNAPSHOT_KINDS: Record<SnapshotKind, string> = {
 		HlmSwitchImports,
 	],
 	providers: [provideIcons({ lucideArchiveRestore, lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './library-settings.page.html',
 })

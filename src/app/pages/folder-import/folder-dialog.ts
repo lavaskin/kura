@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { TypedTagName } from '@app/components/typed-tag-name/typed-tag-name';
@@ -65,7 +65,6 @@ function givesOf(target: FolderDialogContext['target']): FolderGives {
 @Component({
 	selector: 'kura-folder-dialog',
 	imports: [RemovableChip, RemovalFocus, TagField, TypedTagName, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSwitchImports, HlmToggleGroupImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './folder-dialog.html',
 })

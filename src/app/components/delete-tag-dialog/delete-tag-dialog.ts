@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { Tag } from '@app/models/tag';
 import { TagsService } from '@app/services/tags.service';
 import { CountPipe } from '@app/shared/count-pipe';
@@ -17,7 +17,6 @@ interface DeleteTagContext {
 @Component({
 	selector: 'kura-delete-tag-dialog',
 	imports: [CountPipe, HlmButtonImports, HlmDialogImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	template: `
 		<hlm-dialog-header>

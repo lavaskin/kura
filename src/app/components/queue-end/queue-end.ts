@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { CountPipe } from '@app/shared/count-pipe';
 import { Ended, QueueWords } from '@app/shared/image-queue';
@@ -10,7 +10,6 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 	selector: 'kura-queue-end',
 	imports: [CountPipe, EmptyState, HlmButtonImports],
 	providers: [provideIcons({ lucideCircleCheck, lucideInbox })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './queue-end.html',
 })

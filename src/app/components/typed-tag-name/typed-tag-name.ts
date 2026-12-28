@@ -1,10 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { TypedTag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 
 @Component({
 	selector: 'kura-typed-tag-name',
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex items-center gap-1' },
 	template: `
 		<span class="break-all" [class]="colour()">{{ tag().name }}</span>

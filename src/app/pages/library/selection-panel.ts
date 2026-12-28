@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DecimalPipe, DOCUMENT } from '@angular/common';
-import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, untracked, viewChild } from '@angular/core';
+import { afterRenderEffect, Component, computed, ElementRef, inject, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CategoryTagsImports } from '@app/components/category-tags/category-tags';
 import { EmptyState } from '@app/components/empty-state/empty-state';
@@ -71,7 +71,6 @@ const FOCUSABLE = 'button, a[href], input, [tabindex]:not([tabindex="-1"])';
 			lucideX,
 		}),
 	],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-0 shrink-0' },
 	templateUrl: './selection-panel.html',
 })

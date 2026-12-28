@@ -63,7 +63,6 @@ install() {
 	(( $(node -p 'process.versions.node.split(".")[0]') >= 24 )) || fail "kura needs Node 24 or later."
 	grep -qE '^(1[0-9]|[2-9][0-9])\.' <<< "$(dotnet --list-sdks)" || fail "kura needs the .NET 10 SDK or later."
 
-	mkdir -p "$DATA"
 	if [[ ! -d "$SRC/.git" ]]; then
 		git clone --quiet --branch "$BRANCH" "$REPO" "$SRC"
 	fi

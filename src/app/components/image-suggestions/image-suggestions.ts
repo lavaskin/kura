@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, inject, Injector, input, linkedSignal, output, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, effect, inject, Injector, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { TagEditor } from '@app/components/tag-editor/tag-editor';
 import { TagField } from '@app/components/tag-field/tag-field';
@@ -29,7 +29,6 @@ const OPEN_KEY = 'kura.suggestionsOpen';
 	selector: 'kura-image-suggestions',
 	imports: [DecimalPipe, NgIcon, RemovableChip, RemovalFocusImports, TagField, TypedTagName, HlmBadgeImports, HlmButtonImports, HlmCollapsibleImports, HlmLabelImports, HlmTooltipImports],
 	providers: [provideIcons({ lucideChevronRight, lucidePlus, lucideTags })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'empty:hidden' },
 	templateUrl: './image-suggestions.html',
 })

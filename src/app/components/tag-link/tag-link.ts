@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Tag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
@@ -14,7 +14,6 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 	selector: 'kura-tag-link',
 	imports: [RouterLink, NgIcon, HlmButtonImports],
 	providers: [provideIcons({ lucidePencil })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-w-0 items-center gap-2' },
 	template: `
 		<a

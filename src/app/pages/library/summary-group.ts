@@ -1,4 +1,4 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { booleanAttribute, Component, input } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronRight } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -8,7 +8,6 @@ import { HlmCollapsible, HlmCollapsibleContent, HlmCollapsibleTrigger } from '@s
 	selector: 'kura-summary-group',
 	imports: [NgIcon, HlmButtonImports, HlmCollapsibleContent, HlmCollapsibleTrigger],
 	providers: [provideIcons({ lucideChevronRight })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	hostDirectives: [HlmCollapsible],
 	host: { class: 'flex flex-col gap-1' },
 	template: `

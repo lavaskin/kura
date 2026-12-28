@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { Library } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
 import { injectDialogRequest, injectRequestDialog } from '@app/shared/dialog-request';
@@ -11,7 +11,6 @@ export type RemoveResult = { error: string } | undefined;
 @Component({
 	selector: 'kura-remove-library-dialog',
 	imports: [HlmButtonImports, HlmDialogImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	template: `
 		<hlm-dialog-header>

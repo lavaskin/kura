@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { Component, computed, input, model } from '@angular/core';
 import { Category } from '@app/models/category';
 import { categoryLabel, COLOUR_TEXT } from '@app/shared/tags';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -12,7 +12,6 @@ let pickers = 0;
 	selector: 'kura-category-picker',
 	imports: [NgIcon, HlmButtonImports, HlmDropdownMenuImports],
 	providers: [provideIcons({ lucideChevronDown })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	templateUrl: './category-picker.html',
 })
 export class CategoryPicker {

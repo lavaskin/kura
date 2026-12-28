@@ -1,6 +1,5 @@
 import { DatePipe, DOCUMENT } from '@angular/common';
 import {
-	ChangeDetectionStrategy,
 	Component,
 	computed,
 	effect,
@@ -86,7 +85,6 @@ function resolvedBy(duplicates: Duplicate[], keeping: (duplicate: Duplicate) => 
 		HlmTooltipImports,
 	],
 	providers: [provideIcons({ lucideArrowLeft, lucideCopyCheck, lucideFiles, lucideFolderOpen, lucideListChecks })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './duplicates.page.html',
 })

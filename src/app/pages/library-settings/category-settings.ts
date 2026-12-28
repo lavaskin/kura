@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { LoadError } from '@app/components/load-error/load-error';
 import { CategoryColour } from '@app/models/category';
 import { CategoriesService } from '@app/services/categories.service';
@@ -15,7 +15,6 @@ import { ColourPicker } from './colour-picker';
 @Component({
 	selector: 'section[kura-category-settings]',
 	imports: [LoadError, CategoryRow, ColourPicker, RemovalFocus, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmSkeletonImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-4 rounded-lg border bg-card p-4', 'aria-labelledby': 'categories-heading' },
 	templateUrl: './category-settings.html',
 })

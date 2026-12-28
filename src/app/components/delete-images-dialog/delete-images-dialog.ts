@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectDialogRequest, injectRequestDialog } from '@app/shared/dialog-request';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
@@ -24,7 +24,6 @@ interface DeleteContext {
 @Component({
 	selector: 'kura-delete-images-dialog',
 	imports: [CountPipe, DecimalPipe, HlmButtonImports, HlmDialogImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	template: `
 		<hlm-dialog-header>

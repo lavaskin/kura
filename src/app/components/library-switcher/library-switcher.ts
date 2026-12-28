@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { injectAddLibrary } from '@app/components/add-library-dialog/add-library-dialog';
 import { LibrariesService } from '@app/services/libraries.service';
@@ -13,7 +13,6 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 	selector: 'kura-library-switcher',
 	imports: [RouterLink, NgIcon, HlmButtonImports, HlmDropdownMenuImports],
 	providers: [provideIcons({ lucideCheck, lucideChevronsUpDown, lucideFolderPlus, lucideLibrary })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-w-0 flex-1' },
 	templateUrl: './library-switcher.html',
 })

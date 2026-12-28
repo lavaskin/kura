@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, LOCALE_ID, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, LOCALE_ID, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
@@ -73,7 +73,6 @@ type Stage = 'choosing' | 'starting' | 'adding' | 'done';
 		SummaryGroup,
 	],
 	providers: [provideIcons({ lucideHistory })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-w-0 flex-col gap-6' },
 	templateUrl: './add-files-dialog.html',
 })

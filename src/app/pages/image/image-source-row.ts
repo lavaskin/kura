@@ -1,6 +1,5 @@
 import {
 	afterNextRender,
-	ChangeDetectionStrategy,
 	Component,
 	computed,
 	ElementRef,
@@ -25,7 +24,6 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 	selector: 'div[kura-image-source]',
 	imports: [NgIcon, HlmButtonImports, HlmInputImports, HlmTooltipImports],
 	providers: [provideIcons({ lucidePencil })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { '[class]': 'editing() ? "flex flex-col gap-2" : "flex min-h-7 items-center justify-between gap-4"' },
 	templateUrl: './image-source-row.html',
 })

@@ -2,7 +2,6 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import {
 	afterNextRender,
-	ChangeDetectionStrategy,
 	Component,
 	computed,
 	contentChild,
@@ -86,7 +85,6 @@ export class QueuePanel {
 		HlmSkeletonImports,
 	],
 	providers: [provideIcons({ lucideArchive, lucideArrowLeft, lucideTrash2 })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-0 flex-1 flex-col' },
 	templateUrl: './queue-screen.html',
 })

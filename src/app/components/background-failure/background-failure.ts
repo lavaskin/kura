@@ -1,4 +1,4 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
 import { LibrariesService } from '@app/services/libraries.service';
@@ -15,7 +15,6 @@ const ACTIONS = { indexing: 'Try again', import: 'Import from folders', tidy: 'T
 @Component({
 	selector: 'kura-background-failure',
 	imports: [Removable, HlmButtonImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-w-0 items-center gap-3' },
 	templateUrl: './background-failure.html',
 })

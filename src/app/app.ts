@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { BackgroundFailure } from '@app/components/background-failure/background-failure';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
@@ -38,7 +38,6 @@ import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 	],
 	providers: [provideIcons({ lucideLogOut })],
 	templateUrl: './app.html',
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex h-dvh flex-col' },
 })
 export class App {

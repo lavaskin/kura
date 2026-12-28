@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
+import { Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { Rating } from '@app/models/library-image';
 import { PhoneWidth } from '@app/shared/phone-width';
 import { RATING_LABELS, RATINGS } from '@app/shared/tags';
@@ -10,7 +10,6 @@ let pickers = 0;
 @Component({
 	selector: 'kura-rating-picker',
 	imports: [HlmToggleGroupImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col' },
 	template: `
 		<section class="flex flex-col gap-2" [attr.aria-labelledby]="headingId">

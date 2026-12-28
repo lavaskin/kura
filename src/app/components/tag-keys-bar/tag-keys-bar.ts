@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { KeyedTag } from '@app/models/tag';
 import { LoadErrorLine } from '@app/components/load-error-line/load-error-line';
 import { CategoriesService } from '@app/services/categories.service';
@@ -19,7 +19,6 @@ export interface KeyPressed {
 	selector: 'footer[kura-tag-keys-bar]',
 	imports: [DecimalPipe, NgIcon, LoadErrorLine, HlmButtonImports, HlmSkeletonImports, HlmTooltipImports],
 	providers: [provideIcons({ lucideCheck, lucidePencil })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex h-14 shrink-0 items-center gap-2 border-t px-4' },
 	templateUrl: './tag-keys-bar.html',
 })

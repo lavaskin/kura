@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { ImportName } from '@app/models/folder';
 import { CountPipe } from '@app/shared/count-pipe';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -11,7 +11,6 @@ import { FolderSummary } from './folder-summary';
 	selector: 'section[kura-repeated-names]',
 	imports: [CountPipe, NgIcon, FolderSummary, HlmButtonImports, HlmToggleGroupImports],
 	providers: [provideIcons({ lucidePencil })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-4 rounded-lg border bg-card p-4', 'aria-labelledby': 'repeated-names-heading' },
 	templateUrl: './repeated-names.html',
 })

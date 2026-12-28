@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { QueueHost, QueuePanel, QueueScreen } from '@app/components/queue-screen/queue-screen';
 import { TagKeysBar } from '@app/components/tag-keys-bar/tag-keys-bar';
@@ -21,7 +21,6 @@ const RECENT_TAGS = 10;
 	selector: 'kura-triage-page',
 	imports: [NgIcon, LibraryFallback, QueuePanel, QueueScreen, TagKeysBar, HlmButtonImports],
 	providers: [provideIcons({ lucideArchive })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	hostDirectives: [QueueHost],
 	templateUrl: './triage.page.html',
 })

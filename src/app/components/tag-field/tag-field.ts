@@ -1,7 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import {
 	booleanAttribute,
-	ChangeDetectionStrategy,
 	Component,
 	computed,
 	ElementRef,
@@ -30,7 +29,6 @@ export interface LeftOutTag {
 @Component({
 	selector: 'kura-tag-field',
 	imports: [DecimalPipe, HlmAutocompleteImports, HlmSkeletonImports, TypedEnter],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	templateUrl: './tag-field.html',
 })
 export class TagField {

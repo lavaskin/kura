@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
+import { Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { CategoryTagsImports } from '@app/components/category-tags/category-tags';
 import { RatingPicker } from '@app/components/rating-picker/rating-picker';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
@@ -14,7 +14,6 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 @Component({
 	selector: 'kura-tag-editor',
 	imports: [DecimalPipe, CategoryTagsImports, RatingPicker, TagField, HlmLabelImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './tag-editor.html',
 })

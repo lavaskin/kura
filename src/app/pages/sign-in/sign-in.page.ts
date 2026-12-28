@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { SessionService } from '@app/services/session.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { afterSignIn } from '@app/shared/sign-in';
@@ -10,7 +10,6 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 @Component({
 	selector: 'kura-sign-in-page',
 	imports: [HlmButtonImports, HlmInputImports, HlmLabelImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 items-center justify-center p-6' },
 	templateUrl: './sign-in.page.html',
 })

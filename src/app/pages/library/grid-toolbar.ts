@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { injectBucketsDialog } from '@app/pages/buckets/buckets-dialog';
 import { MediaType } from '@app/models/library-image';
@@ -53,7 +53,6 @@ const PHONE_SIZE_OPTIONS: Record<PhoneThumbnailSize, { icon: string; label: stri
 			lucideSquare,
 		}),
 	],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-2' },
 	templateUrl: './grid-toolbar.html',
 })

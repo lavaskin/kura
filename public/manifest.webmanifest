@@ -3,7 +3,6 @@
   "name": "kura",
   "short_name": "kura",
   "start_url": "/",
-  "scope": "/",
   "display": "standalone",
   "theme_color": "#0c0909",
   "background_color": "#0c0909",
