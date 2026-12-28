@@ -32,6 +32,7 @@ public sealed record LibraryResponse(
 	string? ImportError,
 	string? IndexingError,
 	string? TidyError,
+	bool Suggestions,
 	LookUpFrom LookUpFrom,
 	bool LookUpAutomatically,
 	bool SuggestExistingOnly,

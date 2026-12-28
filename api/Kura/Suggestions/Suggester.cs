@@ -74,13 +74,18 @@ public sealed class Suggester(Library library, Danbooru danbooru, TimeProvider t
 
 	private async Task RunAsync(bool asked, CancellationToken cancellation)
 	{
+		if (!library.Status.LookUp.Suggestions)
+		{
+			return;
+		}
+
 		LookUpResult? result = null;
 		string? error = null;
 		library.ClearLookUpError();
 		try
 		{
 			var waiting = await WaitingAsync(cancellation);
-			if (waiting.Count == 0 && !asked)
+			if (waiting.Count == 0 && (!asked || !library.Status.LookUp.Suggestions))
 			{
 				return;
 			}
@@ -89,6 +94,11 @@ public sealed class Suggester(Library library, Danbooru danbooru, TimeProvider t
 			int done = 0;
 			foreach (var batch in Batches(waiting))
 			{
+				if (!library.Status.LookUp.Suggestions)
+				{
+					return;
+				}
+
 				library.SetLookingUp(new LookUpProgress(done, waiting.Count));
 				var posts = await danbooru.FindAsync([.. batch.SelectMany(image => image.Hashes).Distinct()], cancellation);
 				found += await SaveAsync(batch, posts, cancellation);
@@ -100,7 +110,7 @@ public sealed class Suggester(Library library, Danbooru danbooru, TimeProvider t
 		catch (Exception e) when (!cancellation.IsCancellationRequested)
 		{
 			logger.LogError(e, "Looking up suggestions for the library at {Root} failed", library.Root);
-			error = library.CheckStillThere() ? BackgroundFailures.LookingUp(e) : null;
+			error = library.Status.LookUp.Suggestions && library.CheckStillThere() ? BackgroundFailures.LookingUp(e) : null;
 		}
 		catch (Exception e)
 		{
@@ -115,7 +125,13 @@ public sealed class Suggester(Library library, Danbooru danbooru, TimeProvider t
 	private async Task<List<Waiting>> WaitingAsync(CancellationToken cancellation)
 	{
 		await using var db = library.OpenDb();
-		var from = await db.Settings.Select(s => s.LookUpFrom).SingleAsync(cancellation);
+		var settings = await db.Settings.Select(s => new { s.Suggestions, s.LookUpFrom }).SingleAsync(cancellation);
+		if (!settings.Suggestions)
+		{
+			return [];
+		}
+
+		var from = settings.LookUpFrom;
 		var images = await db.Images
 			.Where(i => i.Lookup == null && i.Files.Any(f => !f.Missing) && (from == LookUpFrom.All || !i.Archived))
 			.OrderByDescending(i => i.ImageId)

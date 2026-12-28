@@ -31,8 +31,9 @@ export class BucketsPage {
 
 	protected readonly buckets = computed(() => this.bucketsService.of(this.id()));
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
+	protected readonly suggestions = computed(() => this.library()?.suggestions === true);
 	protected readonly archiving = signal(true);
-	protected readonly keys = computed(() => keysWith(bucketsKeys(this.archiving()), this.ratings()));
+	protected readonly keys = computed(() => keysWith(bucketsKeys(this.archiving()), this.ratings(), this.suggestions()));
 	protected readonly queue = injectImageQueue(this.id, this.library);
 	private readonly placed = signal<ReadonlyMap<number, Tally>>(new Map());
 	protected readonly counts = computed(() => new Map([...this.placed()].map(([tagId, images]) => [tagId, images.size])));

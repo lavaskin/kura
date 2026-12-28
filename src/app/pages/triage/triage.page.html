@@ -6,6 +6,7 @@
 		[queue]="queue"
 		[keys]="keys()"
 		[ratings]="ratings()"
+		[suggestions]="suggestions()"
 		(tagged)="remember($event)"
 	>
 		<button queueActions hlmBtn variant="outline" size="sm" type="button" [disabled]="!queue.image()" (click)="archive()">

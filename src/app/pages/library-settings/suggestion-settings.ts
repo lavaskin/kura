@@ -25,6 +25,7 @@ export class SuggestionSettings {
 	private readonly suggestions = inject(SuggestionsService);
 	private readonly locale = inject(LOCALE_ID);
 
+	protected readonly enabled = linkedSignal(() => this.library().suggestions);
 	protected readonly from = linkedSignal(() => this.library().lookUpFrom);
 	protected readonly automatically = linkedSignal(() => this.library().lookUpAutomatically);
 	protected readonly existingOnly = linkedSignal(() => this.library().suggestExistingOnly);
@@ -36,6 +37,10 @@ export class SuggestionSettings {
 		if (lastLookUp.images === 0) return 'Every image has been looked up already.';
 		return `Looked up ${count(lastLookUp.images, this.locale, 'image')}, and found ${count(lastLookUp.found, this.locale, 'image')} with something to suggest.`;
 	});
+
+	protected setEnabled(suggestions: boolean): Promise<void> {
+		return this.save(this.enabled, suggestions, { suggestions }, () => this.library().suggestions);
+	}
 
 	protected setFrom(value: unknown): Promise<void> {
 		if (value !== 'inbox' && value !== 'all') return Promise.resolve();

@@ -169,6 +169,7 @@ export class ImagePage {
 	});
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
+	protected readonly suggestions = computed(() => this.library()?.suggestions === true);
 	protected readonly thisPc = inject(SessionService).thisPc;
 	private readonly phoneWidth = inject(PhoneWidth);
 	protected readonly phone = this.phoneWidth.phone;
@@ -456,7 +457,7 @@ export class ImagePage {
 		if (!action || (!this.thisPc() && changesImage(action))) return false;
 		if (repeatDropped(event, action)) return true;
 		const wasHidden = this.controlsHidden();
-		if (showsControls(action) && (action.kind !== 'rate' || this.ratings())) this.idle.wake();
+		if (showsControls(action) && (action.kind !== 'rate' || this.ratings()) && (action.kind !== 'accept' || this.suggestions())) this.idle.wake();
 		const details = this.details();
 		switch (action.kind) {
 			case 'previous':
@@ -484,7 +485,7 @@ export class ImagePage {
 				if (this.ratings()) void this.edits.toggleRating(action.rating);
 				return true;
 			case 'accept':
-				void this.edits.accept();
+				if (this.suggestions()) void this.edits.accept();
 				return true;
 			case 'undo':
 				void this.undo();

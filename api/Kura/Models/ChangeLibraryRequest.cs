@@ -8,4 +8,5 @@ public sealed record ChangeLibraryRequest(
 	int? SimilarAlike = null,
 	LookUpFrom? LookUpFrom = null,
 	bool? LookUpAutomatically = null,
-	bool? SuggestExistingOnly = null);
+	bool? SuggestExistingOnly = null,
+	bool? Suggestions = null);

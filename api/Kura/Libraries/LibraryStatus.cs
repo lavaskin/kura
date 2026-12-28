@@ -50,6 +50,7 @@ public sealed record TidyStatus(
 }
 
 public sealed record LookUpStatus(
+	bool Suggestions,
 	LookUpFrom From,
 	bool Automatically,
 	bool SuggestExistingOnly,
@@ -57,7 +58,7 @@ public sealed record LookUpStatus(
 	LookUpResult? Last,
 	string? Error)
 {
-	public static readonly LookUpStatus Initial = new(LookUpFrom.Inbox, false, false, null, null, null);
+	public static readonly LookUpStatus Initial = new(true, LookUpFrom.Inbox, false, false, null, null, null);
 }
 
 public sealed record LibraryStatus(

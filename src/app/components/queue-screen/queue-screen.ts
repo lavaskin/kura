@@ -87,6 +87,7 @@ export class QueueScreen {
 	readonly queue = input.required<ImageQueue>();
 	readonly keys = input.required<readonly KeyHint[]>();
 	readonly ratings = input.required<boolean>();
+	readonly suggestions = input.required<boolean>();
 	readonly tagged = output<ImageTag>();
 	readonly undone = output<Undone>();
 
@@ -113,7 +114,7 @@ export class QueueScreen {
 				this.tagEditor()?.focus();
 				return true;
 			case 'accept':
-				if (queue.ready()) void queue.edits.accept();
+				if (this.suggestions() && queue.ready()) void queue.edits.accept();
 				return true;
 			case 'undo':
 				void this.undo();

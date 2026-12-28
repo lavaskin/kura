@@ -41,8 +41,8 @@ export class LibrariesService {
 		});
 	}
 
-	async add(path: string): Promise<Library> {
-		const library = await firstValueFrom(this.http.post<Library>(`${API}/libraries`, { path }));
+	async add(path: string, options?: { ratings?: boolean; suggestions?: boolean }): Promise<Library> {
+		const library = await firstValueFrom(this.http.post<Library>(`${API}/libraries`, { path, ...options }));
 		this.changeList((libraries) => [...libraries.filter((l) => l.id !== library.id), library]);
 		return library;
 	}

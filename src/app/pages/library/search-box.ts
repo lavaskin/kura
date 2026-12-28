@@ -60,6 +60,7 @@ export class SearchBox {
 	private readonly caret = linkedSignal(() => this.text().length);
 	private readonly word = computed(() => wordAt(this.text(), this.caret()));
 	private readonly ratings = computed(() => this.list.library()?.ratings === true);
+	private readonly suggestionsOn = computed(() => this.list.library()?.suggestions === true);
 	private readonly recent = computed(() => this.recentSearches.of(this.libraryId())());
 
 	protected readonly categories = computed(() => this.categoriesService.of(this.libraryId()));
@@ -86,7 +87,7 @@ export class SearchBox {
 			}));
 		}
 		const word = this.word();
-		const terms = termCompletions(word.word, this.ratings()).map((term): Suggestion => ({
+		const terms = termCompletions(word.word, this.ratings(), this.suggestionsOn()).map((term): Suggestion => ({
 			id: `term ${term.term}`,
 			text: term.term,
 			label: term.label,

@@ -66,7 +66,7 @@ function keyed(word: string): KeyedTerm | undefined {
 	return KEYED.find((term) => term.key === key);
 }
 
-export function termCompletions(word: string, ratings: boolean): TermCompletion[] {
+export function termCompletions(word: string, ratings: boolean, suggestions: boolean): TermCompletion[] {
 	const typed = word.toLowerCase();
 	if (typed.indexOf(':') > 0) {
 		const term = keyed(typed);
@@ -81,7 +81,7 @@ export function termCompletions(word: string, ratings: boolean): TermCompletion[
 	if (typed.length < 2) return [];
 	return [
 		...KEYED.filter((other) => ratings || other.key !== 'rating').map((other) => ({ term: `${other.key}:`, label: other.label, finished: false })),
-		...WORDS,
+		...WORDS.filter((other) => suggestions || other.term !== 'suggestions'),
 	].filter((completion) => completion.term.startsWith(typed) && completion.term !== typed);
 }
 

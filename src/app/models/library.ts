@@ -59,6 +59,7 @@ export interface Library {
 	importError: string | null;
 	indexingError: string | null;
 	tidyError: string | null;
+	suggestions: boolean;
 	lookUpFrom: LookUpFrom;
 	lookUpAutomatically: boolean;
 	suggestExistingOnly: boolean;
@@ -77,6 +78,7 @@ export interface LibraryChange {
 	ratings?: boolean;
 	keepSorted?: boolean;
 	similarAlike?: number;
+	suggestions?: boolean;
 	lookUpFrom?: LookUpFrom;
 	lookUpAutomatically?: boolean;
 	suggestExistingOnly?: boolean;

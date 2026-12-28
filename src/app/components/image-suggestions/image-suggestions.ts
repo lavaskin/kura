@@ -51,7 +51,7 @@ export class ImageSuggestionsPanel {
 	protected readonly ratingLabels = RATING_LABELS;
 
 	protected readonly waiting = computed(() => waitingSuggestions(this.details()));
-	protected readonly shown = computed(() => this.thisPc() && anySuggestions(this.waiting()));
+	protected readonly shown = computed(() => this.thisPc() && this.libraries.open()?.suggestions !== false && anySuggestions(this.waiting()));
 	protected readonly waitingCount = computed(() => this.waiting().tags.length + (this.waiting().rating === null ? 0 : 1));
 	protected readonly open = signal(localStorage.getItem(OPEN_KEY) === 'yes');
 	protected readonly everything = computed(() => everySuggestion(this.waiting()));

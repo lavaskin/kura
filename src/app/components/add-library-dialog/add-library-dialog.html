@@ -28,6 +28,38 @@
 			<p id="library-folder-error" class="text-sm text-destructive">{{ error() }}</p>
 		}
 	</div>
+	<div class="flex flex-col gap-4">
+		<div class="flex items-start justify-between gap-6">
+			<div class="flex flex-col gap-1">
+				<span hlmLabel id="add-library-ratings">Ratings</span>
+				<p id="add-library-ratings-hint" class="text-sm text-muted-foreground">
+					Rate images as general, sensitive, questionable or explicit.
+				</p>
+			</div>
+			<hlm-switch
+				aria-labelledby="add-library-ratings"
+				aria-describedby="add-library-ratings-hint"
+				[checked]="ratings()"
+				[disabled]="adding()"
+				(checkedChange)="ratings.set($event)"
+			/>
+		</div>
+		<div class="flex items-start justify-between gap-6">
+			<div class="flex flex-col gap-1">
+				<span hlmLabel id="add-library-suggestions">Suggestions</span>
+				<p id="add-library-suggestions-hint" class="text-sm text-muted-foreground">
+					Suggest tags and ratings from Danbooru.
+				</p>
+			</div>
+			<hlm-switch
+				aria-labelledby="add-library-suggestions"
+				aria-describedby="add-library-suggestions-hint"
+				[checked]="suggestions()"
+				[disabled]="adding()"
+				(checkedChange)="suggestions.set($event)"
+			/>
+		</div>
+	</div>
 	<hlm-dialog-footer>
 		<button hlmBtn variant="outline" type="button" [disabled]="adding()" (click)="dialog.close()">Cancel</button>
 		<button #addButton hlmBtn type="submit" [disabled]="adding()">Add library</button>

@@ -17,8 +17,16 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 		return await ImageSuggestions.OfImageAsync(db, new LibraryTags(db, time), imageId, cancellation);
 	}
 
-	public async Task LookUpAsync(string libraryId, CancellationToken cancellation) =>
-		(await libraries.FindOpenAsync(libraryId, cancellation)).LookUp();
+	public async Task LookUpAsync(string libraryId, CancellationToken cancellation)
+	{
+		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		if (!library.Status.LookUp.Suggestions)
+		{
+			throw RefusedException.BadRequest("Couldn't look up suggestions: suggestions are off in this library. Turn them on in its settings.");
+		}
+
+		library.LookUp();
+	}
 
 	public async Task<AcceptedSuggestionsResponse> AcceptAsync(string libraryId, int imageId, AcceptSuggestionsRequest request, CancellationToken cancellation)
 	{

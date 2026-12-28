@@ -30,6 +30,7 @@ const MEDIA_TYPE_LABELS: Record<MediaType, string> = { image: 'Picture', animati
 export class ImageInfo {
 	readonly details = input.required<ImageDetails>();
 	readonly ratings = input.required<boolean>();
+	readonly suggestions = input.required<boolean>();
 	readonly edits = input.required<ImageEdits>();
 	readonly setBusy = input(false);
 	readonly showInFolder = output<ImageFile>();
@@ -49,7 +50,7 @@ export class ImageInfo {
 		return set ? set.images.findIndex((image) => image.id === this.details().image.id) : -1;
 	});
 	protected readonly keys = computed(() => {
-		const base = this.thisPc() ? keysWith(VIEWER_KEYS, this.ratings()) : VIEW_ONLY_KEYS;
+		const base = this.thisPc() ? keysWith(VIEWER_KEYS, this.ratings(), this.suggestions()) : VIEW_ONLY_KEYS;
 		return this.details().set ? base : base.filter((hint) => hint !== SET_HINT);
 	});
 

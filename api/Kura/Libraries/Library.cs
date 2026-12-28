@@ -119,7 +119,7 @@ public sealed class Library : IAsyncDisposable
 		: !File.Exists(DatabasePath) ? $"there's no {KuraFolderName} folder in {Root} any more."
 		: null;
 
-	public async Task<LibraryStatus> OpenAsync(bool create = false)
+	public async Task<LibraryStatus> OpenAsync(bool create = false, bool initialRatings = true, bool initialSuggestions = true)
 	{
 		var closing = _closing.Token;
 		try
@@ -144,7 +144,7 @@ public sealed class Library : IAsyncDisposable
 				return Unavailable(gone);
 			}
 
-			if (await OpenDatabaseAsync(closing) is { } broken)
+			if (await OpenDatabaseAsync(create, initialRatings, initialSuggestions, closing) is { } broken)
 			{
 				return Unavailable(broken);
 			}
@@ -272,7 +272,7 @@ public sealed class Library : IAsyncDisposable
 
 	public void LookUpIfAutomatic()
 	{
-		if (Status is { State: LibraryState.Ready, LookUp.Automatically: true })
+		if (Status is { State: LibraryState.Ready, LookUp: { Suggestions: true, Automatically: true } })
 		{
 			_suggester.Start(asked: false);
 		}
@@ -318,6 +318,26 @@ public sealed class Library : IAsyncDisposable
 			false,
 			cancellation);
 		LookUpIfAutomatic();
+	}
+
+	public async Task SetSuggestionsAsync(bool suggestions, CancellationToken cancellation)
+	{
+		await ChangeSettingAsync(
+			set => set.SetProperty(s => s.Suggestions, suggestions),
+			status => status with
+			{
+				LookUp = status.LookUp with
+				{
+					Suggestions = suggestions,
+					Error = suggestions ? status.LookUp.Error : null,
+				},
+			},
+			false,
+			cancellation);
+		if (suggestions)
+		{
+			LookUpIfAutomatic();
+		}
 	}
 
 	public Task SetSuggestExistingOnlyAsync(bool existingOnly, CancellationToken cancellation) => ChangeSettingAsync(
@@ -439,7 +459,7 @@ public sealed class Library : IAsyncDisposable
 
 	private string? FolderGone() => Directory.Exists(Root) ? null : $"there's no folder at {Root} any more.";
 
-	private async Task<string?> OpenDatabaseAsync(CancellationToken cancellation)
+	private async Task<string?> OpenDatabaseAsync(bool create, bool initialRatings, bool initialSuggestions, CancellationToken cancellation)
 	{
 		try
 		{
@@ -456,6 +476,13 @@ public sealed class Library : IAsyncDisposable
 
 			await db.Database.MigrateAsync(cancellation);
 			await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellation);
+			if (create && !existed && (!initialRatings || !initialSuggestions))
+			{
+				await db.Settings.ExecuteUpdateAsync(
+					set => set.SetProperty(s => s.Ratings, initialRatings).SetProperty(s => s.Suggestions, initialSuggestions),
+					cancellation);
+			}
+
 			if (_forgetTidy)
 			{
 				await ForgetTidyAsync(db, cancellation);
@@ -471,6 +498,7 @@ public sealed class Library : IAsyncDisposable
 				Tidy = status.Tidy with { KeepSorted = settings.KeepSorted, TidiedAt = Utc(settings.LastTidyAt) },
 				LookUp = status.LookUp with
 				{
+					Suggestions = settings.Suggestions,
 					From = settings.LookUpFrom,
 					Automatically = settings.LookUpAutomatically,
 					SuggestExistingOnly = settings.SuggestExistingOnly,

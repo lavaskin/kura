@@ -37,7 +37,8 @@ export class TriagePage {
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
 	protected readonly presets = computed(() => this.presetsService.of(this.id()));
 	protected readonly ratings = computed(() => this.library()?.ratings === true);
-	protected readonly keys = computed(() => keysWith(TRIAGE_KEYS, this.ratings()));
+	protected readonly suggestions = computed(() => this.library()?.suggestions === true);
+	protected readonly keys = computed(() => keysWith(TRIAGE_KEYS, this.ratings(), this.suggestions()));
 	protected readonly queue = injectImageQueue(this.id, this.library);
 	private readonly edits = this.queue.edits;
 	protected readonly recent = signal<Tag[]>([]);
