@@ -4,7 +4,7 @@
 	@if (allowed) {
 		<kura-library-switcher />
 	}
-	<div class="ml-auto flex min-w-0 items-center gap-6 max-md:gap-2" [kuraRemovalFocus]="topBarFocus">
+	<div class="ml-auto flex h-full min-w-0 items-center gap-6 max-md:gap-2" [kuraRemovalFocus]="topBarFocus">
 		@if (allowed) {
 			@for (work of backgroundWork(); track work.name) {
 				<kura-background-progress short [work]="work" />
