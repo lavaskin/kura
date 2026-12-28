@@ -417,6 +417,9 @@ namespace Kura.Migrations
                     b.Property<bool>("SuggestExistingOnly")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("Suggestions")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("LibrarySettingsId");
 
                     b.HasIndex("DefaultCategoryId");

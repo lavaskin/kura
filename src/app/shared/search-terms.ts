@@ -1,3 +1,4 @@
+import { LibraryFeatures } from '@app/models/library';
 import { MEDIA_LABELS, MEDIA_TYPES, SORT_LABELS } from '@app/shared/browse-query';
 import { ORDERS } from '@app/shared/search';
 import { RATING_LABELS, RATINGS } from '@app/shared/tags';
@@ -66,11 +67,11 @@ function keyed(word: string): KeyedTerm | undefined {
 	return KEYED.find((term) => term.key === key);
 }
 
-export function termCompletions(word: string, ratings: boolean): TermCompletion[] {
+export function termCompletions(word: string, features: LibraryFeatures): TermCompletion[] {
 	const typed = word.toLowerCase();
 	if (typed.indexOf(':') > 0) {
 		const term = keyed(typed);
-		if (!term?.values || (term.key === 'rating' && !ratings)) return [];
+		if (!term?.values || (term.key === 'rating' && !features.ratings)) return [];
 		const value = typed.slice(term.key.length + 1);
 		const listed = term.commas ? value.slice(0, value.lastIndexOf(',') + 1) : '';
 		const last = value.slice(listed.length);
@@ -80,8 +81,8 @@ export function termCompletions(word: string, ratings: boolean): TermCompletion[
 	}
 	if (typed.length < 2) return [];
 	return [
-		...KEYED.filter((other) => ratings || other.key !== 'rating').map((other) => ({ term: `${other.key}:`, label: other.label, finished: false })),
-		...WORDS,
+		...KEYED.filter((other) => features.ratings || other.key !== 'rating').map((other) => ({ term: `${other.key}:`, label: other.label, finished: false })),
+		...WORDS.filter((other) => features.suggestions || other.term !== 'suggestions'),
 	].filter((completion) => completion.term.startsWith(typed) && completion.term !== typed);
 }
 

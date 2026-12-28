@@ -15,6 +15,7 @@ public sealed class Suggester(Library library, Danbooru danbooru, TimeProvider t
 	private bool _asked;
 	private bool _stopped;
 	private bool _running;
+	private CancellationTokenSource? _stopRun;
 	private Task _run = Task.CompletedTask;
 
 	public void Start(bool asked)
@@ -33,6 +34,16 @@ public sealed class Suggester(Library library, Danbooru danbooru, TimeProvider t
 				_running = true;
 				_run = Task.Run(() => LoopAsync(_stop.Token));
 			}
+		}
+	}
+
+	public void Stop()
+	{
+		lock (_requests)
+		{
+			_wanted = false;
+			_asked = false;
+			_ = _stopRun?.CancelAsync();
 		}
 	}
 
@@ -55,6 +66,7 @@ public sealed class Suggester(Library library, Danbooru danbooru, TimeProvider t
 		while (true)
 		{
 			bool asked;
+			using var stopRun = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
 			lock (_requests)
 			{
 				if (!_wanted || cancellation.IsCancellationRequested)
@@ -66,14 +78,24 @@ public sealed class Suggester(Library library, Danbooru danbooru, TimeProvider t
 				asked = _asked;
 				_wanted = false;
 				_asked = false;
+				_stopRun = stopRun;
 			}
 
-			await RunAsync(asked, cancellation);
+			await RunAsync(asked, stopRun.Token);
+			lock (_requests)
+			{
+				_stopRun = null;
+			}
 		}
 	}
 
 	private async Task RunAsync(bool asked, CancellationToken cancellation)
 	{
+		if (!library.Status.LookUp.Suggestions)
+		{
+			return;
+		}
+
 		LookUpResult? result = null;
 		string? error = null;
 		library.ClearLookUpError();

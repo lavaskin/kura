@@ -10,21 +10,17 @@
 				<p class="text-sm text-destructive">{{ error }}</p>
 			}
 		</div>
-		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="ratings-heading">
-			<div class="flex items-start justify-between gap-6">
-				<div class="flex flex-col gap-1">
-					<h2 id="ratings-heading" class="text-sm font-semibold">Ratings</h2>
-					<p id="ratings-description" class="text-sm text-muted-foreground">
-						Rate images as general, sensitive, questionable or explicit. Existing ratings are kept when turned off.
-					</p>
-				</div>
-				<hlm-switch
-					aria-labelledby="ratings-heading"
-					aria-describedby="ratings-description"
-					[checked]="ratings()"
-					[disabled]="library.state !== 'ready'"
-					(checkedChange)="setRatings(library.id, $event)"
-				/>
+		<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="ratings-label">
+			<div
+				kura-switch-row
+				name="ratings"
+				label="Ratings"
+				[level]="2"
+				[checked]="ratings()"
+				[disabled]="library.state !== 'ready'"
+				(checkedChange)="setRatings(library.id, $event)"
+			>
+				Rate images as general, sensitive, questionable or explicit. Existing ratings are kept when turned off.
 			</div>
 			@if (ratingsError()) {
 				<p class="text-sm text-destructive">{{ ratingsError() }}</p>
@@ -116,21 +112,18 @@
 			@if (library.unmovedCount > 0) {
 				<p class="text-sm text-destructive">kura couldn't move {{ library.unmovedCount | count: 'file' }}. Tidy says why and tries again.</p>
 			}
-			<div class="flex items-start justify-between gap-6 border-t pt-4">
-				<div class="flex flex-col gap-1">
-					<h3 id="keep-sorted-heading" class="text-sm font-medium">Keep sorted</h3>
-					<p id="keep-sorted-description" class="text-sm text-muted-foreground">
-						Moves an image a few seconds after it's archived or its tags change. Each Tidy turns it on, and each import
-						from folders or change to the folder levels turns it off.
-					</p>
-				</div>
-				<hlm-switch
-					aria-labelledby="keep-sorted-heading"
-					aria-describedby="keep-sorted-description"
-					[checked]="keepSorted()"
-					[disabled]="library.state !== 'ready' || !library.tidiedAt || library.tidying !== null || library.importing !== null"
-					(checkedChange)="setKeepSorted(library.id, $event)"
-				/>
+			<div
+				kura-switch-row
+				class="border-t pt-4"
+				name="keep-sorted"
+				label="Keep sorted"
+				[level]="3"
+				[checked]="keepSorted()"
+				[disabled]="library.state !== 'ready' || !library.tidiedAt || library.tidying !== null || library.importing !== null"
+				(checkedChange)="setKeepSorted(library.id, $event)"
+			>
+				Moves an image a few seconds after it's archived or its tags change. Each Tidy turns it on, and each import
+				from folders or change to the folder levels turns it off.
 			</div>
 			@if (keepSortedError()) {
 				<p class="text-sm text-destructive">{{ keepSortedError() }}</p>

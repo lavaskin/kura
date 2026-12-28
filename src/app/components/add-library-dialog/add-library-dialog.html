@@ -28,6 +28,28 @@
 			<p id="library-folder-error" class="text-sm text-destructive">{{ error() }}</p>
 		}
 	</div>
+	<div class="flex flex-col gap-4">
+		<div
+			kura-switch-row
+			name="add-library-ratings"
+			label="Ratings"
+			[checked]="ratings()"
+			[disabled]="adding()"
+			(checkedChange)="ratings.set($event)"
+		>
+			Rate images as general, sensitive, questionable or explicit.
+		</div>
+		<div
+			kura-switch-row
+			name="add-library-suggestions"
+			label="Suggestions"
+			[checked]="suggestions()"
+			[disabled]="adding()"
+			(checkedChange)="suggestions.set($event)"
+		>
+			Suggest tags and ratings from Danbooru.
+		</div>
+	</div>
 	<hlm-dialog-footer>
 		<button hlmBtn variant="outline" type="button" [disabled]="adding()" (click)="dialog.close()">Cancel</button>
 		<button #addButton hlmBtn type="submit" [disabled]="adding()">Add library</button>

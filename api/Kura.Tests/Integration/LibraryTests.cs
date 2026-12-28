@@ -112,6 +112,36 @@ public sealed class LibraryTests : LibraryFolderTest
 	}
 
 	[Fact]
+	public async Task Adding_a_library_saves_its_initial_ratings_and_suggestions_settings_without_overwriting_an_existing_database()
+	{
+		string offFolder = Folder("photos");
+		var off = await _kura.AddLibrary(offFolder, ratings: false, suggestions: false);
+		Assert.False(off.Ratings);
+		Assert.False(off.Suggestions);
+
+		string ratingsOffFolder = Folder("art");
+		var ratingsOff = await _kura.AddLibrary(ratingsOffFolder, ratings: false);
+		Assert.False(ratingsOff.Ratings);
+		Assert.True(ratingsOff.Suggestions);
+
+		string defaultsFolder = Folder("anime");
+		var defaults = await _kura.AddLibrary(defaultsFolder);
+		Assert.True(defaults.Ratings);
+		Assert.True(defaults.Suggestions);
+
+		Assert.Equal(HttpStatusCode.NoContent, (await _kura.Client.DeleteAsync($"/api/libraries/{off.Id}")).StatusCode);
+		Assert.Equal(HttpStatusCode.NoContent, (await _kura.Client.DeleteAsync($"/api/libraries/{defaults.Id}")).StatusCode);
+
+		var readdedOff = await _kura.AddLibrary(offFolder, ratings: true, suggestions: true);
+		Assert.False(readdedOff.Ratings);
+		Assert.False(readdedOff.Suggestions);
+
+		var readdedDefaults = await _kura.AddLibrary(defaultsFolder, ratings: false, suggestions: false);
+		Assert.True(readdedDefaults.Ratings);
+		Assert.True(readdedDefaults.Suggestions);
+	}
+
+	[Fact]
 	public async Task A_list_of_libraries_that_cant_be_read_is_set_aside_and_kura_starts_with_none_rather_than_not_starting()
 	{
 		using var config = new TempFolder();

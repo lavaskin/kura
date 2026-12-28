@@ -7,6 +7,7 @@ import { CategoriesService } from '@app/services/categories.service';
 import { PresetsService } from '@app/services/presets.service';
 import { injectImageQueue } from '@app/shared/image-queue';
 import { keysWith, repeatDropped } from '@app/shared/keys';
+import { featuresOf } from '@app/shared/library-features';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { onShortcut } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -36,8 +37,8 @@ export class TriagePage {
 
 	protected readonly categories = computed(() => this.categoriesService.of(this.id()));
 	protected readonly presets = computed(() => this.presetsService.of(this.id()));
-	protected readonly ratings = computed(() => this.library()?.ratings === true);
-	protected readonly keys = computed(() => keysWith(TRIAGE_KEYS, this.ratings()));
+	protected readonly features = computed(() => featuresOf(this.library()));
+	protected readonly keys = computed(() => keysWith(TRIAGE_KEYS, this.features()));
 	protected readonly queue = injectImageQueue(this.id, this.library);
 	private readonly edits = this.queue.edits;
 	protected readonly recent = signal<Tag[]>([]);
@@ -74,7 +75,7 @@ export class TriagePage {
 
 	private async copyPrevious(): Promise<void> {
 		const from = this.queue.shownBefore;
-		if (from && this.queue.ready()) await this.edits.copy(from, this.ratings());
+		if (from && this.queue.ready()) await this.edits.copy(from, this.features().ratings);
 	}
 
 	private shortcut(event: KeyboardEvent): boolean {

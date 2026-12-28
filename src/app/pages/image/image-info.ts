@@ -1,6 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { KeyList } from '@app/components/key-list/key-list';
+import { LibraryFeatures } from '@app/models/library';
 import { ImageDetails, ImageFile, MediaType } from '@app/models/library-image';
 import { SessionService } from '@app/services/session.service';
 import { AspectRatioPipe } from '@app/shared/aspect-ratio-pipe';
@@ -29,7 +30,7 @@ const MEDIA_TYPE_LABELS: Record<MediaType, string> = { image: 'Picture', animati
 })
 export class ImageInfo {
 	readonly details = input.required<ImageDetails>();
-	readonly ratings = input.required<boolean>();
+	readonly features = input.required<LibraryFeatures>();
 	readonly edits = input.required<ImageEdits>();
 	readonly setBusy = input(false);
 	readonly showInFolder = output<ImageFile>();
@@ -49,7 +50,7 @@ export class ImageInfo {
 		return set ? set.images.findIndex((image) => image.id === this.details().image.id) : -1;
 	});
 	protected readonly keys = computed(() => {
-		const base = this.thisPc() ? keysWith(VIEWER_KEYS, this.ratings()) : VIEW_ONLY_KEYS;
+		const base = this.thisPc() ? keysWith(VIEWER_KEYS, this.features()) : VIEW_ONLY_KEYS;
 		return this.details().set ? base : base.filter((hint) => hint !== SET_HINT);
 	});
 

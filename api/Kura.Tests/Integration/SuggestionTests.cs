@@ -418,6 +418,101 @@ public sealed class SuggestionTests : LibraryFolderTest
 		await KuraApp.Refused(await PostUndo(kura, library.Id, image.Id, new UndoSuggestionsRequest(Rating: (Rating)99)), HttpStatusCode.BadRequest);
 	}
 
+	[Fact]
+	public async Task Turning_suggestions_off_refuses_lookups_and_searches_hides_suggestions_stops_automatic_lookups_and_keeps_them_for_when_turned_back_on()
+	{
+		await using var danbooru = await StandInDanbooru.StartAsync();
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start(services: danbooru.Use);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
+		var a = (await kura.Images(library.Id)).Single();
+		danbooru.Post(1, a.Md5, "s", general: "smile");
+		await kura.LookUp(library.Id);
+		var shown = (await kura.Details(library.Id, a.Id)).Suggestions;
+
+		await kura.ChangeLibrary(
+			library.Id,
+			new ChangeLibraryRequest(null, LookUpFrom: LookUpFrom.All, LookUpAutomatically: true, SuggestExistingOnly: true));
+		danbooru.StatusFor = _ => 503;
+		TestMedia.Image(LibraryFolder, "b.png", 2);
+		var b = (await kura.ImagesWhen(library.Id, images => images.Count == 2, "b.png")).Single(i => i.FileName == "b.png");
+		await KuraApp.Eventually(() => kura.Library(library.Id), l => l.LookUpError is not null, "automatic lookup to fail");
+		danbooru.StatusFor = null;
+
+		var off = await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(null, Suggestions: false));
+		Assert.False(off.Suggestions);
+		Assert.Null(off.LookUpError);
+		Assert.Equal(LookUpFrom.All, off.LookUpFrom);
+		Assert.True(off.LookUpAutomatically);
+		Assert.True(off.SuggestExistingOnly);
+
+		Assert.Contains(
+			"suggestions are off",
+			await KuraApp.Refused(await kura.Client.PostAsync($"/api/libraries/{library.Id}/suggestions/look-up", null), HttpStatusCode.BadRequest));
+		Assert.Contains("suggestions are off", await kura.SearchRefused(library.Id, "suggestions"));
+		Assert.Contains("suggestions are off", await kura.SearchRefused(library.Id, "-suggestions"));
+
+		var hidden = (await kura.Details(library.Id, a.Id)).Suggestions;
+		Assert.Equal((null, null), (hidden.PostId, hidden.Rating));
+		Assert.Empty(hidden.Tags);
+		var direct = await KuraApp.Succeeded<ImageSuggestionsResponse>(await kura.Client.GetAsync($"/api/libraries/{library.Id}/images/{a.Id}/suggestions"));
+		Assert.Equal((null, null), (direct.PostId, direct.Rating));
+		Assert.Empty(direct.Tags);
+
+		int smile = Assert.Single(shown.Tags).Id;
+		Assert.Contains(
+			"suggestions are off",
+			await KuraApp.Refused(await PostAccept(kura, library.Id, a.Id, new AcceptSuggestionsRequest([smile])), HttpStatusCode.BadRequest));
+		Assert.Contains(
+			"suggestions are off",
+			await KuraApp.Refused(await PostDismiss(kura, library.Id, a.Id, new DismissSuggestionsRequest([smile])), HttpStatusCode.BadRequest));
+		await Dismiss(kura, library.Id, a.Id, new DismissSuggestionsRequest([smile], Dismissed: false));
+
+		int requestsBefore = danbooru.Requests;
+		TestMedia.Image(LibraryFolder, "c.png", 3);
+		var c = (await kura.ImagesWhen(library.Id, images => images.Count == 3, "c.png")).Single(i => i.FileName == "c.png");
+		danbooru.Post(2, c.Md5, "g", general: "hat");
+		TestMedia.Image(LibraryFolder, "d.png", 4);
+		await kura.ImagesWhen(library.Id, images => images.Count == 4, "d.png, read in a pass after the one that read c.png ended");
+		Assert.Equal(requestsBefore, danbooru.Requests);
+
+		var on = await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(null, Suggestions: true, SuggestExistingOnly: false));
+		Assert.True(on.Suggestions);
+		Assert.Equal(LookUpFrom.All, on.LookUpFrom);
+		Assert.True(on.LookUpAutomatically);
+		Assert.Equal(["smile"], (await kura.Details(library.Id, a.Id)).Suggestions.Tags.Select(t => t.Name));
+		await KuraApp.Eventually(
+			() => kura.Library(library.Id),
+			l => l.LookingUp is null && l.LastLookUp == new LastLookUpResponse(3, 1),
+			"automatic lookup to resume after turning suggestions back on");
+		Assert.Equal(requestsBefore + 1, danbooru.Requests);
+		Assert.Contains(c.Md5, danbooru.Asked);
+		Assert.Equal(["a.png", "c.png"], await kura.Found(library.Id, "suggestions"));
+	}
+
+	[Fact]
+	public async Task Turning_suggestions_off_stops_a_lookup_waiting_to_ask_a_busy_danbooru_again_and_a_lookup_works_once_theyre_back_on()
+	{
+		await using var danbooru = await StandInDanbooru.StartAsync();
+		TestMedia.Image(LibraryFolder, "a.png", 1);
+		var kura = Start(services: danbooru.Use);
+		var library = await kura.AddIndexed(LibraryFolder, 1);
+		danbooru.StatusFor = _ => 503;
+		danbooru.RetryAfter = TimeSpan.FromMinutes(2);
+		await kura.PostLookUp(library.Id);
+		await KuraApp.Eventually(() => Task.FromResult(danbooru.Requests), requests => requests == 1, "Danbooru to be asked");
+
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(null, Suggestions: false));
+		var stopped = await KuraApp.Eventually(() => kura.Library(library.Id), l => l.LookingUp is null, "the lookup to stop");
+		Assert.Null(stopped.LookUpError);
+		Assert.Null(stopped.LastLookUp);
+
+		danbooru.StatusFor = null;
+		await kura.ChangeLibrary(library.Id, new ChangeLibraryRequest(null, Suggestions: true));
+		Assert.Equal(new LastLookUpResponse(1, 0), await kura.LookUp(library.Id));
+		Assert.Equal(2, danbooru.Requests);
+	}
+
 	private static Task<HttpResponseMessage> PostAccept(KuraApp kura, string libraryId, int imageId, AcceptSuggestionsRequest request) =>
 		kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/suggestions/accept", request, KuraApp.Json);
 
@@ -434,6 +529,8 @@ public sealed class SuggestionTests : LibraryFolderTest
 		[.. (await KuraApp.Succeeded<TagListResponse>(await kura.Client.GetAsync($"/api/libraries/{libraryId}/tags?limit=100"))).Tags.Select(t => t.Name)];
 
 	private static async Task<ImageSuggestionsResponse> Dismiss(KuraApp kura, string libraryId, int imageId, DismissSuggestionsRequest request) =>
-		await KuraApp.Succeeded<ImageSuggestionsResponse>(
-			await kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/suggestions/dismiss", request, KuraApp.Json));
+		await KuraApp.Succeeded<ImageSuggestionsResponse>(await PostDismiss(kura, libraryId, imageId, request));
+
+	private static Task<HttpResponseMessage> PostDismiss(KuraApp kura, string libraryId, int imageId, DismissSuggestionsRequest request) =>
+		kura.Client.PostAsJsonAsync($"/api/libraries/{libraryId}/images/{imageId}/suggestions/dismiss", request, KuraApp.Json);
 }

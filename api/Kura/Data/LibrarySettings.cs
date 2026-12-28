@@ -18,6 +18,8 @@ public sealed class LibrarySettings
 
 	public int SimilarAlike { get; set; } = PerceptualHashes.DefaultAlike;
 
+	public bool Suggestions { get; set; } = true;
+
 	public LookUpFrom LookUpFrom { get; set; }
 
 	public bool LookUpAutomatically { get; set; }

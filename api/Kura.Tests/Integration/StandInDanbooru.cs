@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -21,6 +22,8 @@ public sealed class StandInDanbooru : IAsyncDisposable
 	public int Requests => Volatile.Read(ref _requests);
 
 	public Func<int, int>? StatusFor { get; set; }
+
+	public TimeSpan? RetryAfter { get; set; }
 
 	public string? Html { get; set; }
 
@@ -64,6 +67,11 @@ public sealed class StandInDanbooru : IAsyncDisposable
 		context.Response.StatusCode = status;
 		if (status != StatusCodes.Status200OK)
 		{
+			if (RetryAfter is { } wait)
+			{
+				context.Response.Headers.RetryAfter = ((int)wait.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+			}
+
 			return;
 		}
 

@@ -1,0 +1,21 @@
+<div class="flex flex-col gap-1">
+	@switch (level()) {
+		@case (2) {
+			<h2 [id]="name() + '-label'" class="text-sm font-semibold">{{ label() }}</h2>
+		}
+		@case (3) {
+			<h3 [id]="name() + '-label'" class="text-sm font-medium">{{ label() }}</h3>
+		}
+		@default {
+			<span hlmLabel [id]="name() + '-label'">{{ label() }}</span>
+		}
+	}
+	<p [id]="name() + '-hint'" class="text-sm text-muted-foreground"><ng-content /></p>
+</div>
+<hlm-switch
+	[aria-labelledby]="name() + '-label'"
+	[aria-describedby]="name() + '-hint'"
+	[checked]="checked()"
+	[disabled]="disabled()"
+	(checkedChange)="checkedChange.emit($event)"
+/>

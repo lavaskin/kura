@@ -47,7 +47,7 @@
 				[browsing]="queue().query()"
 				[tags]="details.tags"
 				[rating]="details.image.rating"
-				[ratings]="ratings()"
+				[ratings]="features().ratings"
 				(added)="addTag($event)"
 				(removed)="removeTag($event)"
 				(removeLast)="removeLastTag()"

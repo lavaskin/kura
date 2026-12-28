@@ -6,6 +6,7 @@ import { BucketsService } from '@app/services/buckets.service';
 import { Undone } from '@app/shared/image-edits';
 import { injectImageQueue } from '@app/shared/image-queue';
 import { keysWith, repeatDropped } from '@app/shared/keys';
+import { featuresOf } from '@app/shared/library-features';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { onShortcut } from '@app/shared/shortcuts';
 import { Tally } from '@app/shared/tally';
@@ -30,9 +31,9 @@ export class BucketsPage {
 	private readonly screen = viewChild(QueueScreen);
 
 	protected readonly buckets = computed(() => this.bucketsService.of(this.id()));
-	protected readonly ratings = computed(() => this.library()?.ratings === true);
+	protected readonly features = computed(() => featuresOf(this.library()));
 	protected readonly archiving = signal(true);
-	protected readonly keys = computed(() => keysWith(bucketsKeys(this.archiving()), this.ratings()));
+	protected readonly keys = computed(() => keysWith(bucketsKeys(this.archiving()), this.features()));
 	protected readonly queue = injectImageQueue(this.id, this.library);
 	private readonly placed = signal<ReadonlyMap<number, Tally>>(new Map());
 	protected readonly counts = computed(() => new Map([...this.placed()].map(([tagId, images]) => [tagId, images.size])));
