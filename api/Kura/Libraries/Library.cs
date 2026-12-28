@@ -288,7 +288,7 @@ public sealed class Library : IAsyncDisposable
 		{
 			Progress = null,
 			Last = result ?? status.LookUp.Last,
-			Error = error ?? status.LookUp.Error,
+			Error = status.LookUp.Suggestions ? error ?? status.LookUp.Error : null,
 		},
 	});
 
@@ -334,10 +334,12 @@ public sealed class Library : IAsyncDisposable
 			},
 			false,
 			cancellation);
-		if (suggestions)
+		if (!suggestions)
 		{
-			LookUpIfAutomatic();
+			_suggester.Stop();
 		}
+
+		LookUpIfAutomatic();
 	}
 
 	public Task SetSuggestExistingOnlyAsync(bool existingOnly, CancellationToken cancellation) => ChangeSettingAsync(

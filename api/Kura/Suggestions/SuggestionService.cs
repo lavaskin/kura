@@ -20,11 +20,7 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 	public async Task LookUpAsync(string libraryId, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		if (!library.Status.LookUp.Suggestions)
-		{
-			throw RefusedException.BadRequest("Couldn't look up suggestions: suggestions are off in this library. Turn them on in its settings.");
-		}
-
+		RefuseWhileOff(library, "Couldn't look up suggestions");
 		library.LookUp();
 	}
 
@@ -32,6 +28,7 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 	{
 		const string Refusal = "Couldn't add the suggestion";
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		RefuseWhileOff(library, Refusal);
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		var image = await FindAsync(db, imageId, cancellation);
@@ -111,6 +108,11 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 	public async Task<ImageSuggestionsResponse> DismissAsync(string libraryId, int imageId, DismissSuggestionsRequest request, CancellationToken cancellation)
 	{
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
+		if (request.Dismissed)
+		{
+			RefuseWhileOff(library, "Couldn't dismiss the suggestion");
+		}
+
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
 		await FindAsync(db, imageId, cancellation);
@@ -127,6 +129,14 @@ public sealed class SuggestionService(LibraryService libraries, TimeProvider tim
 		await db.SaveChangesAsync(cancellation);
 		await transaction.CommitAsync(cancellation);
 		return await ImageSuggestions.OfImageAsync(db, new LibraryTags(db, time), imageId, cancellation);
+	}
+
+	private static void RefuseWhileOff(Library library, string refusal)
+	{
+		if (!library.Status.LookUp.Suggestions)
+		{
+			throw RefusedException.BadRequest($"{refusal}: suggestions are off in this library. Turn them on in its settings.");
+		}
 	}
 
 	private static async Task<List<Suggestion>> SameTagAsync(LibraryDb db, int imageId, List<Suggestion> chosen, CancellationToken cancellation)
