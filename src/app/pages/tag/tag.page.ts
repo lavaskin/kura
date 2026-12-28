@@ -158,8 +158,7 @@ export class TagPage {
 		);
 	});
 	private readonly visit = injectVisit(() => [this.id(), this.tagId()]);
-	protected readonly saving = this.visit.state(false);
-	private readonly deleting = this.visit.state(false);
+	protected readonly changing = this.visit.state(false);
 	protected readonly saveError = this.visit.state<string | null>(null);
 	protected readonly actionError = this.visit.state<string | null>(null);
 	protected readonly alias = this.visit.state('');
@@ -197,10 +196,10 @@ export class TagPage {
 		event.preventDefault();
 		const details = this.current();
 		const libraryId = this.libraryId();
-		if (!details || libraryId === undefined || this.saving()) return;
+		if (!details || libraryId === undefined || this.changing()) return;
 		const here = this.visit.begin();
 		const change = { name: this.name().trim(), categoryId: this.categoryId(), description: this.description() };
-		await attempt({ busy: this.saving, error: this.saveError, here }, async () => {
+		await attempt({ busy: this.changing, error: this.saveError, here }, async () => {
 			const into = change.name === details.tag.name ? undefined : await unlessNotFound(this.tags.find(libraryId, change.name));
 			if (into && into.id !== details.tag.id) {
 				if (!here() || !(await this.confirm(this.merging(details.tag, into)))) return;
@@ -247,11 +246,11 @@ export class TagPage {
 	protected async delete(): Promise<void> {
 		const details = this.current();
 		const libraryId = this.libraryId();
-		if (!details || libraryId === undefined || this.deleting()) return;
+		if (!details || libraryId === undefined || this.changing()) return;
 		this.actionError.set(null);
 		const here = this.visit.begin();
 		if (!(await this.confirm(tagDeletion(details.tag, this.locale)))) return;
-		const deleted = await attempt({ busy: this.deleting, error: this.actionError, here }, () =>
+		const deleted = await attempt({ busy: this.changing, error: this.actionError, here }, () =>
 			this.tags.delete(libraryId, details.tag.id),
 		);
 		if (!here()) return this.reloadIfOpen(details.tag);

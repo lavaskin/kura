@@ -35,6 +35,10 @@ A dialog closed while its request runs would drop the answer: a delete that went
 
 The browser's Back can't be held: the CDK closes every dialog as the page changes, whatever its request is doing, and a dialog left open over another page would be worse. So a dialog opened with `injectRequestDialog` gives whoever opened it the request's answer, not what the dialog closed with, waiting for it when Back closed the dialog first: an image deleted from the viewer leaves the grid Back went to. The page may have changed by then, so what's done with the answer checks it's still for the library shown, and nothing opens a page once its own has been left. `src/app/shared/dialog-request.ts` (`injectRequestDialog`), `src/app/pages/image/image.page.ts` (`delete`), `src/app/pages/library/grid-edits.ts` (`delete`)
 
+## A tag's delete and merge close their dialog before their request
+
+They ask with `BigChangeDialog`, the shared yes or no question, which closes on the answer, and the page sends the request, as it does for the other big changes. Unlike a dialog held open by `injectDialogRequest`, the page can be used, and left, while the request runs, and a refusal that comes after it's left isn't shown. So saving, merging and deleting a tag share one state on its page, and none starts while another runs. Delete says it can't be used then with `aria-disabled`, not `disabled`: the dialog gives it the focus back as it closes, and a disabled button would lose it. On the tags page the row's button is disabled, since `RemovalFocus` moves the focus on or back there. `src/app/components/big-change-dialog/big-change-dialog.ts`, `src/app/pages/tag/tag.page.ts` (`changing`), `src/app/pages/tags/tags.page.ts` (`delete`)
+
 ## `cn`, not clsx and tailwind-merge
 
 The helm components merge classes with `cn`, a single compiled package that replaces clsx and tailwind-merge, so neither is a dependency. `src/app/ui/utils/src/lib/hlm.ts`

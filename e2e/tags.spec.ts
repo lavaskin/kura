@@ -326,7 +326,15 @@ test("on the tags page, the parent and child fields leave out what can't be adde
 	await page.getByRole('button', { name: 'Save' }).click();
 	const merging = page.getByRole('alertdialog');
 	await expect(merging).toContainText('Merge hutao into hu_tao?');
+	const deleteTag = page.getByRole('main').getByRole('button', { name: 'Delete' });
+	const merge = await holdNext(page, 'PATCH', (url) => /\/tags\/\d+$/.test(url.pathname));
 	await merging.getByRole('button', { name: 'Merge' }).click();
+	await merge.sent;
+	await expect(merging).toHaveCount(0);
+	await deleteTag.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('alertdialog')).toHaveCount(0);
+	merge.release();
 
 	await expect(page).toHaveTitle('hu_tao | kura');
 	await expect(page.getByRole('main')).toContainText('Character · 2 images');
@@ -348,7 +356,6 @@ test("on the tags page, the parent and child fields leave out what can't be adde
 	await page.keyboard.press('Enter');
 	await expect(children.getByRole('combobox', { name: 'Add a child' })).toBeFocused();
 	const held = await holdNext(page, 'DELETE', (url) => /\/tags\/\d+$/.test(url.pathname));
-	const deleteTag = page.getByRole('main').getByRole('button', { name: 'Delete' });
 	await deleteTag.click();
 	const deleting = page.getByRole('alertdialog');
 	await expect(deleting).toContainText('It comes off its 2 images');
@@ -358,6 +365,8 @@ test("on the tags page, the parent and child fields leave out what can't be adde
 	await expect(deleteTag).toBeFocused();
 	await page.keyboard.press('Enter');
 	await expect(deleting).toHaveCount(0);
+	await page.getByLabel('Description').fill('Typed as it goes.');
+	await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
 	held.release();
 
 	await expect(page).toHaveTitle('teyvat tags | kura');
