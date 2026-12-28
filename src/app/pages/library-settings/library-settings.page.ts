@@ -2,14 +2,12 @@ import { DatePipe, formatNumber } from '@angular/common';
 import {
 	Component,
 	computed,
-	effect,
 	inject,
 	input,
 	linkedSignal,
 	LOCALE_ID,
 	resource,
 	signal,
-	untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { injectConfirmBigChange } from '@app/components/big-change-dialog/big-change-dialog';
@@ -26,7 +24,7 @@ import { BACK_TO_SETTINGS } from '@app/shared/back-to-settings';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { folderLevelsOf } from '@app/shared/folder-levels';
-import { injectOpenLibrary } from '@app/shared/open-library';
+import { injectOpenLibrary, reloadWhenChanged } from '@app/shared/open-library';
 import { placeOf } from '@app/shared/place';
 import { injectReload } from '@app/shared/reload';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -75,13 +73,6 @@ export class LibrarySettingsPage {
 
 	protected readonly library = injectOpenLibrary(this.id);
 	private readonly libraryId = computed(() => this.library()?.id);
-	private readonly snapshotsChanged = computed(
-		() => {
-			const library = this.library();
-			return library ? { id: library.id, state: library.state, restoredAt: library.restoredAt } : null;
-		},
-		{ equal: (a, b) => a?.id === b?.id && a?.state === b?.state && a?.restoredAt === b?.restoredAt },
-	);
 
 	protected readonly snapshots = resource({
 		params: () => this.libraryId(),
@@ -142,13 +133,7 @@ export class LibrarySettingsPage {
 	protected readonly folderLevelsError = signal<string | null>(null);
 
 	constructor() {
-		let seen: { id: string; state: Library['state']; restoredAt: string | null } | null = null;
-		effect(() => {
-			const changed = this.snapshotsChanged();
-			if (changed === null) return;
-			if (seen?.id === changed.id) untracked(() => this.reloadSnapshots());
-			seen = changed;
-		});
+		reloadWhenChanged(this.library, (library) => [library.state, library.restoredAt], this.reloadSnapshots);
 	}
 
 	protected async setRatings(id: string, ratings: boolean): Promise<void> {

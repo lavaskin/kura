@@ -1,16 +1,17 @@
-import { afterNextRender, Component, computed, effect, inject, Injector, input, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, effect, inject, Injector, input, LOCALE_ID, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
-import { injectDeleteTag } from '@app/components/delete-tag-dialog/delete-tag-dialog';
+import { injectConfirmBigChange } from '@app/components/big-change-dialog/big-change-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { TagImagesLink } from '@app/components/tag-images-link/tag-images-link';
 import { TagPageLink } from '@app/components/tag-page-link/tag-page-link';
 import { Tag, TagSort } from '@app/models/tag';
+import { tagDeletion } from '@app/pages/tag/tag-deletion';
 import { CategoriesService } from '@app/services/categories.service';
 import { TagsService } from '@app/services/tags.service';
-import { apiErrorMessage, isConflict } from '@app/shared/api';
+import { apiErrorMessage, attempt, isConflict } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectOpenLibrary } from '@app/shared/open-library';
 import { RemovalFocusImports } from '@app/shared/removal-focus';
@@ -73,7 +74,8 @@ export class TagsPage {
 	private readonly route = inject(ActivatedRoute);
 	private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
 	private readonly newTag = injectNewTag();
-	private readonly deleteTag = injectDeleteTag();
+	private readonly confirm = injectConfirmBigChange();
+	private readonly locale = inject(LOCALE_ID);
 	private readonly categoriesService = inject(CategoriesService);
 
 	protected readonly library = injectOpenLibrary(this.id);
@@ -147,9 +149,13 @@ export class TagsPage {
 		this.actionError.set(null);
 		const toConfirm = tag.count === 0 ? await this.deleteUnused(libraryId, tag) : tag;
 		if (toConfirm === null || libraryId !== this.library()?.id) return;
-		const result = await this.deleteTag(libraryId, toConfirm);
-		if (result && 'error' in result) this.actionError.set(result.error);
-		if (result && 'deleted' in result) this.list.deleted(libraryId, tag.id);
+		if (!(await this.confirm(tagDeletion(toConfirm, this.locale)))) return;
+		this.markDeleting(tag.id, true);
+		await attempt({ error: this.actionError, here: () => libraryId === this.library()?.id }, async () => {
+			await this.tagsService.delete(libraryId, tag.id);
+			this.list.deleted(libraryId, tag.id);
+		});
+		this.markDeleting(tag.id, false);
 	}
 
 	protected search(event: Event): void {
@@ -170,8 +176,12 @@ export class TagsPage {
 		this.change({ sort });
 	}
 
+	private markDeleting(tagId: number, deleting: boolean): void {
+		this.deleting.update((ids) => new Set(deleting ? [...ids, tagId] : [...ids].filter((id) => id !== tagId)));
+	}
+
 	private async deleteUnused(libraryId: string, tag: Tag): Promise<Tag | null> {
-		this.deleting.update((ids) => new Set([...ids, tag.id]));
+		this.markDeleting(tag.id, true);
 		let usedSince: Tag | null = null;
 		try {
 			await this.tagsService.deleteUnused(libraryId, tag.id);
@@ -180,7 +190,7 @@ export class TagsPage {
 			usedSince = isConflict(error) ? await this.ifUsed(libraryId, tag.id) : null;
 			if (usedSince === null) this.actionError.set(apiErrorMessage(error));
 		} finally {
-			this.deleting.update((ids) => new Set([...ids].filter((id) => id !== tag.id)));
+			this.markDeleting(tag.id, false);
 		}
 		if (usedSince !== null) {
 			void this.list.refresh();

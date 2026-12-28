@@ -28,7 +28,7 @@ import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { SessionService } from '@app/services/session.service';
 import { SetsService } from '@app/services/sets.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { apiErrorMessage, attempt } from '@app/shared/api';
 import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { injectDialogOpen } from '@app/shared/dialog-open';
@@ -315,17 +315,12 @@ export class ImagePage {
 	private async changeSet(focus: SetControl | null, change: (details: ImageDetails, set: ImageSet) => Promise<void>): Promise<void> {
 		const details = this.details();
 		if (!details?.set || this.setBusy()) return;
-		this.setBusy.set(true);
-		this.actionError.set(null);
-		try {
-			await change(details, details.set);
+		const { set } = details;
+		await attempt({ busy: this.setBusy, error: this.actionError }, async () => {
+			await change(details, set);
 			void this.refreshNeighbours();
-		} catch (error) {
-			this.actionError.set(apiErrorMessage(error));
-		} finally {
-			this.setBusy.set(false);
-			this.refocusIfLost(() => this.refocus(focus));
-		}
+		});
+		this.refocusIfLost(() => this.refocus(focus));
 	}
 
 	private refocus(focus: SetControl | null): void {
@@ -344,16 +339,10 @@ export class ImagePage {
 		const image = this.image();
 		if (!image || this.acting()) return;
 		const archived = !image.archived;
-		this.acting.set(true);
-		this.actionError.set(null);
-		try {
+		await attempt({ busy: this.acting, error: this.actionError }, async () => {
 			await this.list.archive([image.id], archived);
 			this.details.update((details) => (details?.image.id === image.id ? changed(details, { archived }) : details));
-		} catch (error) {
-			this.actionError.set(apiErrorMessage(error));
-		} finally {
-			this.acting.set(false);
-		}
+		});
 	}
 
 	protected async delete(): Promise<void> {

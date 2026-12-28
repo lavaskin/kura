@@ -123,6 +123,5 @@ export function injectFolderDialog(): (context: FolderDialogContext) => Promise<
 	return (context) =>
 		firstValueFrom(
 			dialogs.open<FolderGives | null, FolderDialogContext>(FolderDialog, { context, autoFocus: '#folder-dialog-tag' }).closed$,
-			{ defaultValue: undefined },
 		);
 }

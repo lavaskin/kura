@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, linkedSignal, signal, untra
 import { LoadError } from '@app/components/load-error/load-error';
 import { CategoryColour } from '@app/models/category';
 import { CategoriesService } from '@app/services/categories.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { RemovalFocus } from '@app/shared/removal-focus';
 import { TAG_COLOURS } from '@app/shared/tags';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -51,15 +51,7 @@ export class CategorySettings {
 	protected async add(event: Event): Promise<void> {
 		event.preventDefault();
 		if (this.adding()) return;
-		this.adding.set(true);
-		this.error.set(null);
-		try {
-			await this.categories().add(this.name(), this.colour());
-			this.name.set('');
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-		} finally {
-			this.adding.set(false);
-		}
+		const added = await attempt({ busy: this.adding, error: this.error }, () => this.categories().add(this.name(), this.colour()));
+		if (added) this.name.set('');
 	}
 }

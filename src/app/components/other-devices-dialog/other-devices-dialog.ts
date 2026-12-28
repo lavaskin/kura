@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { SessionService } from '@app/services/session.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
@@ -64,16 +64,8 @@ export class OtherDevicesDialog {
 	}
 
 	private async act(action: () => Promise<string>): Promise<void> {
-		this.busy.set(true);
-		this.error.set(null);
 		this.done.set(null);
-		try {
-			this.done.set(await action());
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-		} finally {
-			this.busy.set(false);
-		}
+		await attempt({ busy: this.busy, error: this.error }, async () => this.done.set(await action()));
 	}
 }
 

@@ -33,7 +33,7 @@ A dialog closed while its request runs would drop the answer: a delete that went
 
 ## Going back closes a dialog, but doesn't lose its answer
 
-The browser's Back can't be held: the CDK closes every dialog as the page changes, whatever its request is doing, and a dialog left open over another page would be worse. So a dialog opened with `injectRequestDialog` gives whoever opened it the request's answer, not what the dialog closed with, waiting for it when Back closed the dialog first: an image deleted from the viewer leaves the grid Back went to. The page may have changed by then, so what's done with the answer checks it's still for the library or tag shown, and nothing opens a page once its own has been left. `src/app/shared/dialog-request.ts` (`injectRequestDialog`), `src/app/pages/image/image.page.ts` (`delete`), `src/app/pages/library/grid-edits.ts` (`delete`), `src/app/pages/tag/tag.page.ts` (`showing`)
+The browser's Back can't be held: the CDK closes every dialog as the page changes, whatever its request is doing, and a dialog left open over another page would be worse. So a dialog opened with `injectRequestDialog` gives whoever opened it the request's answer, not what the dialog closed with, waiting for it when Back closed the dialog first: an image deleted from the viewer leaves the grid Back went to. The page may have changed by then, so what's done with the answer checks it's still for the library shown, and nothing opens a page once its own has been left. `src/app/shared/dialog-request.ts` (`injectRequestDialog`), `src/app/pages/image/image.page.ts` (`delete`), `src/app/pages/library/grid-edits.ts` (`delete`)
 
 ## `cn`, not clsx and tailwind-merge
 

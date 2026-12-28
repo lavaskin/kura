@@ -1,4 +1,5 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
+import { WritableSignal } from '@angular/core';
 
 export const API = '/api';
 
@@ -24,4 +25,33 @@ export function isConflict(error: unknown): boolean {
 
 export function isNotFound(error: unknown): boolean {
 	return error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound;
+}
+
+export async function unlessNotFound<T>(request: Promise<T>): Promise<T | undefined> {
+	try {
+		return await request;
+	} catch (error) {
+		if (isNotFound(error)) return undefined;
+		throw error;
+	}
+}
+
+export interface Attempt {
+	busy?: WritableSignal<boolean>;
+	error: WritableSignal<string | null>;
+	here?: () => boolean;
+}
+
+export async function attempt({ busy, error, here = () => true }: Attempt, task: () => Promise<unknown>): Promise<boolean> {
+	busy?.set(true);
+	error.set(null);
+	try {
+		await task();
+		return true;
+	} catch (caught) {
+		if (here()) error.set(apiErrorMessage(caught));
+		return false;
+	} finally {
+		if (here()) busy?.set(false);
+	}
 }
