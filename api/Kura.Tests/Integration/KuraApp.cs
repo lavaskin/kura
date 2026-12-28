@@ -221,8 +221,9 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<ImageTagsResponse> Tag(string libraryId, int imageId, string name) =>
 		await Succeeded<ImageTagsResponse>(await AddTag(libraryId, imageId, name));
 
-	public async Task<ImageTagsResponse> Untag(string libraryId, int imageId, int tagId) =>
-		await Succeeded<ImageTagsResponse>(await Client.DeleteAsync($"/api/libraries/{libraryId}/images/{imageId}/tags/{tagId}"));
+	public async Task<ImageTagsResponse> Untag(string libraryId, int imageId, int tagId, bool deleteIfUnused = false) =>
+		await Succeeded<ImageTagsResponse>(await Client.DeleteAsync(
+			$"/api/libraries/{libraryId}/images/{imageId}/tags/{tagId}{(deleteIfUnused ? "?deleteIfUnused=true" : "")}"));
 
 	public Task<HttpResponseMessage> AddParent(string libraryId, int tagId, string name) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}/parents", new AddImplicationRequest(name), Json);

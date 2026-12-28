@@ -93,6 +93,38 @@ test('triaging an inbox from the keyboard: presets, a typed tag, a rating, copyi
 	await expectTiles(page, ['c.png', 'd.png']);
 });
 
+test('undoing a typed tag in triage deletes it and drops it from Recent when typing it made it, and keeps one that was there already', async ({ page, kura }) => {
+	const folder = await kura.folder('undoing');
+	await kura.image(folder, 'a.png', 'red', '400x300');
+	const libraryId = await addLibrary(page, folder, 1);
+	expect((await page.request.post(`/api/libraries/${libraryId}/tags`, { data: { name: 'long_hair' } })).ok()).toBe(true);
+	await page.goto(`/libraries/${libraryId}/triage`);
+	const triage = page.getByRole('dialog', { name: 'Triage' });
+	const tag = (name: string) => triage.getByRole('link', { name, exact: true });
+	const recent = (name: string) => triage.getByRole('button', { name: `Add ${name}`, exact: true });
+	await expect(triage.getByRole('img', { name: 'a.png' })).toBeVisible();
+
+	await page.keyboard.press('t');
+	await page.keyboard.type('long_hair');
+	await page.keyboard.press('Enter');
+	await expect(recent('long_hair')).toBeVisible();
+	await page.keyboard.type('long_h');
+	await page.keyboard.press('Enter');
+	await expect(tag('long_h')).toBeVisible();
+	await expect(recent('long_h')).toBeVisible();
+
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(tag('long_h')).toHaveCount(0);
+	await expect(recent('long_h')).toHaveCount(0);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(tag('long_hair')).toHaveCount(0);
+	await expect(recent('long_hair')).toBeEnabled();
+
+	await page.goto(`/libraries/${libraryId}/tags`);
+	await expect(page.getByRole('link', { name: 'long_hair', exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'long_h', exact: true })).toHaveCount(0);
+});
+
 test('triage keys pressed faster than it loads: a preset pressed twice comes off again, and Ctrl+Z straight after Enter brings the image back (regression: both acted on the image as it was when the key was pressed)', async ({ page, kura }) => {
 	const folder = await kura.folder('quick');
 	await kura.image(folder, 'a.png', 'red', '400x300');

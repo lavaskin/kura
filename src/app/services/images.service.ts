@@ -67,8 +67,8 @@ export class ImagesService {
 		return firstValueFrom(this.http.post<TaggedImages>(`${libraryUrl(libraryId)}/images/tags`, body));
 	}
 
-	untagMany(libraryId: string, choice: ImageChoice, tagId: number): Promise<TaggedImages> {
-		return firstValueFrom(this.http.post<TaggedImages>(`${libraryUrl(libraryId)}/images/tags/remove`, { ...choice, tagId }));
+	untagMany(libraryId: string, choice: ImageChoice, tagId: number, deleteIfUnused = false): Promise<TaggedImages> {
+		return firstValueFrom(this.http.post<TaggedImages>(`${libraryUrl(libraryId)}/images/tags/remove`, { ...choice, tagId, deleteIfUnused }));
 	}
 
 	addTag(libraryId: string, imageId: number, tag: string | number): Promise<ImageTags> {
@@ -76,8 +76,9 @@ export class ImagesService {
 		return firstValueFrom(this.http.post<ImageTags>(`${libraryUrl(libraryId)}/images/${imageId}/tags`, body));
 	}
 
-	removeTag(libraryId: string, imageId: number, tagId: number): Promise<ImageTags> {
-		return firstValueFrom(this.http.delete<ImageTags>(`${libraryUrl(libraryId)}/images/${imageId}/tags/${tagId}`));
+	removeTag(libraryId: string, imageId: number, tagId: number, deleteIfUnused = false): Promise<ImageTags> {
+		const params: Record<string, boolean> = deleteIfUnused ? { deleteIfUnused } : {};
+		return firstValueFrom(this.http.delete<ImageTags>(`${libraryUrl(libraryId)}/images/${imageId}/tags/${tagId}`, { params }));
 	}
 
 	async setSource(libraryId: string, imageId: number, source: string | null): Promise<string | null> {
