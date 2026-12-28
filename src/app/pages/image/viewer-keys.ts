@@ -1,4 +1,4 @@
-import { ACCEPT_HINT, BACK_HINT, IMAGE_KEYS, ImageAction, keyAction, KeyHint, PressedKey, RATING_HINT, UNDO_HINT, ZOOM_HINT } from '@app/shared/keys';
+import { ACCEPT_HINTS, BACK_HINT, IMAGE_KEYS, ImageAction, keyAction, KeyHint, PressedKey, RATING_HINT, UNDO_HINT, ZOOM_HINT } from '@app/shared/keys';
 
 export type ViewerAction = ImageAction | { kind: 'archive' | 'info' | 'setPrevious' | 'setNext' };
 
@@ -18,7 +18,7 @@ export const VIEWER_KEYS: readonly KeyHint[] = [
 	BACK_HINT,
 	ZOOM_HINT,
 	{ keys: 'T', does: 'Add a tag' },
-	ACCEPT_HINT,
+	...ACCEPT_HINTS,
 	RATING_HINT,
 	UNDO_HINT,
 	{ keys: 'A', does: 'Archive or move to inbox' },

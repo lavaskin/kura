@@ -7,7 +7,7 @@ import { ImagesService } from '@app/services/images.service';
 import { SuggestionsService } from '@app/services/suggestions.service';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage, isNotFound, unlessNotFound } from '@app/shared/api';
-import { anySuggestions, everySuggestion, waitingSuggestions } from '@app/shared/suggestions';
+import { everySuggestion, existingSuggestions, waitingSuggestions } from '@app/shared/suggestions';
 import { comesOff } from '@app/shared/tags';
 
 type AcceptedEdit = { kind: 'accepted'; imageId: number; undo: UndoSuggestions };
@@ -210,15 +210,12 @@ export class ImageEdits {
 		return bucketed ?? false;
 	}
 
-	async accept(choice?: SuggestionChoice): Promise<void> {
-		const at = this.details();
-		if (!at) return;
-		await this.run(async () => {
-			const waiting = waitingSuggestions(this.shown(at));
-			if (!choice && !anySuggestions(waiting)) return;
-			const edit = await this.accepted(at, choice ?? everySuggestion(waiting));
-			if (edit) this.history.push(edit);
-		});
+	accept(choice?: SuggestionChoice): Promise<void> {
+		return this.acceptFrom((waiting) => choice ?? everySuggestion(waiting));
+	}
+
+	acceptExisting(): Promise<void> {
+		return this.acceptFrom(existingSuggestions);
 	}
 
 	async acceptAs(suggestionId: number, alias: string, typed: string): Promise<boolean> {
@@ -332,6 +329,17 @@ export class ImageEdits {
 		if (!suggestions?.tags.length) return;
 		const fresh = await this.suggestions.ofImage(this.libraryId(), imageId).catch(() => null);
 		if (fresh) this.apply(imageId, { suggestions: fresh });
+	}
+
+	private async acceptFrom(choose: (waiting: ImageSuggestions) => SuggestionChoice): Promise<void> {
+		const at = this.details();
+		if (!at) return;
+		await this.run(async () => {
+			const choice = choose(waitingSuggestions(this.shown(at)));
+			if (choice.suggestions.length === 0 && !choice.rating) return;
+			const edit = await this.accepted(at, choice);
+			if (edit) this.history.push(edit);
+		});
 	}
 
 	private async accepted(at: ImageDetails, choice: SuggestionChoice): Promise<AcceptedEdit | null> {

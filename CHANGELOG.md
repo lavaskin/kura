@@ -12,6 +12,7 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 ### Changed
 
 - Undoing a tag with Ctrl+Z deletes it if adding it made a new tag that nothing else uses (#179).
+- Y adds only the suggested tags the library already has, with the suggested rating, and Shift+Y adds every suggestion, new tags included (#180).
 
 ## [0.12.1] - 2026-12-27
 
