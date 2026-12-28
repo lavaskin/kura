@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { SimilarPair } from '@app/models/duplicate';
 import { Library } from '@app/models/library';
@@ -23,7 +23,6 @@ export interface KeptSimilarChoice {
 	selector: 'section[kura-similar-images]',
 	imports: [CountPipe, EmptyState, HlmSliderImports, SimilarPairCard],
 	providers: [provideIcons({ lucideCopyCheck })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-4', 'aria-labelledby': 'similar-heading' },
 	templateUrl: './similar-images.html',
 })

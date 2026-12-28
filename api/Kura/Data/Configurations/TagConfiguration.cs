@@ -10,12 +10,11 @@ public sealed class TagConfiguration : IEntityTypeConfiguration<Tag>
 		tag.ToTable("tag");
 		tag.HasKey(t => t.TagId);
 
-		tag.HasOne(t => t.Category)
+		tag.HasOne<Category>()
 			.WithMany()
 			.HasForeignKey(t => t.CategoryId)
 			.OnDelete(DeleteBehavior.Restrict);
 
 		tag.HasIndex(t => t.Name).IsUnique();
-		tag.HasIndex(t => t.CategoryId);
 	}
 }

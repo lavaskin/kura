@@ -65,12 +65,6 @@ public static class SetMembers
 		CancellationToken cancellation) =>
 		images.BySetAsync(setIds, ImageQuery.FoldedMember, i => i.SetId, i => i.Image, cancellation);
 
-	public static Task<ILookup<int, PlacedImage>> PlacedBySetAsync(
-		this IQueryable<Image> images,
-		IReadOnlyCollection<int> setIds,
-		CancellationToken cancellation) =>
-		images.BySetAsync(setIds, ImageQuery.Placed, i => i.SetId, i => i, cancellation);
-
 	private static async Task<ILookup<int, TMember>> BySetAsync<TRow, TMember>(
 		this IQueryable<Image> images,
 		IReadOnlyCollection<int> setIds,

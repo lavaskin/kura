@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { Component, input, model } from '@angular/core';
 import { CategoryColour } from '@app/models/category';
 import { COLOUR_LABELS, COLOUR_SWATCHES, TAG_COLOURS } from '@app/shared/tags';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
@@ -6,7 +6,6 @@ import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 @Component({
 	selector: 'kura-colour-picker',
 	imports: [HlmToggleGroupImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<hlm-toggle-group
 			type="single"

@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { BackgroundFailure } from '@app/components/background-failure/background-failure';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
@@ -11,7 +11,7 @@ import { StatusService } from '@app/services/status.service';
 import { RemovalFocus } from '@app/shared/removal-focus';
 import { PhoneWidth } from '@app/shared/phone-width';
 import { SafeMode } from '@app/shared/safe-mode';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { SIGN_IN_PATH } from '@app/shared/sign-in';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideLogOut } from '@ng-icons/lucide';
@@ -38,14 +38,15 @@ import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 	],
 	providers: [provideIcons({ lucideLogOut })],
 	templateUrl: './app.html',
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex h-dvh flex-col' },
 })
 export class App {
+	private readonly libraries = inject(LibrariesService);
 	protected readonly status = inject(StatusService).status;
-	protected readonly backgroundWork = inject(LibrariesService).backgroundWork;
-	protected readonly failures = inject(LibrariesService).failures;
-	protected readonly several = inject(LibrariesService).several;
+	protected readonly backgroundWork = this.libraries.backgroundWork;
+	protected readonly failures = this.libraries.failures;
+	protected readonly several = this.libraries.several;
+	protected readonly showSafeMode = computed(() => this.libraries.open()?.ratings !== false);
 	protected readonly safeMode = inject(SafeMode);
 	protected readonly phone = inject(PhoneWidth).phone;
 	private readonly session = inject(SessionService);
@@ -55,16 +56,21 @@ export class App {
 	protected readonly signOutError = signal<string | null>(null);
 	protected readonly location = inject(DOCUMENT).location;
 
-	private readonly safeModeLabel = viewChild.required<ElementRef<HTMLElement>>('safeModeLabel');
-	protected readonly safeModeSwitch = { focus: () => this.safeModeLabel().nativeElement.querySelector<HTMLElement>('[role=switch]')?.focus() };
+	private readonly homeLink = viewChild.required<ElementRef<HTMLAnchorElement>>('homeLink');
+	private readonly librarySwitcher = viewChild(LibrarySwitcher);
+	private readonly safeModeLabel = viewChild<ElementRef<HTMLElement>>('safeModeLabel');
+	protected readonly topBarFocus = {
+		focus: () => {
+			const safeSwitch = this.safeModeLabel()?.nativeElement.querySelector<HTMLElement>('[role=switch]');
+			if (safeSwitch) safeSwitch.focus();
+			else (this.librarySwitcher() ?? this.homeLink().nativeElement).focus();
+		},
+	};
 
 	protected async signOut(): Promise<void> {
-		this.signOutError.set(null);
-		try {
+		await attempt({ error: this.signOutError }, async () => {
 			await this.session.signOut();
 			this.location.assign(SIGN_IN_PATH);
-		} catch (error) {
-			this.signOutError.set(apiErrorMessage(error));
-		}
+		});
 	}
 }

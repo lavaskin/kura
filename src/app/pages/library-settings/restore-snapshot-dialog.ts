@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { Library, RestoredSnapshot, Snapshot } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
 import { injectDialogRequest, injectRequestDialog } from '@app/shared/dialog-request';
@@ -15,7 +15,6 @@ interface RestoreSnapshotContext {
 @Component({
 	selector: 'kura-restore-snapshot-dialog',
 	imports: [DatePipe, HlmButtonImports, HlmDialogImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './restore-snapshot-dialog.html',
 })

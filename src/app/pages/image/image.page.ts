@@ -2,7 +2,6 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { DecimalPipe, Location, NgTemplateOutlet } from '@angular/common';
 import {
 	afterNextRender,
-	ChangeDetectionStrategy,
 	Component,
 	computed,
 	DestroyRef,
@@ -29,7 +28,7 @@ import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { SessionService } from '@app/services/session.service';
 import { SetsService } from '@app/services/sets.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { injectDialogOpen } from '@app/shared/dialog-open';
@@ -103,7 +102,6 @@ const CONTROLS = '[data-control]';
 			lucideX,
 		}),
 	],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	hostDirectives: [CdkTrapFocus],
 	host: {
 		class: 'fixed inset-0 z-40 flex flex-col bg-background outline-none',
@@ -317,17 +315,12 @@ export class ImagePage {
 	private async changeSet(focus: SetControl | null, change: (details: ImageDetails, set: ImageSet) => Promise<void>): Promise<void> {
 		const details = this.details();
 		if (!details?.set || this.setBusy()) return;
-		this.setBusy.set(true);
-		this.actionError.set(null);
-		try {
-			await change(details, details.set);
+		const { set } = details;
+		await attempt({ busy: this.setBusy, error: this.actionError }, async () => {
+			await change(details, set);
 			void this.refreshNeighbours();
-		} catch (error) {
-			this.actionError.set(apiErrorMessage(error));
-		} finally {
-			this.setBusy.set(false);
-			this.refocusIfLost(() => this.refocus(focus));
-		}
+		});
+		this.refocusIfLost(() => this.refocus(focus));
 	}
 
 	private refocus(focus: SetControl | null): void {
@@ -346,16 +339,10 @@ export class ImagePage {
 		const image = this.image();
 		if (!image || this.acting()) return;
 		const archived = !image.archived;
-		this.acting.set(true);
-		this.actionError.set(null);
-		try {
+		await attempt({ busy: this.acting, error: this.actionError }, async () => {
 			await this.list.archive([image.id], archived);
 			this.details.update((details) => (details?.image.id === image.id ? changed(details, { archived }) : details));
-		} catch (error) {
-			this.actionError.set(apiErrorMessage(error));
-		} finally {
-			this.acting.set(false);
-		}
+		});
 	}
 
 	protected async delete(): Promise<void> {
@@ -401,12 +388,7 @@ export class ImagePage {
 
 	protected async showInFolder(file: ImageFile | null): Promise<void> {
 		if (!file) return;
-		this.actionError.set(null);
-		try {
-			await this.service.showInFolder(this.id(), file.id);
-		} catch (error) {
-			this.actionError.set(apiErrorMessage(error));
-		}
+		await attempt({ error: this.actionError }, () => this.service.showInFolder(this.id(), file.id));
 	}
 
 	private focusTagField(): void {

@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { LoadError } from '@app/components/load-error/load-error';
 import { CategoryColour } from '@app/models/category';
 import { CategoriesService } from '@app/services/categories.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { RemovalFocus } from '@app/shared/removal-focus';
 import { TAG_COLOURS } from '@app/shared/tags';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -15,7 +15,6 @@ import { ColourPicker } from './colour-picker';
 @Component({
 	selector: 'section[kura-category-settings]',
 	imports: [LoadError, CategoryRow, ColourPicker, RemovalFocus, HlmButtonImports, HlmInputImports, HlmLabelImports, HlmSkeletonImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-4 rounded-lg border bg-card p-4', 'aria-labelledby': 'categories-heading' },
 	templateUrl: './category-settings.html',
 })
@@ -52,15 +51,7 @@ export class CategorySettings {
 	protected async add(event: Event): Promise<void> {
 		event.preventDefault();
 		if (this.adding()) return;
-		this.adding.set(true);
-		this.error.set(null);
-		try {
-			await this.categories().add(this.name(), this.colour());
-			this.name.set('');
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-		} finally {
-			this.adding.set(false);
-		}
+		const added = await attempt({ busy: this.adding, error: this.error }, () => this.categories().add(this.name(), this.colour()));
+		if (added) this.name.set('');
 	}
 }

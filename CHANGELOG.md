@@ -4,6 +4,12 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-27
+
+### Changed
+
+- Hide the Safe mode switch in the top bar for libraries with ratings off (#171).
+
 ## [0.12.0] - 2026-12-25
 
 ### Added
@@ -317,7 +323,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.12.0...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.12.1...dev
+[0.12.1]: https://github.com/lavaskin/kura/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/lavaskin/kura/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/lavaskin/kura/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/lavaskin/kura/compare/v0.9.1...v0.10.0

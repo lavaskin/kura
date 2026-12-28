@@ -5,16 +5,9 @@
     "packageManager": "npm",
     "analytics": false
   },
-  "newProjectRoot": "projects",
   "projects": {
     "kura": {
       "projectType": "application",
-      "schematics": {
-        "@schematics/angular:component": {
-          "style": "css",
-          "changeDetection": "OnPush"
-        }
-      },
       "root": "",
       "sourceRoot": "src",
       "prefix": "kura",
@@ -61,26 +54,15 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
+            "buildTarget": "kura:build:development",
             "proxyConfig": "proxy.conf.json",
             "port": 4202
-          },
-          "configurations": {
-            "production": {
-              "buildTarget": "kura:build:production"
-            },
-            "development": {
-              "buildTarget": "kura:build:development"
-            }
-          },
-          "defaultConfiguration": "development"
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "runnerConfig": "vitest-base.config.mts",
-            "setupFiles": [
-              "src/test-setup.ts"
-            ]
+            "runnerConfig": "vitest-base.config.mts"
           }
         }
       }

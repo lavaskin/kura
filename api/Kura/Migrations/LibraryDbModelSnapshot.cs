@@ -256,8 +256,6 @@ namespace Kura.Migrations
 
                     b.HasKey("ImageId");
 
-                    b.HasIndex("Md5");
-
                     b.HasIndex("Sha256")
                         .IsUnique();
 
@@ -639,32 +637,26 @@ namespace Kura.Migrations
 
             modelBuilder.Entity("Kura.Data.AdditionTag", b =>
                 {
-                    b.HasOne("Kura.Data.Addition", "Addition")
+                    b.HasOne("Kura.Data.Addition", null)
                         .WithMany("Tags")
                         .HasForeignKey("AdditionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Kura.Data.Tag", "Tag")
+                    b.HasOne("Kura.Data.Tag", null)
                         .WithMany()
                         .HasForeignKey("TagId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Addition");
-
-                    b.Navigation("Tag");
                 });
 
             modelBuilder.Entity("Kura.Data.Bucket", b =>
                 {
-                    b.HasOne("Kura.Data.Tag", "Tag")
+                    b.HasOne("Kura.Data.Tag", null)
                         .WithMany()
                         .HasForeignKey("TagId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Tag");
                 });
 
             modelBuilder.Entity("Kura.Data.CategoryPrefix", b =>
@@ -680,23 +672,19 @@ namespace Kura.Migrations
 
             modelBuilder.Entity("Kura.Data.DanbooruLookup", b =>
                 {
-                    b.HasOne("Kura.Data.Image", "Image")
+                    b.HasOne("Kura.Data.Image", null)
                         .WithOne("Lookup")
                         .HasForeignKey("Kura.Data.DanbooruLookup", "ImageId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Image");
                 });
 
             modelBuilder.Entity("Kura.Data.Image", b =>
                 {
-                    b.HasOne("Kura.Data.ImageSet", "Set")
-                        .WithMany("Images")
+                    b.HasOne("Kura.Data.ImageSet", null)
+                        .WithMany()
                         .HasForeignKey("ImageSetId")
                         .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("Set");
                 });
 
             modelBuilder.Entity("Kura.Data.ImageTag", b =>
@@ -720,7 +708,7 @@ namespace Kura.Migrations
 
             modelBuilder.Entity("Kura.Data.ImportChoiceTag", b =>
                 {
-                    b.HasOne("Kura.Data.ImportChoice", "Choice")
+                    b.HasOne("Kura.Data.ImportChoice", null)
                         .WithMany("Tags")
                         .HasForeignKey("ImportChoiceId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -731,8 +719,6 @@ namespace Kura.Migrations
                         .HasForeignKey("TagId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Choice");
 
                     b.Navigation("Tag");
                 });
@@ -749,20 +735,16 @@ namespace Kura.Migrations
 
             modelBuilder.Entity("Kura.Data.LibrarySettings", b =>
                 {
-                    b.HasOne("Kura.Data.Category", "DefaultCategory")
+                    b.HasOne("Kura.Data.Category", null)
                         .WithMany()
                         .HasForeignKey("DefaultCategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Kura.Data.Category", "FallbackCategory")
+                    b.HasOne("Kura.Data.Category", null)
                         .WithMany()
                         .HasForeignKey("FallbackCategoryId")
                         .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("DefaultCategory");
-
-                    b.Navigation("FallbackCategory");
                 });
 
             modelBuilder.Entity("Kura.Data.SimilarPair", b =>
@@ -786,7 +768,7 @@ namespace Kura.Migrations
 
             modelBuilder.Entity("Kura.Data.Suggestion", b =>
                 {
-                    b.HasOne("Kura.Data.Image", "Image")
+                    b.HasOne("Kura.Data.Image", null)
                         .WithMany("Suggestions")
                         .HasForeignKey("ImageId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -798,20 +780,16 @@ namespace Kura.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Image");
-
                     b.Navigation("SuggestedTag");
                 });
 
             modelBuilder.Entity("Kura.Data.Tag", b =>
                 {
-                    b.HasOne("Kura.Data.Category", "Category")
+                    b.HasOne("Kura.Data.Category", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    b.Navigation("Category");
                 });
 
             modelBuilder.Entity("Kura.Data.TagAlias", b =>
@@ -827,43 +805,35 @@ namespace Kura.Migrations
 
             modelBuilder.Entity("Kura.Data.TagImplication", b =>
                 {
-                    b.HasOne("Kura.Data.Tag", "ImpliedTag")
+                    b.HasOne("Kura.Data.Tag", null)
                         .WithMany()
                         .HasForeignKey("ImpliedTagId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Kura.Data.Tag", "Tag")
+                    b.HasOne("Kura.Data.Tag", null)
                         .WithMany()
                         .HasForeignKey("TagId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("ImpliedTag");
-
-                    b.Navigation("Tag");
                 });
 
             modelBuilder.Entity("Kura.Data.TidyMove", b =>
                 {
-                    b.HasOne("Kura.Data.LibraryFile", "File")
+                    b.HasOne("Kura.Data.LibraryFile", null)
                         .WithMany()
                         .HasForeignKey("FileId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("File");
                 });
 
             modelBuilder.Entity("Kura.Data.TriagePreset", b =>
                 {
-                    b.HasOne("Kura.Data.Tag", "Tag")
+                    b.HasOne("Kura.Data.Tag", null)
                         .WithMany()
                         .HasForeignKey("TagId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Tag");
                 });
 
             modelBuilder.Entity("Kura.Data.Addition", b =>
@@ -885,11 +855,6 @@ namespace Kura.Migrations
                     b.Navigation("Suggestions");
 
                     b.Navigation("Tags");
-                });
-
-            modelBuilder.Entity("Kura.Data.ImageSet", b =>
-                {
-                    b.Navigation("Images");
                 });
 
             modelBuilder.Entity("Kura.Data.ImportChoice", b =>

@@ -71,9 +71,8 @@ public sealed class SimilarImageTests : LibraryFolderTest
 		await kura.ChangeImages(library.Id, new ChangeImagesRequest([delete], null, Rating.Explicit));
 		await kura.SetSource(library.Id, delete, "https://example.com/other");
 
-		var kept = await KuraApp.Succeeded<KeptSimilarResponse>(await kura.KeepSimilar(library.Id, keep, delete));
+		Assert.Equal(HttpStatusCode.NoContent, (await kura.KeepSimilar(library.Id, keep, delete)).StatusCode);
 
-		Assert.Equal((keep, delete), (kept.Kept, kept.Deleted));
 		var details = await kura.Details(library.Id, keep);
 		Assert.Equal(
 			[("genshin", TagSource.Folder), ("hutao", TagSource.Folder), ("raiden_shogun", TagSource.Hand), ("twin_tails", TagSource.Hand)],
@@ -91,7 +90,7 @@ public sealed class SimilarImageTests : LibraryFolderTest
 		Assert.Equal([delete], (await KuraApp.Eventually(() => kura.Similar(library.Id), s => s.Count == 1, "the pair found again")).Select(s => s.Images[1].Id));
 		await kura.ChangeImages(library.Id, new ChangeImagesRequest([delete], null, Rating.General));
 		await kura.SetSource(library.Id, delete, "https://example.com/ignored");
-		await KuraApp.Succeeded<KeptSimilarResponse>(await kura.KeepSimilar(library.Id, keep, delete));
+		Assert.Equal(HttpStatusCode.NoContent, (await kura.KeepSimilar(library.Id, keep, delete)).StatusCode);
 		var after = await kura.Details(library.Id, keep);
 		Assert.Equal(Rating.Explicit, after.Image.Rating);
 		Assert.Equal("https://example.com/other", after.Source);

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Tag } from '@app/models/tag';
 import { CountPipe } from '@app/shared/count-pipe';
@@ -7,7 +7,6 @@ import { searchTermFor } from '@app/shared/search';
 @Component({
 	selector: 'kura-tag-images-link',
 	imports: [CountPipe, RouterLink],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'shrink-0 text-muted-foreground' },
 	template: `
 		@if (tag().count > 0) {

@@ -11,7 +11,6 @@ export default defineConfig({
 	failOnFlakyTests: isCi,
 	reporter: isCi ? [['github'], ['html', { open: 'never' }]] : [['list'], ['html', { open: 'never' }]],
 	use: {
-		locale: 'en-US',
 		timezoneId: 'America/New_York',
 		trace: 'retain-on-failure',
 		screenshot: 'only-on-failure',

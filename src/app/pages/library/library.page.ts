@@ -1,6 +1,6 @@
 import { CdkVirtualScrollableElement } from '@angular/cdk/scrolling';
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, inject, input, viewChild } from '@angular/core';
+import { Component, effect, inject, input, viewChild } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
@@ -54,7 +54,6 @@ import { SelectionSummary } from './selection-summary';
 		GridEdits,
 		provideIcons({ lucideArrowUp, lucideFilePlus, lucideFileWarning, lucideFolderX, lucideSettings, lucideTags }),
 	],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-0 flex-1 flex-col' },
 	templateUrl: './library.page.html',
 })

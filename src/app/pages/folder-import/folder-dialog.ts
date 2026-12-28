@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { TypedTagName } from '@app/components/typed-tag-name/typed-tag-name';
@@ -6,7 +6,7 @@ import { FolderGives, ImportFolder, ImportName } from '@app/models/folder';
 import { Rating } from '@app/models/library-image';
 import { TypedTag } from '@app/models/tag';
 import { TagsService } from '@app/services/tags.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { RemovalFocus } from '@app/shared/removal-focus';
 import { RATING_LABELS, RATINGS } from '@app/shared/tags';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
@@ -65,7 +65,6 @@ function givesOf(target: FolderDialogContext['target']): FolderGives {
 @Component({
 	selector: 'kura-folder-dialog',
 	imports: [RemovableChip, RemovalFocus, TagField, TypedTagName, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSwitchImports, HlmToggleGroupImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './folder-dialog.html',
 })
@@ -88,13 +87,10 @@ export class FolderDialog {
 	protected readonly ratingLabels = RATING_LABELS;
 
 	protected async add(typed: string): Promise<void> {
-		this.error.set(null);
-		try {
+		await attempt({ error: this.error }, async () => {
 			const tag = await this.tagsService.resolve(this.context.libraryId, typed);
 			if (!this.tags().some((other) => other.name === tag.name)) this.tags.update((tags) => [...tags, tag]);
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-		}
+		});
 	}
 
 	protected remove(tag: TypedTag): void {
@@ -124,6 +120,5 @@ export function injectFolderDialog(): (context: FolderDialogContext) => Promise<
 	return (context) =>
 		firstValueFrom(
 			dialogs.open<FolderGives | null, FolderDialogContext>(FolderDialog, { context, autoFocus: '#folder-dialog-tag' }).closed$,
-			{ defaultValue: undefined },
 		);
 }

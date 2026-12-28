@@ -18,7 +18,5 @@ public sealed class SimilarPairConfiguration : IEntityTypeConfiguration<SimilarP
 			.WithMany()
 			.HasForeignKey(p => p.OtherImageId)
 			.OnDelete(DeleteBehavior.Cascade);
-
-		pair.HasIndex(p => p.OtherImageId);
 	}
 }

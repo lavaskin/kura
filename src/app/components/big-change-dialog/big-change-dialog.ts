@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { BRN_ALERT_DIALOG_DEFAULT_OPTIONS } from '@spartan-ng/brain/alert-dialog';
+import { Component, inject } from '@angular/core';
+import { injectAlertDialog } from '@app/shared/alert-dialog';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { firstValueFrom } from 'rxjs';
 
 export interface BigChange {
@@ -15,7 +15,6 @@ export interface BigChange {
 @Component({
 	selector: 'kura-big-change-dialog',
 	imports: [HlmButtonImports, HlmDialogImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	template: `
 		<hlm-dialog-header>
@@ -34,14 +33,6 @@ export class BigChangeDialog {
 }
 
 export function injectConfirmBigChange(): (change: BigChange) => Promise<boolean> {
-	const dialogs = inject(HlmDialogService);
-	return (change) =>
-		firstValueFrom(
-			dialogs.open<boolean, { change: BigChange }>(BigChangeDialog, {
-				...BRN_ALERT_DIALOG_DEFAULT_OPTIONS,
-				context: { change },
-				showCloseButton: false,
-			}).closed$,
-			{ defaultValue: false },
-		).then((confirmed) => confirmed === true);
+	const open = injectAlertDialog<boolean, { change: BigChange }>(BigChangeDialog);
+	return async (change) => (await firstValueFrom(open({ change }).closed$)) === true;
 }

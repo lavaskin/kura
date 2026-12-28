@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { BackgroundFailure } from '@app/components/background-failure/background-failure';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
 import { Library } from '@app/models/library';
@@ -8,7 +8,6 @@ import { CountPipe } from '@app/shared/count-pipe';
 @Component({
 	selector: 'kura-library-summary',
 	imports: [CountPipe, BackgroundFailure, BackgroundProgress],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex shrink-0 items-center' },
 	template: `
 		@let current = library();

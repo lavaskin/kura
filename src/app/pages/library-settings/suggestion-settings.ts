@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, LOCALE_ID, signal, WritableSignal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, LOCALE_ID, signal, WritableSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Library, LibraryChange } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
 import { SuggestionsService } from '@app/services/suggestions.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt, saveChoice } from '@app/shared/api';
 import { count } from '@app/shared/count-pipe';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideSearch } from '@ng-icons/lucide';
@@ -15,7 +15,6 @@ import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 	selector: 'section[kura-suggestion-settings]',
 	imports: [NgIcon, RouterLink, HlmButtonImports, HlmSwitchImports, HlmToggleGroupImports],
 	providers: [provideIcons({ lucideSearch })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-4 rounded-lg border bg-card p-4', 'aria-labelledby': 'suggestions-settings-heading' },
 	templateUrl: './suggestion-settings.html',
 })
@@ -52,22 +51,10 @@ export class SuggestionSettings {
 	}
 
 	protected lookUp(): Promise<boolean> {
-		return this.attempt(() => this.suggestions.lookUp(this.library().id));
+		return attempt({ error: this.error }, () => this.suggestions.lookUp(this.library().id));
 	}
 
-	private async save<T>(field: WritableSignal<T>, value: T, change: LibraryChange, current: () => T): Promise<void> {
-		field.set(value);
-		if (!(await this.attempt(() => this.libraries.change(this.library().id, change)))) field.set(current());
-	}
-
-	private async attempt(task: () => Promise<void>): Promise<boolean> {
-		this.error.set(null);
-		try {
-			await task();
-			return true;
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-			return false;
-		}
+	private save<T>(field: WritableSignal<T>, value: T, change: LibraryChange, saved: () => T): Promise<void> {
+		return saveChoice({ field, saved, error: this.error }, value, () => this.libraries.change(this.library().id, change));
 	}
 }

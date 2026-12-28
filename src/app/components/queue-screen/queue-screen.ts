@@ -1,17 +1,14 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import {
 	afterNextRender,
-	ChangeDetectionStrategy,
 	Component,
 	computed,
-	contentChild,
 	Directive,
 	ElementRef,
 	inject,
 	input,
 	output,
-	TemplateRef,
 	viewChild,
 } from '@angular/core';
 import { ImageStage } from '@app/components/image-stage/image-stage';
@@ -64,17 +61,11 @@ export class QueueHost {
 	}
 }
 
-@Directive({ selector: 'ng-template[queuePanel]' })
-export class QueuePanel {
-	readonly template = inject(TemplateRef);
-}
-
 @Component({
 	selector: 'kura-queue-screen',
 	imports: [
 		DecimalPipe,
 		NgIcon,
-		NgTemplateOutlet,
 		ImageStage,
 		ImageSuggestionsPanel,
 		KeyList,
@@ -86,7 +77,6 @@ export class QueuePanel {
 		HlmSkeletonImports,
 	],
 	providers: [provideIcons({ lucideArchive, lucideArrowLeft, lucideTrash2 })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-0 flex-1 flex-col' },
 	templateUrl: './queue-screen.html',
 })
@@ -102,7 +92,6 @@ export class QueueScreen {
 
 	protected readonly host = inject(QueueHost);
 	protected readonly titleId = TITLE_ID;
-	protected readonly panel = contentChild(QueuePanel);
 	protected readonly words = computed(() => queueWords(this.queue().query()));
 	protected readonly close = injectBackToGrid(this.libraryId);
 	private readonly tagEditor = viewChild(TagEditor);

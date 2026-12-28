@@ -1,12 +1,11 @@
 import { DecimalPipe } from '@angular/common';
-import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { booleanAttribute, Component, input } from '@angular/core';
 import { BackgroundWork } from '@app/shared/background-work';
 import { HlmProgressImports } from '@spartan-ng/helm/progress';
 
 @Component({
 	selector: 'kura-background-progress',
 	imports: [DecimalPipe, HlmProgressImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-w-0 items-center gap-3' },
 	template: `
 		@let current = work();

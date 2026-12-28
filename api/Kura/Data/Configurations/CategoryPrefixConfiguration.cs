@@ -14,7 +14,5 @@ public sealed class CategoryPrefixConfiguration : IEntityTypeConfiguration<Categ
 			.WithMany(c => c.Prefixes)
 			.HasForeignKey(p => p.CategoryId)
 			.OnDelete(DeleteBehavior.Cascade);
-
-		prefix.HasIndex(p => p.CategoryId);
 	}
 }

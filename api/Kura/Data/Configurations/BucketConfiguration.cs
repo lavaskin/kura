@@ -11,7 +11,7 @@ public sealed class BucketConfiguration : IEntityTypeConfiguration<Bucket>
 		bucket.HasKey(b => b.Position);
 		bucket.Property(b => b.Position).ValueGeneratedNever();
 
-		bucket.HasOne(b => b.Tag)
+		bucket.HasOne<Tag>()
 			.WithMany()
 			.HasForeignKey(b => b.TagId)
 			.OnDelete(DeleteBehavior.Cascade);

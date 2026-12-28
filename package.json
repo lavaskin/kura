@@ -1,6 +1,6 @@
 {
   "name": "kura",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -13,18 +13,6 @@
     "check:css": "node scripts/check-plain-css.mjs && node scripts/check-classes.mjs",
     "check:comments": "node scripts/check-comments.mjs",
     "icons": "node scripts/render-icons.mjs"
-  },
-  "prettier": {
-    "printWidth": 100,
-    "singleQuote": true,
-    "overrides": [
-      {
-        "files": "*.html",
-        "options": {
-          "parser": "angular"
-        }
-      }
-    ]
   },
   "private": true,
   "dependencies": {

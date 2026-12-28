@@ -1,9 +1,8 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { KeyHint } from '@app/shared/keys';
 
 @Component({
 	selector: 'kura-key-list',
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-2' },
 	template: `
 		<h3 class="text-xs font-semibold text-muted-foreground">Keys</h3>

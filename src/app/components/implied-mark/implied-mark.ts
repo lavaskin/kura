@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideLink } from '@ng-icons/lucide';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
@@ -7,7 +7,6 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 	selector: 'kura-implied-mark',
 	imports: [NgIcon, HlmTooltipImports],
 	providers: [provideIcons({ lucideLink })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex shrink-0' },
 	template: `
 		<span

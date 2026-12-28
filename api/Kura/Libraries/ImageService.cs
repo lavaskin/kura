@@ -24,11 +24,6 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 	{
 		var query = new ImageQuery(list);
 		int take = Math.Clamp(paging.Limit ?? PageSize, 1, LargestPage);
-		if (!paging.Fold)
-		{
-			return await UnfoldedPageAsync(libraryId, query, paging, take, cancellation);
-		}
-
 		var from = paging.Cursor is null ? null : query.Read(paging.Cursor) ?? throw RefusedException.Unreadable("cursor");
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
@@ -53,23 +48,6 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 
 	private static FoldedSetResponse FoldedSet(int setId, ILookup<int, FoldedImageResponse> folded, ILookup<int, int>? matching) =>
 		new(setId, [.. folded[setId]], [.. matching?[setId].Except(folded[setId].Select(i => i.Id)) ?? []]);
-
-	private async Task<ImagePageResponse> UnfoldedPageAsync(
-		string libraryId,
-		ImageQuery query,
-		ImagePageRequest paging,
-		int take,
-		CancellationToken cancellation)
-	{
-		var from = paging.Cursor is null ? null : query.ReadUnfolded(paging.Cursor) ?? throw RefusedException.Unreadable("cursor");
-		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		await using var db = library.OpenDb();
-		var shown = await ShownAsync(db, query, paging, cancellation);
-		var items = await new UnfoldedOrder(db, query, shown).ListAsync(from, take + 1, cancellation);
-		return new ImagePageResponse(
-			[.. items.Take(take).Select(i => i.Image)],
-			items.Count > take ? items[take - 1].Position.Token : null);
-	}
 
 	private async Task<IQueryable<Image>> ShownAsync(LibraryDb db, ImageQuery query, ImagePageRequest paging, CancellationToken cancellation)
 	{
@@ -106,39 +84,14 @@ public sealed partial class ImageService(LibraryService libraries, FileManager f
 		var suggestions = await ImageSuggestions.OfImageAsync(db, libraryTags, imageId, cancellation);
 
 		var shown = await query.ShownAsync(db, libraryTags, cancellation);
+		var neighbours = new NeighbourFinder(query, shown);
 		var around = details.Fold
-			? await FoldedNeighboursAsync(query, shown, placed, details.Remaining, cancellation)
-			: await new UnfoldedOrder(db, query, shown).AroundAsync(placed, details.Remaining, cancellation);
+			? await neighbours.FoldedAsync(placed, details.Remaining, cancellation)
+			: await neighbours.UnfoldedAsync(placed, details.Remaining, cancellation);
 		int similar = await db.SimilarPairs
 			.Where(SimilarImages.Shown(library.Status.SimilarAlike))
 			.CountAsync(p => p.ImageId == imageId || p.OtherImageId == imageId, cancellation);
 		return new ImageDetailsResponse(placed.Image, files, tags, suggestions, around.Previous, around.Next, around.Remaining, set, similar, source);
-	}
-
-	private static async Task<ImageNeighbours> FoldedNeighboursAsync(
-		ImageQuery query,
-		IQueryable<Image> shown,
-		PlacedImage image,
-		bool countRemaining,
-		CancellationToken cancellation)
-	{
-		var tiles = ImageQuery.Folded(shown);
-		var tile = image.SetId is { } setId
-			? await tiles.Where(i => i.ImageSetId == setId).Select(ImageQuery.Response).SingleOrDefaultAsync(cancellation)
-			: null;
-		var at = query.PositionOf(tile ?? image.Image);
-		var after = query.Past(tiles, at);
-		var next = await query.InOrder(after)
-			.Select(ImageQuery.Response)
-			.FirstOrDefaultAsync(cancellation);
-		var previous = await query.InOrder(query.Past(tiles, at, backwards: true), backwards: true)
-			.Select(ImageQuery.Response)
-			.FirstOrDefaultAsync(cancellation);
-		int? remaining = countRemaining
-			? await after.CountAsync(cancellation)
-				+ (tile is not null || (image.SetId is null && await tiles.AnyAsync(i => i.ImageId == image.Image.Id, cancellation)) ? 1 : 0)
-			: null;
-		return new ImageNeighbours(previous, next, remaining);
 	}
 
 	public async Task<Original> OriginalAsync(string libraryId, string sha256, CancellationToken cancellation)

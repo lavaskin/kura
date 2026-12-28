@@ -10,11 +10,9 @@ public sealed class TidyMoveConfiguration : IEntityTypeConfiguration<TidyMove>
 		move.ToTable("tidy_move");
 		move.HasKey(m => m.TidyMoveId);
 
-		move.HasOne(m => m.File)
+		move.HasOne<LibraryFile>()
 			.WithMany()
 			.HasForeignKey(m => m.FileId)
 			.OnDelete(DeleteBehavior.Cascade);
-
-		move.HasIndex(m => m.FileId);
 	}
 }

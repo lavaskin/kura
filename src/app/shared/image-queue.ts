@@ -183,7 +183,7 @@ export class ImageQueue {
 	}
 
 	private async first(): Promise<LibraryImage | undefined> {
-		return (await this.service.page(this.libraryId(), this.query(), { limit: 1, fold: false })).images[0];
+		return (await this.service.page(this.libraryId(), this.query(), { limit: 1 })).images[0];
 	}
 
 	private show(imageId: number): Promise<void> {

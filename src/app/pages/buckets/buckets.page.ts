@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { QueueHost, QueueScreen } from '@app/components/queue-screen/queue-screen';
 import { TagKeysBar } from '@app/components/tag-keys-bar/tag-keys-bar';
@@ -17,7 +17,6 @@ import { bucketsAction, bucketsKeys } from './buckets-keys';
 @Component({
 	selector: 'kura-buckets-page',
 	imports: [LibraryFallback, QueueScreen, TagKeysBar, HlmLabelImports, HlmSwitchImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	hostDirectives: [QueueHost],
 	templateUrl: './buckets.page.html',
 })

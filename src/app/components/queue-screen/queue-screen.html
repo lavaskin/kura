@@ -56,9 +56,7 @@
 				(ratingPressed)="toggleRating($event)"
 			>
 				<kura-image-suggestions [libraryId]="libraryId()" [details]="details" [edits]="queue().edits" [ready]="queue().ready()" (left)="host.focus()" />
-				@if (panel(); as panel) {
-					<ng-container [ngTemplateOutlet]="panel.template" />
-				}
+				<ng-content select="[queuePanel]" />
 			</kura-tag-editor>
 			<kura-key-list class="mt-auto" [keys]="keys()" />
 		</aside>

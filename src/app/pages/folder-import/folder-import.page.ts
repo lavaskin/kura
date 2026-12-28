@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, untracked, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, input, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FolderLevels } from '@app/components/folder-levels/folder-levels';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
@@ -7,7 +7,7 @@ import { LoadErrorLine } from '@app/components/load-error-line/load-error-line';
 import { FolderGives, ImportChoices, ImportFolder, ImportName, ImportReview, NameChoice } from '@app/models/folder';
 import { CategoriesService } from '@app/services/categories.service';
 import { FolderImportService } from '@app/services/folder-import.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { injectBackLink } from '@app/shared/back-to-settings';
 import { CountPipe } from '@app/shared/count-pipe';
 import { injectRefocusIfLost } from '@app/shared/focus-lost';
@@ -42,7 +42,6 @@ import { RepeatedNames } from './repeated-names';
 		HlmSkeletonImports,
 	],
 	providers: [provideIcons({ lucideArrowLeft })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './folder-import.page.html',
 })
@@ -150,16 +149,10 @@ export class FolderImportPage {
 
 	protected async import(libraryId: string): Promise<void> {
 		const here = this.visit.begin();
-		this.importing.set(true);
-		this.importError.set(null);
-		try {
+		await attempt({ busy: this.importing, error: this.importError, here }, async () => {
 			await this.service.import(libraryId, this.choices());
 			if (here()) await this.router.navigate(['/libraries', libraryId]);
-		} catch (error) {
-			if (here()) this.importError.set(apiErrorMessage(error));
-		} finally {
-			if (here()) this.importing.set(false);
-		}
+		});
 	}
 
 	private choices(): ImportChoices {

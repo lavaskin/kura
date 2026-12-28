@@ -1,12 +1,12 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import { LoadErrorLine } from '@app/components/load-error-line/load-error-line';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { CategoriesService } from '@app/services/categories.service';
 import { PresetsService } from '@app/services/presets.service';
 import { injectAfterRender } from '@app/shared/after-render';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { injectRefocusIfLost } from '@app/shared/focus-lost';
 import { NUMBER_KEYS } from '@app/shared/keys';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
@@ -22,7 +22,6 @@ interface PresetsContext {
 @Component({
 	selector: 'kura-presets-dialog',
 	imports: [LoadErrorLine, RemovableChip, TagField, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSkeletonImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './presets-dialog.html',
 })
@@ -61,7 +60,7 @@ export class PresetsDialog {
 	}
 
 	protected async set(key: number, name: string): Promise<void> {
-		if (await this.change(() => this.presets.set(key, name))) {
+		if (await attempt({ error: this.error }, () => this.presets.set(key, name))) {
 			const next = NUMBER_KEYS.find((other) => other > key && !this.byKey().has(other));
 			if (next !== undefined) {
 				this.focusField(next);
@@ -72,18 +71,7 @@ export class PresetsDialog {
 	}
 
 	protected async remove(key: number): Promise<void> {
-		if (await this.change(() => this.presets.remove(key))) this.focusField(key);
-	}
-
-	private async change(request: () => Promise<void>): Promise<boolean> {
-		this.error.set(null);
-		try {
-			await request();
-			return true;
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-			return false;
-		}
+		if (await attempt({ error: this.error }, () => this.presets.remove(key))) this.focusField(key);
 	}
 
 	private focusFirst(): void {

@@ -22,8 +22,3 @@ export interface SimilarPair {
 	suggested: number;
 	alike: number;
 }
-
-export interface KeptSimilar {
-	kept: number;
-	deleted: number;
-}

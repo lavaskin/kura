@@ -1,11 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { SafeModeCover } from '@app/components/safe-mode-cover/safe-mode-cover';
 import { hiddenName } from '@app/shared/safe-mode';
 
 @Component({
 	selector: 'kura-safe-thumbnail',
 	imports: [SafeModeCover],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'contents' },
 	template: `
 		<img

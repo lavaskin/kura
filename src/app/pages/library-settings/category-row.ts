@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, input, linkedSignal, signal } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
 import { Category, CategoryColour } from '@app/models/category';
 import { LibraryCategories } from '@app/services/categories.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { CountPipe } from '@app/shared/count-pipe';
 import { folderLevelLabel } from '@app/shared/folder-levels';
 import { RemovalFocusImports } from '@app/shared/removal-focus';
@@ -19,7 +19,6 @@ import { injectDeleteCategory } from './delete-category-dialog';
 	selector: 'li[kura-category-row]',
 	imports: [CountPipe, NgIcon, ColourPicker, RemovableChip, RemovalFocusImports, HlmBadgeImports, HlmButtonImports, HlmInputImports],
 	providers: [provideIcons({ lucideArrowDown, lucideArrowUp, lucideTrash2 })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-3 py-4' },
 	templateUrl: './category-row.html',
 })
@@ -96,17 +95,7 @@ export class CategoryRow {
 		if (result && 'error' in result) this.error.set(result.error);
 	}
 
-	private async act(action: () => Promise<void>): Promise<boolean> {
-		this.acting.set(true);
-		this.error.set(null);
-		try {
-			await action();
-			return true;
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-			return false;
-		} finally {
-			this.acting.set(false);
-		}
+	private act(action: () => Promise<void>): Promise<boolean> {
+		return attempt({ busy: this.acting, error: this.error }, action);
 	}
 }

@@ -12,30 +12,28 @@
 			<ng-icon name="lucideArchive" aria-hidden="true" />
 			Archive
 		</button>
-		<ng-template queuePanel>
-			@if (recent().length > 0) {
-				<section class="flex flex-col gap-2" aria-labelledby="triage-recent-heading">
-					<h4 id="triage-recent-heading" class="text-xs text-muted-foreground">Recent</h4>
-					<ul class="flex flex-wrap gap-1">
-						@for (tag of recent(); track tag.id) {
-							<li>
-								<button
-									hlmBtn
-									variant="outline"
-									size="xs"
-									type="button"
-									[attr.aria-label]="'Add ' + tag.name"
-									[disabled]="queue.given().has(tag.id)"
-									(click)="addRecent(tag)"
-								>
-									<span [class]="categories().colour(tag.categoryId)">{{ tag.name }}</span>
-								</button>
-							</li>
-						}
-					</ul>
-				</section>
-			}
-		</ng-template>
+		@if (recent().length > 0) {
+			<section queuePanel class="flex flex-col gap-2" aria-labelledby="triage-recent-heading">
+				<h4 id="triage-recent-heading" class="text-xs text-muted-foreground">Recent</h4>
+				<ul class="flex flex-wrap gap-1">
+					@for (tag of recent(); track tag.id) {
+						<li>
+							<button
+								hlmBtn
+								variant="outline"
+								size="xs"
+								type="button"
+								[attr.aria-label]="'Add ' + tag.name"
+								[disabled]="queue.given().has(tag.id)"
+								(click)="addRecent(tag)"
+							>
+								<span [class]="categories().colour(tag.categoryId)">{{ tag.name }}</span>
+							</button>
+						</li>
+					}
+				</ul>
+			</section>
+		}
 		<footer
 			kura-tag-keys-bar
 			name="Presets"
