@@ -39,7 +39,3 @@ Playwright has two projects. `desktop` (Chromium at 1,440×900) runs every test 
 ## A flaky test fails CI
 
 CI retries a failed end-to-end test once, and a test that only passes on its retry fails the run (`failOnFlakyTests`): flakiness is a race, usually in the app, and gets fixed rather than retried. `playwright.config.ts`
-
-## jsdom stand-ins
-
-jsdom has no `matchMedia` or `scrollIntoView`; `src/test-setup.ts` gives it harmless ones, and fixes the time zone, so specs behave the same on every machine. `src/test-setup.ts`

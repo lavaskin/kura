@@ -2,7 +2,6 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { DecimalPipe, Location, NgTemplateOutlet } from '@angular/common';
 import {
 	afterNextRender,
-	ChangeDetectionStrategy,
 	Component,
 	computed,
 	DestroyRef,
@@ -103,7 +102,6 @@ const CONTROLS = '[data-control]';
 			lucideX,
 		}),
 	],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	hostDirectives: [CdkTrapFocus],
 	host: {
 		class: 'fixed inset-0 z-40 flex flex-col bg-background outline-none',

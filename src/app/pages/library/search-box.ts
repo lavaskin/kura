@@ -1,7 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import {
 	afterNextRender,
-	ChangeDetectionStrategy,
 	Component,
 	computed,
 	effect,
@@ -41,7 +40,6 @@ interface Suggestion {
 @Component({
 	selector: 'kura-search-box',
 	imports: [DecimalPipe, HlmAutocompleteImports, HlmLabelImports, HlmSkeletonImports, TypedEnter],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-2' },
 	templateUrl: './search-box.html',
 })

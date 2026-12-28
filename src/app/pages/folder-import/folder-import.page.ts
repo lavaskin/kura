@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, untracked, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, input, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FolderLevels } from '@app/components/folder-levels/folder-levels';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
@@ -42,7 +42,6 @@ import { RepeatedNames } from './repeated-names';
 		HlmSkeletonImports,
 	],
 	providers: [provideIcons({ lucideArrowLeft })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './folder-import.page.html',
 })

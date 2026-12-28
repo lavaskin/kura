@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import { ImpliedMark } from '@app/components/implied-mark/implied-mark';
 import { TagLink } from '@app/components/tag-link/tag-link';
 import { Tag } from '@app/models/tag';
@@ -14,7 +14,6 @@ let headings = 0;
 
 @Component({
 	selector: 'kura-category-tags',
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-1' },
 	template: `
 		@if (label()) {
@@ -35,7 +34,6 @@ export class CategoryTags {
 	selector: 'li[kura-category-tag]',
 	imports: [NgIcon, ImpliedMark, TagLink, Removable, HlmButtonImports],
 	providers: [provideIcons({ lucideX })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex min-h-6 items-center gap-2 text-sm' },
 	template: `
 		<kura-tag-link class="flex-1" [libraryId]="libraryId()" [tag]="tag()" [browsing]="browsing()" />

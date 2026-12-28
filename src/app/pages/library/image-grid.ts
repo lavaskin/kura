@@ -4,7 +4,6 @@ import { DOCUMENT } from '@angular/common';
 import {
 	afterNextRender,
 	afterRenderEffect,
-	ChangeDetectionStrategy,
 	Component,
 	computed,
 	effect,
@@ -92,7 +91,6 @@ interface GridRow {
 	providers: [
 		provideIcons({ lucideArchive, lucideArrowUp, lucideCheck, lucideFilm, lucideHistory, lucideImages, lucideInbox, lucidePlay, lucideSearchX }),
 	],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: {
 		class: 'relative flex min-h-0 flex-1 flex-col max-md:flex-none',
 		'(window:pointerup)': 'pointerup($event)',

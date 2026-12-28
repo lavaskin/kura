@@ -1,4 +1,4 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input, output } from '@angular/core';
 import { CategoryPicker } from '@app/components/category-picker/category-picker';
 import { CategoriesService } from '@app/services/categories.service';
 import { folderLevelLabel } from '@app/shared/folder-levels';
@@ -12,7 +12,6 @@ import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 	selector: 'section[kura-folder-levels]',
 	imports: [NgIcon, CategoryPicker, HlmButtonImports, HlmLabelImports, HlmSwitchImports],
 	providers: [provideIcons({ lucidePlus, lucideX })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-4 rounded-lg border bg-card p-4', 'aria-labelledby': 'folder-levels-heading' },
 	templateUrl: './folder-levels.html',
 })

@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import { Router } from '@angular/router';
 import { LoadErrorLine } from '@app/components/load-error-line/load-error-line';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
@@ -26,7 +26,6 @@ interface BucketsContext {
 @Component({
 	selector: 'kura-buckets-dialog',
 	imports: [LoadErrorLine, RemovableChip, TagField, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSkeletonImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './buckets-dialog.html',
 })

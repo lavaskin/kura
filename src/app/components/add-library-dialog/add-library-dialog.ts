@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { FolderImportService } from '@app/services/folder-import.service';
@@ -18,7 +18,6 @@ import { firstValueFrom } from 'rxjs';
 	selector: 'kura-add-library-dialog',
 	imports: [NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports],
 	providers: [provideIcons({ lucideFolderOpen })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './add-library-dialog.html',
 })

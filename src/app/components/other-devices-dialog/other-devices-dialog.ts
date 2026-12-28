@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { SessionService } from '@app/services/session.service';
 import { apiErrorMessage } from '@app/shared/api';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
@@ -10,7 +10,6 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 @Component({
 	selector: 'kura-other-devices-dialog',
 	imports: [HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './other-devices-dialog.html',
 })

@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { KeyList } from '@app/components/key-list/key-list';
 import { ImageDetails, ImageFile, MediaType } from '@app/models/library-image';
 import { SessionService } from '@app/services/session.service';
@@ -24,7 +24,6 @@ const MEDIA_TYPE_LABELS: Record<MediaType, string> = { image: 'Picture', animati
 	selector: 'kura-image-info',
 	imports: [DatePipe, DecimalPipe, AspectRatioPipe, BytesPipe, DurationPipe, ImageSourceRow, KeyList, NgIcon, HlmBadgeImports, HlmButtonImports],
 	providers: [provideIcons({ lucideFolderOpen })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col gap-6' },
 	templateUrl: './image-info.html',
 })

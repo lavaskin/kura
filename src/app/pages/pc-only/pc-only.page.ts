@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { provideIcons } from '@ng-icons/core';
@@ -9,7 +9,6 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 	selector: 'kura-pc-only-page',
 	imports: [EmptyState, RouterLink, HlmButtonImports],
 	providers: [provideIcons({ lucideMonitor })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	template: `
 		<kura-empty-state

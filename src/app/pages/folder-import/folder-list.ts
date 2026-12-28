@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import { FolderOrigin, ImportFolder } from '@app/models/folder';
 import { CountPipe } from '@app/shared/count-pipe';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -25,7 +25,6 @@ function topOf(path: string): string {
 	selector: 'kura-folder-list',
 	imports: [CountPipe, NgIcon, FolderSummary, HlmButtonImports],
 	providers: [provideIcons({ lucideChevronDown, lucideChevronRight, lucideFolder, lucidePencil })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	templateUrl: './folder-list.html',
 })
 export class FolderList {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, linkedSignal, signal } from '@angular/core';
+import { Component, inject, linkedSignal, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { CategoryPicker } from '@app/components/category-picker/category-picker';
 import { Tag } from '@app/models/tag';
@@ -19,7 +19,6 @@ interface NewTagContext {
 @Component({
 	selector: 'kura-new-tag-dialog',
 	imports: [CategoryPicker, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './new-tag-dialog.html',
 })

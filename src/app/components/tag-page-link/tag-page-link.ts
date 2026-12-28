@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Tag } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
@@ -6,7 +6,6 @@ import { CategoriesService } from '@app/services/categories.service';
 @Component({
 	selector: 'kura-tag-page-link',
 	imports: [RouterLink],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'min-w-0' },
 	template: `
 		<a

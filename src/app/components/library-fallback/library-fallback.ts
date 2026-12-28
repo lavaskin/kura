@@ -1,4 +1,4 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { booleanAttribute, Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LoadError } from '@app/components/load-error/load-error';
@@ -13,7 +13,6 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 	selector: 'kura-library-fallback',
 	imports: [RouterLink, EmptyState, LoadError, HlmButtonImports, HlmSkeletonImports],
 	providers: [provideIcons({ lucideFolderX })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	template: `
 		@if (libraries.hasValue()) {

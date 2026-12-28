@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { apiErrorMessage } from '@app/shared/api';
 import { PhoneWidth } from '@app/shared/phone-width';
@@ -10,7 +10,6 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 	selector: 'kura-load-error',
 	imports: [EmptyState, HlmButtonImports],
 	providers: [provideIcons({ lucideTriangleAlert })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	template: `
 		<kura-empty-state icon="lucideTriangleAlert" [title]="title()" [description]="message()" [level]="level()">

@@ -1,4 +1,4 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, inject, Injector, input, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, effect, inject, Injector, input, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { injectDeleteTag } from '@app/components/delete-tag-dialog/delete-tag-dialog';
@@ -61,7 +61,6 @@ function tagQueryFrom(params: ParamMap): TagQuery {
 		HlmTooltipImports,
 	],
 	providers: [TagList, provideIcons({ lucideArrowDownUp, lucideArrowLeft, lucideListFilter, lucidePlus, lucideTags, lucideTrash2 })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './tags.page.html',
 })

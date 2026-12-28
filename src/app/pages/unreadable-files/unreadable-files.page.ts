@@ -1,5 +1,5 @@
 import { DatePipe, DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, resource, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, input, resource, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
@@ -55,7 +55,6 @@ const SELECT_ALL_ID = 'unreadable-select-all';
 	providers: [
 		provideIcons({ lucideArrowLeft, lucideEye, lucideEyeOff, lucideFileCheck, lucideFolderOpen, lucideRotateCw, lucideTrash2 }),
 	],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './unreadable-files.page.html',
 })

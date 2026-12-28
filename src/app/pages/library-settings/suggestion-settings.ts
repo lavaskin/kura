@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, LOCALE_ID, signal, WritableSignal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, LOCALE_ID, signal, WritableSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Library, LibraryChange } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
@@ -15,7 +15,6 @@ import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 	selector: 'section[kura-suggestion-settings]',
 	imports: [NgIcon, RouterLink, HlmButtonImports, HlmSwitchImports, HlmToggleGroupImports],
 	providers: [provideIcons({ lucideSearch })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-4 rounded-lg border bg-card p-4', 'aria-labelledby': 'suggestions-settings-heading' },
 	templateUrl: './suggestion-settings.html',
 })

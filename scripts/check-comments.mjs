@@ -12,7 +12,6 @@ const NOT_TAILWIND = /Not Tailwind:/;
 
 const TOOL_DIRECTIVES = [
 	/^\/[/*]\s*@ts-expect-error\b/,
-	/\bprettier-ignore\b/,
 	/@vitest-environment\b/,
 	/^\/\/\/\s*<reference\b/,
 	/^#!/,

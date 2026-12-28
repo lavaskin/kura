@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { CategoryPicker } from '@app/components/category-picker/category-picker';
 import { Category } from '@app/models/category';
 import { LibraryCategories } from '@app/services/categories.service';
@@ -20,7 +20,6 @@ interface DeleteCategoryContext {
 @Component({
 	selector: 'kura-delete-category-dialog',
 	imports: [CountPipe, CategoryPicker, HlmButtonImports, HlmDialogImports, HlmLabelImports],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './delete-category-dialog.html',
 })

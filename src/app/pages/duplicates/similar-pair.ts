@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import { Component, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SafeModeCover } from '@app/components/safe-mode-cover/safe-mode-cover';
 import { SafeThumbnail } from '@app/components/safe-thumbnail/safe-thumbnail';
@@ -43,7 +43,6 @@ export function notDuplicatesId(pair: SimilarPair): string {
 		HlmSliderImports,
 		HlmToggleGroupImports,
 	],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-col gap-4 rounded-lg border bg-card p-4' },
 	templateUrl: './similar-pair.html',
 })

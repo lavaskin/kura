@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal, untracked } from '@angular/core';
 import { LibraryImage } from '@app/models/library-image';
 import { ImagesService } from '@app/services/images.service';
 import { Zoom } from '@app/shared/keys';
@@ -22,7 +22,6 @@ function pointOf(event: MouseEvent): Point {
 	selector: 'kura-image-stage',
 	imports: [NgIcon, NgTemplateOutlet, HlmButtonImports],
 	providers: [provideIcons({ lucideChevronLeft, lucideChevronRight })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: {
 		class: 'relative flex min-w-0 flex-1 touch-none flex-col overflow-hidden',
 		'[class.cursor-grab]': 'view().scale > 1 && !dragging() && !controlsHidden()',

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { injectAddLibrary } from '@app/components/add-library-dialog/add-library-dialog';
 import { EmptyState } from '@app/components/empty-state/empty-state';
@@ -20,7 +20,6 @@ import { injectRemoveLibrary } from './remove-library-dialog';
 	selector: 'kura-libraries-page',
 	imports: [RouterLink, NgIcon, EmptyState, LibrarySummary, LoadError, RemovalFocusImports, HlmButtonImports, HlmSkeletonImports],
 	providers: [provideIcons({ lucideFolderPlus, lucideImages, lucideSmartphone })],
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { class: 'flex flex-1 flex-col' },
 	templateUrl: './libraries.page.html',
 })

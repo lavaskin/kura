@@ -245,9 +245,8 @@ check "a deploy after a rollback doesn't bring the commit back" equal "$(running
 "$DEPLOY" > /dev/null
 check "rolling back twice doesn't bring the branch's commit back either (regression: the second rollback held the commit of the release it left, so the branch's deployed again)" equal "$(running) $(held)" "2 $(head_of_origin)"
 
-echo 'KURA_PAUSE_COMMAND=true' > "$WORK/pause.env"
 mkdir -p "$XDG_CONFIG_HOME/kura"
-cp "$WORK/pause.env" "$XDG_CONFIG_HOME/kura/deploy.env"
+echo 'KURA_PAUSE_COMMAND=true' > "$XDG_CONFIG_HOME/kura/deploy.env"
 commit 7
 "$DEPLOY" > /dev/null
 check "while the pause command says so, nothing deploys" equal "$(running)" 2
