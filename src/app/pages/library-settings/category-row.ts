@@ -19,7 +19,7 @@ import { injectDeleteCategory } from './delete-category-dialog';
 	selector: 'li[kura-category-row]',
 	imports: [CountPipe, NgIcon, ColourPicker, RemovableChip, RemovalFocusImports, HlmBadgeImports, HlmButtonImports, HlmInputImports],
 	providers: [provideIcons({ lucideArrowDown, lucideArrowUp, lucideTrash2 })],
-	host: { class: 'flex flex-col gap-3 py-4' },
+	host: { class: 'flex flex-col gap-3 py-4 first:pt-0' },
 	templateUrl: './category-row.html',
 })
 export class CategoryRow {

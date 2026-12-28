@@ -32,8 +32,12 @@
 			}
 		</div>
 		@if (shown(); as details) {
-			<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="tag-heading">
-				<h2 id="tag-heading" class="text-sm font-semibold">Tag</h2>
+			<section
+				kura-section-card
+				headingId="tag-heading"
+				heading="Tag"
+				description="Name, category and description. Renaming to an existing tag merges the two."
+			>
 				<form class="flex flex-col gap-4" (submit)="save($event)">
 					<div class="grid grid-cols-2 gap-4">
 						<div class="flex flex-col gap-2">
@@ -60,17 +64,17 @@
 						<button hlmBtn type="submit" [disabled]="!changed() || changing()">Save</button>
 						@if (saveError()) {
 							<p class="text-sm text-destructive">{{ saveError() }}</p>
-						} @else {
-							<p class="text-sm text-muted-foreground">Renaming it to a tag that already exists merges the two.</p>
 						}
 					</div>
 				</form>
 			</section>
-			<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="aliases-heading" [kuraRemovalFocus]="aliasInput">
-				<div class="flex flex-col gap-1">
-					<h2 id="aliases-heading" class="text-sm font-semibold">Aliases</h2>
-					<p class="text-sm text-muted-foreground">Other names for {{ details.tag.name }}: typing one anywhere uses it.</p>
-				</div>
+			<section
+				kura-section-card
+				headingId="aliases-heading"
+				heading="Aliases"
+				description="Other names for {{ details.tag.name }}: typing one anywhere uses it."
+				[kuraRemovalFocus]="aliasInput"
+			>
 				@if (details.aliases.length > 0) {
 					<ul class="flex flex-wrap gap-2">
 						@for (alias of details.aliases; track alias) {
@@ -102,11 +106,13 @@
 				</form>
 			</section>
 			<div class="grid grid-cols-2 gap-6">
-				<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="parents-heading" [kuraRemovalFocus]="parentField">
-					<div class="flex flex-col gap-1">
-						<h2 id="parents-heading" class="text-sm font-semibold">Parents</h2>
-						<p class="text-sm text-muted-foreground">Tags {{ details.tag.name }} implies: its images get these too.</p>
-					</div>
+				<section
+					kura-section-card
+					headingId="parents-heading"
+					heading="Parents"
+					description="Tags {{ details.tag.name }} implies: its images get these too."
+					[kuraRemovalFocus]="parentField"
+				>
 					@if (details.parents.length > 0) {
 						<ul class="flex flex-col gap-1">
 							@for (parent of details.parents; track parent.id) {
@@ -135,11 +141,13 @@
 						}
 					</div>
 				</section>
-				<section class="flex flex-col gap-4 rounded-lg border bg-card p-4" aria-labelledby="children-heading" [kuraRemovalFocus]="childField">
-					<div class="flex flex-col gap-1">
-						<h2 id="children-heading" class="text-sm font-semibold">Children</h2>
-						<p class="text-sm text-muted-foreground">Tags that imply {{ details.tag.name }}: their images get it too.</p>
-					</div>
+				<section
+					kura-section-card
+					headingId="children-heading"
+					heading="Children"
+					description="Tags that imply {{ details.tag.name }}: their images get it too."
+					[kuraRemovalFocus]="childField"
+				>
 					@if (details.children.length > 0) {
 						<ul class="flex flex-col gap-1">
 							@for (child of details.children; track child.id) {
@@ -171,7 +179,7 @@
 			</div>
 			<section class="flex flex-col gap-4" aria-labelledby="images-heading">
 				<div class="flex items-center justify-between gap-4">
-					<h2 id="images-heading" class="text-sm font-semibold">Images</h2>
+					<h2 id="images-heading" class="text-base font-semibold">Images</h2>
 					<div class="flex items-center gap-4">
 						@if (previewShown(); as shown) {
 							<p class="text-sm text-muted-foreground">

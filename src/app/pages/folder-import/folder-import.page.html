@@ -16,8 +16,7 @@
 		@if (loadError()) {
 			<kura-load-error title="Couldn't review the folders" [error]="loadError()" [level]="2" (retry)="reload()" />
 		} @else if (ready() && review(); as review) {
-			<section
-				kura-folder-levels
+			<kura-folder-levels
 				[libraryId]="library.id"
 				[levels]="shownLevels()"
 				[nested]="shownNested()"
@@ -25,16 +24,15 @@
 				[disabled]="importing()"
 				(changed)="changeLevels(library.id, $event)"
 				(nestedChanged)="changeNested(library.id, $event)"
-			></section>
+			/>
 			@if (shownNames().length > 0) {
-				<section
-					kura-repeated-names
+				<kura-repeated-names
 					[libraryId]="library.id"
 					[names]="shownNames()"
 					[disabled]="importing()"
 					(same)="chooseSame(library.id, $event.name, $event.same)"
 					(edit)="editName(library.id, library.ratings, $event)"
-				></section>
+				/>
 			}
 			@if (implication(); as implication) {
 				<label hlmLabel>

@@ -1,5 +1,6 @@
 import { booleanAttribute, Component, computed, inject, input, output } from '@angular/core';
 import { CategoryPicker } from '@app/components/category-picker/category-picker';
+import { SectionCard } from '@app/components/section-card/section-card';
 import { SwitchRow } from '@app/components/switch-row/switch-row';
 import { CategoriesService } from '@app/services/categories.service';
 import { folderLevelLabel } from '@app/shared/folder-levels';
@@ -9,10 +10,10 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 
 @Component({
-	selector: 'section[kura-folder-levels]',
-	imports: [NgIcon, CategoryPicker, SwitchRow, HlmButtonImports, HlmLabelImports],
+	selector: 'kura-folder-levels',
+	imports: [NgIcon, CategoryPicker, SectionCard, SwitchRow, HlmButtonImports, HlmLabelImports],
 	providers: [provideIcons({ lucidePlus, lucideX })],
-	host: { class: 'flex flex-col gap-4 rounded-lg border bg-card p-4', 'aria-labelledby': 'folder-levels-heading' },
+	host: { class: 'block' },
 	templateUrl: './folder-levels.html',
 })
 export class FolderLevels {

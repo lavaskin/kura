@@ -11,7 +11,7 @@ import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 export class SwitchRow {
 	readonly name = input.required<string>();
 	readonly label = input.required<string>();
-	readonly level = input<2 | 3 | null>(null);
+	readonly level = input<3 | null>(null);
 	readonly checked = input.required<boolean>();
 	readonly disabled = input(false, { transform: booleanAttribute });
 	readonly checkedChange = output<boolean>();
