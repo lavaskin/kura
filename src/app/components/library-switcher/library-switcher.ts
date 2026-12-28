@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { injectAddLibrary } from '@app/components/add-library-dialog/add-library-dialog';
 import { LibrariesService } from '@app/services/libraries.service';
@@ -19,10 +19,15 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 })
 export class LibrarySwitcher {
 	private readonly service = inject(LibrariesService);
+	private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
 	protected readonly open = this.service.open;
 	protected readonly libraries = computed(() => (this.service.libraries.hasValue() ? this.service.libraries.value() : []));
 	protected readonly add = injectAddLibrary();
 	protected readonly thisPc = inject(SessionService).thisPc;
 	protected readonly buttonSize = inject(PhoneWidth).buttonSize;
+
+	focus(): void {
+		this.trigger().nativeElement.focus();
+	}
 }

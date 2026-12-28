@@ -12,7 +12,7 @@ function colourOf(page: Page, token: string): Promise<string> {
 	}, token);
 }
 
-test("a library's categories changed to make, model and general, an image tagged make:toyota shown in make's group and colour, a category deleted with its tags moved, and ratings turned off taking the viewer's rating away", async ({ page, kura }) => {
+test("a library's categories changed to make, model and general, an image tagged make:toyota shown in make's group and colour, a category deleted with its tags moved, and ratings turned off taking the viewer's rating and top bar's safe mode switch away", async ({ page, kura }) => {
 	const folder = await kura.folder('cars');
 	await kura.image(folder, 'gr86.png', 'red', '300x200');
 	const libraryId = await addLibrary(page, folder, 1);
@@ -41,12 +41,17 @@ test("a library's categories changed to make, model and general, an image tagged
 	await expect(names.nth(1)).toHaveValue('Model');
 	await expect(names.nth(2)).toHaveValue('General');
 	await expect(categories.getByRole('group', { name: 'Colour of Make' }).getByRole('button', { name: 'Teal', pressed: true })).toBeVisible();
+	const safeMode = page.getByRole('banner').getByRole('switch', { name: 'Safe mode' });
+	await expect(safeMode).toBeVisible();
+	await safeMode.click();
+	await expect(safeMode).toBeChecked();
 	const ratings = page.getByRole('switch', { name: 'Ratings' });
 	await expect(ratings).toBeChecked();
 	const saved = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(`/api/libraries/${libraryId}`));
 	await ratings.click();
 	expect((await saved).ok()).toBe(true);
 	await expect(ratings).not.toBeChecked();
+	await expect(safeMode).toHaveCount(0);
 
 	await page.goto(`/libraries/cars/images/${image}`);
 	const viewer = page.getByRole('dialog');
@@ -60,6 +65,21 @@ test("a library's categories changed to make, model and general, an image tagged
 	await expect(toyota).toHaveCSS('color', await colourOf(page, '--tag-teal'));
 	await expect(viewer.getByRole('list', { name: 'General' }).getByRole('link', { name: 'photo', exact: true })).toBeVisible();
 	await expect(viewer.getByRole('button', { name: 'Explicit' })).toHaveCount(0);
+
+	await page.goto('/libraries/cars');
+	await expect(safeMode).toHaveCount(0);
+
+	await page.goto('/');
+	await expect(safeMode).toBeVisible();
+	await expect(safeMode).toBeChecked();
+
+	await page.goto('/libraries/cars/settings');
+	await expect(safeMode).toHaveCount(0);
+	const restored = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(`/api/libraries/${libraryId}`));
+	await ratings.click();
+	expect((await restored).ok()).toBe(true);
+	await expect(safeMode).toBeVisible();
+	await expect(safeMode).toBeChecked();
 });
 
 test('removing category prefixes and deleting categories with the keyboard moves focus to the next control or the add input (regression: focus fell to the page)', async ({ page, kura }) => {

@@ -38,3 +38,25 @@ test("a pass of indexing and a Tidy that fail say so in the top bar, where Try a
 	await expect(topBar).not.toContainText("Couldn't finish tidying");
 	await expect(topBar.getByRole('switch', { name: 'Safe mode' })).toBeFocused();
 });
+
+test('clearing a top bar failure in a library with ratings off leaves the focus on the library switcher', async ({ page, kura }) => {
+	const folder = await kura.folder('cars');
+	await kura.image(folder, 'gr86.png', 'red', '300x200');
+	const id = await addLibrary(page, folder, 1);
+	expect((await page.request.patch(`/api/libraries/${id}`, { data: { ratings: false } })).ok()).toBe(true);
+	const letIndexingWork = failOn(folder, 'INSERT ON image');
+	await page.goto(`/libraries/${id}`);
+	const topBar = page.getByRole('banner');
+	await expect(topBar.getByRole('switch', { name: 'Safe mode' })).toHaveCount(0);
+
+	await kura.image(folder, 'supra.png', 'blue', '300x200');
+	await expect(topBar).toContainText("Couldn't finish indexing: ");
+
+	letIndexingWork();
+	await topBar.getByRole('button', { name: 'Try again' }).focus();
+	await page.keyboard.press('Enter');
+
+	await expect(topBar).not.toContainText("Couldn't finish indexing");
+	await expect.poll(async () => ((await (await page.request.get(`/api/libraries/${id}`)).json()) as { imageCount: number }).imageCount).toBe(2);
+	await expect(topBar.getByRole('button', { name: 'cars' })).toBeFocused();
+});
