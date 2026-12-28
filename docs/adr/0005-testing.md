@@ -4,7 +4,7 @@ kura's tests run the real thing wherever they can: end-to-end tests drive the pu
 
 ## End-to-end tests run the published app, not a mocked API
 
-The owner's other web apps test their sites end to end against a mocked API, because their APIs need SQL Server and outside services. kura needs neither: SQLite and a temporary folder are all a library needs, so a test can run the real app cheaply. And kura's risks are exactly what a mock would hide: reading and moving files, thumbnails, the database, and search. So the end-to-end tests run `artifacts/kura/Kura`, the same published app that's installed, and test the site and API together. A test answers a request itself (`page.route`) only where the real app can't be made to: the folder picker's, since a real picker waits for a person at the desktop (the API's integration tests run it against a stand-in portal instead, [0009](0009-libraries-and-indexing.md)), and one made to fail once (a delete's 500, the events stream's 502), to see what the site does with a failure. Holding a request back and then sending it on is still the real app. `e2e/fixtures.ts`, `e2e/libraries.spec.ts`
+The owner's other web apps test their sites end to end against a mocked API, because their APIs need SQL Server and outside services. kura needs neither: SQLite and a temporary folder are all a library needs, so a test can run the real app cheaply. And kura's risks are exactly what a mock would hide: reading and moving files, thumbnails, the database, and search. So the end-to-end tests run `artifacts/kura/Kura`, the same published app that's installed, and test the site and API together. A test answers a request itself (`page.route`) only where the real app can't be made to: the folder picker's, since a real picker waits for a person at the desktop (the API's integration tests run it against a stand-in portal instead, [0009](0009-libraries-and-indexing.md)), and one made to fail (a delete's 500, the 502 from `/api/events` that the site reconnects after), to see what the site does with a failure. Holding a request back and then sending it on is still the real app. `e2e/fixtures.ts`, `e2e/libraries.spec.ts`
 
 ## Each end-to-end test starts its own app
 
@@ -31,10 +31,6 @@ The API's tests mostly wait: for the folder watcher, for Keep sorted, for a held
 ## A desktop project, and a phone project that runs one file
 
 Playwright has two projects. `desktop` (Chromium at 1,440×900) runs every test file but `e2e/phone.spec.ts`, and `phone` (Chromium as a Pixel 7: 412 wide, touch, `isMobile`) runs only that one. Most of kura is desktop only and laid out the same at any width from 1,280px, so running every flow again as a phone would double the suite to test pages that have no phone layout. The phone's file holds the flows that do: someone on a phone going through the libraries page, a grid and the viewer by touch, and a touch on a touchscreen at desktop width, which is the phone project's touch with a desktop's window (`test.use`). Touches are sent through CDP's `Input.dispatchTouchEvent`, since Playwright's own `tap` has no drag or second finger, with a timestamp a frame apart for each move and the finger held still before it lifts: sent all at once they make a fling, and Chromium swallows the tap that stops one, as it does a person's. `playwright.config.ts`, `e2e/phone.spec.ts`
-
-## A test fails on any error the page throws
-
-`e2e/fixtures.ts` collects uncaught page errors and fails the test if there were any, so an error that doesn't break what the test looks at still fails it. Tests import `test` and `expect` from there. `e2e/fixtures.ts`
 
 ## Vitest: one worker per spec file, a 15-second timeout
 
