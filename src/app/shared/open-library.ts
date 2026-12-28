@@ -11,9 +11,9 @@ export function injectOpenLibrary(id: Signal<string>): Signal<Library | undefine
 	);
 }
 
-export function reloadWhenChanged(
+export function injectReloadWhenChanged(
 	library: Signal<Library | undefined>,
-	versionOf: (library: Library) => readonly unknown[],
+	versionOf: (library: Library) => readonly (string | number | null)[],
 	reload: () => void,
 ): void {
 	let seen: { id: string; version: string } | null = null;

@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { apiErrorMessage, attempt, unlessNotFound } from './api';
+import { apiErrorMessage, attempt, saveChoice } from './api';
 
 describe('apiErrorMessage', () => {
 	it("shows the API's own message as it is", () => {
@@ -17,16 +17,6 @@ describe('apiErrorMessage', () => {
 
 	it('falls back to a message of its own for anything that has no body to read', () => {
 		expect(apiErrorMessage(new Error('boom'))).toBe(apiErrorMessage(new HttpErrorResponse({ status: 500 })));
-	});
-});
-
-describe('unlessNotFound', () => {
-	it('gives nothing for what is not there, and passes any other failure on', async () => {
-		const refused = new HttpErrorResponse({ status: 409 });
-
-		expect(await unlessNotFound(Promise.resolve('tag'))).toBe('tag');
-		expect(await unlessNotFound(Promise.reject(new HttpErrorResponse({ status: 404 })))).toBeUndefined();
-		await expect(unlessNotFound(Promise.reject(refused))).rejects.toBe(refused);
 	});
 });
 
@@ -68,5 +58,25 @@ describe('attempt', () => {
 		});
 
 		expect([worked, busy(), error()]).toEqual([false, true, 'From the page open now.']);
+	});
+});
+
+describe('saveChoice', () => {
+	it('shows the choice at once, and keeps it when it saves or puts back what was saved when it fails', async () => {
+		const field = signal('old');
+		const error = signal<string | null>(null);
+		const during: string[] = [];
+		const choose = (value: string, save: () => Promise<void>): Promise<void> =>
+			saveChoice({ field, saved: () => 'old', error }, value, () => {
+				during.push(field());
+				return save();
+			});
+
+		await choose('refused', () => Promise.reject(new HttpErrorResponse({ status: 400, error: { error: "Couldn't do that." } })));
+		expect([field(), error()]).toEqual(['old', "Couldn't do that."]);
+
+		await choose('new', () => Promise.resolve());
+		expect([field(), error()]).toEqual(['new', null]);
+		expect(during).toEqual(['refused', 'new']);
 	});
 });

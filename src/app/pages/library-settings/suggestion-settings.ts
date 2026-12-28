@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Library, LibraryChange } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
 import { SuggestionsService } from '@app/services/suggestions.service';
-import { attempt } from '@app/shared/api';
+import { attempt, saveChoice } from '@app/shared/api';
 import { count } from '@app/shared/count-pipe';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideSearch } from '@ng-icons/lucide';
@@ -54,8 +54,7 @@ export class SuggestionSettings {
 		return attempt({ error: this.error }, () => this.suggestions.lookUp(this.library().id));
 	}
 
-	private async save<T>(field: WritableSignal<T>, value: T, change: LibraryChange, current: () => T): Promise<void> {
-		field.set(value);
-		if (!(await attempt({ error: this.error }, () => this.libraries.change(this.library().id, change)))) field.set(current());
+	private save<T>(field: WritableSignal<T>, value: T, change: LibraryChange, saved: () => T): Promise<void> {
+		return saveChoice({ field, saved, error: this.error }, value, () => this.libraries.change(this.library().id, change));
 	}
 }

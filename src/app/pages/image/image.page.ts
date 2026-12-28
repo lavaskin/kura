@@ -28,7 +28,7 @@ import { ImagesService } from '@app/services/images.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { SessionService } from '@app/services/session.service';
 import { SetsService } from '@app/services/sets.service';
-import { apiErrorMessage, attempt } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { BackToGridState, injectBackToGrid } from '@app/shared/back-to-grid';
 import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { injectDialogOpen } from '@app/shared/dialog-open';
@@ -388,12 +388,7 @@ export class ImagePage {
 
 	protected async showInFolder(file: ImageFile | null): Promise<void> {
 		if (!file) return;
-		this.actionError.set(null);
-		try {
-			await this.service.showInFolder(this.id(), file.id);
-		} catch (error) {
-			this.actionError.set(apiErrorMessage(error));
-		}
+		await attempt({ error: this.actionError }, () => this.service.showInFolder(this.id(), file.id));
 	}
 
 	private focusTagField(): void {

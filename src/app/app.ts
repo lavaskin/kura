@@ -11,7 +11,7 @@ import { StatusService } from '@app/services/status.service';
 import { RemovalFocus } from '@app/shared/removal-focus';
 import { PhoneWidth } from '@app/shared/phone-width';
 import { SafeMode } from '@app/shared/safe-mode';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { SIGN_IN_PATH } from '@app/shared/sign-in';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideLogOut } from '@ng-icons/lucide';
@@ -68,12 +68,9 @@ export class App {
 	};
 
 	protected async signOut(): Promise<void> {
-		this.signOutError.set(null);
-		try {
+		await attempt({ error: this.signOutError }, async () => {
 			await this.session.signOut();
 			this.location.assign(SIGN_IN_PATH);
-		} catch (error) {
-			this.signOutError.set(apiErrorMessage(error));
-		}
+		});
 	}
 }

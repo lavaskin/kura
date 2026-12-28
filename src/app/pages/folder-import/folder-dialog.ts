@@ -6,7 +6,7 @@ import { FolderGives, ImportFolder, ImportName } from '@app/models/folder';
 import { Rating } from '@app/models/library-image';
 import { TypedTag } from '@app/models/tag';
 import { TagsService } from '@app/services/tags.service';
-import { apiErrorMessage } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { RemovalFocus } from '@app/shared/removal-focus';
 import { RATING_LABELS, RATINGS } from '@app/shared/tags';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
@@ -87,13 +87,10 @@ export class FolderDialog {
 	protected readonly ratingLabels = RATING_LABELS;
 
 	protected async add(typed: string): Promise<void> {
-		this.error.set(null);
-		try {
+		await attempt({ error: this.error }, async () => {
 			const tag = await this.tagsService.resolve(this.context.libraryId, typed);
 			if (!this.tags().some((other) => other.name === tag.name)) this.tags.update((tags) => [...tags, tag]);
-		} catch (error) {
-			this.error.set(apiErrorMessage(error));
-		}
+		});
 	}
 
 	protected remove(tag: TypedTag): void {

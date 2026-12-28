@@ -55,3 +55,14 @@ export async function attempt({ busy, error, here = () => true }: Attempt, task:
 		if (here()) busy?.set(false);
 	}
 }
+
+export interface Choice<T> {
+	field: WritableSignal<T>;
+	saved: () => T;
+	error: WritableSignal<string | null>;
+}
+
+export async function saveChoice<T>({ field, saved, error }: Choice<T>, value: T, save: () => Promise<unknown>): Promise<void> {
+	field.set(value);
+	if (!(await attempt({ error }, save))) field.set(saved());
+}

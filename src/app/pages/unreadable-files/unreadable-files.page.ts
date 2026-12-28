@@ -7,12 +7,12 @@ import { LoadError } from '@app/components/load-error/load-error';
 import { UnreadableFile } from '@app/models/library';
 import { ImagesService } from '@app/services/images.service';
 import { UnreadableFilesService } from '@app/services/unreadable-files.service';
-import { apiErrorMessage, attempt } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { injectBackLink } from '@app/shared/back-to-settings';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { CountPipe } from '@app/shared/count-pipe';
 import { focusLost, injectRefocusIfLost } from '@app/shared/focus-lost';
-import { injectOpenLibrary, reloadWhenChanged } from '@app/shared/open-library';
+import { injectOpenLibrary, injectReloadWhenChanged } from '@app/shared/open-library';
 import { injectReload } from '@app/shared/reload';
 import { Selection } from '@app/shared/selection';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -92,7 +92,7 @@ export class UnreadableFilesPage {
 	protected readonly actionError = signal<string | null>(null);
 
 	constructor() {
-		reloadWhenChanged(this.library, (library) => [library.state, library.unreadableCount, library.ignoredCount, library.indexedAt], this.reload);
+		injectReloadWhenChanged(this.library, (library) => [library.state, library.unreadableCount, library.ignoredCount, library.indexedAt], this.reload);
 		effect(() => {
 			const listed = new Set(this.list().map((file) => file.id));
 			const gone = [...untracked(this.selection.ids)].filter((id) => !listed.has(id));
@@ -133,12 +133,7 @@ export class UnreadableFilesPage {
 	protected async showInFolder(file: UnreadableFile): Promise<void> {
 		const id = this.libraryId();
 		if (id === undefined) return;
-		this.actionError.set(null);
-		try {
-			await this.images.showInFolder(id, file.id);
-		} catch (error) {
-			this.actionError.set(apiErrorMessage(error));
-		}
+		await attempt({ error: this.actionError }, () => this.images.showInFolder(id, file.id));
 	}
 
 	private async act(control: HTMLButtonElement, action: FileAction, appliesTo: (file: UnreadableFile) => boolean, remove = false): Promise<void> {

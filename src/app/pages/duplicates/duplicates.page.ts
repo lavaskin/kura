@@ -19,12 +19,12 @@ import { Duplicate, DuplicateFile, SimilarPair } from '@app/models/duplicate';
 import { LibraryImage } from '@app/models/library-image';
 import { DuplicatesService } from '@app/services/duplicates.service';
 import { ImagesService } from '@app/services/images.service';
-import { apiErrorMessage, attempt } from '@app/shared/api';
+import { attempt } from '@app/shared/api';
 import { CLOSE_GOES_BACK } from '@app/shared/back-to-grid';
 import { BytesPipe } from '@app/shared/bytes-pipe';
 import { count, CountPipe } from '@app/shared/count-pipe';
 import { injectRefocusIfLost } from '@app/shared/focus-lost';
-import { injectOpenLibrary, reloadWhenChanged } from '@app/shared/open-library';
+import { injectOpenLibrary, injectReloadWhenChanged } from '@app/shared/open-library';
 import { injectReload } from '@app/shared/reload';
 import { SafeMode, safeModeHides } from '@app/shared/safe-mode';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -132,7 +132,7 @@ export class DuplicatesPage {
 	protected readonly actionError = signal<string | null>(null);
 
 	constructor() {
-		reloadWhenChanged(
+		injectReloadWhenChanged(
 			this.library,
 			(library) => [library.state, library.duplicateCount, library.similarCount, library.imageCount, library.indexedAt, library.movedAt],
 			() => this.reload(),
@@ -226,12 +226,7 @@ export class DuplicatesPage {
 	protected async showInFolder(file: DuplicateFile): Promise<void> {
 		const id = this.libraryId();
 		if (id === undefined) return;
-		this.actionError.set(null);
-		try {
-			await this.images.showInFolder(id, file.id);
-		} catch (error) {
-			this.actionError.set(apiErrorMessage(error));
-		}
+		await attempt({ error: this.actionError }, () => this.images.showInFolder(id, file.id));
 	}
 
 	private keepingSuggested(images: number, files: number): BigChange {
