@@ -17,12 +17,13 @@ import { KeyList } from '@app/components/key-list/key-list';
 import { LoadError } from '@app/components/load-error/load-error';
 import { QueueEnd } from '@app/components/queue-end/queue-end';
 import { TagEditor } from '@app/components/tag-editor/tag-editor';
+import { LibraryFeatures } from '@app/models/library';
 import { Rating } from '@app/models/library-image';
 import { ImageTag } from '@app/models/tag';
 import { injectBackToGrid } from '@app/shared/back-to-grid';
 import { Undone } from '@app/shared/image-edits';
 import { ImageQueue, queueWords } from '@app/shared/image-queue';
-import { ImageAction, KeyHint } from '@app/shared/keys';
+import { ImageAction, keyOff, KeyHint } from '@app/shared/keys';
 import { injectFocusAfterClick, videoFocusedByPointer } from '@app/shared/shortcuts';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArchive, lucideArrowLeft, lucideTrash2 } from '@ng-icons/lucide';
@@ -86,8 +87,7 @@ export class QueueScreen {
 	readonly libraryId = input.required<string>();
 	readonly queue = input.required<ImageQueue>();
 	readonly keys = input.required<readonly KeyHint[]>();
-	readonly ratings = input.required<boolean>();
-	readonly suggestions = input.required<boolean>();
+	readonly features = input.required<LibraryFeatures>();
 	readonly tagged = output<ImageTag>();
 	readonly undone = output<Undone>();
 
@@ -99,6 +99,7 @@ export class QueueScreen {
 	private readonly stage = viewChild(ImageStage);
 
 	act(action: ImageAction): boolean {
+		if (keyOff(action, this.features())) return true;
 		const queue = this.queue();
 		switch (action.kind) {
 			case 'next':
@@ -114,7 +115,7 @@ export class QueueScreen {
 				this.tagEditor()?.focus();
 				return true;
 			case 'accept':
-				if (this.suggestions() && queue.ready()) void queue.edits.accept();
+				if (queue.ready()) void queue.edits.accept();
 				return true;
 			case 'undo':
 				void this.undo();
@@ -126,7 +127,7 @@ export class QueueScreen {
 				this.close();
 				return true;
 			case 'rate':
-				if (this.ratings()) void this.toggleRating(action.rating);
+				void this.toggleRating(action.rating);
 				return true;
 		}
 	}

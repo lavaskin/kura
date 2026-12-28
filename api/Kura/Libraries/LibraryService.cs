@@ -171,7 +171,7 @@ public sealed class LibraryService(
 					throw Refused($"kura can't write to {folder}, and it needs to make a {Library.KuraFolderName} folder there.");
 				}
 
-				if ((await library.OpenAsync(create: true, request.Ratings ?? true, request.Suggestions ?? true)).Reason is { } reason)
+				if ((await library.OpenAsync(new NewLibrarySettings(request.Ratings ?? true, request.Suggestions ?? true))).Reason is { } reason)
 				{
 					throw Refused(reason);
 				}

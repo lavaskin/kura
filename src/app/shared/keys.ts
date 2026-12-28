@@ -1,3 +1,4 @@
+import { LibraryFeatures } from '@app/models/library';
 import { Rating } from '@app/models/library-image';
 
 export interface KeyHint {
@@ -60,8 +61,12 @@ export function pressedNumber(event: PressedKey): number | null {
 	return key !== null && NUMBER_KEYS.includes(key) ? key : null;
 }
 
-export function keysWith(hints: readonly KeyHint[], ratings: boolean, suggestions: boolean): readonly KeyHint[] {
-	return hints.filter((hint) => (ratings || hint !== RATING_HINT) && (suggestions || hint !== ACCEPT_HINT));
+export function keysWith(hints: readonly KeyHint[], features: LibraryFeatures): readonly KeyHint[] {
+	return hints.filter((hint) => (features.ratings || hint !== RATING_HINT) && (features.suggestions || hint !== ACCEPT_HINT));
+}
+
+export function keyOff(action: { kind: string }, features: LibraryFeatures): boolean {
+	return (action.kind === 'rate' && !features.ratings) || (action.kind === 'accept' && !features.suggestions);
 }
 
 export function keyAction<A extends { kind: string }>(event: PressedKey, keys: Readonly<Record<string, A>>): A | ImageAction | null {

@@ -34,7 +34,8 @@ import { BrowseQuery, browseQueryKey } from '@app/shared/browse-query';
 import { injectDialogOpen } from '@app/shared/dialog-open';
 import { injectRefocusIfLost } from '@app/shared/focus-lost';
 import { changed, injectImageEdits } from '@app/shared/image-edits';
-import { repeatDropped } from '@app/shared/keys';
+import { keyOff, repeatDropped } from '@app/shared/keys';
+import { featuresOf } from '@app/shared/library-features';
 import { PhoneWidth } from '@app/shared/phone-width';
 import { safeModeHides } from '@app/shared/safe-mode';
 import { onShortcut } from '@app/shared/shortcuts';
@@ -168,8 +169,7 @@ export class ImagePage {
 		return neighbours.filter((neighbour): neighbour is LibraryImage => neighbour !== undefined && !this.isHidden(neighbour));
 	});
 	protected readonly firstFile = computed(() => this.details()?.files.find((file) => !file.missing) ?? null);
-	protected readonly ratings = computed(() => this.library()?.ratings === true);
-	protected readonly suggestions = computed(() => this.library()?.suggestions === true);
+	protected readonly features = computed(() => featuresOf(this.library()));
 	protected readonly thisPc = inject(SessionService).thisPc;
 	private readonly phoneWidth = inject(PhoneWidth);
 	protected readonly phone = this.phoneWidth.phone;
@@ -455,9 +455,9 @@ export class ImagePage {
 	private shortcut(event: KeyboardEvent): boolean {
 		const action = viewerAction(event);
 		if (!action || (!this.thisPc() && changesImage(action))) return false;
-		if (repeatDropped(event, action)) return true;
+		if (repeatDropped(event, action) || keyOff(action, this.features())) return true;
 		const wasHidden = this.controlsHidden();
-		if (showsControls(action) && (action.kind !== 'rate' || this.ratings()) && (action.kind !== 'accept' || this.suggestions())) this.idle.wake();
+		if (showsControls(action)) this.idle.wake();
 		const details = this.details();
 		switch (action.kind) {
 			case 'previous':
@@ -482,10 +482,10 @@ export class ImagePage {
 				this.focusTagField();
 				return true;
 			case 'rate':
-				if (this.ratings()) void this.edits.toggleRating(action.rating);
+				void this.edits.toggleRating(action.rating);
 				return true;
 			case 'accept':
-				if (this.suggestions()) void this.edits.accept();
+				void this.edits.accept();
 				return true;
 			case 'undo':
 				void this.undo();

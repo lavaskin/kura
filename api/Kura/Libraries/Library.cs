@@ -119,7 +119,7 @@ public sealed class Library : IAsyncDisposable
 		: !File.Exists(DatabasePath) ? $"there's no {KuraFolderName} folder in {Root} any more."
 		: null;
 
-	public async Task<LibraryStatus> OpenAsync(bool create = false, bool initialRatings = true, bool initialSuggestions = true)
+	public async Task<LibraryStatus> OpenAsync(NewLibrarySettings? creating = null)
 	{
 		var closing = _closing.Token;
 		try
@@ -139,12 +139,12 @@ public sealed class Library : IAsyncDisposable
 			}
 
 			Update(status => status with { State = LibraryState.Opening, Reason = null });
-			if ((create ? FolderGone() : WhyNotThere()) is { } gone)
+			if ((creating is null ? WhyNotThere() : FolderGone()) is { } gone)
 			{
 				return Unavailable(gone);
 			}
 
-			if (await OpenDatabaseAsync(create, initialRatings, initialSuggestions, closing) is { } broken)
+			if (await OpenDatabaseAsync(creating, closing) is { } broken)
 			{
 				return Unavailable(broken);
 			}
@@ -461,7 +461,7 @@ public sealed class Library : IAsyncDisposable
 
 	private string? FolderGone() => Directory.Exists(Root) ? null : $"there's no folder at {Root} any more.";
 
-	private async Task<string?> OpenDatabaseAsync(bool create, bool initialRatings, bool initialSuggestions, CancellationToken cancellation)
+	private async Task<string?> OpenDatabaseAsync(NewLibrarySettings? creating, CancellationToken cancellation)
 	{
 		try
 		{
@@ -478,10 +478,10 @@ public sealed class Library : IAsyncDisposable
 
 			await db.Database.MigrateAsync(cancellation);
 			await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellation);
-			if (create && !existed && (!initialRatings || !initialSuggestions))
+			if (!existed && creating is not null)
 			{
 				await db.Settings.ExecuteUpdateAsync(
-					set => set.SetProperty(s => s.Ratings, initialRatings).SetProperty(s => s.Suggestions, initialSuggestions),
+					set => set.SetProperty(s => s.Ratings, creating.Ratings).SetProperty(s => s.Suggestions, creating.Suggestions),
 					cancellation);
 			}
 

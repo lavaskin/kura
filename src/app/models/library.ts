@@ -68,6 +68,8 @@ export interface Library {
 	lookUpError: string | null;
 }
 
+export type LibraryFeatures = Pick<Library, 'ratings' | 'suggestions'>;
+
 export interface FolderLevelChoices {
 	levels: number[];
 	nested: boolean;

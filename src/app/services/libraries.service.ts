@@ -1,6 +1,6 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { ChosenFolder, FolderLevelChoices, Library, LibraryChange, RestoredSnapshot, SnapshotList } from '@app/models/library';
+import { ChosenFolder, FolderLevelChoices, Library, LibraryChange, LibraryFeatures, RestoredSnapshot, SnapshotList } from '@app/models/library';
 import { API, isNotFound } from '@app/shared/api';
 import { backgroundFailures, backgroundWork } from '@app/shared/background-work';
 import { firstValueFrom, map, Observable } from 'rxjs';
@@ -41,8 +41,8 @@ export class LibrariesService {
 		});
 	}
 
-	async add(path: string, options?: { ratings?: boolean; suggestions?: boolean }): Promise<Library> {
-		const library = await firstValueFrom(this.http.post<Library>(`${API}/libraries`, { path, ...options }));
+	async add(path: string, features: LibraryFeatures): Promise<Library> {
+		const library = await firstValueFrom(this.http.post<Library>(`${API}/libraries`, { path, ...features }));
 		this.changeList((libraries) => [...libraries.filter((l) => l.id !== library.id), library]);
 		return library;
 	}

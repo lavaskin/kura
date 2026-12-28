@@ -16,6 +16,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TagCompletion } from '@app/models/tag';
 import { CategoriesService } from '@app/services/categories.service';
 import { browseQueryParams, withSearch } from '@app/shared/browse-query';
+import { featuresOf } from '@app/shared/library-features';
 import { replaceWord, searchTermFor, wordAt } from '@app/shared/search';
 import { isTerm, termCompletions, termHint } from '@app/shared/search-terms';
 import { injectTagCompletions } from '@app/shared/tag-completions';
@@ -59,8 +60,7 @@ export class SearchBox {
 	protected readonly text = linkedSignal(this.searched);
 	private readonly caret = linkedSignal(() => this.text().length);
 	private readonly word = computed(() => wordAt(this.text(), this.caret()));
-	private readonly ratings = computed(() => this.list.library()?.ratings === true);
-	private readonly suggestionsOn = computed(() => this.list.library()?.suggestions === true);
+	private readonly features = computed(() => featuresOf(this.list.library()));
 	private readonly recent = computed(() => this.recentSearches.of(this.libraryId())());
 
 	protected readonly categories = computed(() => this.categoriesService.of(this.libraryId()));
@@ -87,7 +87,7 @@ export class SearchBox {
 			}));
 		}
 		const word = this.word();
-		const terms = termCompletions(word.word, this.ratings(), this.suggestionsOn()).map((term): Suggestion => ({
+		const terms = termCompletions(word.word, this.features()).map((term): Suggestion => ({
 			id: `term ${term.term}`,
 			text: term.term,
 			label: term.label,
