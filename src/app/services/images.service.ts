@@ -10,7 +10,6 @@ export interface PageRequest {
 	cursor?: string;
 	after?: number;
 	limit?: number;
-	fold?: boolean;
 }
 
 export interface DetailsRequest {
@@ -27,7 +26,6 @@ export class ImagesService {
 		if (request.cursor !== undefined) params = params.set('cursor', request.cursor);
 		if (request.after !== undefined) params = params.set('after', request.after);
 		if (request.limit !== undefined) params = params.set('limit', request.limit);
-		if (request.fold === false) params = params.set('fold', false);
 		return firstValueFrom(this.http.get<ImagePage>(`${libraryUrl(libraryId)}/images`, { params }));
 	}
 

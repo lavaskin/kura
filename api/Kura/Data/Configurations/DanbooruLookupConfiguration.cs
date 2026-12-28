@@ -9,9 +9,8 @@ public sealed class DanbooruLookupConfiguration : IEntityTypeConfiguration<Danbo
 	{
 		lookup.ToTable("danbooru_lookup");
 		lookup.HasKey(l => l.ImageId);
-		lookup.Property(l => l.ImageId).ValueGeneratedNever();
 
-		lookup.HasOne(l => l.Image)
+		lookup.HasOne<Image>()
 			.WithOne(i => i.Lookup)
 			.HasForeignKey<DanbooruLookup>(l => l.ImageId)
 			.OnDelete(DeleteBehavior.Cascade);

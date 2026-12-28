@@ -18,7 +18,6 @@ public sealed class AddedFileConfiguration : IEntityTypeConfiguration<AddedFile>
 			.HasForeignKey(f => f.AdditionId)
 			.OnDelete(DeleteBehavior.Cascade);
 
-		added.HasIndex(f => f.AdditionId);
 		added.HasIndex(f => f.Path);
 	}
 }

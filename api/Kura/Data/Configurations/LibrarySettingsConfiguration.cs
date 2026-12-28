@@ -11,12 +11,12 @@ public sealed class LibrarySettingsConfiguration : IEntityTypeConfiguration<Libr
 		settings.HasKey(s => s.LibrarySettingsId);
 		settings.Property(s => s.LibrarySettingsId).ValueGeneratedNever();
 
-		settings.HasOne(s => s.DefaultCategory)
+		settings.HasOne<Category>()
 			.WithMany()
 			.HasForeignKey(s => s.DefaultCategoryId)
 			.OnDelete(DeleteBehavior.Restrict);
 
-		settings.HasOne(s => s.FallbackCategory)
+		settings.HasOne<Category>()
 			.WithMany()
 			.HasForeignKey(s => s.FallbackCategoryId)
 			.OnDelete(DeleteBehavior.SetNull);

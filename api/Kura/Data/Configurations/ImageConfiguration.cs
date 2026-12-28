@@ -18,11 +18,10 @@ public sealed class ImageConfiguration : IEntityTypeConfiguration<Image>
 		image.Property(i => i.PerceptualHash).HasMaxLength(PerceptualHashes.Bytes);
 
 		image.HasIndex(i => i.Sha256).IsUnique();
-		image.HasIndex(i => i.Md5);
 		image.HasIndex(i => new { i.ImageSetId, i.SetPosition });
 
-		image.HasOne(i => i.Set)
-			.WithMany(s => s.Images)
+		image.HasOne<ImageSet>()
+			.WithMany()
 			.HasForeignKey(i => i.ImageSetId)
 			.OnDelete(DeleteBehavior.SetNull);
 	}

@@ -6,56 +6,9 @@ namespace Kura.Libraries;
 
 public sealed record ImageNeighbours(ImageResponse? Previous, ImageResponse? Next, int? Remaining);
 
-public sealed class UnfoldedOrder(LibraryDb db, ImageQuery query, IQueryable<Image> shown)
+public sealed class UnfoldedOrder(ImageQuery query, IQueryable<Image> shown)
 {
 	private readonly IQueryable<Image> _tiles = ImageQuery.Folded(shown);
-
-	public async Task<List<(ImageResponse Image, UnfoldedPosition Position)>> ListAsync(
-		UnfoldedPosition? start,
-		int count,
-		CancellationToken cancellation)
-	{
-		var items = new List<(ImageResponse Image, UnfoldedPosition Position)>();
-		if (start is not null)
-		{
-			int? startSet = await db.Images
-				.Where(i => i.ImageId == start.TileId)
-				.Select(i => i.ImageSetId)
-				.SingleOrDefaultAsync(cancellation);
-			if (startSet is { } setId)
-			{
-				var rest = await shown
-					.Where(i => i.ImageSetId == setId && i.SetPosition > start.SetPosition)
-					.InSetOrder()
-					.Take(count)
-					.Select(ImageQuery.Placed)
-					.ToListAsync(cancellation);
-				items.AddRange(rest.Select(i => (i.Image, start with { SetPosition = i.SetPosition ?? 0 })));
-			}
-		}
-
-		if (items.Count < count)
-		{
-			var after = start is null ? _tiles : query.Past(_tiles, start.Tile);
-			var tiles = await query.InOrder(after)
-				.Take(count - items.Count)
-				.Select(ImageQuery.Placed)
-				.ToListAsync(cancellation);
-			var members = await shown.PlacedBySetAsync(SetMembers.SetIdsOf(tiles), cancellation);
-			foreach (var tile in tiles)
-			{
-				long key = query.PositionOf(tile.Image).Key;
-				IEnumerable<PlacedImage> images = tile.SetId is { } setId ? members[setId] : [tile];
-				items.AddRange(images.Select(i => (i.Image, new UnfoldedPosition(key, tile.Image.Id, i.SetPosition ?? 0))));
-				if (items.Count >= count)
-				{
-					break;
-				}
-			}
-		}
-
-		return [.. items.Take(count)];
-	}
 
 	public async Task<ImageNeighbours> AroundAsync(PlacedImage image, bool countRemaining, CancellationToken cancellation)
 	{

@@ -22,24 +22,6 @@ public sealed record ImagePosition(long Key, int Id)
 	}
 }
 
-public sealed record UnfoldedPosition(long Key, int TileId, int SetPosition)
-{
-	public ImagePosition Tile => new(Key, TileId);
-
-	public string Token => string.Create(CultureInfo.InvariantCulture, $"{Key}:{TileId}:{SetPosition}");
-
-	public static UnfoldedPosition? Parse(string token)
-	{
-		string[] parts = token.Split(':');
-		return parts.Length == 3
-			&& long.TryParse(parts[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long key)
-			&& int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int tileId)
-			&& int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int setPosition)
-				? new UnfoldedPosition(key, tileId, setPosition)
-				: null;
-	}
-}
-
 public sealed record PlacedImage(ImageResponse Image, int? SetId, int? SetPosition);
 
 public sealed record FoldedMember(FoldedImageResponse Image, int? SetId);
@@ -154,9 +136,6 @@ public sealed class ImageQuery
 
 	public ImagePosition? Read(string cursor) =>
 		ImagePosition.Parse(cursor) is { } position && _key.Reads(position.Key) ? position : null;
-
-	public UnfoldedPosition? ReadUnfolded(string cursor) =>
-		UnfoldedPosition.Parse(cursor) is { } position && _key.Reads(position.Key) ? position : null;
 
 	public IQueryable<Image> InOrder(IQueryable<Image> images, bool backwards = false) =>
 		_key.InOrder(images, backwards);

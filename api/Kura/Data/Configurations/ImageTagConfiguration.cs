@@ -18,7 +18,5 @@ public sealed class ImageTagConfiguration : IEntityTypeConfiguration<ImageTag>
 			.WithMany()
 			.HasForeignKey(t => t.TagId)
 			.OnDelete(DeleteBehavior.Cascade);
-
-		imageTag.HasIndex(t => t.TagId);
 	}
 }
