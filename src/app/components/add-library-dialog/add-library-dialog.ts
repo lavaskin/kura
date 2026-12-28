@@ -1,6 +1,7 @@
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { SwitchRow } from '@app/components/switch-row/switch-row';
 import { FolderImportService } from '@app/services/folder-import.service';
 import { LibrariesService } from '@app/services/libraries.service';
 import { apiErrorMessage } from '@app/shared/api';
@@ -12,12 +13,11 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
-import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { firstValueFrom } from 'rxjs';
 
 @Component({
 	selector: 'kura-add-library-dialog',
-	imports: [NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports, HlmSwitchImports],
+	imports: [NgIcon, SwitchRow, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabelImports],
 	providers: [provideIcons({ lucideFolderOpen })],
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './add-library-dialog.html',

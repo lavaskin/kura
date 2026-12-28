@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, linkedSignal, LOCALE_ID, signal, WritableSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { SwitchRow } from '@app/components/switch-row/switch-row';
 import { Library, LibraryChange } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
 import { SuggestionsService } from '@app/services/suggestions.service';
@@ -8,14 +9,13 @@ import { count } from '@app/shared/count-pipe';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideSearch } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 
 @Component({
 	selector: 'section[kura-suggestion-settings]',
-	imports: [NgIcon, RouterLink, HlmButtonImports, HlmSwitchImports, HlmToggleGroupImports],
+	imports: [NgIcon, RouterLink, SwitchRow, HlmButtonImports, HlmToggleGroupImports],
 	providers: [provideIcons({ lucideSearch })],
-	host: { class: 'flex flex-col gap-4 rounded-lg border bg-card p-4', 'aria-labelledby': 'suggestions-settings-heading' },
+	host: { class: 'flex flex-col gap-4 rounded-lg border bg-card p-4', 'aria-labelledby': 'suggestions-settings-label' },
 	templateUrl: './suggestion-settings.html',
 })
 export class SuggestionSettings {

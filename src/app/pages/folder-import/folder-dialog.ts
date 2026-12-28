@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
+import { SwitchRow } from '@app/components/switch-row/switch-row';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { TypedTagName } from '@app/components/typed-tag-name/typed-tag-name';
 import { FolderGives, ImportFolder, ImportName } from '@app/models/folder';
@@ -13,7 +14,6 @@ import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
-import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { firstValueFrom } from 'rxjs';
 
@@ -64,7 +64,7 @@ function givesOf(target: FolderDialogContext['target']): FolderGives {
 
 @Component({
 	selector: 'kura-folder-dialog',
-	imports: [RemovableChip, RemovalFocus, TagField, TypedTagName, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmSwitchImports, HlmToggleGroupImports],
+	imports: [RemovableChip, RemovalFocus, SwitchRow, TagField, TypedTagName, HlmButtonImports, HlmDialogImports, HlmLabelImports, HlmToggleGroupImports],
 	host: { class: 'flex flex-col gap-6' },
 	templateUrl: './folder-dialog.html',
 })
