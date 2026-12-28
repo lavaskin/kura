@@ -15,6 +15,7 @@ import { EmptyState } from '@app/components/empty-state/empty-state';
 import { FolderLevels } from '@app/components/folder-levels/folder-levels';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
+import { SectionCard } from '@app/components/section-card/section-card';
 import { SwitchRow } from '@app/components/switch-row/switch-row';
 import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
 import { FolderLevelChoices, Library, Snapshot, SnapshotKind } from '@app/models/library';
@@ -32,6 +33,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArchiveRestore, lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { CategorySettings } from './category-settings';
 import { SuggestionSettings } from './suggestion-settings';
 import { injectRestoreSnapshot } from './restore-snapshot-dialog';
@@ -53,12 +55,14 @@ const SNAPSHOT_KINDS: Record<SnapshotKind, string> = {
 		EmptyState,
 		LibraryFallback,
 		LoadError,
+		SectionCard,
 		CategorySettings,
 		FolderLevels,
 		SuggestionSettings,
 		SwitchRow,
 		HlmButtonImports,
 		HlmSkeletonImports,
+		HlmSwitchImports,
 	],
 	providers: [provideIcons({ lucideArchiveRestore, lucideArrowLeft, lucideDatabaseBackup, lucideFolderTree })],
 	host: { class: 'flex flex-1 flex-col' },

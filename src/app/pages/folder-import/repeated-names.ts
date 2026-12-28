@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import { SectionCard } from '@app/components/section-card/section-card';
 import { ImportName } from '@app/models/folder';
 import { CountPipe } from '@app/shared/count-pipe';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -8,10 +9,10 @@ import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { FolderSummary } from './folder-summary';
 
 @Component({
-	selector: 'section[kura-repeated-names]',
-	imports: [CountPipe, NgIcon, FolderSummary, HlmButtonImports, HlmToggleGroupImports],
+	selector: 'kura-repeated-names',
+	imports: [CountPipe, NgIcon, SectionCard, FolderSummary, HlmButtonImports, HlmToggleGroupImports],
 	providers: [provideIcons({ lucidePencil })],
-	host: { class: 'flex flex-col gap-4 rounded-lg border bg-card p-4', 'aria-labelledby': 'repeated-names-heading' },
+	host: { class: 'block' },
 	templateUrl: './repeated-names.html',
 })
 export class RepeatedNames {

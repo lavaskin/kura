@@ -17,6 +17,7 @@ import { EmptyState } from '@app/components/empty-state/empty-state';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
+import { SectionCard } from '@app/components/section-card/section-card';
 import { SetBadge } from '@app/components/set-badge/set-badge';
 import { TagField } from '@app/components/tag-field/tag-field';
 import { TagImagesLink } from '@app/components/tag-images-link/tag-images-link';
@@ -66,6 +67,7 @@ interface PreviewLoad {
 		LoadError,
 		RemovableChip,
 		RemovalFocusImports,
+		SectionCard,
 		SetBadge,
 		TagField,
 		TagImagesLink,

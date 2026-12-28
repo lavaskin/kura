@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, linkedSignal, LOCALE_ID, signal, WritableSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { SectionCard } from '@app/components/section-card/section-card';
 import { SwitchRow } from '@app/components/switch-row/switch-row';
 import { Library, LibraryChange } from '@app/models/library';
 import { LibrariesService } from '@app/services/libraries.service';
@@ -9,13 +10,14 @@ import { count } from '@app/shared/count-pipe';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideSearch } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 
 @Component({
-	selector: 'section[kura-suggestion-settings]',
-	imports: [NgIcon, RouterLink, SwitchRow, HlmButtonImports, HlmToggleGroupImports],
+	selector: 'kura-suggestion-settings',
+	imports: [NgIcon, RouterLink, SectionCard, SwitchRow, HlmButtonImports, HlmSwitchImports, HlmToggleGroupImports],
 	providers: [provideIcons({ lucideSearch })],
-	host: { class: 'flex flex-col gap-4 rounded-lg border bg-card p-4', 'aria-labelledby': 'suggestions-settings-label' },
+	host: { class: 'block' },
 	templateUrl: './suggestion-settings.html',
 })
 export class SuggestionSettings {
@@ -30,6 +32,7 @@ export class SuggestionSettings {
 	protected readonly automatically = linkedSignal(() => this.library().lookUpAutomatically);
 	protected readonly existingOnly = linkedSignal(() => this.library().suggestExistingOnly);
 	protected readonly error = signal<string | null>(null);
+	protected readonly shownError = computed(() => this.error() ?? this.library().lookUpError);
 	protected readonly summary = computed(() => {
 		const { lookingUp, lastLookUp } = this.library();
 		if (lookingUp) return `Looking up ${count(lookingUp.images, this.locale, 'image')}.`;
