@@ -11,7 +11,7 @@ public sealed class TriagePresetConfiguration : IEntityTypeConfiguration<TriageP
 		preset.HasKey(p => p.Key);
 		preset.Property(p => p.Key).ValueGeneratedNever();
 
-		preset.HasOne(p => p.Tag)
+		preset.HasOne<Tag>()
 			.WithMany()
 			.HasForeignKey(p => p.TagId)
 			.OnDelete(DeleteBehavior.Cascade);

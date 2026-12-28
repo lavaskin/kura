@@ -38,8 +38,6 @@ public sealed class Image
 
 	public bool SimilarChecked { get; set; }
 
-	public ImageSet? Set { get; set; }
-
 	public List<LibraryFile> Files { get; } = [];
 
 	public List<ImageTag> Tags { get; } = [];

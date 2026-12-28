@@ -10,15 +10,13 @@ public sealed class TagImplicationConfiguration : IEntityTypeConfiguration<TagIm
 		implication.ToTable("tag_implication");
 		implication.HasKey(i => new { i.TagId, i.ImpliedTagId });
 
-		implication.HasOne(i => i.Tag)
+		implication.HasOne<Tag>()
 			.WithMany()
 			.HasForeignKey(i => i.TagId)
 			.OnDelete(DeleteBehavior.Cascade);
-		implication.HasOne(i => i.ImpliedTag)
+		implication.HasOne<Tag>()
 			.WithMany()
 			.HasForeignKey(i => i.ImpliedTagId)
 			.OnDelete(DeleteBehavior.Cascade);
-
-		implication.HasIndex(i => i.ImpliedTagId);
 	}
 }

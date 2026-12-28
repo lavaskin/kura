@@ -10,15 +10,13 @@ public sealed class AdditionTagConfiguration : IEntityTypeConfiguration<Addition
 		additionTag.ToTable("addition_tag");
 		additionTag.HasKey(t => new { t.AdditionId, t.TagId });
 
-		additionTag.HasOne(t => t.Addition)
+		additionTag.HasOne<Addition>()
 			.WithMany(a => a.Tags)
 			.HasForeignKey(t => t.AdditionId)
 			.OnDelete(DeleteBehavior.Cascade);
-		additionTag.HasOne(t => t.Tag)
+		additionTag.HasOne<Tag>()
 			.WithMany()
 			.HasForeignKey(t => t.TagId)
 			.OnDelete(DeleteBehavior.Cascade);
-
-		additionTag.HasIndex(t => t.TagId);
 	}
 }

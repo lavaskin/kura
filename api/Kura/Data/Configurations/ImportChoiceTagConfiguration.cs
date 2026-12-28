@@ -10,7 +10,7 @@ public sealed class ImportChoiceTagConfiguration : IEntityTypeConfiguration<Impo
 		choiceTag.ToTable("import_choice_tag");
 		choiceTag.HasKey(t => new { t.ImportChoiceId, t.TagId });
 
-		choiceTag.HasOne(t => t.Choice)
+		choiceTag.HasOne<ImportChoice>()
 			.WithMany(c => c.Tags)
 			.HasForeignKey(t => t.ImportChoiceId)
 			.OnDelete(DeleteBehavior.Cascade);
@@ -18,7 +18,5 @@ public sealed class ImportChoiceTagConfiguration : IEntityTypeConfiguration<Impo
 			.WithMany()
 			.HasForeignKey(t => t.TagId)
 			.OnDelete(DeleteBehavior.Cascade);
-
-		choiceTag.HasIndex(t => t.TagId);
 	}
 }

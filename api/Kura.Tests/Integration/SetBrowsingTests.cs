@@ -64,7 +64,7 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task Details_returns_every_image_of_a_set_under_safe_mode_and_previous_and_next_around_the_sets_tile()
+	public async Task Details_returns_every_image_of_a_set_under_safe_mode_and_previous_next_and_remaining_around_the_sets_tile()
 	{
 		TestMedia.Image(LibraryFolder, "top.png", 1, 400, 400);
 		TestMedia.Image(LibraryFolder, "set_1.png", 2, 300, 300);
@@ -77,13 +77,13 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_2.png"]], Archived: null, Rating: Rating.Explicit));
 		await kura.ChangeImages(library.Id, new ChangeImagesRequest([byName["set_1.png"], byName["set_3.png"]], Archived: null, Rating: Rating.General));
 
-		var fromBase = await kura.Details(library.Id, byName["set_1.png"], "sort=resolution");
+		var fromBase = await kura.Details(library.Id, byName["set_1.png"], "sort=resolution&remaining=true");
 		Assert.Equal(set.Id, fromBase.Set?.Id);
 		Assert.Equal([byName["set_1.png"], byName["set_2.png"], byName["set_3.png"]], fromBase.Set?.Images.Select(i => i.Id));
-		Assert.Equal((byName["top.png"], byName["bottom.png"]), (fromBase.Previous?.Id, fromBase.Next?.Id));
+		Assert.Equal((byName["top.png"], byName["bottom.png"], 2), (fromBase.Previous?.Id, fromBase.Next?.Id, fromBase.Remaining));
 
-		var fromVariant = await kura.Details(library.Id, byName["set_3.png"], "sort=resolution");
-		Assert.Equal((byName["top.png"], byName["bottom.png"]), (fromVariant.Previous?.Id, fromVariant.Next?.Id));
+		var fromVariant = await kura.Details(library.Id, byName["set_3.png"], "sort=resolution&remaining=true");
+		Assert.Equal((byName["top.png"], byName["bottom.png"], 2), (fromVariant.Previous?.Id, fromVariant.Next?.Id, fromVariant.Remaining));
 
 		var safe = await kura.Details(library.Id, byName["set_1.png"], "sort=resolution&safe=true");
 		Assert.Equal([byName["set_1.png"], byName["set_2.png"], byName["set_3.png"]], safe.Set?.Images.Select(i => i.Id));
@@ -156,7 +156,7 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task Unfolded_listing_places_each_sets_images_together_where_its_tile_sorts_with_neighbours_and_paging()
+	public async Task Unfolded_neighbours_keep_each_sets_images_together_where_its_tile_sorts_in_every_sort()
 	{
 		TestMedia.Image(LibraryFolder, "top.png", 1, 400, 400);
 		TestMedia.Image(LibraryFolder, "s1.png", 2, 300, 300);
@@ -167,27 +167,18 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 		var (kura, library, byName) = await StartIndexedAsync(5);
 		await kura.MakeSet(library.Id, [byName["s1.png"], byName["s2.png"], byName["s3.png"]]);
 
-		var byResolution = await kura.Images(library.Id, "&sort=resolution&fold=false");
-		Assert.Equal(
-			["top.png", "s1.png", "s2.png", "s3.png", "bottom.png"],
-			byResolution.Select(i => i.FileName));
-		Assert.All(byResolution, i => Assert.Null(i.Set));
-
-		for (int i = 0; i < byResolution.Count; i++)
-		{
-			var details = await kura.Details(library.Id, byResolution[i].Id, "sort=resolution&fold=false&remaining=true");
-			Assert.Equal(i > 0 ? byResolution[i - 1].Id : (int?)null, details.Previous?.Id);
-			Assert.Equal(i + 1 < byResolution.Count ? byResolution[i + 1].Id : (int?)null, details.Next?.Id);
-			Assert.Equal(byResolution.Count - i, details.Remaining);
-		}
+		await AssertUnfoldedAsync(
+			kura,
+			library.Id,
+			"sort=resolution",
+			[byName["top.png"], byName["s1.png"], byName["s2.png"], byName["s3.png"], byName["bottom.png"]]);
 
 		foreach (string sort in new[] { "newest", "oldest", "modified", "size", "resolution", "random&seed=9", "tagcount" })
 		{
-			var paged = await kura.Images(library.Id, $"&sort={sort}&fold=false");
-			Assert.Equal(5, paged.Count);
-			Assert.Equal(byName.Values.Order(), paged.Select(i => i.Id).Order());
-			int firstInSet = paged.FindIndex(i => i.FileName == "s1.png");
-			Assert.Equal(["s1.png", "s2.png", "s3.png"], paged.Skip(firstInSet).Take(3).Select(i => i.FileName));
+			var tiles = await kura.Images(library.Id, $"&sort={sort}");
+			var expected = tiles.SelectMany(t => t.Set?.Images.Select(i => i.Id) ?? [t.Id]).ToList();
+			Assert.Equal(byName.Values.Order(), expected.Order());
+			await AssertUnfoldedAsync(kura, library.Id, $"sort={sort}", expected);
 		}
 	}
 
@@ -214,7 +205,7 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 	}
 
 	[Fact]
-	public async Task Unfolded_listing_of_a_search_lists_only_a_sets_matching_images_where_the_first_of_them_sorts_with_neighbours()
+	public async Task Unfolded_neighbours_in_a_search_are_only_a_sets_matching_images_where_the_first_of_them_sorts()
 	{
 		TestMedia.Image(LibraryFolder, "top.png", 1, 400, 400);
 		TestMedia.Image(LibraryFolder, "s1.png", 2, 300, 300);
@@ -229,15 +220,21 @@ public sealed class SetBrowsingTests : LibraryFolderTest
 			await kura.Tag(library.Id, byName[name], "chosen");
 		}
 
-		var matching = await kura.Images(library.Id, "&sort=resolution&q=chosen&fold=false");
-		Assert.Equal(["top.png", "bottom.png", "s2.png", "s3.png"], matching.Select(i => i.FileName));
+		await AssertUnfoldedAsync(
+			kura,
+			library.Id,
+			"sort=resolution&q=chosen",
+			[byName["top.png"], byName["bottom.png"], byName["s2.png"], byName["s3.png"]]);
+	}
 
-		for (int i = 0; i < matching.Count; i++)
+	private static async Task AssertUnfoldedAsync(KuraApp kura, string libraryId, string query, IReadOnlyList<int> expected)
+	{
+		for (int i = 0; i < expected.Count; i++)
 		{
-			var details = await kura.Details(library.Id, matching[i].Id, "sort=resolution&q=chosen&fold=false&remaining=true");
-			Assert.Equal(i > 0 ? matching[i - 1].Id : (int?)null, details.Previous?.Id);
-			Assert.Equal(i + 1 < matching.Count ? matching[i + 1].Id : (int?)null, details.Next?.Id);
-			Assert.Equal(matching.Count - i, details.Remaining);
+			var details = await kura.Details(libraryId, expected[i], $"{query}&fold=false&remaining=true");
+			Assert.Equal(i > 0 ? expected[i - 1] : (int?)null, details.Previous?.Id);
+			Assert.Equal(i + 1 < expected.Count ? expected[i + 1] : (int?)null, details.Next?.Id);
+			Assert.Equal(expected.Count - i, details.Remaining);
 		}
 	}
 }

@@ -10,7 +10,7 @@ public sealed class SuggestionConfiguration : IEntityTypeConfiguration<Suggestio
 		suggestion.ToTable("suggestion");
 		suggestion.HasKey(s => new { s.ImageId, s.SuggestedTagId });
 
-		suggestion.HasOne(s => s.Image)
+		suggestion.HasOne<Image>()
 			.WithMany(i => i.Suggestions)
 			.HasForeignKey(s => s.ImageId)
 			.OnDelete(DeleteBehavior.Cascade);
@@ -18,7 +18,5 @@ public sealed class SuggestionConfiguration : IEntityTypeConfiguration<Suggestio
 			.WithMany()
 			.HasForeignKey(s => s.SuggestedTagId)
 			.OnDelete(DeleteBehavior.Cascade);
-
-		suggestion.HasIndex(s => s.SuggestedTagId);
 	}
 }

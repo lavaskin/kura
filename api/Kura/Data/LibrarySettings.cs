@@ -27,8 +27,4 @@ public sealed class LibrarySettings
 	public DateTime? LastTidyAt { get; set; }
 
 	public DateTime? LastImportAt { get; set; }
-
-	public Category? DefaultCategory { get; set; }
-
-	public Category? FallbackCategory { get; set; }
 }

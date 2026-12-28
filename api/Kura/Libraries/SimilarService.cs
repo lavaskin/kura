@@ -46,7 +46,7 @@ public sealed class SimilarService(LibraryService libraries, DeletionService del
 		];
 	}
 
-	public async Task<KeptSimilarResponse> KeepAsync(string libraryId, KeepSimilarRequest request, CancellationToken cancellation)
+	public async Task KeepAsync(string libraryId, KeepSimilarRequest request, CancellationToken cancellation)
 	{
 		if (request.Keep is not { } keep || request.Delete is not { } delete)
 		{
@@ -59,7 +59,7 @@ public sealed class SimilarService(LibraryService libraries, DeletionService del
 		}
 
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
-		return await library.OneMoveAtATimeAsync(() => KeepAsync(library, keep, delete, cancellation), cancellation);
+		await library.OneMoveAtATimeAsync(() => KeepAsync(library, keep, delete, cancellation), cancellation);
 	}
 
 	public async Task NotDuplicatesAsync(string libraryId, NotDuplicatesRequest request, CancellationToken cancellation)
@@ -108,7 +108,7 @@ public sealed class SimilarService(LibraryService libraries, DeletionService del
 		return (ordered[0], ordered[1]);
 	}
 
-	private async Task<KeptSimilarResponse> KeepAsync(Library library, int keep, int delete, CancellationToken cancellation)
+	private async Task KeepAsync(Library library, int keep, int delete, CancellationToken cancellation)
 	{
 		List<(int TagId, TagSource Source)> given;
 		Rating rating;
@@ -157,6 +157,5 @@ public sealed class SimilarService(LibraryService libraries, DeletionService del
 		await transaction.CommitAsync(CancellationToken.None);
 		await library.RefreshAsync(merging, CancellationToken.None);
 		library.ImagesChanged([keep]);
-		return new KeptSimilarResponse(keep, delete);
 	}
 }

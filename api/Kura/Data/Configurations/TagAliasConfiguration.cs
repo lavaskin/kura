@@ -14,7 +14,5 @@ public sealed class TagAliasConfiguration : IEntityTypeConfiguration<TagAlias>
 			.WithMany(t => t.Aliases)
 			.HasForeignKey(a => a.TagId)
 			.OnDelete(DeleteBehavior.Cascade);
-
-		alias.HasIndex(a => a.TagId);
 	}
 }

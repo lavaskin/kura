@@ -13,8 +13,11 @@ public sealed class SimilarController(SimilarService similar) : ControllerBase
 		similar.ListAsync(libraryId, cancellation);
 
 	[HttpPost("keep")]
-	public Task<KeptSimilarResponse> Keep(string libraryId, KeepSimilarRequest request, CancellationToken cancellation) =>
-		similar.KeepAsync(libraryId, request, cancellation);
+	public async Task<IActionResult> Keep(string libraryId, KeepSimilarRequest request, CancellationToken cancellation)
+	{
+		await similar.KeepAsync(libraryId, request, cancellation);
+		return NoContent();
+	}
 
 	[HttpPost("not-duplicates")]
 	public async Task<IActionResult> NotDuplicates(string libraryId, NotDuplicatesRequest request, CancellationToken cancellation)
