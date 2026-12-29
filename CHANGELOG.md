@@ -4,6 +4,19 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-28
+
+### Added
+
+- Turn Danbooru suggestions on or off per library in its settings, keeping existing suggestions when turned off (#178).
+- Choose whether ratings and suggestions are on when adding a library (#178).
+
+### Changed
+
+- Undoing a tag with Ctrl+Z deletes it if adding it made a new tag that nothing else uses (#179).
+- Y adds only the suggested tags the library already has, with the suggested rating, and Shift+Y adds every suggestion, new tags included (#180).
+- The cards in a library's settings, Import from folders and a tag's page have clearer headers and shorter descriptions (#181).
+
 ## [0.12.1] - 2026-12-27
 
 ### Changed
@@ -323,7 +336,8 @@ All notable changes to kura are documented here. The format follows [Keep a Chan
 - kura's first page, served with its API by one app on `127.0.0.1`, showing the version in the top bar (#1).
 - `deploy/deploy.sh install` installs kura as a user service that deploys each new commit on `main` by itself, with `rollback` to go back a release (#2).
 
-[Unreleased]: https://github.com/lavaskin/kura/compare/v0.12.1...dev
+[Unreleased]: https://github.com/lavaskin/kura/compare/v0.13.0...dev
+[0.13.0]: https://github.com/lavaskin/kura/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/lavaskin/kura/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/lavaskin/kura/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/lavaskin/kura/compare/v0.10.0...v0.11.0

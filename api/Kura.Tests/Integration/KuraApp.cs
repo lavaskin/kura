@@ -82,12 +82,12 @@ public sealed class KuraApp : IAsyncDisposable
 	public T Service<T>()
 		where T : notnull => _app.Services.GetRequiredService<T>();
 
-	public Task<HttpResponseMessage> Add(string path) =>
-		Client.PostAsJsonAsync("/api/libraries", new AddLibraryRequest(path));
+	public Task<HttpResponseMessage> Add(string path, bool? ratings = null, bool? suggestions = null) =>
+		Client.PostAsJsonAsync("/api/libraries", new AddLibraryRequest(path, ratings, suggestions));
 
-	public async Task<LibraryResponse> AddLibrary(string path)
+	public async Task<LibraryResponse> AddLibrary(string path, bool? ratings = null, bool? suggestions = null)
 	{
-		var response = await Add(path);
+		var response = await Add(path, ratings, suggestions);
 		Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
 		return (await response.Content.ReadFromJsonAsync<LibraryResponse>(Json))!;
 	}
@@ -221,8 +221,9 @@ public sealed class KuraApp : IAsyncDisposable
 	public async Task<ImageTagsResponse> Tag(string libraryId, int imageId, string name) =>
 		await Succeeded<ImageTagsResponse>(await AddTag(libraryId, imageId, name));
 
-	public async Task<ImageTagsResponse> Untag(string libraryId, int imageId, int tagId) =>
-		await Succeeded<ImageTagsResponse>(await Client.DeleteAsync($"/api/libraries/{libraryId}/images/{imageId}/tags/{tagId}"));
+	public async Task<ImageTagsResponse> Untag(string libraryId, int imageId, int tagId, bool deleteIfUnused = false) =>
+		await Succeeded<ImageTagsResponse>(await Client.DeleteAsync(
+			$"/api/libraries/{libraryId}/images/{imageId}/tags/{tagId}{(deleteIfUnused ? "?deleteIfUnused=true" : "")}"));
 
 	public Task<HttpResponseMessage> AddParent(string libraryId, int tagId, string name) =>
 		Client.PostAsJsonAsync($"/api/libraries/{libraryId}/tags/{tagId}/parents", new AddImplicationRequest(name), Json);

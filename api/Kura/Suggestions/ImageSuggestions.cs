@@ -40,6 +40,11 @@ public static class ImageSuggestions
 
 	public static async Task<ImageSuggestionsResponse> OfImageAsync(LibraryDb db, LibraryTags tags, int imageId, CancellationToken cancellation)
 	{
+		if (!await db.SuggestionsOnAsync(cancellation))
+		{
+			return new ImageSuggestionsResponse(null, null, []);
+		}
+
 		var lookup = await db.DanbooruLookups.AsNoTracking().SingleOrDefaultAsync(l => l.ImageId == imageId, cancellation);
 		var suggested = await db.Suggestions
 			.Where(s => s.ImageId == imageId && !s.Dismissed)

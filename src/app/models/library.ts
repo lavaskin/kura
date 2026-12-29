@@ -59,6 +59,7 @@ export interface Library {
 	importError: string | null;
 	indexingError: string | null;
 	tidyError: string | null;
+	suggestions: boolean;
 	lookUpFrom: LookUpFrom;
 	lookUpAutomatically: boolean;
 	suggestExistingOnly: boolean;
@@ -66,6 +67,8 @@ export interface Library {
 	lastLookUp: LastLookUp | null;
 	lookUpError: string | null;
 }
+
+export type LibraryFeatures = Pick<Library, 'ratings' | 'suggestions'>;
 
 export interface FolderLevelChoices {
 	levels: number[];
@@ -77,6 +80,7 @@ export interface LibraryChange {
 	ratings?: boolean;
 	keepSorted?: boolean;
 	similarAlike?: number;
+	suggestions?: boolean;
 	lookUpFrom?: LookUpFrom;
 	lookUpAutomatically?: boolean;
 	suggestExistingOnly?: boolean;

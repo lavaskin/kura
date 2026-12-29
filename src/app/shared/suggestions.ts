@@ -14,6 +14,10 @@ export function everySuggestion(waiting: ImageSuggestions): SuggestionChoice {
 	return { suggestions: waiting.tags.map((tag) => tag.id), rating: waiting.rating !== null };
 }
 
+export function existingSuggestions(waiting: ImageSuggestions): SuggestionChoice {
+	return everySuggestion({ ...waiting, tags: waiting.tags.filter((tag) => tag.tagId !== null) });
+}
+
 export function anySuggestions(waiting: ImageSuggestions): boolean {
 	return waiting.tags.length > 0 || waiting.rating !== null;
 }

@@ -15,6 +15,8 @@ import { EmptyState } from '@app/components/empty-state/empty-state';
 import { FolderLevels } from '@app/components/folder-levels/folder-levels';
 import { LibraryFallback } from '@app/components/library-fallback/library-fallback';
 import { LoadError } from '@app/components/load-error/load-error';
+import { SectionCard } from '@app/components/section-card/section-card';
+import { SwitchRow } from '@app/components/switch-row/switch-row';
 import { injectTidyDialog } from '@app/components/tidy-dialog/tidy-dialog';
 import { FolderLevelChoices, Library, Snapshot, SnapshotKind } from '@app/models/library';
 import { CategoriesService } from '@app/services/categories.service';
@@ -53,9 +55,11 @@ const SNAPSHOT_KINDS: Record<SnapshotKind, string> = {
 		EmptyState,
 		LibraryFallback,
 		LoadError,
+		SectionCard,
 		CategorySettings,
 		FolderLevels,
 		SuggestionSettings,
+		SwitchRow,
 		HlmButtonImports,
 		HlmSkeletonImports,
 		HlmSwitchImports,

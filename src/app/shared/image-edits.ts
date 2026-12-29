@@ -1,19 +1,21 @@
 import { inject, signal, WritableSignal } from '@angular/core';
 import { ImageDetails, Rating } from '@app/models/library-image';
 import { ImageSuggestions, SuggestionChoice, UndoSuggestions } from '@app/models/suggestion';
-import { ImageTag } from '@app/models/tag';
+import { ImageTag, ImageTags } from '@app/models/tag';
 import { ImageList } from '@app/pages/library/image-list';
 import { ImagesService } from '@app/services/images.service';
 import { SuggestionsService } from '@app/services/suggestions.service';
 import { TagsService } from '@app/services/tags.service';
 import { apiErrorMessage, isNotFound, unlessNotFound } from '@app/shared/api';
-import { anySuggestions, everySuggestion, waitingSuggestions } from '@app/shared/suggestions';
+import { everySuggestion, existingSuggestions, waitingSuggestions } from '@app/shared/suggestions';
 import { comesOff } from '@app/shared/tags';
 
 type AcceptedEdit = { kind: 'accepted'; imageId: number; undo: UndoSuggestions };
 
+type TaggedEdit = { kind: 'tagged'; imageId: number; tagId: number; created: boolean };
+
 type Edit =
-	| { kind: 'tagged'; imageId: number; tagId: number }
+	| TaggedEdit
 	| { kind: 'untagged'; imageId: number; tagId: number; addedIndex: number }
 	| { kind: 'rated'; imageId: number; rating: Rating }
 	| { kind: 'archived'; imageId: number; archived: boolean }
@@ -29,6 +31,7 @@ export interface Undone {
 	kind: Edit['kind'];
 	imageId: number;
 	bucketTagId?: number;
+	deletedTagId?: number;
 	warning?: string;
 }
 
@@ -166,7 +169,7 @@ export class ImageEdits {
 					if (tags.some((had) => had.id === tag.id && had.source !== null)) continue;
 					const added = await unlessNotFound(this.service.addTag(this.libraryId(), imageId, tag.id));
 					if (!added) continue;
-					const edit = this.remembered(imageId, added.tagId, tags);
+					const edit = this.remembered(imageId, added, tags);
 					if (edit) copied.edits.push(edit);
 					tags = added.tags;
 					this.apply(imageId, { tags });
@@ -193,7 +196,7 @@ export class ImageEdits {
 			try {
 				const tags = this.shown(at).tags;
 				const added = await this.service.addTag(this.libraryId(), imageId, tagId);
-				const edit = this.remembered(imageId, added.tagId, tags);
+				const edit = this.remembered(imageId, added, tags);
 				if (edit) edits.push(edit);
 				this.apply(imageId, { tags: added.tags });
 				if (archive) edits.push(await this.archiving(at));
@@ -207,15 +210,12 @@ export class ImageEdits {
 		return bucketed ?? false;
 	}
 
-	async accept(choice?: SuggestionChoice): Promise<void> {
-		const at = this.details();
-		if (!at) return;
-		await this.run(async () => {
-			const waiting = waitingSuggestions(this.shown(at));
-			if (!choice && !anySuggestions(waiting)) return;
-			const edit = await this.accepted(at, choice ?? everySuggestion(waiting));
-			if (edit) this.history.push(edit);
-		});
+	accept(choice?: SuggestionChoice): Promise<void> {
+		return this.acceptFrom((waiting) => choice ?? everySuggestion(waiting));
+	}
+
+	acceptExisting(): Promise<void> {
+		return this.acceptFrom(existingSuggestions);
 	}
 
 	async acceptAs(suggestionId: number, alias: string, typed: string): Promise<boolean> {
@@ -260,8 +260,8 @@ export class ImageEdits {
 			const edit = this.history.pop();
 			if (!edit) return undefined;
 			try {
-				const warning = await this.revert(edit);
-				return { kind: edit.kind, imageId: edit.imageId, bucketTagId: edit.kind === 'bucketed' ? edit.tagId : undefined, warning };
+				const reverted = await this.revert(edit);
+				return { kind: edit.kind, imageId: edit.imageId, bucketTagId: edit.kind === 'bucketed' ? edit.tagId : undefined, ...reverted };
 			} catch (error) {
 				if (!isNotFound(error)) this.history.push(edit);
 				throw error;
@@ -269,38 +269,36 @@ export class ImageEdits {
 		});
 	}
 
-	private async revert(edit: Edit): Promise<string | undefined> {
+	private async revert(edit: Edit): Promise<Pick<Undone, 'deletedTagId' | 'warning'>> {
 		switch (edit.kind) {
 			case 'tagged':
-				this.forget(edit.imageId, edit.tagId);
-				this.apply(edit.imageId, { tags: (await this.service.removeTag(this.libraryId(), edit.imageId, edit.tagId)).tags });
-				return undefined;
+				return this.undoTagged(edit);
 			case 'untagged':
 				this.apply(edit.imageId, { tags: (await this.service.addTag(this.libraryId(), edit.imageId, edit.tagId)).tags });
 				if (edit.addedIndex >= 0) this.readd(edit.imageId, edit.tagId, edit.addedIndex);
-				return undefined;
+				return {};
 			case 'rated':
 				await this.rated(edit.imageId, edit.rating);
 				this.apply(edit.imageId, { rating: edit.rating });
-				return undefined;
+				return {};
 			case 'archived':
 				if (!edit.archived) await this.archived(edit.imageId, false);
 				this.apply(edit.imageId, { archived: edit.archived });
-				return undefined;
+				return {};
 			case 'sourced':
 				this.apply(edit.imageId, { source: await this.service.setSource(this.libraryId(), edit.imageId, edit.source) });
-				return undefined;
+				return {};
 			case 'deleted':
-				return (await this.service.restore(this.libraryId(), [edit.imageId])).warning ?? undefined;
+				return { warning: (await this.service.restore(this.libraryId(), [edit.imageId])).warning ?? undefined };
 			case 'dismissed':
 				this.apply(edit.imageId, { suggestions: await this.suggestions.dismiss(this.libraryId(), edit.imageId, edit.choice, false) });
-				return undefined;
+				return {};
 			case 'accepted': {
 				const result = await this.suggestions.undo(this.libraryId(), edit.imageId, edit.undo);
 				for (const tagId of edit.undo.given) this.forget(edit.imageId, tagId);
 				if (edit.undo.rating !== null) this.list?.changedInViewer([edit.imageId], { rating: result.rating });
 				this.apply(edit.imageId, { tags: result.tags, rating: result.rating, suggestions: result.suggestions });
-				return undefined;
+				return {};
 			}
 			case 'aliased':
 				if (edit.accepted) await this.revert(edit.accepted);
@@ -308,12 +306,40 @@ export class ImageEdits {
 				this.apply(edit.imageId, {
 					suggestions: await this.suggestions.ofImage(this.libraryId(), edit.imageId),
 				});
-				return undefined;
+				return {};
 			case 'copied':
 			case 'bucketed':
 				for (const part of [...edit.edits].reverse()) await this.revert(part);
-				return undefined;
+				return {};
 		}
+	}
+
+	private async undoTagged({ imageId, tagId, created }: TaggedEdit): Promise<Pick<Undone, 'deletedTagId'>> {
+		this.forget(imageId, tagId);
+		const { tags, deleted } = await this.service.removeTag(this.libraryId(), imageId, tagId, created);
+		this.apply(imageId, { tags });
+		if (!deleted) return {};
+		await this.refreshSuggestions(imageId);
+		return { deletedTagId: tagId };
+	}
+
+	private async refreshSuggestions(imageId: number): Promise<void> {
+		const details = this.details();
+		const suggestions = details?.image.id === imageId ? details.suggestions : this.landed.get(imageId)?.suggestions;
+		if (!suggestions?.tags.length) return;
+		const fresh = await this.suggestions.ofImage(this.libraryId(), imageId).catch(() => null);
+		if (fresh) this.apply(imageId, { suggestions: fresh });
+	}
+
+	private async acceptFrom(choose: (waiting: ImageSuggestions) => SuggestionChoice): Promise<void> {
+		const at = this.details();
+		if (!at) return;
+		await this.run(async () => {
+			const choice = choose(waitingSuggestions(this.shown(at)));
+			if (choice.suggestions.length === 0 && !choice.rating) return;
+			const edit = await this.accepted(at, choice);
+			if (edit) this.history.push(edit);
+		});
 	}
 
 	private async accepted(at: ImageDetails, choice: SuggestionChoice): Promise<AcceptedEdit | null> {
@@ -339,7 +365,7 @@ export class ImageEdits {
 
 	private async tagged(imageId: number, tag: string | number, had: readonly ImageTag[]): Promise<ImageTag | undefined> {
 		const result = await this.service.addTag(this.libraryId(), imageId, tag);
-		const edit = this.remembered(imageId, result.tagId, had);
+		const edit = this.remembered(imageId, result, had);
 		if (edit) this.history.push(edit);
 		this.apply(imageId, { tags: result.tags });
 		return result.tags.find((added) => added.id === result.tagId);
@@ -353,10 +379,10 @@ export class ImageEdits {
 		this.apply(imageId, { tags: result.tags });
 	}
 
-	private remembered(imageId: number, tagId: number, had: readonly ImageTag[]): Edit | undefined {
+	private remembered(imageId: number, { tagId, created }: ImageTags, had: readonly ImageTag[]): Edit | undefined {
 		if (had.some((tag) => tag.id === tagId && tag.source !== null)) return undefined;
 		this.added.set(imageId, [...(this.added.get(imageId) ?? []), tagId]);
-		return { kind: 'tagged', imageId, tagId };
+		return { kind: 'tagged', imageId, tagId, created };
 	}
 
 	private shown(at: ImageDetails): ImageDetails {

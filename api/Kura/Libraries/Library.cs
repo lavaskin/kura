@@ -119,7 +119,7 @@ public sealed class Library : IAsyncDisposable
 		: !File.Exists(DatabasePath) ? $"there's no {KuraFolderName} folder in {Root} any more."
 		: null;
 
-	public async Task<LibraryStatus> OpenAsync(bool create = false)
+	public async Task<LibraryStatus> OpenAsync(NewLibrarySettings? creating = null)
 	{
 		var closing = _closing.Token;
 		try
@@ -139,12 +139,12 @@ public sealed class Library : IAsyncDisposable
 			}
 
 			Update(status => status with { State = LibraryState.Opening, Reason = null });
-			if ((create ? FolderGone() : WhyNotThere()) is { } gone)
+			if ((creating is null ? WhyNotThere() : FolderGone()) is { } gone)
 			{
 				return Unavailable(gone);
 			}
 
-			if (await OpenDatabaseAsync(closing) is { } broken)
+			if (await OpenDatabaseAsync(creating, closing) is { } broken)
 			{
 				return Unavailable(broken);
 			}
@@ -272,7 +272,7 @@ public sealed class Library : IAsyncDisposable
 
 	public void LookUpIfAutomatic()
 	{
-		if (Status is { State: LibraryState.Ready, LookUp.Automatically: true })
+		if (Status is { State: LibraryState.Ready, LookUp: { Suggestions: true, Automatically: true } })
 		{
 			_suggester.Start(asked: false);
 		}
@@ -288,7 +288,7 @@ public sealed class Library : IAsyncDisposable
 		{
 			Progress = null,
 			Last = result ?? status.LookUp.Last,
-			Error = error ?? status.LookUp.Error,
+			Error = status.LookUp.Suggestions ? error ?? status.LookUp.Error : null,
 		},
 	});
 
@@ -317,6 +317,28 @@ public sealed class Library : IAsyncDisposable
 			},
 			false,
 			cancellation);
+		LookUpIfAutomatic();
+	}
+
+	public async Task SetSuggestionsAsync(bool suggestions, CancellationToken cancellation)
+	{
+		await ChangeSettingAsync(
+			set => set.SetProperty(s => s.Suggestions, suggestions),
+			status => status with
+			{
+				LookUp = status.LookUp with
+				{
+					Suggestions = suggestions,
+					Error = suggestions ? status.LookUp.Error : null,
+				},
+			},
+			false,
+			cancellation);
+		if (!suggestions)
+		{
+			_suggester.Stop();
+		}
+
 		LookUpIfAutomatic();
 	}
 
@@ -439,7 +461,7 @@ public sealed class Library : IAsyncDisposable
 
 	private string? FolderGone() => Directory.Exists(Root) ? null : $"there's no folder at {Root} any more.";
 
-	private async Task<string?> OpenDatabaseAsync(CancellationToken cancellation)
+	private async Task<string?> OpenDatabaseAsync(NewLibrarySettings? creating, CancellationToken cancellation)
 	{
 		try
 		{
@@ -456,6 +478,13 @@ public sealed class Library : IAsyncDisposable
 
 			await db.Database.MigrateAsync(cancellation);
 			await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellation);
+			if (!existed && creating is not null)
+			{
+				await db.Settings.ExecuteUpdateAsync(
+					set => set.SetProperty(s => s.Ratings, creating.Ratings).SetProperty(s => s.Suggestions, creating.Suggestions),
+					cancellation);
+			}
+
 			if (_forgetTidy)
 			{
 				await ForgetTidyAsync(db, cancellation);
@@ -471,6 +500,7 @@ public sealed class Library : IAsyncDisposable
 				Tidy = status.Tidy with { KeepSorted = settings.KeepSorted, TidiedAt = Utc(settings.LastTidyAt) },
 				LookUp = status.LookUp with
 				{
+					Suggestions = settings.Suggestions,
 					From = settings.LookUpFrom,
 					Automatically = settings.LookUpAutomatically,
 					SuggestExistingOnly = settings.SuggestExistingOnly,

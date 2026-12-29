@@ -78,6 +78,9 @@ public sealed class LibraryDb(DbContextOptions<LibraryDb> options) : DbContext(o
 	public Task<bool> RatingsOnAsync(CancellationToken cancellation) =>
 		Settings.Select(s => s.Ratings).SingleAsync(cancellation);
 
+	public Task<bool> SuggestionsOnAsync(CancellationToken cancellation) =>
+		Settings.Select(s => s.Suggestions).SingleAsync(cancellation);
+
 	public Task<bool> SuggestExistingOnlyAsync(CancellationToken cancellation) =>
 		Settings.Select(s => s.SuggestExistingOnly).SingleAsync(cancellation);
 

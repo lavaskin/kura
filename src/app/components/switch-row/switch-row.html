@@ -1,0 +1,15 @@
+<div class="flex flex-col gap-1">
+	@if (level() === 3) {
+		<h3 [id]="name() + '-label'" class="text-sm font-medium">{{ label() }}</h3>
+	} @else {
+		<span hlmLabel [id]="name() + '-label'">{{ label() }}</span>
+	}
+	<p [id]="name() + '-hint'" class="text-sm text-muted-foreground"><ng-content /></p>
+</div>
+<hlm-switch
+	[aria-labelledby]="name() + '-label'"
+	[aria-describedby]="name() + '-hint'"
+	[checked]="checked()"
+	[disabled]="disabled()"
+	(checkedChange)="checkedChange.emit($event)"
+/>

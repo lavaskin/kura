@@ -267,7 +267,7 @@ public sealed class TagService(LibraryService libraries, TimeProvider time)
 			throw NotFound();
 		}
 
-		var other = await tags.FindOrCreateAsync(name, Refusal, cancellation);
+		var (other, _) = await tags.FindOrCreateAsync(name, Refusal, cancellation);
 		var implication = between(tagId, other.TagId);
 		var graph = await tags.GraphAsync(cancellation);
 		if (graph.Has(implication))

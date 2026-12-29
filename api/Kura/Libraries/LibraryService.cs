@@ -130,6 +130,11 @@ public sealed class LibraryService(
 			await library.SetSimilarAlikeAsync(validAlike, cancellation);
 		}
 
+		if (request.Suggestions == false)
+		{
+			await library.SetSuggestionsAsync(false, cancellation);
+		}
+
 		if (request.LookUpFrom is not null || request.LookUpAutomatically is not null)
 		{
 			await library.SetLookUpAsync(request.LookUpFrom, request.LookUpAutomatically, cancellation);
@@ -140,12 +145,17 @@ public sealed class LibraryService(
 			await library.SetSuggestExistingOnlyAsync(existingOnly, cancellation);
 		}
 
+		if (request.Suggestions == true)
+		{
+			await library.SetSuggestionsAsync(true, cancellation);
+		}
+
 		return Respond(library);
 	}
 
-	public async Task<LibraryResponse> AddAsync(string? path, CancellationToken cancellation)
+	public async Task<LibraryResponse> AddAsync(AddLibraryRequest request, CancellationToken cancellation)
 	{
-		string folder = FolderFrom(path);
+		string folder = FolderFrom(request.Path);
 		await EditOnceClosedAsync(folder, cancellation);
 		try
 		{
@@ -161,7 +171,7 @@ public sealed class LibraryService(
 					throw Refused($"kura can't write to {folder}, and it needs to make a {Library.KuraFolderName} folder there.");
 				}
 
-				if ((await library.OpenAsync(create: true)).Reason is { } reason)
+				if ((await library.OpenAsync(new NewLibrarySettings(request.Ratings ?? true, request.Suggestions ?? true))).Reason is { } reason)
 				{
 					throw Refused(reason);
 				}
@@ -360,6 +370,7 @@ public sealed class LibraryService(
 			status.Import.Error,
 			status.Indexing.Error,
 			status.Tidy.Error,
+			status.LookUp.Suggestions,
 			status.LookUp.From,
 			status.LookUp.Automatically,
 			status.LookUp.SuggestExistingOnly,

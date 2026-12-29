@@ -125,6 +125,61 @@ public sealed class TaggingTests : LibraryFolderTest
 		Assert.Equal(["genshin_impact", "hu_tao"], (await kura.Details(library.Id, second)).Tags.Select(t => t.Name));
 	}
 
+	[Fact]
+	public async Task Tagging_says_whether_it_made_the_tag_and_taking_it_off_deletes_it_only_when_asked_and_unused()
+	{
+		TestMedia.Image(LibraryFolder, "first.png", 1);
+		TestMedia.Image(LibraryFolder, "second.png", 2);
+		var (kura, library, images) = await StartIndexedAsync(2);
+		var (first, second) = (images["first.png"], images["second.png"]);
+
+		var made = await kura.Tag(library.Id, first, "hu_t");
+		Assert.True(made.Created);
+		Assert.False((await kura.Tag(library.Id, second, "hu_t")).Created);
+		var byId = await KuraApp.Succeeded<ImageTagsResponse>(
+			await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/images/{first}/tags", new AddImageTagRequest(null, made.TagId), KuraApp.Json));
+		Assert.False(byId.Created);
+
+		Assert.False((await kura.Untag(library.Id, second, made.TagId, deleteIfUnused: true)).Deleted);
+		Assert.False((await kura.Untag(library.Id, first, made.TagId)).Deleted);
+		Assert.Equal(["hu_t"], await TagNames(kura, library.Id));
+		await kura.Tag(library.Id, first, "hu_t");
+		var deleted = await kura.Untag(library.Id, first, made.TagId, deleteIfUnused: true);
+		Assert.True(deleted.Deleted);
+		Assert.Empty(deleted.Tags);
+		Assert.Empty(await TagNames(kura, library.Id));
+
+		var ids = new Dictionary<string, int>();
+		foreach (string name in new[] { "has_alias", "has_description", "implies_other", "on_bucket", "on_preset" })
+		{
+			ids[name] = (await kura.Tag(library.Id, first, name)).TagId;
+		}
+
+		Assert.Equal(HttpStatusCode.NoContent, (await kura.Client.PostAsJsonAsync(
+			$"/api/libraries/{library.Id}/tags/{ids["has_alias"]}/aliases",
+			new AddAliasRequest("other_name"),
+			KuraApp.Json)).StatusCode);
+		Assert.False((await kura.Tag(library.Id, second, "other_name")).Created);
+		await kura.Untag(library.Id, second, ids["has_alias"]);
+		Assert.Equal(HttpStatusCode.OK, (await kura.ChangeTag(library.Id, ids["has_description"], new ChangeTagRequest(null, null, "Keep me", null))).StatusCode);
+		await kura.Imply(library.Id, ids["implies_other"], "implied");
+		await KuraApp.Succeeded<List<BucketResponse>>(
+			await kura.Client.PostAsJsonAsync($"/api/libraries/{library.Id}/buckets", new AddBucketRequest("on_bucket"), KuraApp.Json));
+		await KuraApp.Succeeded<List<PresetResponse>>(
+			await kura.Client.PutAsJsonAsync($"/api/libraries/{library.Id}/presets/1", new SetPresetRequest("on_preset"), KuraApp.Json));
+
+		foreach (int id in ids.Values)
+		{
+			Assert.False((await kura.Untag(library.Id, first, id, deleteIfUnused: true)).Deleted);
+		}
+
+		Assert.Empty((await kura.Details(library.Id, first)).Tags);
+		Assert.Equal(["has_alias", "has_description", "implied", "implies_other", "on_bucket", "on_preset"], await TagNames(kura, library.Id));
+	}
+
+	private static async Task<IEnumerable<string>> TagNames(KuraApp kura, string libraryId) =>
+		(await kura.Tags(libraryId, "sort=name")).Tags.Select(t => t.Name);
+
 	private static Task<HttpResponseMessage> Rate(KuraApp kura, string libraryId, int image, Rating rating) =>
 		kura.PatchImages(libraryId, new ChangeImagesRequest([image], Archived: null, rating));
 }

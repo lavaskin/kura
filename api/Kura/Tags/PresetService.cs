@@ -25,7 +25,7 @@ public sealed class PresetService(LibraryService libraries, TimeProvider time)
 		var library = await libraries.FindOpenAsync(libraryId, cancellation);
 		await using var db = library.OpenDb();
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-		var tag = await new LibraryTags(db, time).FindOrCreateAsync(request.Name, Refusal, cancellation);
+		var (tag, _) = await new LibraryTags(db, time).FindOrCreateAsync(request.Name, Refusal, cancellation);
 		await db.TriagePresets.Where(p => p.TagId == tag.TagId || p.Key == key).ExecuteDeleteAsync(cancellation);
 		db.TriagePresets.Add(new TriagePreset { Key = key, TagId = tag.TagId });
 		await db.SaveChangesAsync(cancellation);

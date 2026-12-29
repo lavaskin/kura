@@ -183,7 +183,7 @@
 		[browsing]="query()"
 		[tags]="details.tags"
 		[rating]="details.image.rating"
-		[ratings]="ratings()"
+		[ratings]="features().ratings"
 		[error]="edits.error()"
 		(added)="edits.tag($event)"
 		(removed)="edits.untag($event)"
@@ -196,7 +196,7 @@
 	</kura-tag-editor>
 	<kura-image-info
 		[details]="details"
-		[ratings]="ratings()"
+		[features]="features()"
 		[edits]="edits"
 		[setBusy]="setBusy()"
 		(showInFolder)="showInFolder($event)"

@@ -22,7 +22,7 @@ Why the code is the way it is, wherever the obvious way would be wrong: library 
 | [0016](0016-tidying.md) | Places from the tags and a tag's folder from its name, a tag another of an image's tags implies not counting towards its place, a fallback category placing what the levels can't, moves renaming the file and its row together under the library's move lock, empty folders removed but inbox folders kept, files kura couldn't move listed in memory, a Tidy, an undo or Keep sorted that fails saying so, Keep sorted waiting for each image to settle and starting only with a Tidy, undoing only the last Tidy's own moves, a restore turning Keep sorted off and forgetting the last Tidy, and saying when a Tidy flattens a folder that rates by its name |
 | [0017](0017-adding-files.md) | Uploading files rather than moving them, a batch's folder and choices, writing files without replacing any, sources, a batch's set, duplicates, Triage them, the types taken, and dropping files on the page |
 | [0018](0018-sets.md) | One set at most per image, tiles standing for the matching images, tags not shared, when a set ends, unfolded browsing, the grid staying in place while sets are edited, and deleted images coming back into their set |
-| [0019](0019-suggestions.md) | Suggestions from Danbooru: when and how it's asked, file names, matching its names to the library's tags, suggesting only existing tags, what counts as waiting, sources, adding them all, and tests using a stand-in |
+| [0019](0019-suggestions.md) | Suggestions from Danbooru: when and how it's asked, turning suggestions off, file names, matching its names to the library's tags, suggesting only existing tags, what counts as waiting, sources, adding them all, and tests using a stand-in |
 
 ## Writing one
 

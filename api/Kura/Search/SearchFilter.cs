@@ -12,6 +12,7 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 	private const string Escape = @"\";
 
 	private bool? _ratingsOn;
+	private bool? _suggestionsOn;
 
 	public async Task<IReadOnlyList<Expression<Func<Image, bool>>>> PredicatesAsync(SearchQuery search, bool safe, CancellationToken cancellation)
 	{
@@ -68,6 +69,11 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 			case DuplicatesCondition:
 				return ImageFilters.Duplicated;
 			case SuggestionsCondition:
+				if (!await SuggestionsOnAsync(cancellation))
+				{
+					throw SearchRefused.Because($"suggestions are off in this library, so {term.Text} can't be searched for. Turn them on in its settings.");
+				}
+
 				return Predicates.Any(ImageSuggestions.Waiting(db, await RatingsOnAsync(cancellation), await db.SuggestExistingOnlyAsync(cancellation)));
 			case MediaCondition media:
 				return ImageFilters.OfTypes(media.Types);
@@ -162,6 +168,8 @@ public sealed class SearchFilter(LibraryDb db, LibraryTags tags)
 	};
 
 	private async Task<bool> RatingsOnAsync(CancellationToken cancellation) => _ratingsOn ??= await db.RatingsOnAsync(cancellation);
+
+	private async Task<bool> SuggestionsOnAsync(CancellationToken cancellation) => _suggestionsOn ??= await db.SuggestionsOnAsync(cancellation);
 
 	private static string Escaped(string text) => text.Replace(Escape, Escape + Escape).Replace("%", @"\%").Replace("_", @"\_");
 }

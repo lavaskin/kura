@@ -51,6 +51,8 @@ export interface ImageTag extends Tag {
 export interface ImageTags {
 	tagId: number;
 	tags: ImageTag[];
+	created: boolean;
+	deleted: boolean;
 }
 
 export interface SelectedTag {
@@ -66,4 +68,5 @@ export interface SelectedTag {
 export interface TaggedImages {
 	tagId: number;
 	ids: number[];
+	created: boolean;
 }

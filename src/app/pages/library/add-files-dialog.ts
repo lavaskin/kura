@@ -2,6 +2,7 @@ import { Component, computed, DestroyRef, effect, ElementRef, inject, LOCALE_ID,
 import { Router, RouterLink } from '@angular/router';
 import { BackgroundProgress } from '@app/components/background-progress/background-progress';
 import { RemovableChip } from '@app/components/removable-chip/removable-chip';
+import { SwitchRow } from '@app/components/switch-row/switch-row';
 import { LeftOutTag, TagField } from '@app/components/tag-field/tag-field';
 import { TypedTagName } from '@app/components/typed-tag-name/typed-tag-name';
 import { AddedFile, Addition } from '@app/models/addition';
@@ -26,7 +27,6 @@ import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
-import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { catchError, from, map, mergeMap, of, Subscription } from 'rxjs';
 import { SummaryGroup } from './summary-group';
 
@@ -69,8 +69,8 @@ type Stage = 'choosing' | 'starting' | 'adding' | 'done';
 		HlmButtonImports,
 		HlmDialogImports,
 		HlmLabelImports,
-		HlmSwitchImports,
 		SummaryGroup,
+		SwitchRow,
 	],
 	providers: [provideIcons({ lucideHistory })],
 	host: { class: 'flex min-w-0 flex-col gap-6' },

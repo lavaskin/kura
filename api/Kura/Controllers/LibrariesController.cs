@@ -17,7 +17,7 @@ public sealed class LibrariesController(LibraryService libraries) : ControllerBa
 	[HttpPost]
 	public async Task<ActionResult<LibraryResponse>> Add(AddLibraryRequest request, CancellationToken cancellation)
 	{
-		var library = await libraries.AddAsync(request.Path, cancellation);
+		var library = await libraries.AddAsync(request, cancellation);
 		return Created($"/api/libraries/{Uri.EscapeDataString(library.Id)}", library);
 	}
 
